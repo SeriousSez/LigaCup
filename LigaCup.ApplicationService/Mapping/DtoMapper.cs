@@ -63,7 +63,7 @@ public static class DtoMapper
         team.PointsAdjustment,
         team.Players.OrderBy(player => player.ShirtNumber ?? int.MaxValue).ThenBy(player => player.Name).Select(ToDto).ToList()) { Revision = team.Revision };
 
-    public static MatchDto ToDto(Match match, Tournament tournament)
+    public static MatchDto ToDto(Match match, Tournament tournament, DateTime? atUtc = null)
     {
         var events = match.Events
             .OrderBy(matchEvent => matchEvent.Minute)
@@ -105,14 +105,14 @@ public static class DtoMapper
             match.AwayScore,
             match.HomePenalties,
             match.AwayPenalties,
-            ToClockDto(tournament, match),
+            ToClockDto(tournament, match, atUtc ?? DateTime.UtcNow),
             match.Notes,
             events) { Revision = match.Revision, LiveRevision = EditRevision.For(match, true) };
     }
 
-    private static MatchClockDto ToClockDto(Tournament tournament, Match match)
+    private static MatchClockDto ToClockDto(Tournament tournament, Match match, DateTime atUtc)
     {
-        var state = MatchClock.Calculate(tournament, match, DateTime.UtcNow);
+        var state = MatchClock.Calculate(tournament, match, atUtc);
 
         return new MatchClockDto(
             state.Period,

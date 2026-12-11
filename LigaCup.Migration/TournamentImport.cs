@@ -1,0 +1,260 @@
+using System.Data.Common;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using LigaCup.ApplicationService.Services;
+using LigaCup.Domain.Entities;
+using LigaCup.Infrastructure;
+using LigaCup.Infrastructure.Configuration;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
+using MySql.Data.MySqlClient;
+
+namespace LigaCup.Migration;
+
+public static class TournamentImport
+{
+    public static async Task<ImportReport> RunAsync(ImportOptions options, string? targetConnectionString)
+    {
+        var report = new ImportReport(options.Mode);
+        try { await Run(options, targetConnectionString, report); }
+        catch (ImportValidationException ex) { report.Block(ex.Message, report.Stage); }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is 11 or 26)
+        { report.Block("invalid-sqlite-database", "source"); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Provider, parser and file exceptions may contain a DSN, historical content or identities.
+            var type = ex.GetBaseException();
+            var code = type is MySqlException sql ? $"mysql-{sql.Number}" : type.GetType().Name;
+            report.Block(code, report.Stage);
+            report.ExitCode = 4;
+        }
+        return report;
+    }
+
+    private static async Task Run(ImportOptions options, string? targetConnectionString, ImportReport report)
+    {
+        var path = Path.GetFullPath(options.Source);
+        MediaPlan.SafeAncestors(path);
+        if (!File.Exists(path) || new[] { "-wal", "-journal", "-shm" }.Any(s => File.Exists(path + s)))
+        {
+            report.Block("standalone-sqlite-backup-required", "source");
+            return;
+        }
+        using var original = new SqliteConnection(new SqliteConnectionStringBuilder
+            { DataSource = new Uri(path).AbsoluteUri + "?immutable=1", Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        using var snapshot = new SqliteConnection("Data Source=:memory:");
+        await original.OpenAsync();
+        await snapshot.OpenAsync();
+        original.BackupDatabase(snapshot);
+        await original.CloseAsync();
+        await using var source = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>().UseSqlite(snapshot).Options);
+        var config = new ConfigurationManager { ["Database:ExpectedName"] = options.Database, ["ConnectionStrings:LigaCupMySql"] = targetConnectionString };
+        report.Stage = "target-identity";
+        MySqlConnectionStringBuilder builder;
+        try { builder = new(DatabaseConfiguration.GetMySqlConnectionString(config)) { Pooling = false }; }
+        catch (InvalidOperationException) { report.Block("invalid-target-configuration-or-name", "target"); return; }
+        await using var target = new MySqlLigaCupContext(new DbContextOptionsBuilder<MySqlLigaCupContext>().UseMySQL(builder.ConnectionString).Options);
+        await target.Database.OpenConnectionAsync();
+        if (!target.Database.GetDbConnection().ServerVersion.StartsWith("8.4.", StringComparison.Ordinal)
+            || (await Strings(target, "SELECT DATABASE()")).Single() != options.Database)
+        {
+            report.Block("mysql-identity-or-version", "target");
+            return;
+        }
+
+        report.Stage = "preflight";
+        var names = DatabaseSnapshot.ImportOrder.Select(t => target.Model.FindEntityType(t)!.GetTableName()!).ToHashSet();
+        var sourceTables = await Strings(source, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'");
+        var expectedSource = names.Append("__EFMigrationsHistory").ToHashSet();
+        if (!expectedSource.SetEquals(sourceTables.Where(n => n != "__EFMigrationsLock"))
+            || !source.Database.GetMigrations().SequenceEqual(await source.Database.GetAppliedMigrationsAsync()))
+            report.Block("unsupported-sqlite-schema", "source");
+        if (!(await Strings(source, "PRAGMA integrity_check")).SequenceEqual(["ok"])) report.Block("integrity-check", "source");
+        if ((await Strings(source, "SELECT name FROM sqlite_master WHERE type IN ('view','trigger')")).Count > 0)
+            report.Block("unexpected-source-view-or-trigger", "source");
+        if ((await Strings(source, "PRAGMA foreign_key_check")).Count != 0) report.Block("foreign-key-check", "source");
+        if (report.ExitCode != 0) return;
+
+        var expected = await DatabaseSnapshot.ReadAsync(source, target, report, true);
+        expected.ValidateRelationships(report);
+        foreach (var type in target.Model.GetEntityTypes())
+        foreach (var fk in type.GetForeignKeys())
+        {
+            var parent = expected.Tables.Single(t => t.Type == fk.PrincipalEntityType.ClrType);
+            foreach (var row in expected.Tables.Single(t => t.Type == type.ClrType).Rows.Values)
+            {
+                var value = fk.Properties.Single().PropertyInfo!.GetValue(row);
+                if (value is not null && !parent.Rows.ContainsKey(value)) report.Block("missing-parent", type.GetTableName()!);
+            }
+        }
+        await CheckLoginNames(target, expected, report);
+        if (report.NormalizedTimestamps > 0) report.Warn("utc-truncated-to-microseconds", "datetime(6)");
+        var media = new MediaPlan(options, report);
+        media.Inventory(expected);
+        foreach (var table in expected.Tables)
+        {
+            report.Tables[table.Name] = new(table.Rows.Count, table.Type == typeof(RefreshToken) ? 0 : table.Rows.Count);
+            foreach (var c in table.Columns.Where(c => c.GetMaxLength() != null && c.ClrType == typeof(string)))
+                if (table.Rows.Values.Any(r => c.PropertyInfo!.GetValue(r) is string s && s.EnumerateRunes().Count() > c.GetMaxLength()))
+                    report.Block("target-length", table.Name + "." + c.Name);
+        }
+        report.Info("all-source-sessions-excluded", "RefreshTokens");
+        if (report.ExitCode != 0) return;
+        foreach (var (cup, counts) in expected.TournamentCounts())
+            report.Tournaments[cup] = counts.ToDictionary(p => p.Key, p => new TableResult(p.Value, p.Value));
+
+        var tables = await Strings(target, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()");
+        if ((await Strings(target, "SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=DATABASE()")).Count > 0
+            || (await Strings(target, "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA=DATABASE()")).Count > 0)
+            report.Block("unexpected-target-routine-or-event", "target");
+        if ((await Strings(target, "SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE()")).Count > 0)
+            report.Block("unexpected-target-triggers", "target");
+        if (tables.Count > 0 && (!names.Append("__EFMigrationsHistory").Append("LigaCupWriteLock").ToHashSet().SetEquals(tables)
+            || !target.Database.GetMigrations().SequenceEqual(await target.Database.GetAppliedMigrationsAsync())))
+            report.Block("unexpected-target-schema", "target");
+        if (report.ExitCode != 0) return;
+        if (tables.Count == 0)
+        {
+            if (options.Mode == ImportMode.Verify) { report.Block("missing-target-schema", "target"); return; }
+            if (options.Mode == ImportMode.DryRun) { report.Info("would-create-schema", "target"); report.Stage = "complete"; return; }
+            report.Stage = "create-target-schema";
+            await target.Database.MigrateAsync();
+        }
+
+        report.Stage = "target-schema";
+        if ((await Strings(target, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND (ENGINE IS NULL OR ENGINE <> 'InnoDB')")).Count > 0
+            || (await Strings(target, "SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME <> '__EFMigrationsHistory' AND COLLATION_NAME <> 'utf8mb4_0900_bin'")).Count > 0)
+        { report.Block("target-engine-or-collation", "target"); return; }
+        foreach (var table in expected.Tables)
+        {
+            var columns = await Strings(target, $"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='{table.Name}'");
+            if (!columns.ToHashSet(StringComparer.Ordinal).SetEquals(table.Columns.Select(c => c.Name)))
+                report.Block("unexpected-target-columns", table.Name);
+        }
+        if (report.ExitCode != 0) return;
+
+        await using var transaction = await target.BeginWriteAsync();
+        if (!(await Strings(target, "SELECT Id FROM LigaCupWriteLock ORDER BY Id")).SequenceEqual(["1"]))
+        { report.Block("unexpected-target-lock-rows", "target"); return; }
+        if (options.Mode != ImportMode.Verify)
+        {
+            foreach (var table in expected.Tables)
+            {
+                var count = int.Parse((await Strings(target, $"SELECT COUNT(*) FROM `{table.Name}`")).Single());
+                report.Tables[table.Name] = report.Tables[table.Name] with { Actual = count };
+                if (count != 0) report.Block("target-has-data", table.Name);
+            }
+            if (report.ExitCode != 0) return;
+            if (options.Mode == ImportMode.DryRun) { report.Stage = "complete"; return; }
+
+            report.Stage = "import";
+            foreach (var table in expected.Tables.Where(t => t.Type != typeof(RefreshToken)))
+            {
+                foreach (var batch in table.Rows.Values.Chunk(250))
+                {
+                    target.AddRange(batch.Select(table.Copy));
+                    await target.SaveChangesAsync();
+                    target.ChangeTracker.Clear();
+                }
+            }
+        }
+        report.Stage = "reconcile";
+        var actual = await DatabaseSnapshot.ReadAsync(target, target, report, false);
+        foreach (var table in expected.Tables)
+        {
+            var imported = actual.Tables.Single(t => t.Type == table.Type);
+            var counts = report.Tables[table.Name] with { Actual = imported.Rows.Count };
+            report.Tables[table.Name] = counts;
+            if (counts.Actual != counts.Expected) report.Block("row-count", table.Name);
+            if (table.Type == typeof(RefreshToken)) continue;
+            foreach (var (id, row) in table.Rows)
+            {
+                if (!imported.Rows.TryGetValue(id, out var item)) { report.Block("missing-id", table.Name); continue; }
+                foreach (var c in table.Columns)
+                    if (!Equals(c.PropertyInfo!.GetValue(row), c.PropertyInfo.GetValue(item)))
+                        report.Block("field-mismatch", table.Name + "." + c.Name);
+            }
+        }
+        if (report.ExitCode != 0) return;
+        foreach (var (cup, counts) in actual.TournamentCounts())
+        foreach (var (name, count) in counts)
+        {
+            var check = report.Tournaments[cup][name];
+            report.Tournaments[cup][name] = check with { Actual = count };
+            if (check.Expected != count) report.Block("tournament-count", $"{cup}/{name}");
+        }
+        await target.Database.ExecuteSqlRawAsync("SET SESSION information_schema_stats_expiry=0");
+        foreach (var table in actual.Tables.Where(t => t.Type != typeof(CommandReceipt)))
+        {
+            var next = (await Strings(target, $"SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='{table.Name}'")).Single();
+            if (!long.TryParse(next, out var id) || id <= table.Rows.Keys.Cast<int>().DefaultIfEmpty().Max() || id > int.MaxValue)
+                report.Block("invalid-next-id", table.Name);
+        }
+        await CheckTournamentResponses(source, target, expected, report);
+        if (report.ExitCode != 0) return;
+        report.Stage = "media";
+        media.Transfer(options.Mode == ImportMode.Import);
+        if (report.ExitCode != 0) return;
+        if (options.Mode == ImportMode.Import)
+        {
+            report.Stage = "commit";
+            await transaction!.CommitAsync();
+            report.Committed = true;
+        }
+        report.Stage = "complete";
+    }
+
+    private static async Task CheckLoginNames(MySqlLigaCupContext target, DatabaseSnapshot source, ImportReport report)
+    {
+        var names = new Dictionary<string, int>(StringComparer.Ordinal);
+        using var command = target.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT LOWER(CONVERT(@name USING utf8mb4) COLLATE utf8mb4_0900_bin)";
+        var value = command.CreateParameter();
+        value.ParameterName = "@name";
+        command.Parameters.Add(value);
+        foreach (var user in source.Rows<User>())
+        foreach (var name in new[] { user.Username, user.Email }.OfType<string>())
+        {
+            value.Value = name;
+            var folded = (string)(await command.ExecuteScalarAsync())!;
+            if (names.TryGetValue(folded, out var owner) && owner != user.Id) report.Block("ambiguous-login", $"Users/{user.Id}");
+            names[folded] = user.Id;
+        }
+    }
+
+    private static async Task CheckTournamentResponses(LigaCupContext source, LigaCupContext target, DatabaseSnapshot expected, ImportReport report)
+    {
+        var left = new TournamentService(source);
+        var right = new TournamentService(target);
+        var time = DateTime.UtcNow;
+        foreach (var t in expected.Rows<Tournament>())
+        {
+            var graph = (await left.LoadGraphAsync(t.Id))!;
+            expected.Table<Tournament>().CopyTo(t, graph);
+            foreach (var team in graph.Teams) expected.Table<Team>().CopyTo(expected.Table<Team>().Rows[team.Id], team);
+            foreach (var m in graph.Matches)
+            {
+                expected.Table<Match>().CopyTo(expected.Table<Match>().Rows[m.Id], m);
+                foreach (var team in new[] { m.HomeTeam, m.AwayTeam }.OfType<Team>())
+                    expected.Table<Team>().CopyTo(expected.Table<Team>().Rows[team.Id], team);
+            }
+            var before = JsonSerializer.SerializeToNode(left.BuildDetail(graph, time));
+            var after = JsonSerializer.SerializeToNode(right.BuildDetail((await right.LoadGraphAsync(t.Id))!, time));
+            if (!JsonNode.DeepEquals(before, after)) report.Block("public-detail-mismatch", $"Tournaments/{t.Id}");
+            else report.VerifiedTournamentResponses++;
+        }
+    }
+
+    internal static async Task<List<string>> Strings(LigaCupContext db, string sql)
+    {
+        using DbCommand command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        command.CommandText = sql;
+        using var reader = await command.ExecuteReaderAsync();
+        var values = new List<string>();
+        while (await reader.ReadAsync()) values.Add(Convert.ToString(reader.GetValue(0), System.Globalization.CultureInfo.InvariantCulture) ?? "");
+        return values;
+    }
+}

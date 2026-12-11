@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LigaCup.Domain\LigaCup.Domain.csproj" />
+    <ProjectReference Include="..\LigaCup.Migration\LigaCup.Migration.csproj" />
     <ProjectReference Include="..\LigaCup.ApplicationService\LigaCup.ApplicationService.csproj" />
     <ProjectReference Include="..\LigaCup.API\LigaCup.API.csproj" />
   </ItemGroup>

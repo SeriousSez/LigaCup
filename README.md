@@ -14,15 +14,25 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 | `LigaCup.Infrastructure`     | EF Core context, migrations and the database provider configuration.                                                        |
 | `LigaCup.ApplicationService` | Services, DTOs, JWT auth and password hashing.                                                                              |
 | `LigaCup.API`                | Minimal API endpoints and the SignalR hub.                                                                                  |
+| `LigaCup.Migration`          | Standalone SQLite backup import and reconciliation against MySQL 8.4. |
 | `LigaCup.Domain.Tests`       | xUnit tests for the football rules.                                                                                         |
 | `ligacup-web`                | The Angular client.                                                                                                         |
 
 ## Running it locally
 
-From the repository root, set a local administrator password once, then start the API.
+From the repository root in PowerShell 7, provision your local developer account once. The prompt keeps the password out of command history. The generated signing key lets local sessions survive an API restart.
 
 ```powershell
-dotnet user-secrets set "Admin:Password" "<your local password>" --project LigaCup.API
+$localAdmin = Get-Credential -Message 'Choose your LigaCup development username and password'
+@{
+    Admin = @{
+        Username = $localAdmin.UserName
+        Email = Read-Host 'Development admin email'
+        Password = $localAdmin.GetNetworkCredential().Password
+    }
+    Jwt = @{ Key = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48)) }
+} | ConvertTo-Json | dotnet user-secrets set --project LigaCup.API
+Remove-Variable localAdmin
 dotnet run --project LigaCup.API
 ```
 
@@ -140,6 +150,36 @@ Stop the API with Ctrl+C. The following command removes the two containers, disc
 ```powershell
 docker compose --env-file .env.ligacup-mysql -f compose.mysql.yml --profile dev --profile test down
 ```
+
+## Migrating a local SQLite backup
+
+Freeze application writes and uploads together. Take a consistent SQLite online backup and a matching copy of the API's `wwwroot/uploads/rules` tree. Use an empty, dedicated local MySQL 8.4 database and a separate destination upload directory. Keep the API stopped until verification finishes. The migration utility runs independently of the API.
+
+Build once, then run each mode from the repository root. Supply your local migration account's connection string through the masked prompt in PowerShell 7. Substitute your backup paths and your legacy and destination API base URLs. Omit the new base URL to preserve owned absolute URLs.
+
+```powershell
+dotnet build LigaCup.Migration -c Release
+$tool = 'LigaCup.Migration/bin/Release/net10.0/LigaCup.Migration.dll'
+$env:LIGACUP_IMPORT_MYSQL = Read-Host 'Local MySQL connection string' -MaskInput
+$inputs = @('--source', 'C:/rehearsal/backup.db', '--database', 'ligacup_it_rehearsal',
+            '--media-source', 'C:/rehearsal/backup-uploads', '--media-target', 'C:/rehearsal/new-uploads',
+            '--old-base-url', 'https://old.example.test', '--new-base-url', 'https://new.example.test')
+dotnet $tool dry-run @inputs > C:/rehearsal/dry-run.json
+if ($LASTEXITCODE -ne 0) { throw 'Review dry-run.json' }
+```
+
+After reviewing the plan, run the import and verification against the same inputs.
+
+```powershell
+try {
+    dotnet $tool import @inputs > C:/rehearsal/import.json
+    if ($LASTEXITCODE -ne 0) { throw 'Review import.json' }
+    dotnet $tool verify @inputs > C:/rehearsal/verify.json
+    if ($LASTEXITCODE -ne 0) { throw 'Review verify.json' }
+} finally { Remove-Item Env:LIGACUP_IMPORT_MYSQL }
+```
+
+Dry-run inventories data and assets. Review its warnings and orphan list before running the import against a valuable backup. Existing application rows block import. Verification compares the target with the frozen source, so run it before sign-in or new scoring. Migrated users sign in with their existing passwords. The report includes backup and restore instructions, exit codes, test commands, security findings and LIGA3C configuration. [Migration and security report](docs/reviews/LIGA3B-migration-and-security.md)
 
 ## Simply.com deployment
 

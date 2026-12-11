@@ -49,7 +49,7 @@ public class TournamentService(LigaCupContext dbContext)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.Events).ThenInclude(matchEvent => matchEvent.Team)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.Events).ThenInclude(matchEvent => matchEvent.Player);
 
-    public TournamentDetailDto BuildDetail(Tournament tournament)
+    public TournamentDetailDto BuildDetail(Tournament tournament, DateTime? atUtc = null)
     {
         var teams = tournament.Teams.OrderBy(team => team.SortOrder).ThenBy(team => team.Name).ToList();
         var matches = tournament.Matches
@@ -64,9 +64,9 @@ public class TournamentService(LigaCupContext dbContext)
             DtoMapper.ToSummary(tournament, teams.Count, matches.Count),
             tournament.Groups.OrderBy(group => group.SortOrder).ThenBy(group => group.Name).Select(DtoMapper.ToDto).ToList(),
             teams.Select(DtoMapper.ToDto).ToList(),
-            matches.Select(match => DtoMapper.ToDto(match, tournament)).ToList(),
+            matches.Select(match => DtoMapper.ToDto(match, tournament, atUtc)).ToList(),
             BuildTables(tournament),
-            BuildBracket(tournament),
+            BuildBracket(tournament, atUtc),
             BuildTopScorers(tournament),
             RichHtml.Sanitize(tournament.Rules));
     }
@@ -98,14 +98,14 @@ public class TournamentService(LigaCupContext dbContext)
         return tables;
     }
 
-    public IReadOnlyList<BracketMatchDto> BuildBracket(Tournament tournament) => tournament.Matches
+    public IReadOnlyList<BracketMatchDto> BuildBracket(Tournament tournament, DateTime? atUtc = null) => tournament.Matches
         .Where(match => match.Stage != MatchStage.Group)
         .OrderBy(match => match.Stage)
         .ThenBy(match => match.Round)
         .Select(match => new BracketMatchDto(
             match.Stage,
             DtoMapper.ToStageName(match.Stage),
-            DtoMapper.ToDto(match, tournament)))
+            DtoMapper.ToDto(match, tournament, atUtc)))
         .ToList();
 
     public IReadOnlyList<ScorerDto> BuildTopScorers(Tournament tournament)
