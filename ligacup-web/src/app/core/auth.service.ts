@@ -138,7 +138,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     const auth = inject(AuthService);
 
     // Only attach the bearer token to our own API so it never leaks to third-party hosts.
-    const isOwnApi = request.url.startsWith(environment.apiBaseUrl);
+    const isOwnApi = new URL(request.url, window.location.origin).origin === environment.apiBaseUrl;
     const isAuthCall = AUTH_FREE_PATHS.some((path) => request.url.includes(path));
 
     if (!isOwnApi || isAuthCall) {

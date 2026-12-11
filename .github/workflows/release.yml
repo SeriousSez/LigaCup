@@ -1,0 +1,141 @@
+name: LigaCup release
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Prepare only, stage, or stage and request production approval
+        required: true
+        type: choice
+        default: prepare
+        options: [prepare, staging, promote]
+  push:
+    branches: [main, feature/ligacup-2.0]
+
+permissions:
+  contents: read
+  actions: read
+
+# Keep staging assigned to the candidate while its production review is pending.
+concurrency:
+  group: ligacup-hosted-release
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: github.repository == 'SeriousSez/LigaCup' && (github.event_name == 'workflow_dispatch' || vars.AUTO_STAGING == 'true')
+    uses: ./.github/workflows/ci.yml
+
+  staging:
+    needs: candidate
+    if: >-
+      vars.STAGING_ENABLED == 'true' &&
+      (github.ref == 'refs/heads/feature/ligacup-2.0' || github.ref == 'refs/heads/main') &&
+      ((github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || inputs.target == 'promote')) ||
+       (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
+    environment:
+      name: staging
+      url: https://staging.ligacupfodbold.dk
+    runs-on: ubuntu-24.04
+    outputs:
+      verified: ${{ steps.verified.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Require a successful manual staging deployment before automation
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_BOOTSTRAP_RUN_ID: ${{ vars.STAGING_BOOTSTRAP_RUN_ID }}
+        run: python scripts/release/policy.py bootstrap
+      - uses: ./.github/actions/deploy
+        with:
+          target: Staging
+          artifact: ${{ needs.candidate.outputs.artifact }}
+          manifest: ${{ needs.candidate.outputs.manifest }}
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+          AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME_STAGING }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL_STAGING }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD_STAGING }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+      - name: Bind successful staging evidence to the candidate
+        id: verified
+        env:
+          MANIFEST: ${{ needs.candidate.outputs.manifest }}
+        run: echo "digest=$MANIFEST" >> "$GITHUB_OUTPUT"
+
+  review:
+    needs: [candidate, staging]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.target == 'promote' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == '1' &&
+      vars.PRODUCTION_ENABLED == 'true' && needs.staging.result == 'success' &&
+      needs.staging.outputs.verified == needs.candidate.outputs.manifest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check native environment protection before requesting approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/release/policy.py rules
+      - name: Present production review
+        env:
+          MANIFEST: ${{ needs.staging.outputs.verified }}
+          ARTIFACT: ${{ needs.candidate.outputs.artifact }}
+        run: |
+          {
+            echo "## Production approval requested"
+            echo "Release $GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT · commit $GITHUB_SHA"
+            echo "Candidate artifact $ARTIFACT · manifest SHA-256 $MANIFEST"
+            echo "Staging https://staging.ligacupfodbold.dk passed API, frontend, access and DB readiness checks."
+            echo "CI passed Release builds, SQLite, MySQL, migration recovery, frontend and release tests."
+            echo "NuGet and production npm audit passed. Reviewed dev tooling advisories are listed in the LIGA3B report."
+            echo "See the staging job summary for applied migrations and its verified backup ID. Production creates and restore-tests a fresh recovery point before migration."
+            echo "Verify the staged tournament and rollback compatibility before approving."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  production:
+    needs: [candidate, staging, review]
+    if: >-
+      needs.review.result == 'success' && needs.staging.result == 'success' &&
+      needs.staging.outputs.verified == needs.candidate.outputs.manifest
+    environment:
+      name: production
+      url: https://ligacupfodbold.dk
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Require this run's approval from a configured human reviewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/release/policy.py approved
+      - uses: ./.github/actions/deploy
+        with:
+          target: Production
+          artifact: ${{ needs.candidate.outputs.artifact }}
+          manifest: ${{ needs.candidate.outputs.manifest }}
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+          AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__ }}
+          JWT_KEY: ${{ secrets.JWT_KEY }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          PRODUCTION_WEB_ROOT: ${{ vars.CONFIRMED_PRODUCTION_WEB_ROOT }}

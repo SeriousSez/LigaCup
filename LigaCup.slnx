@@ -7,4 +7,5 @@
   <Project Path="LigaCup.Domain/LigaCup.Domain.csproj" />
   <Project Path="LigaCup.Infrastructure/LigaCup.Infrastructure.csproj" />
   <Project Path="LigaCup.Migration/LigaCup.Migration.csproj" />
+  <Project Path="LigaCup.ReleaseDb/LigaCup.ReleaseDb.csproj" />
 </Solution>

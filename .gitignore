@@ -39,3 +39,4 @@ npm-debug.log*
 # Generated developer indexes and runtime tournament uploads
 .code-assistant/
 LigaCup.API/wwwroot/uploads/
+__pycache__/

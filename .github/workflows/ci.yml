@@ -1,0 +1,87 @@
+name: LigaCup CI
+on:
+  pull_request:
+  push:
+    branches: [main, feature/ligacup-2.0]
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      manifest:
+        value: ${{ jobs.validate.outputs.manifest }}
+      artifact:
+        value: ${{ jobs.validate.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      manifest: ${{ steps.pack.outputs.manifest }}
+      artifact: ${{ steps.archive.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Validate workflow syntax
+        run: |
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/lint.tgz"
+          echo "72a44b32c2d032700e6d0c23ca2f540b67519ec68db098ddfcfa96059e61f723  $RUNNER_TEMP/lint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/lint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck="" -pyflakes=""
+      - name: Audit, build and test backend
+        run: |
+          dotnet restore LigaCup.slnx -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+          dotnet list LigaCup.slnx package --vulnerable --include-transitive
+          dotnet build LigaCup.slnx -c Release --no-restore
+          dotnet test LigaCup.Domain.Tests -c Release --no-build
+      - name: Run real MySQL suites and recovery rehearsal
+        run: |
+          export LIGACUP_MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          export LIGACUP_MYSQL_TEST_PASSWORD="$(openssl rand -hex 32)"
+          export LIGACUP_TEST_MYSQL=1
+          compose=(docker compose -p ligacup-ci -f compose.mysql.yml --profile test)
+          trap '"${compose[@]}" down' EXIT
+          "${compose[@]}" up -d --wait integration
+          LIGACUP_TEST_CONTAINER=$("${compose[@]}" ps -q integration)
+          export LIGACUP_TEST_CONTAINER
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'Category=DatabaseIntegration&Provider!=SQLite'
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter Category=Migration
+          TEST_RECOVERY_DATABASE=1 python -m unittest discover -s scripts/release -p test_recovery.py -v
+      - name: Audit, test and build frontend
+        working-directory: ligacup-web
+        run: |
+          npm ci
+          npm audit --omit=dev
+          status=0
+          npm audit --json > "$RUNNER_TEMP/npm.json" || status=$?
+          test "$status" -le 1
+          python ../scripts/release/audit.py "$RUNNER_TEMP/npm.json"
+          npm test
+          npm run build -- --configuration production
+      - name: Package immutable release
+        id: pack
+        run: |
+          python scripts/release/bundle.py candidate "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          echo "manifest=$(sha256sum candidate/manifest.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Simulate both deployments and test release protections
+        env:
+          TEST_CANDIDATE: candidate
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y age
+          python -m unittest discover -s scripts/release -p test_release.py -v
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: archive
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 90

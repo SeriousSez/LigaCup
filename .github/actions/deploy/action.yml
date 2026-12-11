@@ -1,0 +1,52 @@
+name: Deploy verified LigaCup candidate
+description: Verify, back up, migrate, deploy and smoke-test a single selected environment
+inputs:
+  target:
+    description: Hosted environment
+    required: true
+  artifact:
+    description: Immutable artifact ID from the same run
+    required: true
+  manifest:
+    description: SHA-256 from the validated build
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+      with:
+        global-json-file: global.json
+    - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+      with:
+        artifact-ids: ${{ inputs.artifact }}
+        path: candidate
+        merge-multiple: true
+    - name: Install recovery encryption tool
+      shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y age
+    - name: Verify target and archive a tested recovery point
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        MANIFEST_SHA: ${{ inputs.manifest }}
+      run: python scripts/release/deploy.py prepare "$TARGET"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      id: backup
+      with:
+        name: recovery-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/ligacup-${{ inputs.target }}/recovery.age
+        if-no-files-found: error
+        retention-days: 90
+    - name: Apply approved migrations, upload and verify release
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        MANIFEST_SHA: ${{ inputs.manifest }}
+        RECOVERY_ARTIFACT_ID: ${{ steps.backup.outputs.artifact-id }}
+      run: python scripts/release/deploy.py apply "$TARGET"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: evidence-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/ligacup-${{ inputs.target }}/evidence.json
+        if-no-files-found: error
+        retention-days: 90

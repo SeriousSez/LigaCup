@@ -16,6 +16,19 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+var hosted = builder.Environment.IsProduction() || builder.Environment.IsStaging()
+    ? HostedDatabase.For(builder.Environment.EnvironmentName) : null;
+string? releaseId = null;
+if (hosted != null)
+{
+    hosted.Validate(builder.Configuration);
+    releaseId = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "release-id.txt")).Trim();
+    if (string.IsNullOrEmpty(releaseId) || releaseId != builder.Configuration["Release:Id"]
+        || builder.Configuration["Jwt:Issuer"] != "LigaCup." + hosted.Environment
+        || builder.Configuration["Jwt:Audience"] != "LigaCup.Clients." + hosted.Environment
+        || builder.Configuration["AllowedHosts"] != hosted.ApiHost)
+        throw new InvalidOperationException("Invalid hosted release or authentication configuration.");
+}
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 
@@ -40,18 +53,8 @@ builder.Services.AddSignalR().AddJsonProtocol(options =>
 var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
 {
-    if (builder.Environment.IsProduction())
-    {
-        Console.Error.WriteLine(
-            "CRITICAL: Jwt:Key is missing or shorter than 32 characters. " +
-            "The API is using an ephemeral key until the production configuration is repaired.");
-        jwtKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
-    }
-    else
-    {
-        // Development only: a per-run key keeps local tokens working without committing a secret.
-        jwtKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
-    }
+    if (hosted != null) throw new InvalidOperationException("Hosted JWT signing configuration is missing.");
+    jwtKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
 
     builder.Configuration["Jwt:Key"] = jwtKey;
 }
@@ -120,6 +123,19 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 var app = builder.Build();
 
 app.UseRequestErrors();
+if (hosted != null)
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.Method is not ("GET" or "HEAD" or "OPTIONS")
+            && File.Exists(Path.Combine(AppContext.BaseDirectory, "release-readonly.flag")))
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+        await next();
+    });
+}
 app.UseStaticFiles();
 app.UseCors();
 app.UseAuthentication();
@@ -127,23 +143,37 @@ app.UseAuthorization();
 app.UseEditingCommands();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", utc = DateTime.UtcNow }));
+if (hosted != null)
+{
+    app.MapGet("/api/ready", async (LigaCupContext db, HttpResponse response) =>
+    {
+        response.Headers.CacheControl = "no-store";
+        try
+        {
+            var migration = await hosted.Ready((MySqlLigaCupContext)db);
+            return Results.Ok(new { release = releaseId, environment = hosted.Environment, migration });
+        }
+        catch { return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
+    });
+}
 app.MapAuthEndpoints();
 app.MapTournamentEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();
 app.MapHub<LiveHub>("/hubs/live");
 
-await InitializeDatabaseAsync(app);
+await InitializeDatabaseAsync(app, hosted);
 
 app.Run();
 
-static async Task InitializeDatabaseAsync(WebApplication app)
+static async Task InitializeDatabaseAsync(WebApplication app, HostedDatabase? hosted)
 {
     try
     {
         using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<LigaCupContext>();
-        if (dbContext is MySqlLigaCupContext)
+        if (hosted != null) await hosted.Ready((MySqlLigaCupContext)dbContext);
+        else if (dbContext is MySqlLigaCupContext)
         {
             // Require the configured schema to exist before the migrator has a chance to create it.
             await dbContext.Database.OpenConnectionAsync();

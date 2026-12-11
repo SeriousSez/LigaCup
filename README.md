@@ -20,6 +20,8 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 
 ## Running it locally
 
+Use the .NET 10 SDK selected by `global.json` (10.0.405 or a later servicing patch in that feature band). The release checks require .NET and ASP.NET Core runtime packs at 10.0.16 or later in the 10.0 line.
+
 From the repository root in PowerShell 7, provision your local developer account once. The prompt keeps the password out of command history. The generated signing key lets local sessions survive an API restart.
 
 ```powershell
@@ -183,6 +185,6 @@ Dry-run inventories data and assets. Review its warnings and orphan list before 
 
 ## Simply.com deployment
 
-**Keep the existing deployment workflow inactive until LIGA3C.** Its FTP credentials now target the new LigaCup webspace, while its upload directories, recovery operations and health probes still target legacy locations. A qualifying push to main or a manual dispatch can run it.
+LIGA3C replaces the legacy workflow in this checkout. CI builds a credential-free, versioned candidate, runs the database and frontend regressions, and rehearses promotion against isolated directories. The release workflow defaults to **prepare**. Staging requires owner setup and a manual first release. Production requires a fresh protected-`main` dispatch, the exact candidate verified on staging, and a recorded native GitHub environment approval.
 
-The foundation report records the migration order, rollback plan, exact production and staging secret mappings, separate staging authentication settings, and IIS directory checks required before deployment. [LIGA3A technical report](docs/reviews/LIGA3A-mysql-foundation.md)
+The owner must retire the remote legacy workflow before enabling releases, confirm the application roots and IIS architecture, configure separate authentication and recovery settings, and verify environment protection. The runbook covers these steps, the rollback boundary after writes reopen, and local validation commands. [LIGA3C deployment foundation](docs/reviews/LIGA3C-deployment-foundation.md)

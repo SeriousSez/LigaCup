@@ -137,15 +137,21 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
   TestBed.resetTestingModule();
 });
 
-test('deployment FTP paths require TLS without plaintext fallback', async () => {
-  const workflow = await readFile('../.github/workflows/deploy-to-simply.yml', 'utf8');
-  const protocols = [...workflow.matchAll(/^\s+protocol:\s*(.+)$/gm)].map((m) => m[1]);
-  assert.ok(protocols.length >= 5);
-  assert.ok(protocols.every((p) => p.trim() === 'ftps'));
-  assert.equal([...workflow.matchAll(/^\s+security: strict$/gm)].length, protocols.length);
-  assert.match(workflow, /\$request\.EnableSsl = \$true/);
-  assert.doesNotMatch(workflow, /--ftp-ssl(?:\s|$)|--ssl(?:\s|$)|--insecure|FTP_PROTOCOL/);
-  const curlFtp = [...workflow.matchAll(/curl[^\n]+--user[^\n]+/g)];
-  assert.ok(curlFtp.length >= 4);
-  assert.ok(curlFtp.every((m) => m[0].includes('--ssl-reqd')));
+test('release transfers require explicit TLS on the control and data channels', async () => {
+  const script = await readFile('../scripts/release/transport.py', 'utf8');
+  assert.match(script, /FTP_TLS\(context=ssl\.create_default_context\(\)/);
+  assert.match(script, /\.prot_p\(\)/);
+  assert.doesNotMatch(script, /CERT_NONE|prot_c\(|FTP\(/);
+});
+
+test('release configuration accepts only the matching HTTPS API and its public fields', async () => {
+  const { validateRuntimeConfig } = await import('../src/environments/environment.production');
+  const release = 'a'.repeat(40) + '-1-1';
+  const production = 'https://ligacupfodbold.dk';
+  const apiBaseUrl = 'https://api.ligacupfodbold.dk';
+  assert.equal(validateRuntimeConfig(production, { apiBaseUrl, release }), apiBaseUrl);
+  for (const invalid of [{ apiBaseUrl }, { apiBaseUrl, release, Jwt: {} },
+    { apiBaseUrl: 'https://staging.api.ligacupfodbold.dk', release }, { apiBaseUrl: 'http://api.ligacupfodbold.dk', release }])
+    assert.throws(() => validateRuntimeConfig(production, invalid));
+  assert.throws(() => validateRuntimeConfig('https://staging.ligacupfodbold.dk', { apiBaseUrl, release }));
 });

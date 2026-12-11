@@ -22,4 +22,8 @@
     <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Content Update="appsettings.Development.json;wwwroot/uploads/**/*;App_Data/**/*;appsettings.Production.json;appsettings.Staging.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>
