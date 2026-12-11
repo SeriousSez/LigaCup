@@ -12,24 +12,39 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
+using LigaCup.API.Hubs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace LigaCup.Domain.Tests;
 
-// The real HTTP pipeline, migrations and JWT handler, backed exclusively by a fresh in-memory DB.
+// Each factory owns a fresh database. Explicit MySQL runs use the loopback integration container.
 public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
 {
-    private readonly SqliteConnection connection = new($"Data Source=phase1-{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
+    private readonly SqliteConnection? connection;
+    private readonly LocalMySqlDatabase? mysql;
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
     };
 
     public bool FailNotifications { get; init; }
-    public Phase1ApiFactory() => connection.Open();
+    public Func<LiveUpdateDto, Task>? ObserveNotification { get; init; }
+
+    private sealed class ObservingBroadcaster(Func<LiveUpdateDto, Task> observe) : SignalRLiveUpdateBroadcaster(null!)
+    {
+        public override Task BroadcastAsync(LiveUpdateDto update, CancellationToken ct = default) => observe(update);
+    }
+    public Phase1ApiFactory()
+    {
+        if (LocalMySqlDatabase.Enabled) mysql = new LocalMySqlDatabase();
+        else
+        {
+            connection = new SqliteConnection($"Data Source=phase1-{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
+            connection.Open();
+        }
+    }
     private sealed class FailingBroadcaster() : LigaCup.API.Hubs.SignalRLiveUpdateBroadcaster(null!)
     {
         public override Task BroadcastAsync(LiveUpdateDto update, CancellationToken ct = default) => throw new IOException("Injected notification failure");
@@ -38,18 +53,17 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:LigaCupSqlite", "Data Source=:memory:");
-        builder.UseSetting("Database:Provider", "Sqlite");
+        if (mysql is null) builder.UseSetting("ConnectionStrings:LigaCupSqlite", connection!.ConnectionString);
+        else builder.UseSetting("ConnectionStrings:LigaCupMySql", mysql.ConnectionString);
+        builder.UseSetting("Database:Provider", mysql is null ? "Sqlite" : "MySql");
         builder.UseSetting("Jwt:Key", "phase-one-tests-only-signing-key-never-used-outside-tests");
         builder.UseSetting("Admin:Username", "phase1-admin");
         builder.UseSetting("Admin:Password", "local-test-password!");
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureServices(services =>
         {
+            if (ObserveNotification is not null) services.AddScoped<SignalRLiveUpdateBroadcaster>(_ => new ObservingBroadcaster(ObserveNotification));
             if (FailNotifications) { services.RemoveAll<LigaCup.API.Hubs.SignalRLiveUpdateBroadcaster>(); services.AddScoped<LigaCup.API.Hubs.SignalRLiveUpdateBroadcaster, FailingBroadcaster>(); }
-            services.RemoveAll<DbContextOptions<LigaCupContext>>();
-            services.RemoveAll<IDbContextOptionsConfiguration<LigaCupContext>>();
-            services.AddDbContext<LigaCupContext>(options => options.UseSqlite(connection.ConnectionString));
         });
     }
 
@@ -127,10 +141,15 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) connection.Dispose();
+        if (disposing)
+        {
+            connection?.Dispose();
+            mysql?.Dispose();
+        }
     }
 }
 
+[Trait("Category", "DatabaseIntegration")]
 public class Phase1ApiTests
 {
     [Fact]

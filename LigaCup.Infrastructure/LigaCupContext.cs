@@ -4,20 +4,26 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace LigaCup.Infrastructure;
 
-public class LigaCupContext(DbContextOptions<LigaCupContext> options) : DbContext(options)
+public class LigaCupContext : DbContext
 {
+    public LigaCupContext(DbContextOptions<LigaCupContext> options) : base(options) { }
+    protected LigaCupContext(DbContextOptions options) : base(options) { }
+
     /// <summary>
     /// SQLite hands dates back with an unspecified kind, which JSON then serialises without a
     /// trailing Z. Browsers read that as local time, so the match clock would drift by the
     /// timezone offset. Tagging every date as UTC on read keeps the wire format unambiguous.
     /// </summary>
     private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
-        value => value.ToUniversalTime(),
+        value => AsUtc(value),
         value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
     private sealed class NullableUtcDateTimeConverter() : ValueConverter<DateTime?, DateTime?>(
-        value => value.HasValue ? value.Value.ToUniversalTime() : value,
+        value => value.HasValue ? AsUtc(value.Value) : value,
         value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
+
+    protected static DateTime AsUtc(DateTime value) => value.Kind == DateTimeKind.Local
+        ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -172,4 +178,11 @@ public class LigaCupContext(DbContextOptions<LigaCupContext> options) : DbContex
 
         base.OnModelCreating(modelBuilder);
     }
+}
+
+// Keep SQLite migration scaffolding independent of host settings and physical database files.
+public sealed class SqliteDesignFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<LigaCupContext>
+{
+    public LigaCupContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<LigaCupContext>().UseSqlite().Options);
 }

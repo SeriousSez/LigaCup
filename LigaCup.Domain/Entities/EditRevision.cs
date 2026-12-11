@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace LigaCup.Domain.Entities;
 
-/// <summary>Opaque content version. Checked while holding SQLite's write transaction.</summary>
+/// <summary>Opaque content version. Checked while holding the database writer lock.</summary>
 public static class EditRevision
 {
     public static string For(object entity, bool live = false)

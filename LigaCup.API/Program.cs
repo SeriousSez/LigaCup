@@ -143,13 +143,24 @@ static async Task InitializeDatabaseAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<LigaCupContext>();
-        await MigrateWithSqliteRetryAsync(dbContext, app.Logger);
+        if (dbContext is MySqlLigaCupContext)
+        {
+            // Require the configured schema to exist before the migrator has a chance to create it.
+            await dbContext.Database.OpenConnectionAsync();
+            await dbContext.Database.MigrateAsync();
+        }
+        else await MigrateWithSqliteRetryAsync(dbContext, app.Logger);
 
-        var databasePath = DatabaseConfiguration.TryResolveSqliteDatabasePath(
-            DatabaseConfiguration.GetSqliteConnectionString(app.Configuration));
-        app.Logger.LogInformation("LigaCup database ready at {DatabasePath}", databasePath ?? "(non-SQLite provider)");
-
-        await SeedAdminUserAsync(dbContext, app.Configuration, app.Environment, app.Logger);
+        app.Logger.LogInformation("LigaCup database ready using {Provider}.", dbContext.Database.ProviderName);
+        await using var transaction = await dbContext.BeginWriteAsync();
+        await SeedAdminUserAsync(dbContext, app.Configuration, app.Logger);
+        await transaction.CommitOwnedAsync();
+    }
+    catch (Exception exception) when (DatabaseConfiguration.GetProvider(app.Configuration) == DatabaseProvider.MySql)
+    {
+        var cause = exception.GetBaseException();
+        var reason = cause is MySql.Data.MySqlClient.MySqlException sql ? $"MySQL error {sql.Number}" : cause.GetType().Name;
+        throw new InvalidOperationException($"MySQL initialization failed ({reason}). Check database identity, TLS, migrations and permissions.");
     }
     catch (Exception exception)
     {
@@ -183,7 +194,7 @@ static async Task MigrateWithSqliteRetryAsync(LigaCupContext dbContext, ILogger 
     }
 }
 
-static async Task SeedAdminUserAsync(LigaCupContext dbContext, IConfiguration configuration, IHostEnvironment environment, ILogger logger)
+static async Task SeedAdminUserAsync(LigaCupContext dbContext, IConfiguration configuration, ILogger logger)
 {
     var username = configuration["Admin:Username"];
     var password = configuration["Admin:Password"];
@@ -202,18 +213,8 @@ static async Task SeedAdminUserAsync(LigaCupContext dbContext, IConfiguration co
 
     if (string.IsNullOrWhiteSpace(password))
     {
-        if (environment.IsProduction())
-        {
-            logger.LogError(
-                "Administrator '{Username}' does not exist and Admin__Password is not configured, so no account was created. " +
-                "Set Admin__Username and Admin__Password, then restart the app.",
-                username);
-            return;
-        }
-
-        // A fresh random password beats a well-known default sitting in source control.
-        password = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
-        logger.LogWarning("Seeded development administrator '{Username}' with generated password: {Password}", username, password);
+        logger.LogWarning("Administrator is missing. Configure Admin:Password to provision it.");
+        return;
     }
 
     dbContext.Users.Add(new User

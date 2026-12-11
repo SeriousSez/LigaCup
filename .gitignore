@@ -36,3 +36,6 @@ npm-debug.log*
 
 
 .publish-check
+# Generated developer indexes and runtime tournament uploads
+.code-assistant/
+LigaCup.API/wwwroot/uploads/

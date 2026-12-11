@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LigaCup.Domain.Tests;
 
+[Trait("Category", "DatabaseIntegration")]
 public class ByeSelectionApiTests
 {
     private const string Path = "/api/admin/tournaments/100/fixtures";

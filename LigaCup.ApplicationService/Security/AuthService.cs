@@ -32,7 +32,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await dbContext.BeginWriteAsync(cancellationToken);
         // Accepts the username or the email address, since people rarely remember which they registered with.
         var identifier = (request.Username ?? string.Empty).Trim().ToLower();
 
@@ -52,7 +52,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
 
         var response = CreateToken(user, await IssueRefreshTokenAsync(user, cancellationToken));
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitOwnedAsync(cancellationToken);
 
         return response;
     }
@@ -71,8 +71,8 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
         var hash = RefreshTokenGenerator.Hash(refreshToken);
         var now = DateTime.UtcNow;
 
-        // SQLite begins an immediate transaction, serializing token consumption with account revocation.
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        // Serialize token consumption with account revocation.
+        await using var transaction = await dbContext.BeginWriteAsync(cancellationToken);
 
         var stored = await dbContext.RefreshTokens
             .Include(token => token.User)
@@ -88,7 +88,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
 
         var response = CreateToken(stored.User, await IssueRefreshTokenAsync(stored.User, cancellationToken));
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitOwnedAsync(cancellationToken);
 
         return response;
     }
@@ -101,8 +101,11 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
         }
 
         var hash = RefreshTokenGenerator.Hash(refreshToken);
+        await using var transaction = await dbContext.BeginWriteAsync(cancellationToken);
+        var now = DateTime.UtcNow;
         await dbContext.RefreshTokens.Where(token => token.TokenHash == hash && token.RevokedUtc == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedUtc, DateTime.UtcNow), cancellationToken);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedUtc, now), cancellationToken);
+        await transaction.CommitOwnedAsync(cancellationToken);
     }
 
     /// <summary>Every authenticated request must still belong to an active persisted session.</summary>

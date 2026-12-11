@@ -13,9 +13,11 @@ using LigaCup.Infrastructure;
 
 namespace LigaCup.Domain.Tests;
 
+[Trait("Category", "DatabaseIntegration")]
 public class Phase2ApiTests
 {
     [Fact]
+    [Trait("Provider", "SQLite")]
     public async Task ReceiptMigrationUpgradesExistingSyntheticDataWithoutChangingIt()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

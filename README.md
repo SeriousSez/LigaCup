@@ -4,7 +4,7 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 
 - Backend: ASP.NET Core 10 minimal APIs, EF Core, SignalR
 - Frontend: Angular 21 standalone components with signals
-- Database: a SQLite file that survives deploys
+- Persistence uses SQLite or MySQL 8.4 with independent EF Core migrations.
 
 ## How it is put together
 
@@ -19,20 +19,14 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 
 ## Running it locally
 
-Start the API:
+From the repository root, set a local administrator password once, then start the API.
 
 ```powershell
-cd LigaCup.API
-dotnet run
+dotnet user-secrets set "Admin:Password" "<your local password>" --project LigaCup.API
+dotnet run --project LigaCup.API
 ```
 
-It listens on `http://localhost:5099` and creates `App_Data/ligacup.dev.db` on first run. The administrator username and email come from `appsettings.Development.json`, and the password is read from .NET user secrets so it never lands in the repository. Set it once with:
-
-```powershell
-dotnet user-secrets set "Admin:Password" "<your password>" --project LigaCup.API
-```
-
-That file also holds a fixed token signing key so restarting the API does not sign you out. Everything in it is a local development value that production never loads.
+The development profile listens on port 5099 and uses SQLite at `App_Data/ligacup.dev.db` under the API working directory. The configured database path is authoritative. For an older installation that used a hosting fallback directory, set `ConnectionStrings__LigaCupSqlite` to the absolute path of the existing file. The API seeds a missing administrator when `Admin:Password` is configured.
 
 ## Language
 
@@ -100,64 +94,55 @@ The API owns every calculation. When a score changes, the server recomputes the 
 
 The match clock is derived from the stored kickoff timestamp rather than counted in the browser, so every viewer sees the same minute.
 
-## Deploying to Simply.com
+## Local MySQL 8.4
 
-The workflow in `.github/workflows/deploy-to-simply.yml` publishes a self contained `win-x86` build for Simply.com's 32-bit IIS application pool and uploads it over FTP. The Angular app is built separately and deployed to its own directory.
+Run these commands from the repository root in PowerShell 7 with Docker Compose. The development server uses a named volume on loopback port 33384. The integration server uses temporary storage on loopback port 33385. To change either binding, set `LIGACUP_MYSQL_DEV_PORT` or `LIGACUP_MYSQL_TEST_PORT` in the shell and use the same port for the API or test client.
 
-### Keeping the database safe
+Generate local credentials on first use. Keep the ignored file for subsequent starts of the development volume.
 
-This is the part that matters most. The SQLite file lives in `App_Data` next to the application, and three things stop a deploy from destroying it:
+```powershell
+if (!(Test-Path .env.ligacup-mysql)) {
+    'ROOT','DEV','TEST' | ForEach-Object {
+        "LIGACUP_MYSQL_${_}_PASSWORD=" + [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+    } | Set-Content .env.ligacup-mysql
+}
+$localDb = Get-Content -Raw .env.ligacup-mysql | ConvertFrom-StringData
+docker compose --env-file .env.ligacup-mysql -f compose.mysql.yml up -d development integration
+docker compose --env-file .env.ligacup-mysql -f compose.mysql.yml --profile dev --profile test ps
+```
 
-1. The FTP step excludes `**/App_Data/**`, `**/*.db`, `**/*.db-shm` and `**/*.db-wal`, so the live database is never overwritten.
-2. `dangerous-clean-slate` is set to `false`, so the deploy never wipes the remote directory first.
-3. A build step deletes any stray `.db` file from the publish output before it is uploaded, in case one is ever produced by accident.
+Once both services report healthy, start the API with the development administrator password configured above.
 
-`web.config` also blocks `App_Data` and the `.db` extensions from being served over HTTP, so the database cannot be downloaded.
+```powershell
+$devPort = $env:LIGACUP_MYSQL_DEV_PORT ?? '33384'
+$env:Database__Provider = 'MySql'
+$env:Database__ExpectedName = 'ligacup_dev'
+$env:ConnectionStrings__LigaCupMySql = "Server=127.0.0.1;Port=$devPort;Database=ligacup_dev;User ID=ligacup_dev;Password=$($localDb.LIGACUP_MYSQL_DEV_PASSWORD);SslMode=Required"
+dotnet run --project LigaCup.API
+```
 
-`DatabaseConfiguration` probes for a writable location and prefers an existing database file, which means the app keeps running even if the hosting account restricts writes to the application directory.
+Open another PowerShell window at the repository root to run the regression suites. The MySQL test fixture always targets loopback, uses its own test account, and creates a fresh schema for each API host.
 
-Take a copy of the file over FTP before a tournament if you want a backup. It is a single file.
+```powershell
+dotnet test LigaCup.Domain.Tests -c Release
+$localDb = Get-Content -Raw .env.ligacup-mysql | ConvertFrom-StringData
+$env:LIGACUP_MYSQL_TEST_PASSWORD = $localDb.LIGACUP_MYSQL_TEST_PASSWORD
+$env:LIGACUP_TEST_MYSQL = '1'
+try {
+    dotnet test LigaCup.Domain.Tests -c Release --filter "Category=DatabaseIntegration&Provider!=SQLite"
+} finally {
+    Remove-Item Env:LIGACUP_TEST_MYSQL,Env:LIGACUP_MYSQL_TEST_PASSWORD
+}
+```
 
-### Secrets and variables to configure
+Stop the API with Ctrl+C. The following command removes the two containers, discards the temporary test schemas and preserves the development volume. Closing the API shell clears its environment overrides.
 
-In the repository settings, add these secrets:
+```powershell
+docker compose --env-file .env.ligacup-mysql -f compose.mysql.yml --profile dev --profile test down
+```
 
-| Secret                                            | Purpose                                                                                                                            |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`      | Simply.com FTP credentials.                                                                                                        |
-| `JWT_KEY`                                         | Signing key for tokens, at least 32 characters.                                                                                    |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | Creates the administrator account if it is missing. An existing account is never modified, so changing the password later is safe. |
+## Simply.com deployment
 
-And two optional variables, both of which fall back to the defaults in the workflow:
+**Keep the existing deployment workflow inactive until LIGA3C.** Its FTP credentials now target the new LigaCup webspace, while its upload directories, recovery operations and health probes still target legacy locations. A qualifying push to main or a manual dispatch can run it.
 
-| Variable     | Purpose                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| `WEB_ORIGIN` | Where the site is served. Becomes the API's CORS allow list.                                     |
-| `API_ORIGIN` | Where the API is served. Baked into the client build and used as the API's `AllowedHosts` value. |
-
-The two origins are deliberately separate. `WEB_ORIGIN` tells the API which browser origin may call it, while `API_ORIGIN` tells the client where to send its requests. Setting one to the other's value will break the deploy.
-
-Neither is stored in the Angular source. The workflow rewrites `environment.production.ts` from `API_ORIGIN` before building, so moving the API to a different host is a variable change rather than a code change. Run `scripts/verify-deploy-config.ps1` to preview exactly what the workflow will generate.
-
-The API refuses to start in production without a valid `JWT_KEY`, and will not create an administrator without a password, so a misconfigured deploy fails loudly instead of coming up insecure. `AllowedHosts` is pinned to the API hostname to reject requests arriving with a spoofed Host header. If the host ever fronts the app with a different internal hostname and you start seeing empty 400 responses, set that back to `*` in the workflow.
-
-### Before the first deploy
-
-Hosting is split across two subdomains on simply.com:
-
-| Part           | Subdomain                    | FTP directory   |
-| -------------- | ---------------------------- | --------------- |
-| Angular client | `ligacup.sezginsahin.dk`     | `/ligacup/`     |
-| API            | `ligacup.api.sezginsahin.dk` | `/ligacup.api/` |
-
-Those are already set as `WEB_SERVER_DIR` and `API_SERVER_DIR` in the workflow, and the client is built against the API subdomain.
-
-All deployment uploads, cleanup and recovery operations require FTP over TLS. If the host refuses TLS, the operation must fail; repair the TLS configuration instead of downgrading to plaintext.
-
-Do not reuse the hosting FTP password for the application administrator. A leak of one should not hand over the other.
-
-## Switching to MySQL later
-
-The provider seam is already in place. `Database:Provider` in configuration selects the provider, and `DatabaseConfiguration.Configure` is the single place that decides which one to use.
-
-The MySQL package is deliberately not referenced yet. Pomelo, the provider used by the other projects, has no EF Core 10 release at the moment, and pinning the whole solution back to EF Core 9 to get it would be a poor trade for a tournament app. When Pomelo ships EF Core 10 support, add the package, add a `UseMySql` branch in `DatabaseConfiguration.Configure`, and set `Database:Provider` to `MySql`. Nothing else needs to change.
+The foundation report records the migration order, rollback plan, exact production and staging secret mappings, separate staging authentication settings, and IIS directory checks required before deployment. [LIGA3A technical report](docs/reviews/LIGA3A-mysql-foundation.md)
