@@ -14,7 +14,8 @@ import { TournamentList } from './tournament-list';
   template: `
     <section class="hero">
       <div class="copy">
-        <h1>{{ t().brand.sloganLead }} <em>{{ t().brand.sloganFinish }}</em></h1>
+        <h1 [attr.lang]="i18n.language()"><span>{{ t().brand.sloganLead }}</span>
+          <em>@for (line of finishLines(); track line) { <span>{{ line }} </span> }</em></h1>
         <p>{{ t().commercial.choose }}</p>
         <a class="action primary" routerLink="/staevner/oversigt" [queryParams]="{view:'upcoming'}">{{ t().brand.browse }} <span aria-hidden="true">→</span></a>
       </div>
@@ -75,5 +76,7 @@ export class Home {
     update(); preference.addEventListener('change', update);
     inject(DestroyRef).onDestroy(() => preference.removeEventListener('change',update));
   }
-  protected readonly t = inject(I18nService).t;
+  protected readonly i18n = inject(I18nService);
+  protected readonly t = this.i18n.t;
+  protected finishLines() { return this.i18n.language() === 'da' ? this.t().brand.sloganFinish.split(' ') : [this.t().brand.sloganFinish]; }
 }

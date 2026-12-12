@@ -79,7 +79,7 @@ public class CommercialTests
         Assert.Equal(12, (int?)view["offerings"]![0]!["capacity"]);
         Assert.Equal("Open", (string?)view["offerings"]![0]!["availability"]);
         Assert.Equal(18000, (int?)view["offerings"]![1]!["feeMinor"]);
-        Assert.Equal("Full", (string?)view["offerings"]![1]!["availability"]);
+        Assert.Equal("Unavailable", (string?)view["offerings"]![1]!["availability"]);
         Assert.Equal("event@example.test", (string?)Assert.Single(view["contacts"]!.AsArray())!["email"]);
         foreach (var path in new[] { "/api/contact", "/api/listings", "/api/listings/local-event", "/api/tournaments/local-event" })
         {
@@ -111,7 +111,7 @@ public class CommercialTests
         Assert.Equal(RegistrationAvailability.Closed, offering.Availability(listing, true, start.AddDays(1)));
         Assert.Equal(RegistrationAvailability.Closed, offering.Availability(listing, false, start));
         offering.OpensUtc = start.AddDays(-1); offering.Capacity = 0;
-        Assert.Equal(RegistrationAvailability.Full, offering.Availability(listing, true, start.AddHours(-2)));
+        Assert.Equal(RegistrationAvailability.Unavailable, offering.Availability(listing, true, start.AddHours(-2)));
         offering.Active = false;
         Assert.Equal(RegistrationAvailability.Closed, offering.Availability(listing, true, start));
     }

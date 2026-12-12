@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace LigaCup.Domain.Entities;
 
 public enum PublicationState { Draft, Published, Unpublished }
-public enum RegistrationAvailability { NotYetOpen, Open, Full, Closed }
+public enum RegistrationAvailability { NotYetOpen, Open, Full, Closed, Unavailable }
 public enum ContactPurpose { General, Tournament, Registration, Payment, Operational }
 
 public sealed class CommercialListing
@@ -51,8 +51,9 @@ public sealed class ParticipationOffering
     {
         if (listing.ResultsOnly || !organizationActive || listing.Publication != PublicationState.Published || !Active || ManuallyClosed
             || now >= (ClosesUtc ?? listing.ClosesUtc)) return RegistrationAvailability.Closed;
+        if (Capacity == 0) return RegistrationAvailability.Unavailable;
         if (now < (OpensUtc ?? listing.OpensUtc)) return RegistrationAvailability.NotYetOpen;
-        return Capacity == 0 ? RegistrationAvailability.Full : RegistrationAvailability.Open;
+        return RegistrationAvailability.Open;
     }
 }
 

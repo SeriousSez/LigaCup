@@ -47,7 +47,7 @@ import { Match, TournamentSummary } from '../core/models';
 
       <div class="status">
         @if (isLive()) {
-          <span class="badge live"><span class="pulse"></span> {{ t().matchStatus.Live }} · {{ minuteLabel() }}</span>
+          <span class="badge live"><span class="pulse"></span> {{ t().matchStatus[match().status] }} @if (minuteLabel(); as minute) { · {{ minute }} }</span>
         } @else if (match().status === 'HalfTime') {
           <span class="badge">{{ breakLabel() }}</span>
         } @else {
@@ -254,8 +254,7 @@ export class MatchCard {
   }
 
   protected readonly minuteLabel = computed(() => {
-    const label = this.clock.label(this.match(), this.tournament());
-    return label === '' ? this.t().connection.live : label;
+    return this.clock.label(this.match(), this.tournament());
   });
 
   protected readonly breakLabel = computed(() =>

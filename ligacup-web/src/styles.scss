@@ -403,7 +403,23 @@ th.numeric {
 }
 h1, h2, h3, .card, .row, .stack, .spread, li, .form-grid > *, .grid-auto > * { min-width: 0; overflow-wrap: anywhere; }
 .stack { grid-template-columns: minmax(0, 1fr); }
+.public-main :is(h1,h2,h3) { overflow-wrap:break-word; word-break:normal; text-wrap:balance; }
 :focus-visible { outline: 3px solid #1660a5; outline-offset: 3px; }
+/* Route and skip-link landmarks receive focus for announcements. Controls keep their focus rings. */
+.work-content[tabindex="-1"]:focus, main[tabindex="-1"]:focus { outline: none; }
+app-action-menu .items > :is(a,button) {
+    display: flex; align-items: center; justify-content: flex-start; gap: .55rem;
+    width: 100%; min-height: var(--tap); padding: .5rem .75rem; text-align: start;
+    border: 0; border-radius: .3rem; background: transparent; color: var(--text); font: inherit;
+    text-decoration: none; overflow-wrap: break-word;
+}
+app-action-menu .items > :is(a,button):is(:hover,:focus-visible) { background: var(--surface-line); }
+app-action-menu .items > .danger { border-block-start: 1px solid var(--surface-line); color: var(--danger); }
+.availability { display:inline-flex; align-items:center; gap:.4rem; width:fit-content; padding:.25rem .55rem; border-radius:1rem; font-size:.8rem; font-weight:700; background:#ecefeb; color:#37443c; }
+.availability::before { content:""; width:.45rem; height:.45rem; border-radius:50%; background:currentColor; }
+.availability[data-state=Open] {background:#e2efd5;color:#264e30}
+.availability[data-state=NotYetOpen] {background:#fcf1d8;color:#705012}
+.availability[data-state=Unavailable],.availability[data-state=Full] {background:#f5e8e4;color:#783c30}
 [id] { scroll-margin-top: calc(var(--header-h) + 1rem); }
 input, select, textarea, app-select .trigger, app-date-time-picker .picker-input { border-color: var(--control-line); }
 input:is([type=checkbox],[type=radio]) { width: 1.3rem; height: 1.3rem; min-height: 0; accent-color: var(--accent); }

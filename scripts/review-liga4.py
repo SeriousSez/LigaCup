@@ -6,6 +6,7 @@ import json
 import runpy
 import os
 import secrets
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -30,7 +31,7 @@ class Spa(SimpleHTTPRequestHandler):
         file = Path(self.translate_path(self.path.split("?")[0]))
         if file.is_file() and file.suffix == ".js":
             # Use the dedicated API port in the served development bundle only.
-            body = file.read_bytes().replace(b"window.location.hostname}:5099", b"window.location.hostname}:52104")
+            body = file.read_bytes().replace(b"window.location.hostname}:5099", ("window.location.hostname}:"+API.rsplit(":",1)[1]).encode())
             self.send_response(200)
             self.send_header("Content-Type","text/javascript")
             self.send_header("Content-Length",str(len(body)))
@@ -64,7 +65,7 @@ def media_fixtures(root):
     encode(originals/"june.mp4", originals/"august.mp4", 0, 0, root)
 
 
-def seed(browser, password, media):
+def seed(browser, password, media, archive_team="Nord"):
     api = browser.request
     def call(method, path, body=None, headers=None):
         response = api.fetch(API+path, method=method, data=body, headers=headers or {})
@@ -104,7 +105,7 @@ def seed(browser, password, media):
               offerings=offerings,contactIds=[specific["id"]],closesUtc=(now+timedelta(days=50)).isoformat())
     post(f"/api/admin/commercial/{event}",body)
     post(f"/api/admin/commercial/{past}",dict(version=0,publication="Published",resultsOnly=True,offerings=[],contactIds=[]))
-    for name in ["Nord","Syd","Vest"]:
+    for name in [archive_team,"Syd","Vest"]:
         post(f"/api/admin/tournaments/{past}/teams",dict(name=name,sortOrder=0))
     post(f"/api/admin/tournaments/{past}/fixtures",dict(includeGroupStage=True,includeKnockoutStage=False,replaceExisting=False))
     match=get("/api/tournaments/review-archive")["matches"][0]
@@ -155,6 +156,9 @@ def review(pw, password, media):
         def visit(path,selector):
             page.goto(WEB+path)
             expect(page.locator(selector).first).to_be_visible()
+        def section(label):
+            page.locator(".section-choice .trigger").click()
+            page.get_by_role("option",name=label,exact=True).click()
         def shot(title, target=None):
             name=title.lower().replace(" ","-")+"-"+size.lower()+".png"
             if target:
@@ -175,7 +179,7 @@ def review(pw, password, media):
         visit("/review-spring","app-listing-detail")
         shot("Commercial tournament")
         shot("Categories and availability",page.locator(".options"))
-        expect(page.locator(".options .badge")).to_have_text(["Open","Full","Opens later","Closed"])
+        expect(page.locator(".options .availability")).to_have_text(["Open","Unavailable","Opens later","Closed"])
         assert "operations@example.test" not in page.content()
         expect(page.locator('link[rel=canonical]')).to_have_attribute("href",WEB+"/review-spring")
         visit("/review-archive","app-standings-table")
@@ -188,7 +192,7 @@ def review(pw, password, media):
         shot("Live match")
         assert ctx.request.get(API+"/api/review-media/hero.mp4",headers={"Range":"bytes=0-31"}).status==403
         visit("/",".listing")
-        status=page.evaluate("""async password=>(await fetch('http://127.0.0.1:52104/staging-access',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({password}).toString()})).status""",password)
+        status=page.evaluate("""async ([url,password])=>(await fetch(url,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({password}).toString()})).status""",[API+"/staging-access",password])
         assert status==204,status
         r=ctx.request.get(API+"/api/review-media/hero.mp4",headers={"Range":"bytes=0-31"})
         assert r.status==206 and len(r.body())==32 and r.headers["cache-control"]=="private, no-store"
@@ -205,20 +209,21 @@ def review(pw, password, media):
             assert not page.locator(".hero-video").count()
         shot("Experience recordings",page.locator(".recordings"))
         page.locator(".recordings button").first.click()
+        page.locator(".recordings video").first.evaluate("v=>v.play()")
         page.wait_for_function("document.querySelector('.recordings video')?.readyState>=2")
         page.emulate_media(reduced_motion="reduce")
         expect(page.locator(".hero-video")).to_have_count(0)
         page.evaluate("(auth)=>localStorage.setItem('ligacup.auth',JSON.stringify(auth))",auth)
-        visit("/admin/tournaments/review-draft/commercial","app-listing-detail, .tabs button")
+        visit("/admin/tournaments/review-draft/commercial",".section-choice .trigger")
         expect(page.get_by_text("Publication checklist",exact=True)).to_be_visible()
         shot("Draft publication checklist")
-        page.locator(".tabs button").get_by_text("Private preview",exact=True).click()
+        section("Private preview")
         shot("Private draft preview")
-        visit("/admin/tournaments/review-spring/commercial",".tabs button")
+        visit("/admin/tournaments/review-spring/commercial",".section-choice .trigger")
         shot("Publication management")
         for key,title in [("Public presentation","Commercial settings"),("Participation categories","Participation offering management"),
                           ("Registration window","Registration configuration"),("Enquiry contacts","Tournament contact assignment")]:
-            page.locator(".tabs button").get_by_text(key,exact=True).click()
+            section(key)
             if key=="Participation categories": page.locator("details.offer summary").first.click()
             shot(title)
         visit("/admin/org/contacts",".contact")
@@ -226,12 +231,12 @@ def review(pw, password, media):
         shot("Organization contact emails")
         if size == "Desktop":
             # Exercise commercial editing, server-side checklist, publication and withdrawal through the workspace.
-            visit("/admin/tournaments/review-draft/commercial",".tabs button")
-            page.locator(".tabs button").get_by_text("Public presentation",exact=True).click()
+            visit("/admin/tournaments/review-draft/commercial",".section-choice .trigger")
+            section("Public presentation")
             page.get_by_label("Public title",exact=True).fill("Sommercup review")
             page.get_by_role("button",name="Save changes",exact=True).click()
             expect(page.locator("app-status-toast [role=status]")).to_be_visible()
-            page.locator(".tabs button").get_by_text("Publication",exact=True).click()
+            section("Publication")
             page.get_by_label("Results only",exact=True).check()
             page.get_by_role("button",name="Publish",exact=True).click()
             dialog=page.get_by_role("alertdialog")
@@ -274,8 +279,8 @@ def review(pw, password, media):
     browser.close()
 
 
-def main():
-    dist=OUT/"browser-build/browser"
+def main(review_session=review, private_root=None):
+    dist=Path(os.environ.get("LIGACUP_REVIEW_WEB_DIST",OUT/"browser-build/browser"))
     assert (dist/"index.html").exists()
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
         work=Path(work)
@@ -283,8 +288,8 @@ def main():
         media_fixtures(media)
         site=work/"site"
         site.mkdir()
-        with socket.socket() as check: check.bind(("127.0.0.1",52104))
-        web=ThreadingHTTPServer(("127.0.0.1",42104),functools.partial(Spa,directory=str(dist)))
+        with socket.socket() as check: check.bind(("127.0.0.1",int(API.rsplit(":",1)[1])))
+        web=ThreadingHTTPServer(("127.0.0.1",int(WEB.rsplit(":",1)[1])),functools.partial(Spa,directory=str(dist)))
         cleanup.callback(web.server_close)
         threading.Thread(target=web.serve_forever,daemon=True).start()
         cleanup.callback(web.shutdown)
@@ -292,9 +297,15 @@ def main():
         env=dict(os.environ,ASPNETCORE_ENVIRONMENT="Development",DOTNET_ENVIRONMENT="Development",ASPNETCORE_URLS=API,Cors__AllowedOrigins__0=WEB,
                  Logging__LogLevel__Default="Warning",Database__Provider="Sqlite",ConnectionStrings__LigaCupSqlite="Data Source="+str(work/"review.db"),
                  Bootstrap__OwnerUserId="1",Bootstrap__PlatformAdminUserId="1",Admin__Username="review-owner",Admin__Password=password,
-                 ReviewMedia__Root=str(media),ReviewMedia__SyntheticLocalReview="true",StagingAccess__PasswordHash=hashlib.sha256(password.encode()).hexdigest())
-        with (OUT/"browser-api.log").open("w") as log:
-            process=subprocess.Popen(["dotnet",ROOT/"LigaCup.API/bin/Release/net10.0/LigaCup.API.dll"],cwd=site,env=env,stdout=log,stderr=log)
+                 ReviewMedia__Root=str(private_root or media),ReviewMedia__SyntheticLocalReview="false" if private_root else "true",
+                 ReviewMedia__PrivateLocalReview="true" if private_root else "false",StagingAccess__PasswordHash=hashlib.sha256(password.encode()).hexdigest())
+        with ((work if private_root else OUT)/"browser-api.log").open("w") as log:
+            api_dll=Path(os.environ.get("LIGACUP_REVIEW_API_DLL",ROOT/"LigaCup.API/bin/Release/net10.0/LigaCup.API.dll"))
+            if private_root:
+                # The owner can leave the window open while the developer rebuilds the checkout.
+                shutil.copytree(api_dll.parent,work/"runtime")
+                api_dll=work/"runtime"/api_dll.name
+            process=subprocess.Popen(["dotnet",api_dll],cwd=site,env=env,stdout=log,stderr=log)
             try:
                 for _ in range(120):
                     if process.poll() is not None: raise RuntimeError("Review API stopped")
@@ -302,7 +313,7 @@ def main():
                         if urlopen(API+"/api/health",timeout=1).status==200: break
                     except OSError: time.sleep(.15)
                 else: raise RuntimeError("Review API did not become ready")
-                with sync_playwright() as pw: review(pw,password,media)
+                with sync_playwright() as pw: review_session(pw,password,media)
             finally:
                 process.terminate()
                 process.wait(timeout=10)

@@ -11,7 +11,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DateTimePicker), multi: true }],
   template: `
     <div class="picker">
-      <button class="picker-input" type="button" aria-haspopup="dialog" [attr.aria-expanded]="open()" [disabled]="disabled()" (click)="toggle()">
+      <button class="picker-input" type="button" aria-haspopup="dialog" [attr.aria-label]="ariaLabel() ? ariaLabel() + (displayValue() ? ' · ' + displayValue() : '') : null" [attr.aria-expanded]="open()" [disabled]="disabled()" (click)="toggle()">
         <span>{{ displayValue() || placeholder() || t().datePicker.placeholder }}</span>
         <fa-icon [icon]="faCalendarDays" aria-hidden="true" />
       </button>
@@ -32,7 +32,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
                 <button type="button" [class.other-month]="!day.inMonth" [class.today]="day.today" [class.selected]="day.value === dateValue()" (click)="selectDate(day.value)">{{ day.label }}</button>
               }
             </div>
-            <label class="time-field">{{ t().datePicker.time }} <input type="time" [(ngModel)]="timeValue" (ngModelChange)="updateTime($event)" /></label>
+            @if (!dateOnly()) { <label class="time-field">{{ t().datePicker.time }} <input type="time" [(ngModel)]="timeValue" (ngModelChange)="updateTime($event)" /></label> }
           } @else if (calendarView() === 'months') {
             <div class="choice-grid months">@for (month of months(); track month.index) { <button type="button" [class.selected]="month.index === viewDate().getMonth()" (click)="selectMonth(month.index)">{{ month.label }}</button> }</div>
           } @else {
@@ -50,7 +50,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
     .picker-input i { color: var(--accent); }
       .picker-input fa-icon { color: var(--accent); }
     .calendar { position: absolute; top: calc(100% + 0.45rem); left: var(--calendar-shift, 0px); width: min(19rem, calc(100vw - 1rem)); padding: 0.8rem; border: 1px solid var(--surface-line); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); z-index: 50; }
-    @media (max-width: 600px) { .calendar { width: min(19rem, 100%); } }
+
     .calendar-header, .weekdays, .days, .calendar-footer { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
     .calendar-header { grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.65rem; }
     .month-title { display: flex; justify-content: center; gap: 0.25rem; }
@@ -74,6 +74,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
 })
 export class DateTimePicker implements ControlValueAccessor {
   protected readonly faCalendarDays = faCalendarDays;
+  readonly dateOnly = input(false);
   readonly placeholder = input<string | null>(null);
   readonly ariaLabel = input<string | null>(null);
   protected readonly open = signal(false);
@@ -89,13 +90,13 @@ export class DateTimePicker implements ControlValueAccessor {
   protected readonly t = this.i18n.t;
   protected readonly locale = this.i18n.locale;
 
-  displayValue(): string { const value = this.dateValue(); if (!value) return ''; const date = new Date(`${value}T00:00`); return `${date.toLocaleDateString(this.locale(), { day: '2-digit', month: '2-digit', year: 'numeric' })} ${this.timeValue}`; }
+  displayValue(): string { const value = this.dateValue(); if (!value) return ''; const date = new Date(`${value}T00:00`); const day = date.toLocaleDateString(this.locale(), { day:'2-digit', month:'2-digit', year:'numeric' }); return this.dateOnly() ? day : day + ' ' + this.timeValue; }
   monthName(): string { return this.viewDate().toLocaleDateString(this.locale(), { month: 'long' }); }
   year(): number { return this.viewDate().getFullYear(); }
   months(): { index: number; label: string }[] { return Array.from({ length: 12 }, (_, index) => ({ index, label: new Date(this.year(), index, 1).toLocaleDateString(this.locale(), { month: 'short' }) })); }
   years(): number[] { return Array.from({ length: 12 }, (_, index) => this.year() - 5 + index); }
   days(): { value: string; label: string; inMonth: boolean; today: boolean }[] { const view = this.viewDate(); const first = new Date(view.getFullYear(), view.getMonth(), 1); const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7)); const today = this.toDateValue(new Date()); return Array.from({ length: 42 }, (_, index) => { const date = new Date(start); date.setDate(start.getDate() + index); const value = this.toDateValue(date); return { value, label: String(date.getDate()), inMonth: date.getMonth() === view.getMonth(), today: value === today }; }); }
-  writeValue(value: string | null): void { const [date, time] = localDateTime(value).split('T'); this.dateValue.set(date || ''); if (time) this.timeValue = time; if (date) this.viewDate.set(new Date(`${date}T00:00`)); }
+  writeValue(value: string | null): void { const [date, time] = (this.dateOnly() ? value || '' : localDateTime(value)).split('T'); this.dateValue.set(date || ''); if (time) this.timeValue = time; if (date) this.viewDate.set(new Date(`${date}T00:00`)); }
   registerOnChange(fn: (value: string) => void): void { this.onChange = fn; }
   registerOnTouched(fn: () => void): void { this.onTouched = fn; }
   setDisabledState(value: boolean): void { this.disabled.set(value); }
@@ -151,6 +152,13 @@ export class DateTimePicker implements ControlValueAccessor {
   today(): void { const date = new Date(); this.dateValue.set(this.toDateValue(date)); this.viewDate.set(new Date(date.getFullYear(), date.getMonth(), 1)); this.emit(); }
   clear(): void { this.dateValue.set(''); this.onChange(''); this.onTouched(); this.open.set(false); }
   @HostListener('document:click', ['$event']) closeWhenOutside(event: MouseEvent): void { if (!this.element.nativeElement.contains(event.target as Node)) { this.open.set(false); this.onTouched(); } }
-  private emit(): void { if (this.dateValue() && this.timeValue) this.onChange(utcDateTime(`${this.dateValue()}T${this.timeValue}`)!); }
+  private emit(): void {
+    if (this.dateOnly()) {
+      this.onChange(this.dateValue());
+      this.open.set(false);
+      this.element.nativeElement.querySelector('.picker-input')?.focus();
+      this.onTouched();
+    } else if (this.dateValue() && this.timeValue) this.onChange(utcDateTime(`${this.dateValue()}T${this.timeValue}`)!);
+  }
   private toDateValue(date: Date): string { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 }

@@ -7,7 +7,7 @@ public static class ReviewMedia
     internal static void MapReviewMedia(this WebApplication app, string? configuredRoot)
     {
         if (string.IsNullOrWhiteSpace(configuredRoot)) return;
-        if (!app.Environment.IsStaging() && !(app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview"))) return;
+        if (!app.Environment.IsStaging() && !(app.Environment.IsDevelopment() && (app.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview") || app.Configuration.GetValue<bool>("ReviewMedia:PrivateLocalReview")))) return;
         if (!Path.IsPathFullyQualified(configuredRoot)) throw new InvalidOperationException("An absolute review media path is required.");
         var root = new DirectoryInfo(configuredRoot);
         if (!root.Exists || root.Name != "private-media" || Under(root.FullName, app.Environment.ContentRootPath)

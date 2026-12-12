@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LigaCup.ApplicationService.Services;
 using LigaCup.Infrastructure;
 using LigaCup.Infrastructure.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +8,7 @@ using MySql.Data.MySqlClient;
 
 try
 {
+    if (args.Length > 0 && args[0] is "inventory" or "reconcile") return await PublicationCommand.Run(args);
     var model = new MySqlDesignFactory().CreateDbContext([]);
     using (model)
     {
@@ -72,6 +74,22 @@ try
                 if (!int.TryParse(value, out var id) || id <= 0 || (fresh ? id != 1 : !await db.Users.AnyAsync(u => u.Id == id && u.IsActive)))
                     throw new InvalidOperationException("Set both bootstrap account IDs to designated active users.");
         }
+        PublicationPlan? classifications = null;
+        string? publicationDigest = null;
+        var origin = "https://" + site.WebHost;
+        if (site.Environment == "Staging" && pending.Contains("20261212064836_CommercialFoundation") && tables.Contains("Tournaments"))
+        {
+            command.CommandText = "SELECT COUNT(*) FROM Tournaments";
+            if (Convert.ToInt64(await command.ExecuteScalarAsync()) > 0)
+            {
+                var raw = Environment.GetEnvironmentVariable("STAGING_PUBLICATION_PLAN") ?? throw new InvalidOperationException("Missing reviewed inventory.");
+                classifications = JsonSerializer.Deserialize<PublicationPlan>(raw, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    ?? throw new InvalidOperationException("Empty publication plan.");
+                var inventory = await HistoricalPublication.Inventory(db, site.Name, origin);
+                HistoricalPublication.ApprovedResults(classifications, inventory);
+                publicationDigest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
+            }
+        }
         if (args[0] == "plan")
         {
             var path = Environment.GetEnvironmentVariable("MYSQL_OPTION_FILE") ?? throw new InvalidOperationException();
@@ -90,7 +108,9 @@ try
             var backedUp = JsonSerializer.Deserialize<string[]>(Environment.GetEnvironmentVariable("BACKED_UP_MIGRATIONS") ?? "");
             if (Environment.GetEnvironmentVariable("APPROVED_MIGRATION") != migrations[^1]
                 || backedUp is null || !backedUp.SequenceEqual(applied)) throw new InvalidOperationException();
+            if (publicationDigest != Environment.GetEnvironmentVariable("BACKED_UP_PUBLICATION_DIGEST")) throw new InvalidOperationException("Publication approval changed after backup.");
             await db.Database.MigrateAsync();
+            if (classifications != null) await HistoricalPublication.Reconcile(db, classifications, site.Name, origin);
             if (needsOwners)
             {
                 await using var tx = await db.BeginWriteAsync();
@@ -103,7 +123,7 @@ try
             }
             await site.Ready(db);
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { database = site.Name, existing = tables.Count != 0, applied, pending, charset, collation, bootstrapOwnerId = needsOwners ? owner : null, bootstrapPlatformId = needsOwners ? platform : null }));
+        Console.WriteLine(JsonSerializer.Serialize(new { database = site.Name, existing = tables.Count != 0, applied, pending, charset, collation, publicationDigest, bootstrapOwnerId = needsOwners ? owner : null, bootstrapPlatformId = needsOwners ? platform : null }));
     }
     return 0;
 }

@@ -127,8 +127,10 @@ let nextId = 0;
       position: absolute;
       z-index: 30;
       top: calc(100% + 0.25rem);
-      left: 0;
-      right: 0;
+      left: var(--panel-left, 0px);
+      width: max-content;
+      min-width: min(100%, calc(100vw - 1rem));
+      max-width: calc(100vw - 1rem);
       margin: 0;
       padding: 0.25rem;
       list-style: none;
@@ -161,7 +163,8 @@ let nextId = 0;
     li span {
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: normal; overflow-wrap: anywhere;
+      white-space: normal;
+      overflow-wrap: break-word;
     }
 
     li.active {
@@ -359,6 +362,9 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
       return;
     }
 
+    const panel = options as HTMLElement;
+    const left = Math.max(8, Math.min(hostRect.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
+    panel.style.setProperty('--panel-left', (left - hostRect.left) + 'px');
     const gap = 4;
     const spaceAbove = hostRect.top - gap;
     const spaceBelow = window.innerHeight - hostRect.bottom - gap;

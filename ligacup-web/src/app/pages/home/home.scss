@@ -6,9 +6,11 @@ figure { margin:0; } figcaption { font-weight:700; padding-block:.7rem; }
 figure video,figure button,figure img { width:100%; aspect-ratio:16/9; object-fit:cover; }
 figure button { position:relative; padding:0; overflow:hidden; background:var(--forest); } figure span { position:absolute; bottom:.8rem; left:.8rem; padding:.45rem .8rem; color:white;background:var(--forest); }
 .contact a { display:block; min-height:44px; }
-.hero { display: grid; grid-template-columns: 1.08fr 1fr; align-items: stretch; background: white; border-block: 1px solid var(--surface-line); }
-.copy { padding: clamp(1.4rem,4vw,4.2rem) clamp(1.4rem,3.8vw,3.8rem); align-self: center; }
-h1 { font-family: var(--display); font-size: clamp(3.1rem,5.2vw,5.5rem); line-height: .96; letter-spacing: -.065em; margin: 0; }
+.hero { display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); align-items: stretch; background: white; border-block: 1px solid var(--surface-line); }
+.copy { container-type:inline-size; min-width:0; padding: clamp(1.4rem,4vw,4.2rem) clamp(1.4rem,3.8vw,3.8rem); align-self: center; }
+h1 { font-family: var(--display); font-size: min(14.7cqi,5.5rem); overflow-wrap:normal; word-break:normal; hyphens:none; padding-inline-end:.09em; line-height: .96; letter-spacing: -.065em; margin: 0; }
+h1 span { display:block; white-space:nowrap; }
+h1:lang(en) { font-size:min(13.4cqi,5.5rem); }
 h1 em { display: block; color: var(--forest); font-weight: inherit; }
 .copy p { max-width: 33ch; font-size: clamp(1rem,1.42vw,1.25rem); color: var(--text-muted); margin: 1.35rem 0 1.65rem; }
 .action { gap: 1.4rem; }
@@ -34,7 +36,6 @@ dt { font-weight: 750; } dd { margin: 0; color: var(--text-muted); font-size: .9
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; }
   .copy { padding: 1.6rem 1.15rem; }
-  h1 { font-size: clamp(2.65rem,9.5vw,4.25rem); }
   .copy p { margin-block: 1rem; }
   .pitch-poster { min-height: clamp(9.5rem,35vw,15rem); }
   .field { width: 67%; }

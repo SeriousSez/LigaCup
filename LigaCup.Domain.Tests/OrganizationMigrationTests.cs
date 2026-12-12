@@ -1,4 +1,5 @@
 using LigaCup.ApplicationService.Security;
+using LigaCup.ApplicationService.Services;
 using LigaCup.Domain.Entities;
 using LigaCup.Domain.Enums;
 using LigaCup.Infrastructure;
@@ -64,10 +65,16 @@ public class OrganizationMigrationTests
         await db.Database.ExecuteSqlRawAsync("UPDATE Tournaments SET FirstHomeTeamId = 9999 WHERE Id = 40");
         await Assert.ThrowsAsync<InvalidOperationException>(() => OrganizationBootstrap.CheckHistoricalRelationshipsAsync(db));
         await db.Database.ExecuteSqlRawAsync("UPDATE Tournaments SET FirstHomeTeamId = 50 WHERE Id = 40");
+        var preOrganization = await HistoricalPublication.Inventory(db, "local-test", "https://review.example.test");
         // Stage the exact installed organization schema, then exercise the additive LIGA4 upgrade.
         await db.GetService<IMigrator>().MigrateAsync(db is MySqlLigaCupContext
             ? "20261212025453_OrganizationFoundation" : "20261212025446_OrganizationFoundation");
         var before = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+        const string origin = "https://review.example.test";
+        var inventory = await HistoricalPublication.Inventory(db, "local-test", origin);
+        var row = Assert.Single(inventory.Tournaments);
+        Assert.Equal(Assert.Single(preOrganization.Tournaments).Fingerprint, row.Fingerprint);
+        Assert.Equal((40, "classic", 2, 1, 0, 1, "OwnerReview"), (row.Id, row.Slug, row.TeamCount, row.MatchCount, row.CompletedMatchCount, row.MediaCount, row.Proposed));
         await db.Database.MigrateAsync();
         Assert.Equal(before, (await db.Database.GetAppliedMigrationsAsync()).SkipLast(1));
         Assert.Empty(await db.PublishedTournaments.ToListAsync());
@@ -99,6 +106,20 @@ public class OrganizationMigrationTests
         }
         Assert.Equal(10, (await db.OrganizationMemberships.SingleAsync(m => m.Role == OrganizationRole.Owner)).UserId);
         Assert.Equal(11, (await db.Users.SingleAsync(u => u.Role == UserRole.Admin)).Id);
+        var approved = inventory with { ApprovedBy = "Synthetic owner", Tournaments = [row with { Decision = "PublishResultsOnly" }] };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => HistoricalPublication.Reconcile(db, inventory, "local-test", origin));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => HistoricalPublication.Reconcile(db, approved, "other-target", origin));
+        var keep = approved with { Tournaments = [row with { Decision = "KeepExisting" }] };
+        Assert.Equal(0, await HistoricalPublication.Reconcile(db, keep, "local-test", origin));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => HistoricalPublication.Reconcile(db, approved with { Tournaments = [] }, "local-test", origin));
+        var stale = approved with { Tournaments = [approved.Tournaments[0] with { Fingerprint = "stale" }] };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => HistoricalPublication.Reconcile(db, stale, "local-test", origin));
+        Assert.Empty(await db.PublishedTournaments.ToListAsync());
+        Assert.Equal(1, await HistoricalPublication.Reconcile(db, approved, "local-test", origin));
+        Assert.Equal(0, await HistoricalPublication.Reconcile(db, approved, "local-test", origin));
+        Assert.Equal("classic", (await db.PublishedTournaments.SingleAsync()).Slug);
+        Assert.True((await db.Listings.SingleAsync()).ResultsOnly);
+        Assert.Equal(60, (await db.Matches.SingleAsync()).Id);
     }
 
     [LocalMigrationFact, Trait("Category", "Migration")]

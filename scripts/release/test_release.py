@@ -237,7 +237,9 @@ class CandidateTests(unittest.TestCase):
                 if mode == "apply":
                     self.assertTrue((api / "app_offline.htm").exists())
                     self.assertTrue((api / "release-readonly.flag").exists())
+                    self.assertEqual("C"*64 if target.env=="Staging" else None,values.get("BACKED_UP_PUBLICATION_DIGEST"))
                 return dict(database=site.database, existing=True, applied=[], pending=manifest["migrations"],
+                            publicationDigest="C"*64 if target.env=="Staging" else None,
                             charset="utf8mb4", collation="utf8mb4_0900_bin")
             def snapshot(cnf, name, directory, charset, collation):
                 self.assertEqual(target.database, name)

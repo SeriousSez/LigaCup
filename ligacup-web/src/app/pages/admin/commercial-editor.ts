@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -13,22 +14,30 @@ import { ListingDetail } from '../tournament/listing-detail';
 import { AdminSetup } from './admin-setup';
 
 @Component({
- imports:[FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
+ imports:[RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
  template:`
   <h2>{{ c().publication }}</h2>
   @if(draft(); as d) {
-   <nav class="tabs" [attr.aria-label]="c().publication">@for(key of sections; track key){
-    <button type="button" [attr.aria-pressed]="section() === key" (click)="section.set(key)">{{ c()[key] }}</button> }</nav>
+   <label class="section-choice">{{ c().manageSection }}
+     <app-select [label]="c().manageSection" [options]="sectionOptions()" [ngModel]="section()" (ngModelChange)="section.set($event)" />
+   </label>
    <fieldset class="panel stack" [disabled]="busy()">
    @switch(section()){
     @case('publication'){
       <div class="row"><h3>{{ c().checklist }}</h3><span class="badge">{{ c()[d.publication] }}</span></div>
       <label class="row"><input type="checkbox" [(ngModel)]="d.resultsOnly">{{ c().resultsOnly }}</label>
-      @if(d.required.length){ <p>{{ c().required }}</p><ul>@for(key of d.required;track key){<li>{{ label(key) }}</li>}</ul> }
-      @else {<p>{{ c().ready }}</p>}
-      <div class="row">@if(d.publication !== 'Published'){<button type="button" class="primary" (click)="publish('Published')">{{ c().publish }}</button>}
-      @else{<button type="button" (click)="publish('Unpublished')">{{ c().unpublish }}</button>}
-      <button (click)="section.set('preview')">{{ c().preview }}</button></div>
+      @let items = readiness(d);
+      <ul class="checklist">@for(item of items;track item.key){
+        <li><span [class.done]="item.done">{{ item.done ? '✓' : '○' }} {{ label(item.key) }}</span>
+          @if(item.key === 'dates' && !w.detail()?.tournament?.tournamentDateUtc){
+            <a [routerLink]="['/admin/tournaments',w.detail()?.tournament?.slug,'settings']">{{ c().missing }}</a>
+          } @else {<button type="button" (click)="section.set(item.section)">{{ item.done ? c().complete : c().missing }}</button>}
+        </li>
+      }</ul>
+      @if(!d.resultsOnly && (!d.summary || !d.coverUrl)){<p>{{ c().optional }} · <button (click)="section.set('presentation')">{{ [!d.summary ? c().summary : '',!d.coverUrl ? c().coverUrl : ''].filter(truthy).join(' · ') }}</button></p>}
+      <p role="status">{{ ready(d) ? c().ready : c().required }}</p>
+      <div class="row">@if(d.publication !== 'Published'){<button type="button" class="primary" [disabled]="!ready(d)" (click)="publish('Published')">{{ c().publish }}</button>}
+      @else{<button type="button" (click)="publish('Unpublished')">{{ c().unpublish }}</button>}</div>
     }
     @case('presentation'){
       <h3>{{ c().presentation }}</h3>
@@ -70,13 +79,13 @@ import { AdminSetup } from './admin-setup';
     }
     @case('preview'){@if(dirty()){<p role="status">{{ c().savedPreview }}</p>}<p class="badge">{{ c().preview }} · {{ c()[d.publication] }}</p><app-listing-detail [listing]="d.preview" />}
    }
-   @if(section() !== 'preview'){<div><button class="primary" [disabled]="!dirty()" (click)="save(d.publication)">{{ c().save }}</button></div>}
+   @if(section() !== 'preview' && dirty()){<div><button class="primary" [disabled]="!dirty()" (click)="save(d.publication)">{{ c().save }}</button></div>}
    </fieldset>
   } @else if(!failure()){<p role="status">{{ w.t().common.loading }}</p>}
   @if(failure()){<p role="alert">{{ failure() }} <button (click)="reload()">{{ w.t().editing.reload }}</button></p>}
   @if(saved()){<app-status-toast [message]="w.t().common.saved" (dismissed)="saved.set(false)" />}
  `,
- styles:`.tabs{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1rem}.tabs button[aria-pressed=true]{background:var(--forest);color:white}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.9rem}.offer{padding:1rem;border:1px solid var(--surface-line)}summary{cursor:pointer;font-weight:700;min-height:44px}.offer .fields{margin-block:1rem}.thumb{max-height:6rem}fieldset{min-width:0}.row input[type=checkbox]{width:auto}`
+ styles:`.section-choice{display:grid;gap:.3rem;max-width:23rem;margin-bottom:1rem}.checklist{padding:0;list-style:none;margin:0}.checklist li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--surface-line)}.checklist button{border:0;text-decoration:underline;color:var(--forest)}.checklist .done{font-weight:650}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.9rem}.offer{padding:1rem;border:1px solid var(--surface-line)}summary{cursor:pointer;font-weight:700;min-height:44px}.offer .fields{margin-block:1rem}.thumb{max-height:6rem}fieldset{min-width:0}.row input[type=checkbox]{width:auto}`
 })
 export class CommercialEditor {
  readonly w=inject(AdminSetup); readonly c=computed(()=>this.w.t().commercial);
@@ -84,6 +93,23 @@ export class CommercialEditor {
  readonly base=environment.apiBaseUrl; readonly draft=signal<Editor|null>(null);
  readonly sections=['publication','presentation','offerings','registration','contacts','preview'] as const;
  readonly section=signal<typeof this.sections[number]>('publication');
+ readonly sectionOptions = computed(() => this.sections.map(value => ({value, label:this.c()[value]})));
+ readonly truthy = Boolean;
+ readiness(d:Editor) {
+   type Section = typeof this.sections[number];
+   const item = (key:string, section:Section, done:boolean) => ({key, section, done});
+   const title = !!(d.publicTitle?.trim() || this.w.detail()?.tournament.name);
+   const rows = [item('publicTitle','presentation',title)];
+   if (d.resultsOnly) return rows;
+   const start = this.w.detail()?.tournament.tournamentDateUtc;
+   const validWindow = (opens:string|null, closes:string|null) => !opens || !closes || Date.parse(closes) > Date.parse(opens);
+   return [...rows, item('dates','presentation', !!start && (!d.endsUtc || Date.parse(d.endsUtc) >= Date.parse(start))),
+     item('venue','presentation',!!d.venue?.trim()),
+     item('offerings','offerings',d.offerings.some(o=>o.active) && d.offerings.every(o=>!!o.name.trim() && Number.isInteger(o.feeMinor) && o.feeMinor>=0 && (!o.currency ? false : ['DKK','EUR','SEK'].includes(o.currency)) && (o.capacity===null || (Number.isInteger(o.capacity) && o.capacity>=0)))),
+     item('registration','registration',validWindow(d.opensUtc,d.closesUtc) && d.offerings.every(o=>validWindow(o.opensUtc??d.opensUtc,o.closesUtc??d.closesUtc))),
+     item('contacts','contacts',d.contactOptions.some(c=>!d.contactIds.length || d.contactIds.includes(c.id)))];
+ }
+ ready(d:Editor){return this.readiness(d).every(item=>item.done);}
  readonly windows=['opensUtc','closesUtc'] as const;
  readonly currencies = ['DKK','EUR','SEK'].map(value => ({value,label:value}));
  readonly categoryFields=['age','level','playingFormat'] as const;

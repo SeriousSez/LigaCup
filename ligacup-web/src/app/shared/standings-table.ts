@@ -6,8 +6,9 @@ import { GroupTable } from '../core/models';
   selector: 'app-standings-table',
   template: `
     <div class="card stack">
-      <h3>{{ table().groupName }}</h3>
-      <div class="scroll-x" tabindex="0" role="region" [attr.aria-label]="table().groupName"><table>
+      <h3>{{ heading() }}</h3>
+      <small class="scroll-hint">{{ t().commercial.scrollStats }} <span aria-hidden="true">↔</span></small>
+      <div class="scroll-x" tabindex="0" role="region" [attr.aria-label]="heading()"><table>
         <thead>
           <tr>
             <th class="numeric pos">{{ t().table.position }}</th>
@@ -63,7 +64,20 @@ import { GroupTable } from '../core/models';
     :host { display: block; min-width: 0; }
     h3 { margin: 0; }
     .scroll-x { padding-bottom: .35rem; }
-    table { font-size: .9rem; }
+    .scroll-hint { display:none; color:var(--text-muted); }
+    table { font-size:.9rem; }
+    .card { container-type:inline-size; }
+    @container (max-width:39rem) {
+      .scroll-hint {display:block}
+      table {min-width:40rem;border-collapse:separate;border-spacing:0;table-layout:fixed}
+      th:first-child {width:2.6rem}
+      th:nth-child(2) {width:9.5rem}
+      th:nth-child(3){width:2.8rem}
+      tr>:nth-child(2),tr>:nth-child(3){position:sticky;z-index:1;left:0;background:var(--surface);text-align:left}
+      tr>:nth-child(3){left:9.5rem;text-align:center;box-shadow:2px 0 0 var(--surface-line)}
+      tr>:nth-child(2){overflow-wrap:break-word;white-space:normal}
+      .scroll-x {overscroll-behavior-x:contain;scrollbar-width:thin}
+    }
     th, td { padding: .65rem .45rem; }
     .team { min-width: 7.5rem; white-space: normal; font-weight: 600; }
     .points { font-weight: 800; }
@@ -75,5 +89,6 @@ import { GroupTable } from '../core/models';
 })
 export class StandingsTable {
   readonly table = input.required<GroupTable>();
+  protected heading() { return this.table().groupId === null ? this.t().brand.standings : this.table().groupName; }
   protected readonly t = inject(I18nService).t;
 }

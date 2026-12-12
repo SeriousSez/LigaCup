@@ -35,7 +35,6 @@ import { OrganizationTournaments } from './organization-tournaments';
               </div><div class="numbers">{{ cup.teamCount }} {{ t().common.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</div>
               <div class="actions">@if (auth.canEdit()) { <a class="work-action primary" [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
               <app-action-menu [label]="t().workspace.actions">
-              @if (auth.canEdit()) { <a [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
               @if(cup.publication === 'Published'){<a [routerLink]="['/',cup.slug]">{{ t().setup.publicPage }} ↗</a>}
               @else{<a [routerLink]="['/admin/org/preview',cup.slug]">{{ t().commercial.preview }}</a>}
                 @if (auth.canEdit()) {

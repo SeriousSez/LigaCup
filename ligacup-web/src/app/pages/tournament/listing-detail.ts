@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Listing, price } from '../../core/commercial';
+import { Listing, Offering, price, dateRange } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { environment } from '../../../environments/environment';
 
@@ -11,7 +11,7 @@ import { environment } from '../../../environments/environment';
   @let l = listing();
   <section class="event">
     @if (l.coverUrl) { <img [src]="base + l.coverUrl" alt=""> }
-    <div><p class="date">{{ l.tournamentDateUtc | date:'longDate':undefined:i.locale() }} @if(l.endsUtc){ · {{ l.endsUtc | date:'longDate':undefined:i.locale() }} }</p>
+    <div><p class="date">{{ dates(l,i.locale()) }}</p>
     <h1>{{ l.title }}</h1>@if(l.summary){<p class="lead">{{ l.summary }}</p>}
     @if(l.venue || l.address){<p><b>{{ l.venue }}</b> {{ l.address }} @if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener">{{ c().locationUrl }} ↗</a>}</p>}
     @if(l.details){<p class="prose">{{ l.details }}</p>}</div>
@@ -19,24 +19,28 @@ import { environment } from '../../../environments/environment';
   @if(l.offerings.length){
     <section class="entries"><h2>{{ c().offerings }}</h2>
       <div class="options">@for(o of l.offerings; track o.id){
-        <article class="card"><span class="badge">{{ c()[o.availability] }}</span><h3>{{ o.name }}</h3>
-        <p>{{ [o.age,o.playingFormat,o.level].filter(truthy).join(' · ') }}</p><strong class="price">{{ price(o,i.locale()) }}</strong>
-        <dl>@if(o.capacity !== null){<dt>{{ c().configured }}</dt><dd>{{ o.capacity }}</dd>}
-        @if(o.opensUtc){<dt>{{ c().opensUtc }}</dt><dd>{{ o.opensUtc | date:'short':undefined:i.locale() }}</dd>}
-        @if(o.closesUtc){<dt>{{ c().closesUtc }}</dt><dd>{{ o.closesUtc | date:'short':undefined:i.locale() }}</dd>}</dl>
+        <article class="card"><span class="availability" [attr.data-state]="o.availability">{{ c()[o.availability] }}</span><h3>{{ o.name }}</h3>
+        <p>{{ categoryDetails(o) }}</p><div class="fee"><small>{{ c().perTeam }}</small><strong class="price">{{ price(o,i.locale()) }}</strong></div>
+        <dl>@if(o.capacity !== null){<dt>{{ c().teamLimit }}</dt><dd>{{ o.capacity }} {{ c().publicTeams }}</dd>}
+        @if(o.opensUtc){<dt>{{ c().opensUtc }}</dt><dd>{{ o.opensUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}
+        @if(o.closesUtc){<dt>{{ c().closesUtc }}</dt><dd>{{ o.closesUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}</dl>
         @if(o.competitionSlug && o.competitionSlug !== l.slug){<a [routerLink]="['/',o.competitionSlug]">{{ c().sports }} ↗</a>}</article>}</div>
-      <p class="note">{{ c().availabilityHelp }} {{ c().future }}</p>
+      <p class="note">{{ c().future }}</p>
     </section>
   }
   @if(l.contacts.length){<section class="contact"><h2>{{ c().contacts }}</h2>@for(contact of l.contacts;track contact.email + contact.label){
     <a [href]="'mailto:'+contact.email">{{ contact.label || contact.email }} @if(contact.label){ · {{ contact.email }} }</a>}</section>}
  `,
- styles:`.event{display:grid;background:white;border-block:1px solid var(--surface-line);margin:1rem 0 2rem}.event>div{padding:clamp(1.25rem,4vw,3rem)}.event img{width:100%;max-height:21rem;object-fit:cover}
- .date{font-weight:700;color:var(--forest)}h1{font-size:clamp(2.4rem,5vw,4.6rem);line-height:1.02;letter-spacing:-.05em;margin:.4rem 0}.lead{font-size:1.2rem}.prose{white-space:pre-line;max-width:70ch}
+ styles:`.event{display:grid;background:white;border-block:1px solid var(--surface-line);margin:1rem 0 2rem}.event>div{padding:clamp(1.25rem,4vw,3rem)}.event:has(img){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}.event img{grid-column:2;grid-row:1;width:100%;height:100%;max-height:16rem;object-fit:cover}.event>div{grid-column:1;grid-row:1;min-width:0;container-type:inline-size}
+ @media(max-width:640px){.event:has(img){grid-template-columns:1fr}.event img{grid-column:1;grid-row:1;max-height:9.5rem}.event:has(img)>div{grid-row:2}}
+ .fee{display:grid;gap:.2rem;margin:.75rem 0}.fee small{color:var(--text-muted)}.entries{margin-block:2rem}.options article{border-top:3px solid var(--forest)}
+
+ .date{font-weight:700;color:var(--forest)}h1{font-size:clamp(1.7rem,10cqi,3.8rem);overflow-wrap:break-word;text-wrap:balance;line-height:1.02;letter-spacing:-.05em;margin:.4rem 0}.lead{font-size:1.2rem}.prose{white-space:pre-line;max-width:70ch}
  .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.9rem}.options h3{font-size:1.35rem;margin:.9rem 0 .4rem}.price{font-size:1.45rem}
  dl{font-size:.89rem}dt,.note{color:var(--text-muted)}dd{margin:0 0 .5rem}.note{max-width:75ch}.contact{padding-block:1rem;border-block:1px solid var(--surface-line);margin-bottom:2rem}.contact a{display:block;min-height:44px}`
 })
 export class ListingDetail {
  readonly listing=input.required<Listing>(); readonly i=inject(I18nService); readonly c=computed(()=>this.i.t().commercial);
- readonly price=price; readonly base=environment.apiBaseUrl; readonly truthy=Boolean;
+ readonly price=price; readonly base=environment.apiBaseUrl; readonly dates = dateRange;
+ categoryDetails(o:Offering){const words=o.name.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u); return [...new Set([o.age,o.playingFormat,o.level])].filter(v=>v && !words.includes(v.toLocaleLowerCase())).join(' · ');}
 }

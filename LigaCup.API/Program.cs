@@ -124,7 +124,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         policy.SetIsOriginAllowed(origin =>
             Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
             uri.Scheme == Uri.UriSchemeHttp &&
-            (uri.Port == 4200 || (uri.IsLoopback && builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview") && allowedOrigins.Contains(origin))));
+            (uri.Port == 4200 || (uri.IsLoopback && (builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview") || builder.Configuration.GetValue<bool>("ReviewMedia:PrivateLocalReview")) && allowedOrigins.Contains(origin))));
     }
     else
     {
@@ -136,7 +136,11 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         .AllowCredentials();
 }));
 
-var localReview = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview");
+var privateLocalReview = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ReviewMedia:PrivateLocalReview");
+if (privateLocalReview && (builder.Configuration["urls"]?.Split(';') is not { Length: > 0 } bindings ||
+    bindings.Any(binding => !Uri.TryCreate(binding, UriKind.Absolute, out var address) || !address.IsLoopback)))
+    throw new InvalidOperationException("Private local review requires explicit loopback-only bindings.");
+var localReview = builder.Environment.IsDevelopment() && (privateLocalReview || builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview"));
 if (localReview && (!Uri.TryCreate(allowedOrigins.FirstOrDefault(), UriKind.Absolute, out var reviewOrigin) || !reviewOrigin.IsLoopback))
     throw new InvalidOperationException("Synthetic review requires a loopback client.");
 if (localReview) builder.Configuration["Release:Id"] = "local-synthetic";

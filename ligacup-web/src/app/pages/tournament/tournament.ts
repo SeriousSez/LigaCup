@@ -64,9 +64,10 @@ type FixtureView = 'rounds' | 'all';
         </div>
 
         <div class="row">
-          <span class="badge" data-guide-target="tournament-status" [class.connected]="store.connectionState() === 'connected'">
+          <span class="badge" data-guide-target="tournament-status">{{ t().tournamentStatus[data.tournament.status] }}</span>
+          @if(data.tournament.status === 'InProgress' || liveMatches().length) {<span class="badge" [class.connected]="store.connectionState() === 'connected'">
             @if (store.connectionState() === 'connected') {
-              <span class="pulse"></span> {{ t().connection.live }}
+              <span class="pulse"></span> {{ t().commercial.liveUpdates }}
             } @else {
               {{
                 store.connectionState() === 'connecting'
@@ -75,6 +76,7 @@ type FixtureView = 'rounds' | 'all';
               }}
             }
           </span>
+          }
           @if (auth.isLoggedIn()) {
             <a [routerLink]="['/admin', data.tournament.slug]">
               <button class="ghost" type="button">{{ t().tournament.setup }}</button>

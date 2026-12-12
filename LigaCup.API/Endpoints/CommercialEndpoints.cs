@@ -28,7 +28,7 @@ public static class CommercialEndpoints
         contacts.Where(c => c.OrganizationId == l.Tournament.OrganizationId &&
             (l.Contacts.Count == 0 || l.Contacts.Any(a => a.ContactId == c.Id)));
 
-    private static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks)
+    private static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks, int? teamCount = null)
     {
         var t = l.Tournament;
         var now = DateTime.UtcNow;
@@ -41,9 +41,11 @@ public static class CommercialEndpoints
             l.Details,
             l.ResultsOnly,
             t.Status,
+            t.Format,
+            teamCount,
             t.TournamentDateUtc,
             l.EndsUtc,
-            l.Venue,
+            venue = l.Venue ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null),
             l.Address,
             l.LocationUrl,
             l.CoverUrl,
@@ -112,13 +114,15 @@ public static class CommercialEndpoints
             var listings = await Listings(db).AsNoTracking().Where(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId)).ToListAsync(ct);
             var contacts = await PublicContacts(db).ToArrayAsync(ct);
             var links = await db.PublishedTournaments.ToDictionaryAsync(t => t.Id, t => t.Slug, ct);
-            return Results.Ok(listings.Select(l => View(l, contacts, links)));
+            var counts = await db.Teams.Where(team => db.PublishedTournaments.Any(t => t.Id == team.TournamentId))
+                .GroupBy(team => team.TournamentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Id, g => g.Count, ct);
+            return Results.Ok(listings.Select(l => View(l, contacts, links, counts.GetValueOrDefault(l.TournamentId))));
         });
         app.MapGet("/api/listings/{slug}", async (string slug, LigaCupContext db, CancellationToken ct) =>
         {
             var l = await Listings(db).AsNoTracking().SingleOrDefaultAsync(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct);
             return l == null ? Results.NotFound() : Results.Ok(View(l, await PublicContacts(db).Where(c => c.OrganizationId == l.Tournament.OrganizationId).ToArrayAsync(ct),
-                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct)));
+                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct)));
         });
         app.MapGet("/api/contact", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
             (await PublicContacts(db).Where(c => c.OrganizationId == 1 && c.Purpose == ContactPurpose.General).ToListAsync(ct)).Select(PublicContact)));

@@ -1,0 +1,65 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Listing, dateRange, offeringSummary } from '../../core/commercial';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { environment } from '../../../environments/environment';
+
+@Component({
+  selector: 'app-tournament-card',
+  imports: [RouterLink],
+  template: `
+    @let event = listing();
+    <article class="listing" [class.results-only]="event.resultsOnly">
+      @if (!event.resultsOnly) {
+        <div class="cover">@if(event.coverUrl){<img [src]="base + event.coverUrl" alt="" loading="lazy">}
+          @else {<div class="pitch-art"></div>}</div>
+      }
+      <div class="body">
+        @if (dates()) { <time [attr.datetime]="event.tournamentDateUtc">{{ dates() }}</time> }
+        <h3><a [routerLink]="['/',event.slug]">{{ event.title }}</a></h3>
+        @if(event.venue){<p>{{ event.venue }}</p>}
+        @if(event.resultsOnly){
+          <p class="sports-meta">{{ t().format[event.format] }} @if(event.teamCount !== null){ · {{ event.teamCount }} {{ c().publicTeams }} }</p>
+          <strong class="status">{{ earlierActive() ? c().pastActive : t().tournamentStatus[event.status] }}</strong>
+        } @else {
+          @if(event.summary){<p class="summary">{{ event.summary }}</p>}
+          <div class="tags">@for(label of labels().slice(0,6);track label){<span>{{ label }}</span>} @if(labels().length > 6){<span>+{{ labels().length - 6 }}</span>}</div>
+          <div class="terms">
+            <span class="availability" [attr.data-state]="summary().state">{{ c()[summary().state] }}</span>
+            <strong>{{ summary().price }}</strong>
+          </div>
+        }
+        <a class="detail" [routerLink]="['/',event.slug]">{{ event.resultsOnly ? c().results : c().view }} <span aria-hidden="true">→</span></a>
+      </div>
+    </article>`,
+  styles: `
+    :host {display:block;min-width:0;width:100%;max-width:27rem}
+    .listing {background:white;border:1px solid var(--surface-line);border-radius:var(--radius);overflow:hidden}
+    .cover {position:relative;aspect-ratio:2.35;background:var(--forest);overflow:hidden}
+    .cover img {width:100%;height:100%;object-fit:cover}
+    .cover .pitch-art {--pitch-rotation:72deg;--pitch-scale:2;--pitch-opacity:.55}
+    .body {display:grid;gap:.55rem;padding:1rem 1.15rem .65rem}
+    h3,p {margin:0} h3 {font:750 1.5rem/1.12 var(--display);overflow-wrap:break-word}
+    h3 a {color:var(--text);text-decoration:none} h3 a:hover {text-decoration:underline}
+    time,.status,.detail {font-weight:700;color:var(--forest)} time,.sports-meta,.status {font-size:.85rem}
+    .summary {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text-muted)}
+    .tags,.terms {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}.tags:empty{display:none}
+    .tags span {border:1px solid var(--surface-line);padding:.12rem .45rem;border-radius:.3rem;font-size:.8rem}
+    .terms {justify-content:space-between;margin-top:.25rem}
+    .detail {display:flex;align-items:center;justify-content:space-between;min-height:44px;border-top:1px solid var(--surface-line);margin-top:.25rem}
+    .results-only {border-top:3px solid var(--forest)}
+  `
+})
+export class TournamentCard {
+  readonly listing = input.required<Listing>();
+  readonly i18n = inject(I18nService);
+  readonly t = this.i18n.t;
+  readonly c = computed(() => this.t().commercial);
+  readonly base = environment.apiBaseUrl;
+  readonly dates = computed(() => dateRange(this.listing(), this.i18n.locale()));
+  readonly labels = computed(() => [...new Set(['age','playingFormat'].flatMap(key =>
+    this.listing().offerings.map(o => key === 'age' ? o.age : o.playingFormat)).filter(Boolean))]);
+  readonly summary = computed(() => offeringSummary(this.listing().offerings, this.i18n.locale(), this.c()));
+  readonly earlierActive = computed(() => this.listing().status === 'InProgress' &&
+    Date.parse(this.listing().endsUtc || this.listing().tournamentDateUtc || '') < new Date().setHours(0,0,0,0));
+}

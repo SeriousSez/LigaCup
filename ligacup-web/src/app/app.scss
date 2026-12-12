@@ -14,6 +14,10 @@ nav .login-link { color: white; background: var(--forest); border-radius: var(--
 .lang { background: white; color: var(--text-muted); font: 600 .77rem/1 system-ui,sans-serif; border-color: transparent; padding-inline: .25rem; }
 .lang .current { color: var(--text); text-decoration: underline; text-underline-offset: .28rem; }
 .menu { display: none; }
+@media(max-width:340px) {
+  .bar .brand .wordmark { display:none; }
+  .bar .brand { min-width:44px; }
+}
 .public-main { flex: 1; padding-block: var(--space-page); }
 .public-main:focus { outline: none; }
 footer { background: var(--forest); color: white; }
