@@ -7,7 +7,7 @@ on:
         required: true
         type: choice
         default: prepare
-        options: [prepare, inspect-staging, mark-staging, staging, promote]
+        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, promote]
       initialize_staging_markers:
         description: Place and verify markers in the confirmed staging roots on first install
         type: boolean
@@ -62,8 +62,46 @@ jobs:
           trap 'rm -f -- "$MYSQL_OPTION_FILE"' EXIT
           dotnet run --project LigaCup.ReleaseDb -c Release -- plan Staging "$APPROVED_MIGRATION"
 
+  inventory-staging:
+    name: Export read-only staging publication inventory
+    if: >-
+      github.repository == 'SeriousSez/LigaCup' && github.ref == 'refs/heads/feature/ligacup-2.0' &&
+      vars.STAGING_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.target == 'inventory-staging') ||
+       (github.event_name == 'push' && contains(github.event.head_commit.message, '[staging-inventory]')))
+    environment: staging
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Build inventory tool and install encryption
+        run: |
+          dotnet build LigaCup.ReleaseDb -c Release
+          sudo apt-get update -qq && sudo apt-get install -y age
+      - name: Export encrypted inventory for the owner
+        shell: bash
+        env:
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          dotnet LigaCup.ReleaseDb/bin/Release/net10.0/LigaCup.ReleaseDb.dll inventory Staging |
+            age -r "$AGE_RECIPIENT" -o "$RUNNER_TEMP/publication-inventory.age"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: publication-inventory-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publication-inventory.age
+          if-no-files-found: error
+          retention-days: 7
+
   candidate:
-    if: github.repository == 'SeriousSez/LigaCup' && ((github.event_name == 'workflow_dispatch' && inputs.target != 'inspect-staging' && inputs.target != 'mark-staging') || (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
+    if: github.repository == 'SeriousSez/LigaCup' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'prepare' || inputs.target == 'staging' || inputs.target == 'promote')) || (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
     uses: ./.github/workflows/ci.yml
 
   staging:
@@ -72,7 +110,8 @@ jobs:
       vars.STAGING_ENABLED == 'true' &&
       (github.ref == 'refs/heads/feature/ligacup-2.0' || github.ref == 'refs/heads/main') &&
       ((github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || inputs.target == 'promote')) ||
-       (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
+       (github.event_name == 'push' && vars.AUTO_STAGING == 'true' &&
+        !(github.ref == 'refs/heads/feature/ligacup-2.0' && contains(github.event.head_commit.message, '[staging-inventory]'))))
     environment:
       name: staging
       url: https://staging.ligacupfodbold.dk
