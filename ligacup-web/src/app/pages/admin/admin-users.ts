@@ -1,11 +1,11 @@
-import { PlatformOrganizations } from './platform-organizations';
+import { requestError } from '../../core/request-error';
+import { Confirmation } from '../../shared/confirmation';
 import { EditDrafts } from '../../core/edit-drafts';
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { StatusToast } from '../../shared/status-toast';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { PasswordControl, PasswordInput } from '../../shared/password-input';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -17,7 +17,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 @Component({
   selector: 'app-admin-users',
-  imports: [PlatformOrganizations, FormsModule, StatusToast, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
+  imports: [ FormsModule, StatusToast, DatePipe, PasswordControl, PasswordInput, CardListSkeleton, SelectField, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
     <div class="users-page">
@@ -36,14 +36,9 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
       <button (click)="refresh()">{{ t().editing.reloadUsers }}</button>
     </section>
 
-    <app-platform-organizations [accounts]="users()" />
-    <section class="card stack create-card" data-guide-target="admin-user-create">
-      <div class="section-heading">
-        <div>
-          <h2>{{ t().users.newUser }}</h2>
-          <p class="muted">{{ t().users.passwordHint }}</p>
-        </div>
-      </div>
+    <details class="card stack create-card" data-guide-target="admin-user-create">
+      <summary>{{ t().users.newUser }}</summary>
+      <p class="muted">{{ t().users.passwordHint }}</p>
       <div class="form-grid create-grid">
         <label>
           {{ t().users.username }}
@@ -55,27 +50,13 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         </label>
         <div class="field">
           <label for="new-user-password">{{ t().users.password }}</label>
-          <div class="password-field">
-            <input
-              id="new-user-password"
-              [type]="showPassword() ? 'text' : 'password'"
-              [(ngModel)]="draft.password"
-              autocomplete="new-password"
-            />
-            <button
-              type="button"
-              class="reveal"
-              [attr.aria-label]="showPassword() ? t().login.hidePassword : t().login.showPassword"
-              [attr.aria-pressed]="showPassword()"
-              (click)="showPassword.set(!showPassword())"
-            >
-              <fa-icon [icon]="showPassword() ? faEyeSlash : faEye" />
-            </button>
-          </div>
+          <app-password-input>
+            <input id="new-user-password" appPassword type="password" [(ngModel)]="draft.password" autocomplete="new-password" />
+          </app-password-input>
         </div>
         <label>
           {{ t().users.role }}
-          <app-select [options]="roleOptions()" [(ngModel)]="draft.role" />
+          <app-select [label]="t().users.role" [options]="roleOptions()" [(ngModel)]="draft.role" />
         </label>
       </div>
       <p class="muted hint">{{ t().users.roleHelp }}</p>
@@ -83,14 +64,10 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         <button class="primary" type="button" [disabled]="busy()" (click)="create()">
           {{ t().users.create }}
         </button>
-        @if (message(); as status) {
-          <app-status-toast [message]="status" (dismissed)="message.set(null)" />
-        }
-        @if (error()) {
-          <span class="error" role="alert">{{ error() }}</span>
-        }
       </div>
-    </section>
+    </details>
+    @if (message(); as status) { <app-status-toast [message]="status" (dismissed)="message.set(null)" /> }
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
     @if (loading()) {
       <p class="sr-only" role="status">{{ t().common.loading }}</p>
@@ -109,6 +86,9 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
               }
             </div>
 
+            <div class="spread"><span>{{ t().userRole[user.role] }} · {{ user.isActive ? t().organization.active : t().organization.inactive }}</span>
+              <button type="button" [attr.aria-expanded]="editing() === user.id" (click)="editing.set(editing() === user.id ? null : user.id)">{{ t().common.edit }}</button></div>
+            @if (editing() === user.id) {
             <div class="form-grid">
               <label>
                 {{ t().users.email }}
@@ -116,7 +96,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
               </label>
               <label>
                 {{ t().users.role }}
-                <app-select [options]="roleOptions()" [(ngModel)]="user.role" />
+                <app-select [label]="t().users.role" [options]="roleOptions()" [(ngModel)]="user.role" />
               </label>
               <label class="checkbox active-toggle">
                 <input type="checkbox" [(ngModel)]="user.isActive" />
@@ -141,16 +121,16 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
             @if (resettingId() === user.id) {
               <div class="reset">
-                <label>
-                  {{ t().users.newPassword }}
-                  <input type="text" [(ngModel)]="newPassword" autocomplete="new-password" />
-                </label>
+                <div class="field"><label for="reset-password">{{ t().users.newPassword }}</label>
+                  <app-password-input><input id="reset-password" appPassword type="password" [(ngModel)]="newPassword" autocomplete="new-password" /></app-password-input>
+                </div>
                 <div class="align-end">
                   <button class="primary" type="button" (click)="confirmReset(user.id)">
                     {{ t().users.save }}
                   </button>
                 </div>
               </div>
+            }
             }
           </section>
         } @empty {
@@ -242,14 +222,6 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
       align-self: end;
     }
 
-    .password-field {
-      position: relative;
-    }
-
-    .password-field input {
-      padding-right: calc(var(--tap) + 0.5rem);
-    }
-
     .field {
       display: grid;
       gap: 0.3rem;
@@ -257,22 +229,6 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
     .field label {
       font-size: 0.85rem;
-      color: var(--text-muted);
-    }
-
-    .reveal {
-      position: absolute;
-      z-index: 1;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: var(--tap);
-      min-height: 0;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      display: grid;
-      place-items: center;
       color: var(--text-muted);
     }
 
@@ -302,8 +258,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
   `,
 })
 export class AdminUsers {
-  protected readonly faEye = faEye;
-  protected readonly faEyeSlash = faEyeSlash;
+  private readonly confirmation = inject(Confirmation);
   private readonly api = inject(ApiService);
   protected readonly i18n = inject(I18nService);
   protected readonly auth = inject(AuthService);
@@ -313,7 +268,7 @@ export class AdminUsers {
   protected readonly rowDrafts = new EditDrafts<User>(['email', 'role', 'isActive']);
   protected readonly users = signal<User[]>([]);
   protected dirty(): boolean { return this.rowDrafts.dirty() || !!(this.draft.username || this.draft.email || this.draft.password || this.newPassword || this.draft.role !== 'Viewer'); }
-  canDeactivate(): boolean { return !this.dirty() || window.confirm(this.t().editing.discardUsers); }
+  canDeactivate(): boolean | Promise<boolean> { return !this.dirty() || this.confirmation.ask(this.t().editing.discardUsers); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   resolve(id: number, keep: boolean): void { this.rowDrafts.resolve(id, keep); this.users.set([...this.users()]); }
@@ -322,7 +277,7 @@ export class AdminUsers {
   protected readonly busy = signal(false);
   protected readonly message = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
-  protected readonly showPassword = signal(false);
+  protected readonly editing = signal<number | null>(null);
   protected readonly resettingId = signal<number | null>(null);
   protected readonly pendingDelete = signal<User | null>(null);
   protected newPassword = '';
@@ -408,8 +363,8 @@ export class AdminUsers {
     }
   }
 
-  startReset(userId: number): void {
-    if (this.newPassword && !window.confirm(this.t().editing.discardPassword)) return;
+  async startReset(userId: number): Promise<void> {
+    if (this.newPassword && !await this.confirmation.ask(this.t().editing.discardPassword)) return;
     this.newPassword = '';
     this.resettingId.set(this.resettingId() === userId ? null : userId);
   }
@@ -458,7 +413,6 @@ export class AdminUsers {
 
   /** Surfaces the server's reason, which explains guards like the last-administrator rule. */
   private describe(failure: unknown): string {
-    const message = (failure as { error?: { message?: string } })?.error?.message;
-    return message ?? this.t().common.somethingWentWrong;
+    return requestError(failure, this.t(), this.t().common.somethingWentWrong);
   }
 }

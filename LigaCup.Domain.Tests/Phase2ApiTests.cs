@@ -68,6 +68,27 @@ public class Phase2ApiTests
     }
 
     [Fact]
+    public async Task DanishTournamentCreationReturnsAnEncodedLocationAndTheOriginalSlug()
+    {
+        using var factory = new Phase1ApiFactory();
+        using var client = factory.CreateClient();
+        await Phase1ApiFactory.Login(client);
+        await factory.SeedTournament();
+        var original = await client.GetFromJsonAsync<JsonObject>("/api/tournaments/phase-one");
+        var tournament = original!["tournament"]!.AsObject();
+        tournament["name"] = "Fjordby Vinterstævne";
+        tournament["slug"] = null;
+        var response = await Command(client, HttpMethod.Post, "/api/admin/tournaments", tournament, "danish-create");
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var slug = await response.Content.ReadFromJsonAsync<string>();
+        Assert.Contains("æ", slug);
+        Assert.Equal("/api/tournaments/" + Uri.EscapeDataString(slug!), response.Headers.Location?.OriginalString);
+        (await client.GetAsync(response.Headers.Location)).EnsureSuccessStatusCode();
+        var replay = await Command(client, HttpMethod.Post, "/api/admin/tournaments", tournament, "danish-create");
+        Assert.Equal(slug, await replay.Content.ReadFromJsonAsync<string>());
+    }
+
+    [Fact]
     public async Task TwoAdministratorsCannotOverwriteStaleSettingsTeamsPlayersOrSchedules()
     {
         using var factory = new Phase1ApiFactory();

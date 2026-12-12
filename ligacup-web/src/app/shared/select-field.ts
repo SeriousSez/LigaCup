@@ -1,3 +1,4 @@
+import { I18nService } from '../core/i18n/i18n.service';
 import {
   Component,
   ElementRef,
@@ -42,9 +43,9 @@ let nextId = 0;
       role="combobox"
       [attr.aria-expanded]="open()"
       aria-haspopup="listbox"
-      [attr.aria-controls]="listId"
-      [attr.aria-activedescendant]="open() ? optionId(activeIndex()) : null"
-      [attr.aria-label]="label() || null"
+      [attr.aria-controls]="open() ? listId : null"
+      [attr.aria-activedescendant]="open() && activeIndex() >= 0 ? optionId(activeIndex()) : null"
+      [attr.aria-label]="accessibleName() || null"
       [disabled]="isDisabled()"
       (click)="toggle()"
       (keydown)="onKeydown($event)"
@@ -56,16 +57,22 @@ let nextId = 0;
     </button>
 
     @if (open()) {
-      <ul class="options" [class.open-up]="openUp()" role="listbox" [id]="listId">
-        @for (option of options(); track $index) {
+      <div class="options" [class.open-up]="openUp()">
+        @if (options().length >= 20) {
+          <input type="search" role="combobox" aria-expanded="true" [attr.aria-controls]="listId"
+            [attr.aria-activedescendant]="activeIndex() >= 0 ? optionId(activeIndex()) : null" [attr.aria-label]="t().workspace.searchOptions" [placeholder]="t().workspace.searchOptions"
+            [value]="query()" (input)="filterOptions($event)" (keydown)="onKeydown($event)" />
+        }
+        <ul role="listbox" [id]="listId" [attr.aria-label]="label()">
+        @for (option of visible(); track $index) {
           <li
             role="option"
             [id]="optionId($index)"
             [attr.aria-selected]="option.value === value()"
             [class.active]="activeIndex() === $index"
             [class.selected]="option.value === value()"
-            [class.disabled]="option.disabled === true"
-            (mouseenter)="activeIndex.set($index)"
+            [class.disabled]="option.disabled === true" [attr.aria-disabled]="!!option.disabled"
+            (mouseenter)="!option.disabled && activeIndex.set($index)"
             (click)="choose($index, $event)"
           >
             <span>{{ option.label }}</span>
@@ -74,7 +81,7 @@ let nextId = 0;
             }
           </li>
         }
-      </ul>
+      </ul></div>
     }
   `,
   styles: `
@@ -83,6 +90,8 @@ let nextId = 0;
       display: block;
     }
 
+    ul { list-style: none; padding: 0; margin: 0; }
+    .options input { position: sticky; top: 0; }
     .trigger {
       width: 100%;
       display: grid;
@@ -97,7 +106,7 @@ let nextId = 0;
     .value {
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal; overflow-wrap: anywhere;
     }
 
     .value.placeholder {
@@ -152,7 +161,7 @@ let nextId = 0;
     li span {
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal; overflow-wrap: anywhere;
     }
 
     li.active {
@@ -181,7 +190,20 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
   readonly placeholder = input('');
   readonly label = input('');
 
-  private readonly host = inject(ElementRef<HTMLElement>);
+  protected readonly accessibleName = computed(() => [this.label(), this.selectedOption()?.label || this.placeholder()].filter(Boolean).join(' · '));
+  protected readonly t = inject(I18nService).t;
+  protected readonly query = signal('');
+  protected readonly visible = computed(() => {
+    const term = this.query().trim().toLocaleLowerCase();
+    return term ? this.options().filter(option => option.label.toLocaleLowerCase().includes(term)) : this.options();
+  });
+
+  protected filterOptions(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+    this.activeIndex.set(this.visible().findIndex(option => !option.disabled));
+  }
+
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly instance = nextId++;
 
   protected readonly listId = `select-list-${this.instance}`;
@@ -212,6 +234,7 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
 
   setDisabledState(isDisabled: boolean): void {
     this.isDisabled.set(isDisabled);
+    if (isDisabled) this.close();
   }
 
   protected optionId(index: number): string {
@@ -223,16 +246,17 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
   }
 
   protected choose(index: number, event?: MouseEvent): void {
-    const option = this.options()[index];
-    if (!option || option.disabled) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    const option = this.visible()[index];
+    if (!option || option.disabled || this.trigger()?.matches(':disabled')) {
       return;
     }
 
-    event?.preventDefault();
-    event?.stopPropagation();
     this.value.set(option.value);
     this.onChange(option.value);
     this.close();
+    this.trigger()?.focus();
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -244,6 +268,7 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
       return;
     }
 
+    if (event.target instanceof HTMLInputElement && [' ', 'Home', 'End'].includes(event.key)) return;
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
@@ -255,11 +280,11 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
         break;
       case 'Home':
         event.preventDefault();
-        this.activeIndex.set(0);
+        this.highlight(this.visible().findIndex(o => !o.disabled));
         break;
       case 'End':
         event.preventDefault();
-        this.activeIndex.set(this.options().length - 1);
+        this.highlight(this.visible().map(o => !o.disabled).lastIndexOf(true));
         break;
       case 'Enter':
       case ' ':
@@ -267,6 +292,11 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
         this.choose(this.activeIndex());
         break;
       case 'Escape':
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+        this.trigger()?.focus();
+        break;
       case 'Tab':
         this.close();
         break;
@@ -288,15 +318,28 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
     }
   }
 
+  private trigger() { return this.host.nativeElement.querySelector<HTMLButtonElement>('.trigger'); }
+
+  private highlight(index: number): void {
+    this.activeIndex.set(index);
+    this.host.nativeElement.querySelector('#' + this.optionId(index))?.scrollIntoView({ block: 'nearest' });
+  }
+
   private openList(): void {
-    if (this.isDisabled()) {
+    if (this.isDisabled() || this.trigger()?.matches(':disabled')) {
       return;
     }
 
+    this.query.set('');
     const selected = this.options().findIndex((option) => option.value === this.value());
-    this.activeIndex.set(selected >= 0 ? selected : 0);
+    this.activeIndex.set(selected >= 0 && !this.options()[selected].disabled ? selected : this.options().findIndex(o => !o.disabled));
     this.open.set(true);
-    requestAnimationFrame(() => this.updatePlacement());
+    requestAnimationFrame(() => {
+      if (!this.open()) return;
+      this.updatePlacement();
+      this.highlight(this.activeIndex());
+      this.host.nativeElement.querySelector<HTMLInputElement>('input[type=search]')?.focus({ preventScroll: true });
+    });
   }
 
   private close(): void {
@@ -320,12 +363,14 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
     const spaceAbove = hostRect.top - gap;
     const spaceBelow = window.innerHeight - hostRect.bottom - gap;
     const menuHeight = Math.min(options.scrollHeight, Math.min(window.innerHeight * 0.5, 320));
-    this.openUp.set(spaceBelow < menuHeight && spaceAbove > spaceBelow);
+    const up = spaceBelow < menuHeight && spaceAbove > spaceBelow;
+    this.openUp.set(up);
+    (options as HTMLElement).style.maxHeight = Math.min(320, window.innerHeight * .5, Math.max(0, up ? spaceAbove : spaceBelow)) + 'px';
   }
 
   /** Steps over disabled options so keyboard users never land on one. */
   private move(direction: number): void {
-    const options = this.options();
+    const options = this.visible();
     if (options.length === 0) {
       return;
     }
@@ -334,7 +379,7 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
     for (let step = 0; step < options.length; step++) {
       index = (index + direction + options.length) % options.length;
       if (!options[index].disabled) {
-        this.activeIndex.set(index);
+        this.highlight(index);
         return;
       }
     }

@@ -1,6 +1,8 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, tap, throwError } from 'rxjs';
+
+export const commandAccount = new HttpContextToken<string | null>(() => null);
 
 /** Keep an operation ID after ambiguous transport/server failures; never retry automatically. */
 @Injectable({ providedIn: 'root' })
@@ -16,7 +18,8 @@ export class CommandRetries {
 export const commandRetryInterceptor: HttpInterceptorFn = (request, next) => {
   if (!['POST', 'PUT', 'DELETE'].includes(request.method) || !/\/api\/(admin|live)\//.test(request.url) || request.body instanceof FormData) return next(request);
   const retries = inject(CommandRetries);
-  const fingerprint = JSON.stringify([request.headers.get('X-Organization-Id'), request.method, request.url, request.body]);
+  const account = request.context.get(commandAccount);
+  const fingerprint = JSON.stringify([account, request.headers.get('X-Organization-Id'), request.method, request.url, request.body]);
   const updated = request.clone({ setHeaders: { 'Idempotency-Key': retries.key(fingerprint) } });
   return next(updated).pipe(
     tap(event => { if ('status' in event && event.status >= 200) retries.complete(fingerprint); }),

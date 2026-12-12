@@ -1,0 +1,363 @@
+app-admin-setup {
+    .heading {
+      margin-bottom: 1.25rem;
+    }
+
+    .heading p {
+      margin: 0;
+    }
+
+    .save-panel { margin-bottom: 1rem; padding: .65rem 1rem; background: white; border-inline-start: 3px solid var(--control-line); }
+    .save-panel p { margin-block: .4rem; } .save-panel button { margin: .25rem .4rem .25rem 0; }
+    section.card {
+      margin-bottom: 1rem;
+    }
+
+    .fixture-warning {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--warning);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--warning) 8%, var(--surface-raised));
+    }
+
+    .fixture-warning p {
+      margin: 0.2rem 0 0;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .fixture-warning button { flex: none; }
+
+    .toggles {
+      gap: 0.5rem;
+      display: grid;
+    }
+
+    .narrow {
+      width: 100%;
+    }
+
+    .add-team {
+      display: grid;
+      grid-template-columns: 1fr 90px;
+      gap: 0.5rem;
+    }
+
+    .add-team button,
+    .add-team select {
+      grid-column: 1 / -1;
+    }
+
+    .add-player {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0.5rem;
+    }
+
+    .number-input {
+      max-width: 5rem;
+    }
+
+    .team-rows {
+      display: grid;
+    }
+
+    .team-row {
+      display: grid;
+      gap: 0.5rem;
+      padding-block: 0.7rem;
+      border-bottom: 1px solid var(--surface-line);
+    }
+
+    .team-main {
+      display: grid;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .team-main strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .team-main span {
+      font-size: 0.8rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 0.5rem;
+    }
+
+    .icon-button {
+      width: var(--tap);
+      padding-inline: 0;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .tiny-input {
+      max-width: 100%;
+    }
+
+    .team-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+      margin-left: 0.35rem;
+    }
+
+    .team-meta .tiny-input {
+      width: 100%;
+    }
+
+    .rules-editor {
+      border: 1px solid var(--surface-line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .rules-content-panel {
+      margin-top: 0.5rem;
+    }
+
+    .rules-header,
+    .rules-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .rules-header {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .rules-header h3 { margin: 0; }
+
+    .rules-actions {
+      justify-content: flex-end;
+      margin-left: auto;
+    }
+
+    .rules-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      padding: 0.35rem;
+      border-bottom: 1px solid var(--surface-line);
+      background: var(--surface-raised);
+    }
+
+    .rules-toolbar button {
+      width: 2.25rem;
+      min-height: 2.25rem;
+      padding: 0;
+    }
+
+    .rules-toolbar .image-size-controls {
+      display: inline-flex;
+      gap: 0.25rem;
+    }
+
+    .rules-toolbar .image-size-controls button:last-child {
+      width: auto;
+      padding-inline: 0.45rem;
+    }
+
+    .rules-content {
+      min-height: 220px;
+      padding: 0.7rem;
+      outline: none;
+    }
+
+    .rules-content:focus {
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
+
+    .collapsible {
+      border-top: 1px solid var(--surface-line);
+      padding-top: 0.75rem;
+    }
+
+    .collapsible summary {
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 700;
+      list-style-position: inside;
+    }
+
+    .rules-section > .section-summary {
+      cursor: pointer;
+      color: var(--text);
+      font-size: 1.25rem;
+      font-weight: 700;
+      list-style-position: inside;
+    }
+
+    .collapsible-content {
+      margin-top: 0.75rem;
+    }
+
+    .default-settings > .form-grid {
+      margin-top: 0.75rem;
+    }
+
+    .interval-help {
+      margin: -0.45rem 0 0;
+      font-size: 0.8rem;
+    }
+
+    .tiny {
+      padding: 0 0.35rem;
+      min-height: 44px;
+      min-width: 44px;
+      border: none;
+      background: transparent;
+      line-height: 1;
+    }
+
+    .tiebreakers {
+      display: grid;
+      gap: 0.4rem;
+    }
+
+    .rule {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--surface-raised);
+      border-radius: 10px;
+      padding: 0.35rem 0.5rem;
+    }
+
+    .rule span {
+      flex: 1;
+      font-size: 0.9rem;
+    }
+
+    .rule button {
+      min-height: 44px;
+      padding-inline: 0.6rem;
+    }
+
+    .add-rule {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem;
+    }
+
+    .squad {
+      border-top: 1px solid var(--surface-line);
+      padding-top: 0.75rem;
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .players {
+      gap: 0.4rem;
+    }
+
+    h4 {
+      margin: 0;
+    }
+
+    @media (min-width: 700px) {
+
+      section.card {
+        margin-bottom: 1.25rem;
+      }
+
+      .toggles {
+        display: flex;
+        gap: 1.25rem;
+      }
+
+      .narrow {
+        max-width: 220px;
+      }
+
+      .add-team {
+        display: flex;
+        flex-wrap: wrap;
+      }
+
+      .add-team input,
+      .add-team select {
+        max-width: 220px;
+      }
+
+      .add-team .tiny-input {
+        max-width: 90px;
+      }
+
+      .add-team button,
+      .add-team select {
+        grid-column: auto;
+      }
+
+      .add-player {
+        max-width: 420px;
+      }
+
+      .add-rule {
+        max-width: 420px;
+      }
+
+      .team-row {
+        grid-template-columns: minmax(0, 1fr) 200px auto auto auto;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .team-main {
+        grid-template-columns: minmax(0, 1fr) 90px;
+        align-items: center;
+      }
+
+      .team-meta {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      /* display: contents lets the select and button join the parent grid on wide screens. */
+      .controls {
+        display: contents;
+      }
+    }
+
+  .back-link { display:inline-flex; min-height:44px; align-items:center; }
+  .cup-meta,.cup-nav { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem 1rem; }
+  .cup-meta { margin-top:.5rem; color:var(--text-muted); }
+  .cup-nav { gap:.15rem; margin-bottom:1rem; border-bottom:1px solid var(--surface-line); }
+  .cup-nav a { display:inline-flex; align-items:center; min-height:44px; padding:.45rem .7rem; color:var(--text-muted); font-weight:600; }
+  .cup-nav .current { color:var(--forest); box-shadow:inset 0 -3px var(--accent); }
+  .save-panel { display:flex; flex-wrap:wrap; gap:.3rem 1rem; align-items:center; }
+  .save-panel pre { max-width:min(100%,60rem); }
+  .section-picker { display:none; }
+  @media(max-width:600px) {
+    .cup-nav { display:none; }
+    .section-picker { display:grid; margin:0 0 1rem; }
+    .cup-nav a { font-size:.86rem; }
+    .fixture-warning { flex-wrap:wrap; }
+  }
+}
+
+app-admin-setup .save-panel { padding:.25rem .75rem; align-items:baseline; }
+.edit-status { font-weight:650; }
+app-admin-setup .save-panel details { min-width:0; max-width:100%; }
+app-admin-setup .form-grid input[type=number] { max-width:8rem; }
+
+app-admin-setup .save-panel.dirty:not(:has(pre)) { position:sticky; top:var(--header-h); z-index:9; }
+app-admin-setup:has(.schedule-toolbar) .save-panel.dirty { position:static; }

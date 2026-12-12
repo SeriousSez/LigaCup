@@ -6,7 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Router, withComponentInputBinding, provideRouter } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { of } from 'rxjs';
 
@@ -82,15 +84,21 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
     parking: '<p>Existing parking</p>', tournamentDateUtc: null, format: 'League',
     tiebreakers: [], groupRounds: 1, matchesPerTimeSlot: 4, playerRegistrationMode: 'NamesAndNumbers',
   }, teams: [], groups: [], matches: [], tables: [], bracket: [], topScorers: [] };
-  TestBed.configureTestingModule({ imports: [AdminSetup], providers: [
-    provideRouter([]),
+  const { AuthService } = await import('../src/app/core/auth.service');
+  const { ContentEditor } = await import('../src/app/pages/admin/content-editor');
+  TestBed.configureTestingModule({ providers: [
+    { provide: AuthService, useValue: { user: () => ({username: 'staff'}), organization: () => ({id: 1}), canEdit: () => true } },
+    provideRouter([{ path: ':slug', component: AdminSetup, children: ['rules','parking'].map(kind => ({
+      path: kind, component: ContentEditor, data: { kind },
+    })) }], withComponentInputBinding()),
     { provide: ApiService, useValue: { getTournament: () => of(data), assignTeamGroup: (...args: any[]) => { calls.push(args); return of(null); } } },
     { provide: LiveService, useValue: { state: signal('connecting'), watch: () => connection } },
     { provide: I18nService, useValue: { t: signal(english), locale: signal('en-US'), format: (s: string) => s } },
   ] });
-  const fixture = TestBed.createComponent(AdminSetup);
-  const component = fixture.componentInstance as any;
-  fixture.componentRef.setInput('slug', 'local');
+  TestBed.overrideComponent(AdminSetup, { set: { providers: [] } });
+  const harness = await RouterTestingHarness.create();
+  const component = await harness.navigateByUrl('/local/rules', AdminSetup) as any;
+  const fixture = harness.fixture;
   fixture.detectChanges();
   await Promise.resolve();
   fixture.detectChanges();
@@ -112,10 +120,11 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
     return true;
   };
   const hostile = '<p><b>Pasted</b><img src="/image.png" onerror="alert(1)"></p><script>alert(2)</script>';
-  await component.pasteRulesImage({ clipboardData: { items: [], files: [], getData: () => hostile },
+  const content = fixture.debugElement.query(By.directive(ContentEditor)).componentInstance;
+  await content.pasteRulesImage({ clipboardData: { items: [], files: [], getData: () => hostile },
     preventDefault: () => prevented = true });
   assert.equal(prevented, true);
-  await component.dropRichContent({ dataTransfer: { files: [], getData: () => hostile }, preventDefault: () => {} }, 'rules');
+  await content.dropRichContent({ dataTransfer: { files: [], getData: () => hostile }, preventDefault: () => {} }, 'rules');
   assert.equal(inserted.length, 2);
   assert.ok(inserted.every((html) => html.includes('<b>Pasted</b>') && !/onerror|<script/i.test(html)));
   delete (document as any).execCommand;
@@ -123,15 +132,15 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
   editor.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
   fixture.detectChanges();
   assert.equal(editor.innerHTML, '<p>My edited rules</p>', 'change detection must not reset typing');
-  component.activeTab.set('parking');
+  await TestBed.inject(Router).navigateByUrl('/local/parking');
   await fixture.whenStable();
   fixture.detectChanges();
   assert.equal(fixture.nativeElement.querySelector('[contenteditable]').innerHTML, data.tournament.parking);
-  component.activeTab.set('rules');
+  await TestBed.inject(Router).navigateByUrl('/local/rules');
   await fixture.whenStable();
   fixture.detectChanges();
   assert.equal(fixture.nativeElement.querySelector('[contenteditable]').innerHTML, '<p>My edited rules</p>');
-  await component.assignGroup(11, 12);
+  await component.roster.assignGroup(11, 12);
   assert.deepEqual(calls, [[10, 11, 12]]);
   fixture.destroy();
   TestBed.resetTestingModule();

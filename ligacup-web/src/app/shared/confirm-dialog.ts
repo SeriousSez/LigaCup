@@ -56,11 +56,13 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
 
     .actions.has-alternate {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
     }
 
     .has-alternate .cancel-action { margin-right: auto; }
 
+    .confirm-action { white-space: nowrap; }
     .has-alternate .confirm-action {
       border-color: var(--danger);
       background: transparent;

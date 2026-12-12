@@ -1,41 +1,46 @@
+import { Confirmation } from '../../shared/confirmation';
+import { SelectField } from '../../shared/select-field';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { HttpClient } from '@angular/common/http';
-import { Component, Input, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/auth.service';
+import { ApiService } from '../../core/api.service';
 import { User } from '../../core/models';
 
 interface Organization { id: number; slug: string; name: string; isActive: boolean }
 
 @Component({
   selector: 'app-platform-organizations',
-  imports: [FormsModule],
+  imports: [FormsModule, SelectField],
   template: `
-    <details class="card" (toggle)="opened($event)"><summary>{{ t().organization.platform }}</summary>
+    <header class="page-head"><h1>{{ t().workspace.organizations }}</h1></header>
+    <section class="panel">
       <fieldset [disabled]="busy()" class="stack">
         @for (org of organizations(); track org.id) {
-          <div class="row"><strong>{{ org.name }}</strong><span>{{ org.slug }}</span>
+          <div class="work-row"><strong>{{ org.name }}</strong><span>{{ org.isActive ? t().organization.active : t().organization.inactive }}</span>
             <button type="button" (click)="activate(org)">{{ org.isActive ? t().organization.deactivate : t().organization.activate }}</button>
           </div>
         }
-        <h3>{{ t().organization.createOrganization }}</h3>
+      </fieldset></section><section class="panel"><fieldset class="stack" [disabled]="busy()"><h2>{{ t().organization.createOrganization }}</h2>
         <label>{{ t().common.name }} <input [(ngModel)]="name" maxlength="120" /></label>
         <label>{{ t().organization.slug }} <input [(ngModel)]="slug" maxlength="120" /></label>
         <label>{{ t().organization.initialOwner }}
-          <select [(ngModel)]="ownerId"><option [ngValue]="0" disabled>{{ t().organization.selectAccount }}</option>
-            @for (account of accounts; track account.id) {
-              @if (account.isActive) { <option [ngValue]="account.id">{{ account.username }}</option> }
-            }
-          </select>
+          <app-select [label]="t().organization.initialOwner" [options]="ownerOptions()" [placeholder]="t().organization.selectAccount" [(ngModel)]="ownerId" />
         </label>
         <button type="button" [disabled]="!ownerId || !name.trim() || !slug.trim()" (click)="create()">{{ t().organization.create }}</button>
         @if (error()) { <p role="alert">{{ error() }}</p> }
       </fieldset>
-    </details>`,
+    </section>`,
 })
 export class PlatformOrganizations {
-  @Input({ required: true }) accounts: User[] = [];
+  private readonly confirmation = inject(Confirmation);
+  protected readonly accounts = signal<User[]>([]);
+  protected readonly ownerOptions = computed(() => this.accounts().filter(account => account.isActive).map(account => ({value:account.id,label:account.username})));
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   protected readonly t = inject(I18nService).t;
   private readonly http = inject(HttpClient);
   private readonly url = environment.apiBaseUrl + '/api/admin/platform/organizations';
@@ -46,24 +51,35 @@ export class PlatformOrganizations {
   protected slug = '';
   protected ownerId = 0;
 
-  protected async opened(event: Event): Promise<void> {
-    if ((event.target as HTMLDetailsElement).open) await this.refresh();
+  canDeactivate(): boolean | Promise<boolean> { return !this.busy() && (!(this.name || this.slug || this.ownerId) || this.confirmation.ask(this.t().workspace.discard)); }
+  @HostListener('window:beforeunload', ['$event'])
+  warn(event: BeforeUnloadEvent): void {
+    if (this.name || this.slug || this.ownerId) { event.preventDefault(); event.returnValue = ''; }
+  }
+
+  async ngOnInit(): Promise<void> {
+    await this.refresh();
+    try { this.accounts.set(await firstValueFrom(this.api.getUsers())); }
+    catch { this.error.set(this.t().organization.organizationsFailed); }
   }
   private async refresh(): Promise<void> {
     try { this.organizations.set(await firstValueFrom(this.http.get<Organization[]>(this.url))); }
     catch { this.error.set(this.t().organization.organizationsFailed); }
   }
   protected async activate(org: Organization): Promise<void> {
-    if (org.isActive && !window.confirm(this.t().organization.confirmDeactivate + ' ' + org.name + '?')) return;
+    if (this.busy()) return;
+    if (org.isActive && !await this.confirmation.ask(this.t().organization.confirmDeactivate + ' ' + org.name + '?')) return;
     this.busy.set(true);
     this.error.set('');
     try {
       await firstValueFrom(this.http.put(this.url + '/' + org.id + '/active/' + !org.isActive, null));
       await this.refresh();
+      await this.auth.loadOrganizations();
     } catch { this.error.set(this.t().organization.statusFailed); }
     finally { this.busy.set(false); }
   }
   protected async create(): Promise<void> {
+    if (this.busy() || !this.name.trim() || !this.slug.trim() || !this.ownerId) return;
     this.busy.set(true);
     this.error.set('');
     try {
@@ -71,6 +87,7 @@ export class PlatformOrganizations {
       this.name = this.slug = '';
       this.ownerId = 0;
       await this.refresh();
+      await this.auth.loadOrganizations();
     } catch { this.error.set(this.t().organization.checkOrganization); }
     finally { this.busy.set(false); }
   }
