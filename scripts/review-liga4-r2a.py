@@ -39,6 +39,10 @@ def review(pw,password,unused_media):
     def record_failure(response):
         if response.status >= 400 and "/api/admin/organizer/" in response.url:
             print("Organizer HTTP",response.status,response.url,response.text()[:400],flush=True)
+    def api_status(response):
+        if response.status>=400 and response.url.startswith(base.API+"/api/"):
+            print("Local API response",response.status,response.url.split("?")[0],flush=True)
+    page.on("response",api_status)
     page.on("response",record_failure)
     page.on("pageerror",lambda e: print("Browser exception",str(e)[:400],flush=True))
     page.set_default_timeout(15000)
@@ -47,7 +51,11 @@ def review(pw,password,unused_media):
     page.on("pageerror",lambda e:errors.append(str(e)))
     def visit(path,selector):
         page.goto(base.WEB+path)
-        expect(page.locator(selector).first).to_be_visible()
+        try:
+            expect(page.locator(selector).first).to_be_visible()
+        except AssertionError:
+            print("Route readiness failure",path,"landed on",page.url,"expected",selector,flush=True)
+            raise
     def button(name):return page.get_by_role("button",name=name,exact=True)
     def shot(key,title):
         name=key+".png"

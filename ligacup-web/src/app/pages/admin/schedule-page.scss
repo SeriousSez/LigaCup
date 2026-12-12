@@ -211,3 +211,8 @@
   .fixture-summary .edit-label { grid-column:2; }
   .schedule-heading-actions { justify-content:flex-start; } .schedule-toolbar { gap:.3rem; padding:.35rem; }
 }
+
+.booking-warnings { padding:.85rem 1rem;border:1px solid #d5b370;border-left:4px solid #967020;border-radius:.5rem;background:#fff9ed; }
+.booking-warnings h4 { margin:0 0 .45rem; }
+.booking-warnings p { display:grid;gap:.12rem;margin:0;padding:.5rem 0;overflow-wrap:anywhere; }
+.booking-warnings p+p { border-top:1px solid #e3d6b8; }

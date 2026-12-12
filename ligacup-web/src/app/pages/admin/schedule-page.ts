@@ -4,6 +4,7 @@ import { catchError, of, startWith, switchMap } from 'rxjs';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { environment } from '../../../environments/environment';
 import { Match } from '../../core/models';
+import { WorkspaceEvent } from '../../core/admin.guard';
 import { CommonModule } from '@angular/common';
 import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +17,7 @@ import { AdminSetup } from './admin-setup';
 type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
 
 interface Booking {
-  category:string; venue?:string|null; kickoffUtc:string|null; pitchLabel?:string|null; pitchNumber:number|null; minutes:number;
+  id:number; category:string; venue?:string|null; kickoffUtc:string|null; pitchLabel?:string|null; pitchNumber:number|null; minutes:number;
   homeTeamId:number|null; awayTeamId:number|null; homeTeamName:string|null; awayTeamName:string|null;
 }
 interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
@@ -110,7 +111,10 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
         }
         @if(pitchPlan()===null){<p role="alert">{{ i18n.language()==='da'?'Andre kategoriers banetider kunne ikke hentes.':'Pitch bookings for other categories could not be loaded.' }}
           <button type="button" (click)="refresh()">{{ i18n.language()==='da'?'Prøv igen':'Try again' }}</button></p>}
-        @for (message of conflicts(); track message) { <p class="feedback" role="alert">{{ message }}</p> }
+        @if(conflicts();as warnings){@if(warnings.length){<section class="booking-warnings">
+          <h4>{{ i18n.language()==='da'?'Overlap i kampprogrammet':'Scheduling conflicts' }} ({{ warnings.length }})</h4>
+          @for(w of warnings;track w.key){<p role="alert"><strong>{{ w.reason }}</strong><span>{{ w.first }}</span><span>{{ w.second }}</span></p>}
+        </section>}}
         @if (data.matches.length) {
           <div class="schedule-filters">
             <label>{{ t().workspace.searchTeams }}<input type="search" [(ngModel)]="query" /></label>
@@ -302,7 +306,8 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
   `,
 })
 export class SchedulePage {
-  conflicts(): string[] {
+  private readonly eventContext=inject(WorkspaceEvent,{optional:true});
+  conflicts() {
     const data=this.workspace.detail();
     if(!data)return [];
     const settings=this.workspace.settings;
@@ -310,11 +315,13 @@ export class SchedulePage {
     const rows=data.matches.map(m=>({...m,category:data.tournament.name,minutes,local:true}));
     const siblings=(this.pitchPlan()?.bookings??[]).map(b=>({...b,local:false}));
     const booked=[...rows,...siblings].filter(b=>b.kickoffUtc).sort((a,b)=>Date.parse(a.kickoffUtc!)-Date.parse(b.kickoffUtc!));
-    const conflicts=new Set<string>();
+    const conflicts=[];
+    const eventPrefix=(this.eventContext?.current()?.event.name??'')+' · ';
     const describe=(b:Booking)=>{
       const time=new Intl.DateTimeFormat(this.i18n.locale(),{dateStyle:'short',timeStyle:'short'}).format(new Date(b.kickoffUtc!));
       const teams=[this.i18n.teamName(b.homeTeamName??'',b.homeTeamId),this.i18n.teamName(b.awayTeamName??'',b.awayTeamId)].join(' – ');
-      return [b.category,teams,this.t().setup.pitchNumber+' '+(b.pitchLabel??b.pitchNumber??'—'),time].join(' · ');
+      const category=b.category.startsWith(eventPrefix)?b.category.slice(eventPrefix.length):b.category;
+      return [category,teams,this.t().setup.pitchNumber+' '+(b.pitchLabel??b.pitchNumber??'—'),time].join(' · ');
     };
     for(const [i,first] of booked.entries()){
       const end=Date.parse(first.kickoffUtc!)+first.minutes*60000;
@@ -327,7 +334,12 @@ export class SchedulePage {
         const team=[first.homeTeamId,first.awayTeamId].some(id=>id!=null && (id===other.homeTeamId||id===other.awayTeamId));
         const sameVenue=(first.venue??'').trim().toLowerCase()===(other.venue??'').trim().toLowerCase()
           || (!first.venue || !other.venue) && [first.venue,other.venue].every(v=>!v || v.trim().toLowerCase()===data.tournament.location?.trim().toLowerCase());
-        if((pitch && sameVenue)||team)conflicts.add((this.i18n.language()==='da'?'Overlap i kampprogrammet':'Schedule conflict')+' · '+describe(first)+' / '+describe(other));
+        if((pitch && sameVenue)||team){
+          const da=this.i18n.language()==='da';
+          conflicts.push({key:first.id+'-'+other.id,
+            reason:pitch && sameVenue?(da?'Banen er dobbeltbooket':'Pitch booked twice'):(da?'Holdet spiller samtidig':'Team scheduled twice'),
+            first:describe(first),second:describe(other)});
+        }
       }
     }
     return [...conflicts];
