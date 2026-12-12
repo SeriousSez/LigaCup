@@ -1,4 +1,5 @@
 using System.Text;
+using System.Reflection;
 using System.Text.Json.Serialization;
 using LigaCup.API;
 using LigaCup.API.Endpoints;
@@ -24,11 +25,15 @@ if (hosted != null)
     var connection = hosted.Validate(builder.Configuration);
     builder.Configuration["ConnectionStrings:LigaCupMySql"] = connection.ConnectionString;
     releaseId = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "release-id.txt")).Trim();
-    if (string.IsNullOrEmpty(releaseId) || releaseId != builder.Configuration["Release:Id"]
+    var expectedRelease = builder.Environment.IsStaging()
+        ? typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(a => a.Key == "LigaCupRelease")?.Value
+        : builder.Configuration["Release:Id"];
+    if (string.IsNullOrEmpty(releaseId) || releaseId != expectedRelease
         || builder.Configuration["Jwt:Issuer"] != "LigaCup." + hosted.Environment
         || builder.Configuration["Jwt:Audience"] != "LigaCup.Clients." + hosted.Environment
         || builder.Configuration["AllowedHosts"] != hosted.ApiHost)
         throw new InvalidOperationException("Invalid hosted release or authentication configuration.");
+    builder.Configuration["Release:Id"] = releaseId;
 }
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));

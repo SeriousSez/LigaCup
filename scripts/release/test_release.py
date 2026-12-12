@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 import bundle
 import deploy
 import policy
-from transport import Directory, Target, listing_entries, verify_staging_replace
+from transport import Directory, Target, listing_entries, replace_staging_file, verify_staging_replace
 
 
 class LocalFiles:
@@ -51,6 +51,30 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_failed_install_restores_the_verified_file_and_keeps_iis_policy_in_place(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fs = LocalFiles(Path(temp).resolve())
+            root = fs.local("/staging")
+            root.mkdir()
+            old, new = root / "index.html", root / "ligacup-new.config"
+            old.write_bytes(b"old index")
+            new.write_bytes(b"new index")
+            rename = fs.rename
+            def refuse_install(source, destination):
+                if source == "/staging/ligacup-new.config":
+                    raise OSError("synthetic transfer failure")
+                rename(source, destination)
+            with patch.object(fs, "rename", side_effect=refuse_install), self.assertRaises(OSError):
+                replace_staging_file(fs, "/staging/ligacup-new.config", "/staging/index.html", bundle.digest(old), bundle.digest(new))
+            self.assertEqual(old.read_bytes(), b"old index")
+            site = Target("Staging")
+            (root / "ligacup-target.txt").write_text(site.marker("web"))
+            config = root / "web.config"
+            config.write_bytes(b"installed gate")
+            with self.assertRaisesRegex(ValueError, "installed IIS access policy"):
+                Directory(fs, site, "web").put("web.config", b"changed gate", bundle.digest(config))
+            self.assertEqual(config.read_bytes(), b"installed gate")
+
     def test_only_reviewed_staging_holding_files_can_be_replaced_and_recovered(self):
         site = Target("Staging")
         with tempfile.TemporaryDirectory() as temp:

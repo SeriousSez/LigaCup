@@ -85,7 +85,7 @@ def build(out, release):
     def run(*cmd):
         subprocess.run(cmd, check=True, cwd=ROOT)
     run("dotnet", "publish", "LigaCup.API", "-c", "Release", "-r", "win-x86", "--self-contained", "true",
-        "-p:TargetLatestRuntimePatch=true", "-o", str(api))
+        "-p:TargetLatestRuntimePatch=true", "-p:LigaCupRelease=" + release, "-o", str(api))
     run("dotnet", "publish", "LigaCup.ReleaseDb", "-c", "Release", "--no-self-contained", "-p:UseAppHost=false", "-o", str(db))
     shutil.copytree(ROOT / "ligacup-web/dist/ligacup-web/browser", web)
     shutil.copyfile(ROOT / "ligacup-web/src/web.config", web / "web.config")

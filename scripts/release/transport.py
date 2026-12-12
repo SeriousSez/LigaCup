@@ -1,5 +1,6 @@
 """All remote file operations are relative to one attested application directory."""
 import ftplib
+import hashlib
 import io
 import posixpath
 import re
@@ -142,6 +143,37 @@ def initialize_staging_markers(remote, target, initial):
         Directory(remote, target, part)
 
 
+def remote_digest(remote, path):
+    class HashWriter:
+        def __init__(self):
+            self.hash = hashlib.sha256()
+
+        def write(self, data):
+            self.hash.update(data)
+    output = HashWriter()
+    remote.read(path, output)
+    return output.hash.hexdigest()
+
+
+def replace_staging_file(remote, temp, path, previous, checksum):
+    parent = posixpath.dirname(path)
+    require(posixpath.dirname(temp) == parent and parent.split("/")[1] in ("staging", "staging.api"),
+            "Invalid staging replacement paths")
+    require(remote_digest(remote, temp) == checksum and remote_digest(remote, path) == previous,
+            "Staging transfer or prior ownership checksum changed")
+    saved = posixpath.join(parent, "ligacup-" + uuid.uuid4().hex + ".config")
+    remote.rename(path, saved)
+    try:
+        remote.rename(temp, path)
+    except Exception:
+        if posixpath.basename(path) not in remote.entries(parent) and remote_digest(remote, saved) == previous:
+            remote.rename(saved, path)
+        raise
+    require(remote_digest(remote, path) == checksum and remote_digest(remote, saved) == previous,
+            "Staging replacement readback failed; prior file retained")
+    remote.remove(saved)
+
+
 def verify_staging_replace(remote, target):
     require(target.env == "Staging", "Replacement probe requires staging")
     for root in target.roots.values():
@@ -151,10 +183,8 @@ def verify_staging_replace(remote, target):
         try:
             remote.store(old, io.BytesIO(token + b"old"))
             remote.store(new, io.BytesIO(token + b"new"))
-            try:
-                remote.rename(new, old)
-            except ftplib.all_errors as exc:
-                raise Remote.failure("replace a staging probe file", exc) from None
+            replace_staging_file(remote, new, old, hashlib.sha256(token + b"old").hexdigest(),
+                                 hashlib.sha256(token + b"new").hexdigest())
             actual = io.BytesIO()
             remote.read(old, actual)
             require(actual.getvalue() == token + b"new", "FTPS replacement probe failed")
@@ -232,16 +262,29 @@ class Directory:
         require(self.kind(name) == "file", "Expected regular remote file")
         self.remote.read(self.path(name), output)
 
-    def upload(self, name, stream):
+    def upload(self, name, stream, previous=None, checksum=None, first_policy=False):
         path = self.path(name, create=True)
-        require(self.kind(name) in (None, "file"), "Unsafe remote destination")
+        kind = self.kind(name)
+        require(kind in (None, "file"), "Unsafe remote destination")
+        replace = self.staging and kind == "file"
+        if self.staging:
+            require((previous is not None) == (kind == "file"), "Staging file ownership changed before transfer")
+        if replace:
+            require(checksum and previous, "Missing staging transfer hashes")
+            if previous == checksum:
+                require(remote_digest(self.remote, path) == checksum, "Unchanged staging file differs from its inventory")
+                return
+            require(name != "web.config" or first_policy, "Refusing to move an installed IIS access policy")
         # IIS denies .config downloads, including the temporary configuration overlay.
         temp = posixpath.join(posixpath.dirname(path), "ligacup-" + uuid.uuid4().hex + ".config")
         self.remote.store(temp, stream)
-        self.remote.rename(temp, path)
+        if replace:
+            replace_staging_file(self.remote, temp, path, previous, checksum)
+        else:
+            self.remote.rename(temp, path)
 
-    def put(self, name, data):
-        self.upload(name, io.BytesIO(data))
+    def put(self, name, data, previous=None):
+        self.upload(name, io.BytesIO(data), previous, hashlib.sha256(data).hexdigest())
 
     def remove_marker(self, name, expected):
         require(self.part == "api" and name in {"app_offline.htm", "release-readonly.flag"}

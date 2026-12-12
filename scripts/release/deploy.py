@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -102,6 +103,8 @@ def overlays(tree, target, env, release):
                       "Admin__Username": env["ADMIN_USERNAME"], "Admin__Email": env["ADMIN_EMAIL"],
                       "Admin__Password": env["ADMIN_PASSWORD"], "Cors__AllowedOrigins__0": "https://" + target.host}
             if stage:
+                # The staging binary attests its own release. Keep the IIS access policy stable across releases.
+                del config["Release__Id"]
                 config["StagingAccess__PasswordHash"] = password_hash
             for key, value in config.items():
                 ET.SubElement(values, "environmentVariable", name=key, value=value)
@@ -263,22 +266,26 @@ def previous(directory, part, target, backup, candidates, initial=None):
     return bool(exists)
 
 
-def deploy_files(directory, part, target, folder, release):
+def deploy_files(directory, part, target, folder, release, owned=None, first_policy=False):
+    owned = owned or {}
     inventory = files(folder)
     # Install the access policy before static files and switch the entrypoint last.
     for name in sorted(inventory, key=lambda n: (0 if n == "web.config" else 2 if n == "index.html" else 1, n)):
         allowed(part, name)
         with (folder / name).open("rb") as stream:
-            directory.upload(name, stream)
+            directory.upload(name, stream, owned.get(name), inventory[name], first_policy=first_policy)
         require(hashlib.sha256(directory.read(name)).hexdigest() == inventory[name], "FTPS readback checksum mismatch")
     record = json.dumps(dict(target=target.marker(part), release=release, files=inventory)).encode()
-    directory.put("ligacup-files.json", record)
+    directory.put("ligacup-files.json", record, owned.get("ligacup-files.json"))
 
 
 def db_command(mode, env, target, manifest, tree):
     cmd = ["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"), mode, target.env, manifest["migrations"][-1]]
     run = subprocess.run(cmd, env=env, capture_output=True)
-    require(run.returncode == 0, "Database identity, TLS, history or migration check failed")
+    if run.returncode:
+        code = re.search(rb"Release database check failed \(MySQL (\d{1,5})\)", run.stderr)
+        suffix = " (MySQL " + code[1].decode("ascii") + ")" if code else ""
+        raise ReleaseError("Database identity, TLS, history or migration check failed" + suffix)
     return json.loads(run.stdout)
 
 
@@ -308,13 +315,20 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
     backup.mkdir()
     plan = db_command("plan", env, target, manifest, tree)
     prior_configs = {}
+    prior_inventories = {}
     for part in ("api", "web"):
         folder = backup / part
         folder.mkdir()
         managed = previous(dirs[part], part, target, folder, files(tree / part), initial.get(part))
+        if managed and target.env == "Staging":
+            require(not initial, "First-install mode cannot replace a managed staging site")
+            prior_inventories[part] = digest(folder / "ligacup-files.json")
         if target.env == "Staging" and (folder / "web.config").is_file():
             prior_configs[part] = digest(folder / "web.config")
             keep_compilation_settings(tree, part, (folder / "web.config").read_bytes())
+            if managed:
+                require(digest(tree / part / "web.config") == prior_configs[part],
+                        "Changing installed staging IIS policy requires a separate maintenance operation")
         if part == "api":
             had_api = managed
             if not managed:
@@ -336,7 +350,7 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
     # Also back up an empty database. The same restore check applies at first install.
     sql_hash = recovery.snapshot(Path(env["MYSQL_OPTION_FILE"]), target.database, backup, plan["charset"], plan["collation"])
     receipt = dict(environment=target.env, release=manifest["release"], manifest=env["MANIFEST_SHA"], initialFiles=initial,
-                   priorStagingConfigs=prior_configs,
+                   priorStagingConfigs=prior_configs, priorStagingInventories=prior_inventories,
                    database=plan["database"], previous=plan["applied"], pending=plan["pending"], verifiedDump=sql_hash)
     (backup / "recovery.json").write_text(json.dumps(receipt))
     tar = tree.parent / "recovery.tar.gz"
@@ -393,13 +407,21 @@ def run_step(mode, target, env, work, private):
             prior = dirs[part].read("web.config")
             require(hashlib.sha256(prior).hexdigest() == expected, "Prior staging configuration changed after backup")
             keep_compilation_settings(tree, part, prior)
+        owned = dict(receipt.get("initialFiles", {}))
+        for part, expected in receipt.get("priorStagingInventories", {}).items():
+            require(stage == "Staging" and part in ("api", "web"), "Unexpected staging ownership inventory")
+            record = dirs[part].read("ligacup-files.json")
+            require(hashlib.sha256(record).hexdigest() == expected, "Managed staging inventory changed after backup")
+            owned[part] = dict(json.loads(record)["files"], **{"ligacup-files.json": expected})
         env["BACKED_UP_MIGRATIONS"] = json.dumps(receipt["previous"])
         db_command("apply", env, target, manifest, tree)
-        deploy_files(dirs["api"], "api", target, tree / "api", manifest["release"])
+        deploy_files(dirs["api"], "api", target, tree / "api", manifest["release"], owned.get("api"),
+                     first_policy="api" in receipt.get("initialFiles", {}))
         dirs["api"].remove_marker("app_offline.htm", offline)
         gate = env.get("STAGING_GATE_KEY")
         smoke(target, manifest, tree, gate, api_only=True)
-        deploy_files(dirs["web"], "web", target, tree / "web", manifest["release"])
+        deploy_files(dirs["web"], "web", target, tree / "web", manifest["release"], owned.get("web"),
+                     first_policy="web" in receipt.get("initialFiles", {}))
         smoke(target, manifest, tree, gate)
         dirs["api"].remove_marker("release-readonly.flag", offline)
         evidence = dict(receipt, smoke="passed", backupArtifact=env["RECOVERY_ARTIFACT_ID"])
@@ -421,5 +443,8 @@ if __name__ == "__main__":
         execute(args.mode, args.environment)
     except ReleaseError as error:
         raise SystemExit(str(error))
-    except Exception:
-        raise SystemExit("Release operation failed. Inspect the maintenance and recovery state.")
+    except Exception as error:
+        frames = [frame for frame in traceback.extract_tb(error.__traceback__)
+                  if Path(frame.filename).name in {"deploy.py", "transport.py", "recovery.py", "bundle.py"}]
+        where = frames[-1].name if frames else args.mode
+        raise SystemExit(f"Release operation failed at {where} ({type(error).__name__}). Inspect maintenance and recovery state.")

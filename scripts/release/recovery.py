@@ -44,8 +44,12 @@ def logical_digest(path):
 
 def run(cmd, **kwargs):
     # Client errors can contain identifiers or SQL fragments. Return just the step on failure.
-    result = subprocess.run(cmd, stderr=subprocess.DEVNULL, **kwargs)
-    require(result.returncode == 0, "Backup or restore operation failed")
+    result = subprocess.run(cmd, stderr=subprocess.PIPE, **kwargs)
+    if result.returncode:
+        phase = "dump" if "mysqldump" in cmd else "restore" if "mysql" in cmd else "container or encryption"
+        codes = re.findall(rb"(?i)(?:error[: ]+|errno[: ]+)([0-9]{3,5})\b", result.stderr)
+        code = codes[0].decode("ascii") if codes else str(result.returncode)
+        require(False, f"Backup {phase} operation failed (code {code})")
     return result
 
 
