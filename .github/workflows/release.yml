@@ -1,0 +1,23 @@
+name: LigaCup release
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Prepare only, stage, or stage and request production approval
+        required: true
+        type: choice
+        default: prepare
+        options: [prepare, staging, promote]
+      initialize_staging_markers:
+        description: Place and verify markers in the confirmed staging roots on first install
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  select-release-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the branch containing the hosted release implementation
+        run: |
+          echo '::error::Select feature/ligacup-2.0 in Use workflow from. That branch contains the candidate and deployment tooling.'
+          exit 1
