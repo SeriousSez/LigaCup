@@ -14,6 +14,7 @@ using LigaCup.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -144,6 +145,15 @@ if (hosted != null)
         }
         await next();
     });
+}
+// On a fresh host, the first upload must be visible to the running file provider.
+if (string.IsNullOrEmpty(app.Environment.WebRootPath))
+{
+    var webRoot = Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "wwwroot"));
+    var files = new PhysicalFileProvider(webRoot.FullName);
+    app.Environment.WebRootPath = webRoot.FullName;
+    app.Environment.WebRootFileProvider = files;
+    app.Lifetime.ApplicationStopped.Register(files.Dispose);
 }
 app.UseStaticFiles();
 app.UseAuthentication();

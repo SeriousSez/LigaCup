@@ -244,7 +244,7 @@ def previous(directory, part, target, backup, candidates, initial=None):
         require(info["target"] == target.marker(part) and RELEASE.fullmatch(info["release"]), "Previous release identity mismatch")
         old = info["files"]
         (backup / record).write_bytes(data)
-        for name, checksum in old.items():
+        for count, (name, checksum) in enumerate(old.items(), 1):
             allowed(part, name)
             require(re.fullmatch("[0-9a-f]{64}", checksum), "Invalid previous checksum")
             path = backup / name
@@ -252,6 +252,8 @@ def previous(directory, part, target, backup, candidates, initial=None):
             with path.open("xb") as output:
                 directory.download(name, output)
             require(digest(path) == checksum, "Remote release differs from its record")
+            if count % 25 == 0 or count == len(old):
+                print(f"{target.env} {part} prior files archived: {count}/{len(old)}", flush=True)
     elif initial:
         require(target.env == "Staging" and set(initial) == {"index.html", "web.config"},
                 "Unexpected initial staging file inventory")
@@ -270,11 +272,15 @@ def deploy_files(directory, part, target, folder, release, owned=None, first_pol
     owned = owned or {}
     inventory = files(folder)
     # Install the access policy before static files and switch the entrypoint last.
-    for name in sorted(inventory, key=lambda n: (0 if n == "web.config" else 2 if n == "index.html" else 1, n)):
+    order = sorted(inventory, key=lambda n: (0 if n == "web.config" else 2 if n == "index.html" else 1, n))
+    for count, name in enumerate(order, 1):
         allowed(part, name)
-        with (folder / name).open("rb") as stream:
-            directory.upload(name, stream, owned.get(name), inventory[name], first_policy=first_policy)
+        if target.env != "Staging" or owned.get(name) != inventory[name]:
+            with (folder / name).open("rb") as stream:
+                directory.upload(name, stream, owned.get(name), inventory[name], first_policy=first_policy)
         require(hashlib.sha256(directory.read(name)).hexdigest() == inventory[name], "FTPS readback checksum mismatch")
+        if count % 25 == 0 or count == len(order):
+            print(f"{target.env} {part} candidate files verified: {count}/{len(order)}", flush=True)
     record = json.dumps(dict(target=target.marker(part), release=release, files=inventory)).encode()
     directory.put("ligacup-files.json", record, owned.get("ligacup-files.json"))
 
