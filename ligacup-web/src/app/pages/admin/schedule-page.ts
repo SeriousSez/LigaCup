@@ -89,6 +89,9 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
           <button class="primary" type="button" (click)="workspace.schedule.generate()" [disabled]="workspace.busy() || (workspace.schedule.generateGroups && data.teams.length >= 2 && !workspace.schedule.validSitOutCount(data.teams.length))">
             {{ t().setup.generate }}
           </button>
+        </div>
+        </details>
+        <div class="row">
           <button type="button" (click)="workspace.schedule.addMatch()" [disabled]="workspace.busy()">
             {{ t().setup.addMatchday }}
           </button>
@@ -96,7 +99,6 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
             {{ t().setup.seedKnockout }}
           </button>
         </div>
-        </details>
         @if (workspace.schedule.fixtureMessage()) {
           <p class="feedback" role="status">{{ workspace.schedule.fixtureMessage() }}</p>
         }

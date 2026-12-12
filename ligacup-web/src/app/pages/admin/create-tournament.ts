@@ -1,5 +1,5 @@
 import { DatePipe, Location } from '@angular/common';
-import { Component, HostListener, inject, signal, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, inject, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -32,6 +32,7 @@ export class CreateTournament {
  readonly i=inject(I18nService);readonly t=this.i.t;readonly auth=inject(AuthService);
  private readonly route=inject(ActivatedRoute);private readonly router=inject(Router);private readonly location=inject(Location);
  private readonly http=inject(HttpClient);private readonly api=inject(ApiService);private readonly confirm=inject(Confirmation);
+ private readonly changes=inject(ChangeDetectorRef);
  readonly base=environment.apiBaseUrl;private readonly url=this.base+'/api/admin/organizer';
  d=emptyPlan(); id=0;slug='';step=1; loaded=signal(false);busy=signal(false);message=signal('');error=signal('');
  private baseline='';
@@ -46,6 +47,25 @@ export class CreateTournament {
  readonly currencies=['DKK','EUR','SEK'].map(value=>({value,label:value}));
  readonly props:Property[]=['age','playingFormat','level'];
  readonly standards:Record<Property,string[]>={age:Array.from({length:15},(_,i)=>'U'+(i+5)),playingFormat:['3v3','5v5','8v8','11v11'],level:['A','B','C','D']};
+ private presetKey(){return 'ligacup.categoryPresets.'+this.auth.user()?.username+'.'+this.auth.organization()?.id;}
+ private loadPresets(){
+   try{
+     const stored=JSON.parse(localStorage.getItem(this.presetKey())??'null');
+     for(const key of this.props){
+       if(Array.isArray(stored?.[key]))this.standards[key]=this.presetValues(stored[key]);
+     }
+   }catch{/* Default choices remain available when browser storage is unavailable. */}
+ }
+ private presetValues(values:unknown[]):string[]{
+   const valid=values.filter((value):value is string=>typeof value==='string').map(value=>value.trim())
+     .filter(value=>value.length>0 && value.length<=40 && value!=='*');
+   return [...new Set(valid)].slice(0,100);
+ }
+ updatePresets(key:Property,text:string){
+   this.standards[key]=this.presetValues(text.split(','));
+   try{localStorage.setItem(this.presetKey(),JSON.stringify(this.standards));}
+   catch{this.error.set(this.tr('Valgene gælder kun i denne session.','These choices apply to this session only.'));}
+ }
  readonly custom=new WeakMap<Category,Set<Property>>();
  readonly feeInputs=new Map<Category|'default',string>();
  readonly formatPrice=price;
@@ -56,6 +76,7 @@ export class CreateTournament {
    if(this.loaded() && step>=1 && step<=5 && !this.creatingVenue && !this.addingContact)void this.go(step);});}
  private async load(){
    try{
+     this.loadPresets();
      const slug=this.route.snapshot.paramMap.get('slug');
      const [venues,contacts]=await Promise.all([firstValueFrom(this.http.get<Venue[]>(this.url+'/venues')),this.contacts()]);
      this.venues.set(venues);
@@ -77,7 +98,7 @@ export class CreateTournament {
    if(this.contactForm && !await this.contactForm.canDeactivate())return false;
    return !this.dirty() || this.confirm.ask(this.t().workspace.discard);}
  @HostListener('window:beforeunload',['$event']) warn(e:BeforeUnloadEvent){if(this.dirty()||this.busy())e.preventDefault();}
- async go(n:number){if(this.recoveryNeeded || this.creatingVenue || this.addingContact)return;this.step=n;this.d.planning.wizardStep=n;this.message.set('');}
+ async go(n:number){if(this.busy() || this.recoveryNeeded || this.creatingVenue || this.addingContact)return;this.step=n;this.d.planning.wizardStep=n;this.message.set('');}
  venueOptions(){const p=this.d.planning;const options=this.venues().filter(v=>!v.archived).map(v=>({value:v.versionId,label:v.details.name}));
    if(p.venueVersionId && !options.some(o=>o.value===p.venueVersionId))options.unshift({value:p.venueVersionId,label:p.venueSnapshot!.name+' · '+this.tr('gemt version','saved version')});
    return options;}
@@ -101,12 +122,24 @@ export class CreateTournament {
    if(o==='default')this.d.defaultFeeMinor=minor;else o.feeMinor=minor;}
  fee(o:Category){return price({...o,feeMinor:o.inheritFee?this.d.defaultFeeMinor:o.feeMinor,currency:o.inheritFee?this.d.defaultCurrency:o.currency},this.i.locale());}
  toggleContact(id:number){this.d.contactIds=this.d.contactIds.includes(id)?this.d.contactIds.filter(v=>v!==id):[...this.d.contactIds,id];}
- async contactSaved(){this.d.contactOptions=await this.contacts();this.addingContact=false;}
+ async contactSaved(){try{this.d.contactOptions=await this.contacts();this.addingContact=false;this.changes.markForCheck();}
+   catch{this.error.set(this.t().organization.listFailed);}}
  selectedContacts(){return this.d.contactOptions.filter(c=>!this.d.contactIds.length || this.d.contactIds.includes(c.id));}
- missing(){const d=this.d,p=d.planning,c=this.t().commercial;if(d.resultsOnly)return p.name.trim()?[]:[c.publicTitle];
-   return [!p.name.trim()&&c.publicTitle,!p.tournamentDateUtc&&c.dates,!(d.venue||p.venueSnapshot)&&c.venue,
-     !d.offerings.some(o=>o.active)&&c.offerings,!this.selectedContacts().length&&c.contacts,
-     (d.defaultFeeMinor<0||d.offerings.some(o=>!o.inheritFee&&o.feeMinor<0))&&c.fee].filter(Boolean);}
+ missing(){
+   const d=this.d,p=d.planning,c=this.t().commercial;
+   const invalidPeriod=(start:string|null,end:string|null)=>!!start&&!!end&&Date.parse(end)<=Date.parse(start);
+   const fields:string[]=[];
+   if(!p.name.trim())fields.push(c.publicTitle);
+   if(d.resultsOnly)return fields;
+   if(!p.tournamentDateUtc||d.endsUtc&&Date.parse(d.endsUtc)<Date.parse(p.tournamentDateUtc))fields.push(c.dates);
+   if(!(d.venue?.trim()||p.venueSnapshot))fields.push(c.venue);
+   if(!d.offerings.some(o=>o.active) || d.offerings.some(o=>!o.name.trim()&&!this.suggest(o)))fields.push(c.offerings);
+   if(!this.selectedContacts().length)fields.push(c.contacts);
+   if(d.defaultFeeMinor<0 || d.offerings.some(o=>!o.inheritFee&&o.feeMinor<0))fields.push(c.fee);
+   if((d.defaultCapacity??0)<0 || d.offerings.some(o=>!o.inheritCapacity&&(o.capacity??0)<0))fields.push(c.capacity);
+   if(invalidPeriod(d.opensUtc,d.closesUtc) || d.offerings.some(o=>invalidPeriod(o.opensUtc??d.opensUtc,o.closesUtc??d.closesUtc)))fields.push(c.registration);
+   return fields;
+ }
  async save(publication:Publication=this.d.publication):Promise<boolean>{
    if(this.busy() || this.creatingVenue || this.addingContact)return false;
    if(!this.d.planning.name.trim()){this.error.set(this.t().adminHome.nameRequired);return false;}

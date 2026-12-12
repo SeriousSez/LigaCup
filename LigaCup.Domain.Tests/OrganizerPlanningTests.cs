@@ -121,12 +121,15 @@ public class OrganizerPlanningTests
         Assert.NotEqual("review-event",(string?)sport["slug"]);
         plan["name"]="Retry";listing["version"]=0;
         Assert.Equal(HttpStatusCode.BadRequest,(await owner.PostAsJsonAsync(root+"/events/0",plan)).StatusCode);
-        int foreignVersion=0;
+        int foreignVersion=0,foreignVenue=0;
         await factory.InDb(async db=>{
             var org=new Organization {Name="Other",Slug="other-r2"};db.Add(org);await db.SaveChangesAsync();
             var foreign=new VenueVersion {Venue=new OrganizationVenue{OrganizationId=org.Id,Version=1},Version=1,Content="{}"};
-            db.Add(foreign);await db.SaveChangesAsync();foreignVersion=foreign.Id;
+            db.Add(foreign);await db.SaveChangesAsync();foreignVersion=foreign.Id;foreignVenue=foreign.VenueId;
         });
+        Assert.Equal(HttpStatusCode.NotFound,(await owner.PostAsJsonAsync(root+"/venues/"+foreignVenue,
+            new {version=1,archived=true,details})).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await guest.PostAsJsonAsync(root+"/venues/0",new {version=0,archived=false,details})).StatusCode);
         plan["venueVersionId"]=foreignVersion;
         Assert.Equal(HttpStatusCode.BadRequest,(await owner.PostAsJsonAsync(root+"/events/0",plan)).StatusCode);
         Assert.DoesNotContain("Other",await owner.GetStringAsync(root+"/venues"));

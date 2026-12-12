@@ -1,3 +1,4 @@
+import { WorkspaceEvent } from '../../core/admin.guard';
 import { ActionMenu } from '../../shared/action-menu';
 import { LanguageButton } from '../../shared/language-button';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
@@ -54,11 +55,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
         @if(contextSlug();as slug){<nav class="work-nav" [attr.aria-label]="t().editing.sections">
           <small>{{ t().workspace.workspace }}</small><a [routerLink]="['/admin/tournaments',slug]">{{ t().workspace.overview }}</a>
           <small>{{ i18n.language()==='da'?'Planlægning':'Planning' }}</small>
-          @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',slug]" [queryParams]="{step:link.step}">{{ link.label }}</a>}
+          @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',context.eventFor(slug)]" [queryParams]="{step:link.step}">{{ link.label }}</a>}
           <small>{{ t().commercial.sports }}</small>
           @for(path of competitionLinks;track path){<a [routerLink]="['/admin/tournaments',slug,path]" routerLinkActive="current">{{ t().workspace[path] }}</a>}
-          <small>{{ t().setup.publicPage }}</small><a [routerLink]="['/preview',slug]">{{ t().commercial.preview }}</a>
-          <a [routerLink]="['/admin/org/plan',slug]" [queryParams]="{step:5}">{{ t().commercial.publication }}</a>
+          <small>{{ t().setup.publicPage }}</small><a [routerLink]="['/preview',context.eventFor(slug)]">{{ t().commercial.preview }}</a>
+          <a [routerLink]="['/admin/org/plan',context.eventFor(slug)]" [queryParams]="{step:5}">{{ t().commercial.publication }}</a>
           <details><summary>{{ t().workspace.settings }}</summary>@for(link of advancedLinks();track link.path){<a [routerLink]="['/admin/tournaments',slug,link.path]">{{ link.label }}</a>}</details>
         </nav>}
         @if (auth.isAdmin()) {
@@ -77,6 +78,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
     </div>`,
 })
 export class WorkspaceShell {
+  readonly context=inject(WorkspaceEvent);
   protected readonly confirmation = inject(Confirmation);
   protected readonly drawerOpen = signal(false);
   protected readonly router = inject(Router);

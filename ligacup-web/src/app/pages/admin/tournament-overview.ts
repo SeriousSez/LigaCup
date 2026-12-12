@@ -1,3 +1,4 @@
+import { WorkspaceEvent } from '../../core/admin.guard';
 import { HttpClient } from '@angular/common/http';
 import { toObservable,toSignal } from '@angular/core/rxjs-interop';
 import { catchError,of,startWith,switchMap } from 'rxjs';
@@ -11,7 +12,8 @@ import { AdminSetup } from './admin-setup';
 @Component({
   imports: [RouterLink, DatePipe],
   template: `@if (workspace.store.detail(); as data) {
-    @if(plan();as event){<section class="panel"><div class="page-head"><h2>{{ t().commercial.publication }}</h2><span class="badge">{{ t().commercial[event.publication] }}</span></div>
+    @if(context.eventFor(workspace.slug())!==workspace.slug()){<a class="work-action" [routerLink]="['/admin/org/plan',context.eventFor(workspace.slug())]" [queryParams]="{step:2}">← {{ t().commercial.offerings }}</a>}
+    @else if(plan();as event){<section class="panel"><div class="page-head"><h2>{{ t().commercial.publication }}</h2><span class="badge">{{ t().commercial[event.publication] }}</span></div>
       <p>{{ event.preview.venue || data.tournament.location }} · {{ data.tournament.tournamentDateUtc|date:'mediumDate':undefined:workspace.i18n.locale() }}</p>
       <p>{{ t().commercial.offerings }} · @for(o of event.offerings;track o.id){<span>{{ o.name }} </span>} @empty{—}</p>
       <p>{{ t().commercial.registration }} · {{ (event.opensUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }} – {{ (event.closesUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }}</p>
@@ -39,6 +41,7 @@ import { AdminSetup } from './admin-setup';
   styles: `.overview-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);gap:1rem;align-items:start;} @media(max-width:1000px){.overview-grid{display:block;}}`,
 })
 export class TournamentOverview {
+  readonly context=inject(WorkspaceEvent);
   protected readonly workspace = inject(AdminSetup);
   protected readonly t = this.workspace.t;
   private readonly detail = this.workspace.store.detail;

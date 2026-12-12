@@ -105,7 +105,7 @@ export class CommercialEditor {
    const start = this.w.detail()?.tournament.tournamentDateUtc;
    const validWindow = (opens:string|null, closes:string|null) => !opens || !closes || Date.parse(closes) > Date.parse(opens);
    return [...rows, item('dates','presentation', !!start && (!d.endsUtc || Date.parse(d.endsUtc) >= Date.parse(start))),
-     item('venue','presentation',!!d.venue?.trim()),
+     item('venue','presentation',!!(d.venue?.trim() || (d as Partial<import('../../core/organizer').PlanEditor>).planning?.venueSnapshot?.name)),
      item('offerings','offerings',d.offerings.some(o=>o.active) && d.offerings.every(o=>!!o.name.trim() && Number.isInteger(o.feeMinor) && o.feeMinor>=0 && (!o.currency ? false : ['DKK','EUR','SEK'].includes(o.currency)) && (o.capacity===null || (Number.isInteger(o.capacity) && o.capacity>=0)))),
      item('registration','registration',validWindow(d.opensUtc,d.closesUtc) && d.offerings.every(o=>validWindow(o.opensUtc??d.opensUtc,o.closesUtc??d.closesUtc))),
      item('contacts','contacts',d.contactOptions.some(c=>!d.contactIds.length || d.contactIds.includes(c.id)))];

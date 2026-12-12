@@ -2,7 +2,7 @@ import { Confirmation } from '../src/app/shared/confirmation';
 import '@angular/compiler';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Injector, runInInjectionContext } from '@angular/core';
+import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { emptyPlan, minorUnits, moneyText } from '../src/app/core/organizer';
@@ -29,7 +29,7 @@ test('planner validates, guards duplicate submissions, preserves edits on confli
     {provide:Confirmation,useValue:{ask:()=>true}},{provide:I18nService,useValue:{t:()=>english,language:()=>'en'}},
     {provide:ApiService,useValue:{}},{provide:AuthService,useValue:{user:()=>({username:"tester"}),organization:()=>({id:9})}},{provide:Router,useValue:{}},
     {provide:ActivatedRoute,useValue:{snapshot:{paramMap:params,queryParamMap:params},queryParamMap:of(params)}},
-    {provide:Location,useValue:{replaceState:(p:string)=>paths.push(p)}},
+    {provide:ChangeDetectorRef,useValue:{markForCheck:()=>{}}},{provide:Location,useValue:{replaceState:(p:string)=>paths.push(p)}},
     {provide:HttpClient,useValue:{get:()=>of([]),post:(_:string,body:unknown)=>{writes.push(body);return acknowledgement;}}}
   ]});
   const page=runInInjectionContext(injector,()=>new CreateTournament());

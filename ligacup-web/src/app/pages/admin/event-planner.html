@@ -35,6 +35,10 @@
         <label class="checkbox"><input type="checkbox" [(ngModel)]="o.manuallyClosed">{{ t().commercial.manuallyClosed }}</label></details>
       </details>}
       <div><button (click)="add()">+ {{ t().commercial.newOffer }}</button></div>
+      <details><summary>{{ tr('Mine standardvalg','My standard choices') }}</summary>
+        <p>{{ tr('Adskil valgene med komma. De gemmes for din organisation i denne browser.','Separate choices with commas. This browser remembers them for your organization.') }}</p>
+        @for(key of props;track key){<label>{{ t().commercial[key] }}<input #choices [value]="standards[key].join(', ')" (change)="updatePresets(key,choices.value)"></label>}
+      </details>
     }
     @case(3){
       <div class="fields"><label>{{ t().commercial.perTeam }}<input inputmode="decimal" [ngModel]="text('default')" (ngModelChange)="amount('default',$event)"></label>
@@ -56,6 +60,7 @@
     @case(4){
       <fieldset><legend>{{ t().commercial.contacts }}</legend><p>{{ t().commercial.fallbackContacts }}</p>
         @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox" [checked]="d.contactIds.includes(c.id)" (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
+        @if(!d.contactOptions.length && auth.organization()?.role!=='Owner'){<p>{{ tr('Bed en organisationsejer om at tilføje en offentlig mailadresse.','Ask an organization owner to add a public email address.') }}</p>}
         @if(auth.organization()?.role==='Owner' && !addingContact){<button (click)="addingContact=true">{{ t().commercial.newContact }}</button>}
         @if(addingContact){<app-contact-emails [embedded]="true" (changed)="contactSaved()" /><button (click)="closeContact()">{{ t().common.cancel }}</button>}
       </fieldset>

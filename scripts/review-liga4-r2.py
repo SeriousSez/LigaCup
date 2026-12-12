@@ -1,4 +1,5 @@
 """Exercise the local organizer journey using a disposable API and synthetic venues."""
+import argparse
 import html
 import importlib.util
 import json
@@ -48,6 +49,7 @@ def review(pw,password,unused_media):
     headers={"Authorization":"Bearer "+auth["token"]}
     ctx.add_init_script("localStorage.setItem('ligacup-guide-hint-dismissed','true')")
     page=ctx.new_page()
+    page.clock.set_fixed_time("2026-12-12T12:00:00+01:00")
     page.goto(base.WEB)
     page.evaluate("(auth)=>{localStorage.setItem('ligacup.auth',JSON.stringify(auth));localStorage.setItem('ligacup.language','en')}",auth)
     local_key={"mapsBrowserKey":""}
@@ -134,6 +136,11 @@ def review(pw,password,unused_media):
         expect(page.locator(".category")).to_have_count(index+1)
         card=page.locator(".category").last
         if age!="U9":select(card.locator("app-select").first,age)
+    choices=page.locator("details").filter(has=page.get_by_text("My standard choices",exact=True))
+    choices.locator("summary").click()
+    choices.locator("input").first.fill("U9, U10, U12, Masters")
+    choices.locator("input").first.press("Tab")
+    choices.locator("summary").click()
     shot("08-categories","Three independently configurable categories")
     step(3)
     page.get_by_label("Entry fee per team",exact=True).first.fill("150")
@@ -152,6 +159,12 @@ def review(pw,password,unused_media):
     slug=page.url.rsplit("/",1)[1]
     page.reload()
     expect(page.locator("app-image-upload")).to_be_visible()
+    step(2)
+    page.locator(".category summary").first.click()
+    page.locator(".category").first.locator("app-select").first.locator("button.trigger").click()
+    expect(page.get_by_role("option",name="Masters",exact=True)).to_be_visible()
+    page.keyboard.press("Escape")
+    step(4)
     # Configure the empty organization's first eligible contact in the planner.
     page.locator("fieldset.panel > fieldset button").first.click()
     contacts=page.locator("app-contact-emails")
@@ -173,12 +186,20 @@ def review(pw,password,unused_media):
     expect(page.locator("app-listing-detail")).to_be_visible()
     assert "/preview/" in page.url
     assert api.get(base.API+"/api/listings/"+slug).status==404
+    private=api.get(base.API+"/api/admin/commercial/preview/"+slug,headers=headers).json()
+    guest=pw.request.new_context()
+    for path in [private["coverUrl"],private["parkingMap"]]:
+        assert guest.get(base.API+path).status==404
     shot("13-preview","Full-page private tournament preview")
     visit("/admin/org/plan/"+slug+"?step=5",".steps")
     button("Publish").click();confirm()
     expect(page.locator(".actions a").first).to_be_visible()
     visit("/"+slug,"app-listing-detail")
     shot("14-published","Published event before teams or fixtures")
+    for path in [private["coverUrl"],private["parkingMap"]]:
+        image=guest.get(base.API+path)
+        assert image.ok and image.headers["content-type"]=="image/png"
+    guest.dispose()
     visit("/admin/tournaments/"+slug,".metric-strip")
     shot("16-navigation","Contextual tournament navigation")
     shot("17-overview","Tournament overview")
@@ -240,6 +261,17 @@ def review(pw,password,unused_media):
     visit("/admin/tournaments/"+sports+"/schedule","p[role=alert]")
     shot("22-conflicts","Conflict feedback for an explicitly edited match")
     visit("/admin/tournaments/"+sports+"/live","h1")
+    visit("/admin/org/plan/"+slug+"?step=2",".category")
+    other=page.locator(".category").nth(1)
+    other.locator("summary").first.click()
+    other.get_by_role("button",name="Prepare competition").click()
+    expect(page.locator(".create-team")).to_be_visible()
+    page.wait_for_url("**/admin/tournaments/*/teams")
+    second_sport=page.url.split("/")[-2]
+    assert second_sport!=sports
+    other_detail=api.get(base.API+"/api/admin/tournaments/"+second_sport,headers=headers).json()
+    assert not other_detail["teams"] and not other_detail["matches"] and not other_detail["groups"]
+    assert len(detail["teams"])==4 and detail["groups"] and detail["matches"]
     page.evaluate("localStorage.setItem('ligacup.language','da')")
     visit("/admin/org/plan/"+slug,".steps")
     for width in [360,390,768,1024,1440,1920]:
@@ -265,7 +297,8 @@ def review(pw,password,unused_media):
         button("Save changes").click()
     assert edited.value.ok,edited.value.text()
     changed=listing(slug)
-    assert changed["tournamentDateUtc"].startswith("2026-12-29") or changed["tournamentDateUtc"][8:10]=="29"
+    assert changed["tournamentDateUtc"].startswith("2026-12-29")
+    assert all(o["startsUtc"]==changed["tournamentDateUtc"] for o in changed["offerings"])
     assert "Club Road 9" in changed["address"]
     assert [o["feeMinor"] for o in changed["offerings"]]==[18000,22550,18000]
     assert "Club Road 7" in listing("fjord-return-cup")["address"]
@@ -276,6 +309,21 @@ def review(pw,password,unused_media):
     visit("/admin/org/create",".steps")
     page.locator("fieldset.panel app-select button.trigger").first.click()
     assert page.get_by_role("option",name="Fjord Park").count()==0
+    checks=0
+    for language in ["da","en"]:
+        page.evaluate("lang=>localStorage.setItem('ligacup.language',lang)",language)
+        for path,selector in [("/admin/org/venues","h1"),("/preview/"+slug,"app-listing-detail"),("/admin/tournaments/"+slug,".metric-strip"),
+            ("/admin/tournaments/"+sports+"/schedule",".fixture-tools")]+[("/admin/org/plan/"+slug+"?step="+str(n),".steps") for n in range(1,6)]:
+            visit(path,selector)
+            for width in [360,390,768,1024,1440,1920]:
+                page.set_viewport_size({"width":width,"height":920})
+                page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+                if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+                    page.screenshot(path=OUT/"layout-failure.png",animations="disabled")
+                    overflow=page.evaluate("Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,15).map(e=>[e.tagName,e.className,e.getBoundingClientRect().width])")
+                    raise AssertionError((language,path,width,overflow))
+                checks+=1
+    print("Bilingual viewport checks:",checks,flush=True)
     assert not errors,errors
     gallery="<!doctype html><meta charset=utf-8><title>LIGA4-R2 organizer review</title><style>body{font:16px system-ui;max-width:85rem;margin:auto;padding:2rem}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:1rem}figure{margin:0}img{width:100%;height:18rem;object-fit:contain;background:#eef2ef}figcaption{padding:.5rem}</style><h1>LIGA4-R2 organizer review</h1><p>Local Angular and API, synthetic organization. The two Maps captures use a controlled browser adapter.</p><main>"
     for name,title in sorted(shots):gallery+=f'<figure><a href="{name}"><img loading="lazy" src="{name}" alt="{html.escape(title)}"></a><figcaption>{html.escape(title)}</figcaption></figure>'
@@ -283,5 +331,26 @@ def review(pw,password,unused_media):
     print("Organizer journeys passed;",len(shots),"captures")
     browser.close()
 
+def owner_review(pw,password,unused_media):
+    browser=pw.chromium.launch(channel="msedge",headless=False)
+    ctx=browser.new_context(viewport={"width":1440,"height":920},timezone_id="Europe/Copenhagen")
+    response=ctx.request.post(base.API+"/api/auth/login",data={"username":"review-owner","password":password})
+    assert response.ok
+    page=ctx.new_page()
+    page.goto(base.WEB)
+    page.evaluate("auth=>localStorage.setItem('ligacup.auth',JSON.stringify(auth))",response.json())
+    page.goto(base.WEB+"/admin/org/create")
+    expect(page.locator(".steps")).to_be_visible()
+    print("Local organizer review is ready. Close this tab to end the disposable session.",flush=True)
+    try:
+        page.wait_for_event("close",timeout=0)
+    except Exception:
+        if browser.is_connected() and not page.is_closed():raise
+    finally:
+        browser.close()
+
 if __name__=="__main__":
-    base.main(review)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--owner-review",action="store_true",help="Open a local signed-in owner session with an empty organization.")
+    args=parser.parse_args()
+    base.main(owner_review if args.owner_review else review)

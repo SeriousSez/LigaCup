@@ -33,8 +33,8 @@ import { environment } from '../../../environments/environment';
   @if(l.contacts.length){<section class="contact"><h2>{{ c().contacts }}</h2>@for(contact of l.contacts;track contact.email + contact.label){
     <a [href]="'mailto:'+contact.email">{{ contact.label || contact.email }} @if(contact.label){ · {{ contact.email }} }</a>}</section>}
  `,
- styles:`.event{display:grid;background:white;border-block:1px solid var(--surface-line);margin:1rem 0 2rem}.event>div{padding:clamp(1.25rem,4vw,3rem)}.event:has(img){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}.event img{grid-column:2;grid-row:1;width:100%;height:100%;max-height:16rem;object-fit:cover}.event>div{grid-column:1;grid-row:1;min-width:0;container-type:inline-size}
- @media(max-width:640px){.event:has(img){grid-template-columns:1fr}.event img{grid-column:1;grid-row:1;max-height:9.5rem}.event:has(img)>div{grid-row:2}}
+ styles:`.event{display:grid;background:white;border-block:1px solid var(--surface-line);margin:1rem 0 2rem}.event>div{padding:clamp(1.25rem,4vw,3rem)}.event:has(img){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}.event img{min-width:0;max-width:100%;grid-column:2;grid-row:1;width:100%;height:100%;max-height:16rem;object-fit:cover}.event>div{grid-column:1;grid-row:1;min-width:0;container-type:inline-size}
+ @media(max-width:640px){.event:has(img){grid-template-columns:minmax(0,1fr)}.event img{grid-column:1;grid-row:1;max-height:9.5rem}.event:has(img)>div{grid-row:2}}
  .fee{display:grid;gap:.2rem;margin:.75rem 0}.fee small{color:var(--text-muted)}.entries{margin-block:2rem}.options article{border-top:3px solid var(--forest)}
 
  .date{font-weight:700;color:var(--forest)}h1{font-size:clamp(1.7rem,10cqi,3.8rem);overflow-wrap:break-word;text-wrap:balance;line-height:1.02;letter-spacing:-.05em;margin:.4rem 0}.lead{font-size:1.2rem}.prose{white-space:pre-line;max-width:70ch}
