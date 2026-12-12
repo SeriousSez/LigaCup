@@ -16,7 +16,7 @@ public static class DatabaseConfiguration
             _ => throw new InvalidOperationException("Set Database:Provider to MySql or Sqlite.")
         };
 
-    public static string GetMySqlConnectionString(IConfiguration configuration)
+    public static string GetMySqlConnectionString(IConfiguration configuration, bool enforceVerifiedTls = false)
     {
         const string message = "Set ConnectionStrings:LigaCupMySql with an explicit server, database, user and password.";
         var value = configuration.GetConnectionString("LigaCupMySql");
@@ -35,6 +35,7 @@ public static class DatabaseConfiguration
             throw new InvalidOperationException(message);
         var loopback = string.Equals(builder.Server, "localhost", StringComparison.OrdinalIgnoreCase)
             || (System.Net.IPAddress.TryParse(builder.Server, out var address) && System.Net.IPAddress.IsLoopback(address));
+        if (enforceVerifiedTls) builder.SslMode = MySqlSslMode.VerifyFull;
         if (!loopback && builder.SslMode != MySqlSslMode.VerifyFull)
             throw new InvalidOperationException("Set SslMode=VerifyFull for a remote MySQL server.");
         var expectedDatabase = configuration["Database:ExpectedName"];

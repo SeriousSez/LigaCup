@@ -34,6 +34,7 @@ class Remote:
         require(host == settings["CONFIRMED_FTP_HOST"] and re.fullmatch(r"[a-z0-9.-]+", host)
                 and "." in host, "Unexpected FTPS server")
         self.ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60)
+        self.list_command = None
         phase = "connect"
         try:
             self.ftp.connect(host, 21)
@@ -56,13 +57,23 @@ class Remote:
 
     def entries(self, path):
         try:
-            # Request the server's default MLSD facts. Some gateways reject OPTS MLST.
-            entries = {}
-            for name, facts in self.ftp.mlsd(path):
-                if name not in (".", ".."):
-                    require("type" in facts and name not in entries, "Incomplete FTPS directory metadata")
-                    entries[name] = facts["type"]
-            return entries
+            if self.list_command is None:
+                try:
+                    entries = {}
+                    for name, facts in self.ftp.mlsd(path):
+                        if name not in (".", ".."):
+                            require("type" in facts and name not in entries, "Incomplete FTPS directory metadata")
+                            entries[name] = facts["type"]
+                    return entries
+                except ftplib.error_perm as exc:
+                    if str(exc)[:3] not in ("500", "501", "502", "504"):
+                        raise
+                    windows = "WINDOWS_NT" in self.ftp.sendcmd("SYST").upper()
+                    self.list_command = "LIST " if windows else "LIST -a "
+            lines = []
+            # IIS uses DOS listings by default. UNIX servers need -a for dotfiles.
+            self.ftp.retrlines(self.list_command + path, lines.append)
+            return listing_entries(lines)
         except ftplib.all_errors as exc:
             raise self.failure("list directory metadata", exc) from None
 
@@ -83,6 +94,31 @@ class Remote:
 
     def close(self):
         self.ftp.close()
+
+
+def listing_entries(lines):
+    entries = {}
+    for line in lines:
+        if re.fullmatch(r"total \d+", line):
+            continue
+        dos = re.fullmatch(r"\d{2}-\d{2}-\d{2,4}\s+\d{1,2}:\d{2}(?:AM|PM)?\s+(<DIR>|[0-9]+)\s+(.+)", line, re.I)
+        if dos:
+            name = dos[2]
+            kind = "dir" if dos[1].upper() == "<DIR>" else "file"
+        else:
+            unix = re.fullmatch(r"([dl-])[rwxstST-]{9}[+@.]?\s+\d+\s+\S+\s+\S+\s+\d+\s+"
+                                r"[A-Za-z]{3}\s+\d{1,2}\s+(?:\d{4}|\d{1,2}:\d{2})\s+(.+)", line)
+            require(unix is not None, "Unrecognized FTPS listing format")
+            name = unix[2]
+            kind = {"d": "dir", "-": "file", "l": "link"}[unix[1]]
+            if kind == "link":
+                name = name.split(" -> ", 1)[0]
+        if name in (".", ".."):
+            continue
+        require(name == name.strip() and "/" not in name and "\\" not in name and name not in entries,
+                "Ambiguous FTPS directory entry")
+        entries[name] = kind
+    return entries
 
 
 def initialize_staging_markers(remote, target):

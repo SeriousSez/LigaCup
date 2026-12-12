@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 import bundle
 import deploy
 import policy
-from transport import Directory, Target
+from transport import Directory, Target, listing_entries
 
 
 class LocalFiles:
@@ -51,6 +51,17 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_list_fallback_preserves_file_types_and_rejects_ambiguous_metadata(self):
+        dos = "12-12-26  08:15AM       <DIR>          staging.api"
+        self.assertEqual(listing_entries([dos, "12-12-2026  08:16AM               42 ligacup-target.txt"]),
+                         {"staging.api": "dir", "ligacup-target.txt": "file"})
+        self.assertEqual(listing_entries(["lrwxrwxrwx 1 ftp ftp 9 Dec 12 08:10 staging -> elsewhere"]),
+                         {"staging": "link"})
+        for unsafe in ([dos, dos], ["unrecognized directory metadata"], [dos.replace("staging.api", "../api")],
+                       [dos.replace("<DIR>", "<JUNCTION>")]):
+            with self.assertRaises(ValueError):
+                listing_entries(unsafe)
+
     def test_selected_targets_and_cross_environment_paths(self):
         for root in ("", None, "/staging", "/staging.api", "/api", "/ligacup", "/ligacup.api", "/a/../staging"):
             with self.subTest(root=root), self.assertRaises(ValueError):
