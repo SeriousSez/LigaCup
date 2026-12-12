@@ -3,10 +3,11 @@ import { ApiService } from './api.service';
 import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
+import type { TournamentSummary } from './models';
 
 @Injectable({providedIn:'root'})
 export class WorkspaceEvent {
-    readonly current = signal<{slug:string;parent:string|null} | null>(null);
+    readonly current = signal<{slug:string;parent:string|null;categories:TournamentSummary[]} | null>(null);
     eventFor(slug:string){const context=this.current();return context?.slug===slug ? context.parent??slug : slug;}
 }
 
@@ -41,7 +42,7 @@ export const tournamentAdminGuard: CanActivateFn = async (route, state) => {
         try {
             const cups = await firstValueFrom(api.getTournaments(true));
             const cup=cups.find(cup => cup.slug === route.paramMap.get('slug'));
-            if(cup){context?.current.set({slug:cup.slug,parent:cup.planningEventSlug??null});return true;}
+            if(cup){context?.current.set({slug:cup.slug,parent:cup.planningEventSlug??null,categories:cups.filter(candidate=>candidate.planningEventSlug===cup.slug)});return true;}
         } catch { /* The administration index can refresh available organizations. */ }
     }
     return router.createUrlTree(['/admin']);

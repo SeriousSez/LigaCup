@@ -5,7 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect
 
 spec = importlib.util.spec_from_file_location("review", Path(__file__).with_name("review-liga4.py"))
 base = importlib.util.module_from_spec(spec)
@@ -200,9 +200,8 @@ def review(pw,password,unused_media):
         image=guest.get(base.API+path)
         assert image.ok and image.headers["content-type"]=="image/png"
     guest.dispose()
-    visit("/admin/tournaments/"+slug,".metric-strip")
+    visit("/admin/tournaments/"+slug,".event-progress")
     shot("16-navigation","Contextual tournament navigation")
-    shot("17-overview","Tournament overview")
     visit("/admin/org/create",".steps")
     page.get_by_label("Name",exact=True).fill("Fjord Return Cup")
     date(0,28)
@@ -272,6 +271,10 @@ def review(pw,password,unused_media):
     other_detail=api.get(base.API+"/api/admin/tournaments/"+second_sport,headers=headers).json()
     assert not other_detail["teams"] and not other_detail["matches"] and not other_detail["groups"]
     assert len(detail["teams"])==4 and detail["groups"] and detail["matches"]
+    visit("/admin/tournaments/"+slug,".event-progress")
+    expect(page.locator(".event-progress").get_by_role("link",name="U9 · 5v5 · A")).to_have_attribute("href","/admin/tournaments/"+sports)
+    expect(page.locator(".event-progress").get_by_text("4 teams",exact=False)).to_be_visible()
+    shot("17-overview","Published event overview with category preparation progress")
     page.evaluate("localStorage.setItem('ligacup.language','da')")
     visit("/admin/org/plan/"+slug,".steps")
     for width in [360,390,768,1024,1440,1920]:
@@ -312,13 +315,17 @@ def review(pw,password,unused_media):
     checks=0
     for language in ["da","en"]:
         page.evaluate("lang=>localStorage.setItem('ligacup.language',lang)",language)
-        for path,selector in [("/admin/org/venues","h1"),("/preview/"+slug,"app-listing-detail"),("/admin/tournaments/"+slug,".metric-strip"),
+        for path,selector in [("/admin/org/venues","h1"),("/preview/"+slug,"app-listing-detail"),("/admin/tournaments/"+slug,".event-progress"),
             ("/admin/tournaments/"+sports+"/schedule",".fixture-tools")]+[("/admin/org/plan/"+slug+"?step="+str(n),".steps") for n in range(1,6)]:
             visit(path,selector)
+            page.evaluate("()=>document.fonts.ready")
+            page.evaluate("()=>Promise.all(Array.from(document.images,img=>img.decode().catch(()=>{})))")
             for width in [360,390,768,1024,1440,1920]:
                 page.set_viewport_size({"width":width,"height":920})
                 page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-                if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+                try:
+                    page.wait_for_function("document.documentElement.scrollWidth <= innerWidth",timeout=3000)
+                except PlaywrightTimeout:
                     page.screenshot(path=OUT/"layout-failure.png",animations="disabled")
                     overflow=page.evaluate("Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,15).map(e=>[e.tagName,e.className,e.getBoundingClientRect().width])")
                     raise AssertionError((language,path,width,overflow))
@@ -353,4 +360,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owner-review",action="store_true",help="Open a local signed-in owner session with an empty organization.")
     args=parser.parse_args()
+    if not args.owner_review:
+        base.WEB="http://127.0.0.1:42146"
+        base.API="http://127.0.0.1:52146"
     base.main(owner_review if args.owner_review else review)

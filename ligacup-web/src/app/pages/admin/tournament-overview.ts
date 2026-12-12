@@ -20,6 +20,14 @@ import { AdminSetup } from './admin-setup';
       @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
       <a class="work-action primary" [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:nextStep(event)}">{{ nextLabel(event) }}</a>
       <a class="work-action" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a></section>}
+    @if(categoryEvent();as event){<section class="panel event-progress"><h2>{{ t().workspace.preparation }}</h2>
+      @for(category of event.offerings;track category.id){<div class="work-row">
+        @if(competition(category.competitionId);as cup){<a [routerLink]="['/admin/tournaments',cup.slug]">{{ category.name }}</a>
+          <span>{{ cup.teamCount }} {{ t().setup.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</span>}
+        @else{<a [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:2}">{{ category.name }}</a>
+          <span>{{ category.competitionId ? t().workspace.done : t().workspace.pending }}</span>}
+      </div>}</section>}
+    @if(!categoryEvent() || data.teams.length || data.matches.length || data.groups.length){
     <dl class="metric-strip">
       <div><dt>{{ t().setup.teams }}</dt><dd>{{ data.teams.length }}</dd></div>
       @if (hasGroups()) { <div><dt>{{ t().workspace.groups }}</dt><dd>{{ data.groups.length }}</dd></div> }
@@ -36,7 +44,7 @@ import { AdminSetup } from './admin-setup';
             <time>{{ match.kickoffUtc | date:'d MMM HH:mm':undefined:workspace.i18n.locale() }}</time>
           </div> } @empty { <p class="muted">{{ t().workspace.noMatches }}</p> }
         </section> }
-    </div></div>
+    </div></div>}
   }`,
   styles: `.overview-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);gap:1rem;align-items:start;} @media(max-width:1000px){.overview-grid{display:block;}}`,
 })
@@ -49,9 +57,14 @@ export class TournamentOverview {
   readonly plan=toSignal(toObservable(computed(()=>this.detail()?.tournament.id)).pipe(switchMap(id=>{
     return id?this.http.get<PlanEditor>(environment.apiBaseUrl+'/api/admin/commercial/'+id).pipe(startWith(null),catchError(()=>of(null))):of(null);
   })));
+  readonly categoryEvent=computed(()=>{
+    const event=this.plan();
+    return event?.planning.wizardStep && !event.resultsOnly && event.offerings.length ? event : null;
+  });
+  competition(id:number|null){return this.context.current()?.categories.find(c=>c.id===id);}
   missing(e:PlanEditor){const c=this.t().commercial;return e.required.map(key=>c[key as keyof typeof c]??key).join(', ');}
-  nextStep(e:PlanEditor){return e.required.includes('venue')||e.required.includes('dates')?1:e.required.includes('offerings')?2:e.required.includes('contacts')?4:5;}
-  nextLabel(e:PlanEditor){return this.nextStep(e)===2?this.t().commercial.newOffer:this.nextStep(e)===4?this.t().commercial.contacts:
+  nextStep(e:PlanEditor){return e.required.includes('venue')||e.required.includes('dates')?1:e.required.includes('offerings')?2:e.required.includes('contacts')?4:e.publication==='Published' && this.categoryEvent()?2:5;}
+  nextLabel(e:PlanEditor){return e.publication==='Published' && this.nextStep(e)===2 ? (this.workspace.i18n.language()==='da'?'Åbn sportslig planlægning':'Prepare categories') : this.nextStep(e)===2?this.t().commercial.newOffer:this.nextStep(e)===4?this.t().commercial.contacts:
     this.nextStep(e)===5?this.t().commercial.publication:this.t().workspace.settings;}
   protected readonly hasGroups = computed(() => ['GroupsOnly','GroupsThenKnockout'].includes(this.detail()?.tournament.format ?? ''));
   protected readonly finished = computed(() => this.detail()?.matches.filter(m => m.status === 'Finished').length ?? 0);
