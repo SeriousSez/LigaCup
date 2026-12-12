@@ -1,3 +1,4 @@
+import { ColourPicker } from '../../shared/colour-picker';
 import { Team } from '../../core/models';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -5,7 +6,7 @@ import { SelectField } from '../../shared/select-field';
 import { AdminSetup } from './admin-setup';
 
 @Component({
-  imports: [FormsModule, SelectField],
+  imports: [FormsModule, SelectField, ColourPicker],
   styles: `
     .roster-layout { display:grid; grid-template-columns:minmax(12rem,1fr) minmax(0,2fr); align-items:start; }
     .roster-layout > h3 { grid-column:1/-1; } .team-detail,.team-directory,.team-choice { min-width:0; }
@@ -58,7 +59,7 @@ import { AdminSetup } from './admin-setup';
                     <label>{{ t().setup.teamPlaceholder }}<input maxlength="120" [(ngModel)]="team.name" /></label>
                     <label>{{ t().setup.shortPlaceholder }}<input class="tiny-input" maxlength="10" [(ngModel)]="team.shortName" /></label>
                     <label>{{ t().workspace.manager }}<input maxlength="120" [(ngModel)]="team.manager" /></label>
-                    <label>{{ t().workspace.teamColor }}<input maxlength="9" [(ngModel)]="team.colorHex" /></label>
+                    <app-colour-picker [(value)]="team.colorHex" />
                     <label>{{ t().workspace.teamLogo }}<input type="url" maxlength="500" [(ngModel)]="team.logoUrl" /></label>
                     <label>{{ t().workspace.adjustment }}<input type="number" step="1" [(ngModel)]="team.pointsAdjustment" /></label>
                   </div>

@@ -48,12 +48,14 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
             @if (query() || from() || hasCategoryFilter()) { <button (click)="clear()">{{ c().reset }}</button> }
           </div>
         }
-        <div class="cards">
+        @if(view()==='all' && !upcoming() && visible().length){
+          @for(section of grouped();track section.label){<h2>{{ section.label }}</h2><div class="cards">@for(cup of section.items;track cup.id){<app-tournament-card [listing]="cup" />}</div>}
+        }@else{<div class="cards">
           @for (cup of visible(); track cup.id) {
             <app-tournament-card [listing]="cup" />
           } @empty { <p class="empty">{{ upcoming() ? t().brand.noUpcoming : result.list.length ? c().noResults : c().empty }}
             @if (!upcoming() && result.list.length) { <button (click)="clear()">{{ c().reset }}</button> }</p> }
-        </div>
+        </div>}
       }
     } @else { <p class="sr-only" role="status">{{ t().common.loading }}</p><app-card-list-skeleton [count]="2" /> }
   `,
@@ -61,12 +63,14 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
     .periods {display:flex;flex-wrap:wrap;gap:.45rem;margin:1rem 0}.periods .selected{background:var(--forest);color:white}
     .filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));align-items:end;gap:.8rem;background:white;border:1px solid var(--surface-line);padding:1rem;margin-bottom:1.2rem}
     .filters label {min-width:0;display:grid;gap:.3rem}.filters input,.filters app-select,.filters app-date-time-picker {margin:0}
-    .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem;align-items:start}.cards .empty{grid-column:1/-1}
+    .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem;align-items:stretch}.cards .empty{grid-column:1/-1}
     @media(max-width:1050px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}}
   `,
 })
 export class TournamentList {
+  grouped(){return (['upcoming','live','past',null] as const).map(period=>({label:period?this.c()[period]:this.t().brand.directory,
+    items:this.visible().filter(c=>periodFor(c,new Date())===period)})).filter(s=>s.items.length);}
   readonly upcoming = input(false);
   readonly i18n = inject(I18nService);
   readonly t = this.i18n.t;

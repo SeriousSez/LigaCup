@@ -1,6 +1,7 @@
 import { Component, ElementRef, ViewChild, inject, input, signal } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faLink, faUpload } from '@fortawesome/free-solid-svg-icons';
+import { ImageUpload } from '../../shared/image-upload';
+import { faLink } from '@fortawesome/free-solid-svg-icons';
 import { firstValueFrom } from 'rxjs';
 import { sanitizeRichHtml } from '../../core/rich-html';
 import { effect } from '@angular/core';
@@ -9,7 +10,7 @@ import { AdminSetup } from './admin-setup';
 type RichTextEditor = 'rules' | 'parking';
 type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
 @Component({
-  imports: [FontAwesomeModule],
+  imports: [FontAwesomeModule, ImageUpload],
   template: `
 @if (kind() === 'rules') {
         <section class="card stack rules-section" data-guide-target="admin-rules">
@@ -33,7 +34,6 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
               <button type="button" [title]="t().setup.rulesUnderline" [attr.aria-label]="t().setup.rulesUnderline" (click)="formatRules('underline')"><u>U</u></button>
               <button type="button" [title]="t().setup.rulesQuote" [attr.aria-label]="t().setup.rulesQuote" (click)="formatRules('formatBlock', 'blockquote')">&ldquo;</button>
               <button type="button" [title]="t().setup.rulesImageUrl" [attr.aria-label]="t().setup.rulesImageUrl" (click)="insertRulesImageFromUrl()"><fa-icon [icon]="faLink" aria-hidden="true" /></button>
-              <button type="button" [title]="t().setup.rulesImageUpload" [attr.aria-label]="t().setup.rulesImageUpload" [disabled]="uploadingRuleImage()" (click)="rulesImageInput.click()"><fa-icon [icon]="faUpload" aria-hidden="true" /></button>
               <span class="image-size-controls" role="group">
                 <button type="button" [title]="t().setup.rulesImageSmall" [attr.aria-label]="t().setup.rulesImageSmall" [disabled]="!selectedRulesImage()" (click)="resizeSelectedImage('rules', 'small')">S</button>
                 <button type="button" [title]="t().setup.rulesImageMedium" [attr.aria-label]="t().setup.rulesImageMedium" [disabled]="!selectedRulesImage()" (click)="resizeSelectedImage('rules', 'medium')">M</button>
@@ -44,7 +44,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
               <button type="button" [title]="t().setup.rulesRedo" [attr.aria-label]="t().setup.rulesRedo" (click)="formatRules('redo')">&rarr;</button>
               <button type="button" [title]="t().setup.rulesClear" [attr.aria-label]="t().setup.rulesClear" (click)="formatRules('removeFormat')">&times;</button>
             </div>
-            <input #rulesImageInput class="sr-only" tabindex="-1" [attr.aria-label]="t().setup.rulesImageUpload" type="file" accept="image/png,image/jpeg,image/gif,image/webp" (change)="uploadRulesImage($event)" />
+              <app-image-upload [label]="t().setup.rulesImageUpload" [busy]="uploadingRuleImage()" (selected)="uploadImageFile($event, 'rules', true)" />
             <div #rulesContent class="rules-content" contenteditable="true" role="textbox" aria-multiline="true" [attr.aria-label]="kind() === 'rules' ? t().setup.rules : t().setup.parking" (click)="selectEditorImage($event, 'rules')" (mouseup)="saveRulesSelection()" (keyup)="saveRulesSelection()" (paste)="pasteRulesImage($event)" (drop)="dropRichContent($event, 'rules')" (input)="updateRules($event)"></div>
           </div>
           <span class="muted">{{ t().setup.rulesContentHelp }}</span>
@@ -72,7 +72,6 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
                 <button type="button" [title]="t().setup.rulesUnderline" [attr.aria-label]="t().setup.rulesUnderline" (click)="formatParking('underline')"><u>U</u></button>
                 <button type="button" [title]="t().setup.rulesQuote" [attr.aria-label]="t().setup.rulesQuote" (click)="formatParking('formatBlock', 'blockquote')">&ldquo;</button>
                 <button type="button" [title]="t().setup.rulesImageUrl" [attr.aria-label]="t().setup.rulesImageUrl" (click)="insertParkingImageFromUrl()"><fa-icon [icon]="faLink" aria-hidden="true" /></button>
-                <button type="button" [title]="t().setup.rulesImageUpload" [attr.aria-label]="t().setup.rulesImageUpload" [disabled]="uploadingRuleImage()" (click)="parkingImageInput.click()"><fa-icon [icon]="faUpload" aria-hidden="true" /></button>
                 <span class="image-size-controls" role="group">
                   <button type="button" [title]="t().setup.rulesImageSmall" [attr.aria-label]="t().setup.rulesImageSmall" [disabled]="!selectedParkingImage()" (click)="resizeSelectedImage('parking', 'small')">S</button>
                   <button type="button" [title]="t().setup.rulesImageMedium" [attr.aria-label]="t().setup.rulesImageMedium" [disabled]="!selectedParkingImage()" (click)="resizeSelectedImage('parking', 'medium')">M</button>
@@ -83,7 +82,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
                 <button type="button" [title]="t().setup.rulesRedo" [attr.aria-label]="t().setup.rulesRedo" (click)="formatParking('redo')">&rarr;</button>
                 <button type="button" [title]="t().setup.rulesClear" [attr.aria-label]="t().setup.rulesClear" (click)="formatParking('removeFormat')">&times;</button>
               </div>
-              <input #parkingImageInput class="sr-only" tabindex="-1" [attr.aria-label]="t().setup.rulesImageUpload" type="file" accept="image/png,image/jpeg,image/gif,image/webp" (change)="uploadParkingImage($event)" />
+              <app-image-upload [label]="t().setup.rulesImageUpload" [busy]="uploadingRuleImage()" (selected)="uploadImageFile($event, 'parking', true)" />
               <div #parkingContent class="rules-content" contenteditable="true" role="textbox" aria-multiline="true" [attr.aria-label]="kind() === 'rules' ? t().setup.rules : t().setup.parking" (click)="selectEditorImage($event, 'parking')" (mouseup)="saveParkingSelection()" (keyup)="saveParkingSelection()" (paste)="pasteParkingImage($event)" (drop)="dropRichContent($event, 'parking')" (input)="updateParking($event)"></div>
             </div>
             <span class="muted">{{ t().setup.parkingContentHelp }}</span>
@@ -97,7 +96,6 @@ export class ContentEditor {
   protected readonly i18n = this.workspace.i18n;
   protected readonly t = this.i18n.t;
   protected readonly faLink = faLink;
-  protected readonly faUpload = faUpload;
   canDeactivate(): boolean { return !this.uploadingRuleImage(); }
   readonly kind = input.required<RichTextEditor>();
   constructor() {
@@ -184,25 +182,6 @@ export class ContentEditor {
     }
   }
 
-  async uploadRulesImage(event: Event): Promise<void> {
-    await this.uploadEditorImage(event, 'rules');
-  }
-
-  async uploadParkingImage(event: Event): Promise<void> {
-    await this.uploadEditorImage(event, 'parking');
-  }
-
-  private async uploadEditorImage(event: Event, kind: RichTextEditor): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) {
-      return;
-    }
-
-    await this.uploadImageFile(file, kind, true);
-    input.value = '';
-  }
-
   async pasteRulesImage(event: ClipboardEvent): Promise<void> {
     await this.pasteEditorImage(event, 'rules');
   }
@@ -232,7 +211,7 @@ export class ContentEditor {
     await this.uploadImageFile(file, kind, false);
   }
 
-  private async uploadImageFile(file: File, kind: RichTextEditor, promptForAlt: boolean): Promise<void> {
+  async uploadImageFile(file: File, kind: RichTextEditor, promptForAlt: boolean): Promise<void> {
     this.uploadingRuleImage.set(true);
     this.workspace.message.set(null);
     try {

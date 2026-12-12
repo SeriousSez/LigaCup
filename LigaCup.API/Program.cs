@@ -203,6 +203,7 @@ if (hosted != null)
 app.MapAuthEndpoints();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();
+app.MapOrganizerEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();
 app.MapOrganizationEndpoints();

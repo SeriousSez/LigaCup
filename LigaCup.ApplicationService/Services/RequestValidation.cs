@@ -10,7 +10,7 @@ public sealed class RequestValidationException(string field, string message) : E
 
 public sealed class RequestConflictException(string message) : Exception(message);
 
-internal static class RequestValidation
+public static class RequestValidation
 {
     public static void Require(bool condition, string field, string message)
     {

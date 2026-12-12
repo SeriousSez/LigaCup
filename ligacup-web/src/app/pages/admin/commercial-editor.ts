@@ -1,3 +1,5 @@
+import { ImageUpload } from '../../shared/image-upload';
+import { minorUnits,moneyText } from '../../core/organizer';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -14,7 +16,7 @@ import { ListingDetail } from '../tournament/listing-detail';
 import { AdminSetup } from './admin-setup';
 
 @Component({
- imports:[RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
+ imports:[ImageUpload,RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
  template:`
   <h2>{{ c().publication }}</h2>
   @if(draft(); as d) {
@@ -44,8 +46,7 @@ import { AdminSetup } from './admin-setup';
       <label>{{ c().publicTitle }}<input maxlength="120" [placeholder]="d.preview.title" [(ngModel)]="d.publicTitle"></label>
       <label>{{ c().summary }}<textarea maxlength="320" [(ngModel)]="d.summary"></textarea></label>
       <label>{{ c().details }}<textarea rows="4" maxlength="4000" [(ngModel)]="d.details"></textarea></label>
-      <label>{{ c().coverUrl }}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" (change)="upload($event)"></label>
-      @if(d.coverUrl){<div><img class="thumb" [src]="base+d.coverUrl" alt=""><button (click)="d.coverUrl=null">{{ c().remove }}</button></div>}
+      <app-image-upload [label]="c().coverUrl" [src]="d.coverUrl ? base+d.coverUrl : null" [busy]="busy()" (selected)="upload($event)" (remove)="d.coverUrl=null" />
       <div class="fields"><label>{{ c().venue }}<input maxlength="160" [(ngModel)]="d.venue"></label>
       <label>{{ c().address }}<input maxlength="240" [(ngModel)]="d.address"></label></div>
       <label>{{ c().locationUrl }}<input type="url" maxlength="500" [(ngModel)]="d.locationUrl"></label>
@@ -63,7 +64,7 @@ import { AdminSetup } from './admin-setup';
         <label>{{ w.t().common.name }}<input maxlength="120" [(ngModel)]="o.name"></label>
         @for(key of categoryFields;track key){<label>{{ c()[key] }}<input [maxLength]="key==='level'?60:40" [(ngModel)]="o[key]"></label>}
         <label>{{ c().competition }}<app-select [label]="c().competition" [options]="competitions()" [ngModel]="o.competitionId || 0" (ngModelChange)="o.competitionId=$event || null" /></label>
-        <label>{{ c().feeMinor }}<input type="number" step="1" min="0" [(ngModel)]="o.feeMinor"></label>
+        <label>{{ c().feeMinor }}<input inputmode="decimal" [ngModel]="amountText(o)" (ngModelChange)="editAmount(o,$event)"></label>
         <label>{{ c().currency }}<app-select [label]="c().currency" [options]="currencies" [(ngModel)]="o.currency" /></label>
         <label>{{ c().capacity }}<input type="number" step="1" min="0" [(ngModel)]="o.capacity"></label>
         <label>{{ c().order }}<input type="number" step="1" [(ngModel)]="o.sortOrder"></label>
@@ -74,10 +75,10 @@ import { AdminSetup } from './admin-setup';
       }
     }
     @case('contacts'){
-     <h3>{{ c().contacts }}</h3><p>{{ c().fallbackContacts }}</p>
+     <h3>{{ c().contacts }}</h3><a [routerLink]="['/admin/org/plan',w.slug()]" [queryParams]="{step:4}">{{ c().contacts }} ↗</a><p>{{ c().fallbackContacts }}</p>
      @for(contact of d.contactOptions;track contact.id){<label class="row"><input type="checkbox" [checked]="d.contactIds.includes(contact.id)" (change)="toggle(contact.id)">{{ contact.label }} {{ contact.email }}</label>}
     }
-    @case('preview'){@if(dirty()){<p role="status">{{ c().savedPreview }}</p>}<p class="badge">{{ c().preview }} · {{ c()[d.publication] }}</p><app-listing-detail [listing]="d.preview" />}
+    @case('preview'){@if(dirty()){<p role="status">{{ c().savedPreview }}</p>}<p class="badge">{{ c().preview }} · {{ c()[d.publication] }}</p><a [routerLink]="['/preview',w.slug()]">{{ c().preview }} ↗</a><app-listing-detail [listing]="d.preview" />}
    }
    @if(section() !== 'preview' && dirty()){<div><button class="primary" [disabled]="!dirty()" (click)="save(d.publication)">{{ c().save }}</button></div>}
    </fieldset>
@@ -110,6 +111,9 @@ export class CommercialEditor {
      item('contacts','contacts',d.contactOptions.some(c=>!d.contactIds.length || d.contactIds.includes(c.id)))];
  }
  ready(d:Editor){return this.readiness(d).every(item=>item.done);}
+ private amounts = new WeakMap<Editor['offerings'][number],string>();
+ amountText(o:Editor['offerings'][number]){return this.amounts.get(o)??moneyText(o.feeMinor,o.currency,this.w.i18n.language()==='da');}
+ editAmount(o:Editor['offerings'][number],s:string){this.amounts.set(o,s);o.feeMinor=minorUnits(s,o.currency)??-1;o.inheritFee=false;}
  readonly windows=['opensUtc','closesUtc'] as const;
  readonly currencies = ['DKK','EUR','SEK'].map(value => ({value,label:value}));
  readonly categoryFields=['age','level','playingFormat'] as const;
@@ -134,8 +138,7 @@ export class CommercialEditor {
  add(){this.draft()!.offerings.push({id:0,name:'',age:null,level:null,playingFormat:null,competitionId:null,capacity:null,feeMinor:0,currency:'DKK',opensUtc:null,closesUtc:null,active:true,manuallyClosed:false,sortOrder:this.draft()!.offerings.length});}
  async remove(o:Editor['offerings'][number]){if(await this.confirm.ask(this.w.t().common.confirmDelete))this.draft()!.offerings=this.draft()!.offerings.filter(item=>item!==o);}
  toggle(id:number){const d=this.draft()!;d.contactIds=d.contactIds.includes(id)?d.contactIds.filter(v=>v!==id):[...d.contactIds,id];}
- async upload(event:Event){
-   const file=(event.target as HTMLInputElement).files?.[0]; if(!file)return;
+ async upload(file:File){
    this.busy.set(true);
    try{const r=await firstValueFrom(this.w.api.uploadRulesImage(file,this.currentId));this.draft()!.coverUrl=new URL(r.url).pathname;}
    catch{this.failure.set(this.w.t().setup.rulesImageUploadFailed);}finally{this.busy.set(false);}

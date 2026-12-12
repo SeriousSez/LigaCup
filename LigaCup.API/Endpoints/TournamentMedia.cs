@@ -19,6 +19,12 @@ public static partial class TournamentMedia
         return path.StartsWith(prefix, StringComparison.Ordinal) && ImageName().IsMatch(path[prefix.Length..]);
     }
 
+    internal static bool OwnedVenuePath(string? path, int organization)
+    {
+        var prefix = $"/uploads/rules/{organization}/venues/";
+        return path != null && path.StartsWith(prefix, StringComparison.Ordinal) && ImageName().IsMatch(path[prefix.Length..]);
+    }
+
     public static void MapTournamentMedia(this WebApplication app)
     {
         app.MapGet("/uploads/rules/{**relative}", async (string relative, HttpContext http, LigaCupContext db, AuthService auth, IWebHostEnvironment env, CancellationToken ct) =>
@@ -52,7 +58,13 @@ public static partial class TournamentMedia
                     readable = readable.Union(db.Tournaments.Where(t => db.OrganizationMemberships.Any(m => m.OrganizationId == t.OrganizationId
                         && m.UserId == memberId && m.IsActive && m.User.IsActive && m.Organization.IsActive)));
                 var publicCups = readable.Where(t => (!org.HasValue || t.OrganizationId == org) && (!cup.HasValue || t.Id == cup));
-                allowed = await db.Listings.AnyAsync(l => l.CoverUrl == path && publicCups.Any(t => t.Id == l.TournamentId), ct);
+                if (org is int venueOrg && OwnedVenuePath(path, venueOrg))
+                {
+                    var versions = await db.Listings.Where(l => l.VenueVersionId != null && !l.ResultsOnly
+                        && publicCups.Any(t => t.Id == l.TournamentId)).Select(l => l.VenueVersion!).Distinct().ToListAsync(ct);
+                    allowed = versions.Any(v => v.Read().ParkingMap == path);
+                }
+                allowed = allowed || await db.Listings.AnyAsync(l => l.CoverUrl == path && publicCups.Any(t => t.Id == l.TournamentId), ct);
                 if (!allowed)
                 {
                     var html = await publicCups.Where(t => t.Rules!.Contains(path) || t.Parking!.Contains(path))

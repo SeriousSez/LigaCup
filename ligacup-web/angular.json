@@ -62,6 +62,10 @@
           },
           "configurations": {
             "production": {
+              "assets": [
+                {"glob":"**/*","input":"public","ignore":["maps.local.json"]},
+                {"glob":"**/*","input":"src/app/assets","output":"assets"}
+              ],
               "budgets": [
                 {
                   "type": "initial",

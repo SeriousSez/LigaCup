@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faArrowLeft, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '../../core/auth.service';
+import { PRIVATE_PREVIEW } from '../../core/public-page';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { mapsUrl } from '../../core/maps';
 import { MatchClockService } from '../../core/match-clock.service';
@@ -21,8 +22,8 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
       <p class="error">{{ t().tournament.notFound }}</p>
     } @else if (detail(); as data) {
       @if (match(); as currentMatch) {
-        <div class="page-actions">
-          <a class="back-link" [routerLink]="['/', data.tournament.slug]">
+        <div class="page-actions">@if(preview){<strong>{{ t().commercial.preview }}</strong>}
+          <a class="back-link" [routerLink]="[preview?'/preview':'/', data.tournament.slug]">
             <fa-icon [icon]="faArrowLeft" aria-hidden="true" />
             {{ t().matchPage.back }}
           </a>
@@ -115,7 +116,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
             @if (currentMatch.pitchNumber) {
               <div>
                 <span>{{ t().matchCard.pitch }}</span>
-                <strong>{{ currentMatch.pitchNumber }}</strong>
+                <strong>{{ currentMatch.pitchLabel ?? currentMatch.pitchNumber }}</strong>
               </div>
             }
             @if (!data.tournament.hideMatchAddresses && (currentMatch.venue ?? data.tournament.location); as location) {
@@ -329,6 +330,7 @@ export class MatchDetail implements OnInit {
   protected readonly faLocationDot = faLocationDot;
   protected readonly mapsUrl = mapsUrl;
   readonly slug = input.required<string>();
+  readonly preview=inject(PRIVATE_PREVIEW,{optional:true})===true;
   readonly matchId = input.required<string>();
 
   protected readonly store = inject(TournamentStore);
@@ -387,7 +389,7 @@ export class MatchDetail implements OnInit {
   });
 
   ngOnInit(): void {
-    void this.store.load(this.slug());
+    void this.store.load(this.slug(),this.preview);
   }
 
   protected isLive(): boolean {

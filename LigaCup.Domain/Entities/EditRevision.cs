@@ -8,7 +8,7 @@ public static class EditRevision
 {
     public static string For(object entity, bool live = false)
     {
-        string[] schedule = ["Id", "TournamentId", "GroupId", "Stage", "Round", "SortOrder", "HomeTeamId", "AwayTeamId", "HomePlaceholder", "AwayPlaceholder", "KickoffUtc", "PitchNumber", "Venue"];
+        string[] schedule = ["Id", "TournamentId", "GroupId", "Stage", "Round", "SortOrder", "HomeTeamId", "AwayTeamId", "HomePlaceholder", "AwayPlaceholder", "KickoffUtc", "PitchNumber", "PitchLabel", "Venue"];
         var values = entity.GetType().GetProperties()
             .Where(p => p.CanWrite && (p.PropertyType.IsValueType || p.PropertyType == typeof(string)))
             .Where(p => p.Name is not ("UpdatedUtc" or "LastLoginUtc" or "PasswordHash"))

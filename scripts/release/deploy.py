@@ -111,7 +111,10 @@ def overlays(tree, target, env, release):
             for key, value in config.items():
                 ET.SubElement(values, "environmentVariable", name=key, value=value)
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
-    (tree / "web/runtime-config.json").write_text(json.dumps({"apiBaseUrl": "https://" + target.api, "release": release}))
+    browser = {"apiBaseUrl": "https://" + target.api, "release": release}
+    if stage and env.get("MAPS_BROWSER_KEY"):
+        browser["mapsBrowserKey"] = env["MAPS_BROWSER_KEY"]
+    (tree / "web/runtime-config.json").write_text(json.dumps(browser))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

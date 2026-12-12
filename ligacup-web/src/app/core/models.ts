@@ -222,6 +222,7 @@ export interface Match {
     awayTeamLogoUrl: string | null;
     kickoffUtc: string | null;
     scheduledEndUtc: string | null;
+    pitchLabel?: string | null;
     pitchNumber: number | null;
     venue: string | null;
     status: MatchStatus;

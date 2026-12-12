@@ -14,6 +14,8 @@ import { environment } from '../../../environments/environment';
     <div><p class="date">{{ dates(l,i.locale()) }}</p>
     <h1>{{ l.title }}</h1>@if(l.summary){<p class="lead">{{ l.summary }}</p>}
     @if(l.venue || l.address){<p><b>{{ l.venue }}</b> {{ l.address }} @if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener">{{ c().locationUrl }} ↗</a>}</p>}
+    @if(l.practical){<p class="prose">{{ l.practical }}</p>}
+    @if(l.parkingMap){<a [href]="l.parkingMap.startsWith('/uploads/') ? base+l.parkingMap : l.parkingMap" target="_blank" rel="noopener">{{ i.t().setup.parking }}</a>}
     @if(l.details){<p class="prose">{{ l.details }}</p>}</div>
   </section>
   @if(l.offerings.length){

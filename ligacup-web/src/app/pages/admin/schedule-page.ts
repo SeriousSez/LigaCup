@@ -1,3 +1,8 @@
+import { HttpClient } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { catchError, of, switchMap } from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { environment } from '../../../environments/environment';
 import { Match } from '../../core/models';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -11,7 +16,7 @@ import { AdminSetup } from './admin-setup';
 type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
 
 @Component({
-  imports: [CommonModule, FormsModule, SelectField, DateTimePicker, FontAwesomeModule],
+  imports: [RouterLink, CommonModule, FormsModule, SelectField, DateTimePicker, FontAwesomeModule],
   styles: `@use './schedule-page';`,
   template: `
 @if (workspace.detail(); as data) {
@@ -32,6 +37,8 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
         </div></details>
         <section class="card stack" data-guide-target="admin-fixtures">
         <h3>{{ t().setup.fixtures }}</h3>
+        @if(pitchPlan();as plan){@if(plan.eventSlug){<p>{{ t().setup.pitchNumber }} · {{ plan.pitches.join(', ') || '—' }} ·
+          <a [routerLink]="['/admin/org/plan',plan.eventSlug]" [queryParams]="{step:1}">{{ workspace.i18n.language()==='da'?'Vælg baner':'Select pitches' }}</a></p>}}
         <details class="fixture-tools"><summary>{{ t().setup.generate }}</summary><p class="muted">{{ t().setup.fixturesHelp }}</p><div class="row fixture-generator" data-guide-target="admin-fixture-generator">
           <label class="checkbox">
             <input type="checkbox" [(ngModel)]="workspace.schedule.generateGroups" />
@@ -93,6 +100,7 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
         @if (workspace.schedule.fixtureMessage()) {
           <p class="feedback" role="status">{{ workspace.schedule.fixtureMessage() }}</p>
         }
+        @for (message of conflicts(); track message) { <p class="feedback" role="alert">{{ message }}</p> }
         @if (data.matches.length) {
           <div class="schedule-filters">
             <label>{{ t().workspace.searchTeams }}<input type="search" [(ngModel)]="query" /></label>
@@ -188,7 +196,7 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
           <time>{{ match.kickoffUtc ? (match.kickoffUtc | date:'d MMM HH:mm':undefined:i18n.locale()) : '·' }}</time>
           <span><strong>{{ teamName(match, true) }} · {{ teamName(match, false) }}</strong>
             <small>{{ match.groupName || t().stage[matchStage(match)] }} · {{ t().tournament.matchday }} {{ match.round }}</small></span>
-          <span>{{ t().setup.pitchNumber }} {{ match.pitchNumber ?? '·' }}
+          <span>{{ t().setup.pitchNumber }} {{ match.pitchLabel ?? match.pitchNumber ?? '·' }}
             @if (!workspace.settings.hideMatchAddresses) { <small>{{ match.venue || workspace.settings.location }}</small> }</span>
           <span>{{ t().matchStatus[matchStatus(match)] }}</span>
           <span class="edit-label">{{ workspace.schedule.hasScheduleChanges(match) ? t().workspace.unsaved : t().common.edit }}</span>
@@ -220,7 +228,9 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
           </label>
           <label>
             {{ t().setup.pitchNumber }}
-            <input type="number" min="1" [(ngModel)]="match.pitchNumber" />
+            @if(pitchOptions().length>1){<app-select [label]="t().setup.pitchNumber" [options]="pitchOptions()" [ngModel]="match.pitchNumber"
+              (ngModelChange)="match.pitchNumber=$event;match.pitchLabel=$event?pitchPlan()?.pitches?.[$event-1]:null" />}
+            @else{<input type="number" min="1" [(ngModel)]="match.pitchNumber" />}
           </label>
           @if (!workspace.settings.hideMatchAddresses) {
             <label>
@@ -282,6 +292,26 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
   `,
 })
 export class SchedulePage {
+  conflicts(): string[] {
+    const matches = this.workspace.detail()?.matches ?? [];
+    const duration = this.workspace.settings.periodCount * this.workspace.settings.periodDurationMinutes
+      + (this.workspace.settings.periodCount - 1) * this.workspace.settings.breakDurationMinutes;
+    const rows = matches.filter(m => m.kickoffUtc).sort((a,b) => Date.parse(a.kickoffUtc!) - Date.parse(b.kickoffUtc!));
+    const conflicts = new Set<string>();
+    for (const [i, first] of rows.entries()) {
+      for (let j = i + 1; j < rows.length; j++) {
+        const second = rows[j];
+        if (Date.parse(second.kickoffUtc!) >= Date.parse(first.kickoffUtc!) + duration * 60000) break;
+        const samePitch = first.pitchLabel && second.pitchLabel ? first.pitchLabel===second.pitchLabel
+          : first.pitchNumber!=null && first.pitchNumber===second.pitchNumber;
+        const sameTeam = [first.homeTeamId, first.awayTeamId].some(id => id != null && (id === second.homeTeamId || id === second.awayTeamId));
+        if (samePitch || sameTeam) conflicts.add((this.workspace.i18n.language() === 'da' ? 'Overlap i kampprogrammet' : 'Schedule conflict')
+          + ' · ' + first.homeTeamName + ' / ' + first.awayTeamName + ' · ' + second.homeTeamName + ' / ' + second.awayTeamName);
+      }
+    }
+    return [...conflicts];
+  }
+
   protected readonly editing = signal<number | null>(null);
   protected query = '';
   protected filters: Partial<Record<FilterKey, string>> = {};
@@ -318,6 +348,10 @@ export class SchedulePage {
     ];
   });
   protected readonly workspace = inject(AdminSetup);
+  private readonly http=inject(HttpClient);
+  readonly pitchPlan=toSignal(toObservable(computed(()=>this.workspace.detail()?.tournament.id)).pipe(switchMap(id=>id?
+    this.http.get<{pitches:string[];eventSlug:string|null}>(environment.apiBaseUrl+'/api/admin/organizer/competitions/'+id+'/pitches').pipe(catchError(()=>of(null))):of(null))));
+  readonly pitchOptions=computed(()=>[{value:null as number|null,label:'—'},...(this.pitchPlan()?.pitches??[]).map((label,i)=>({value:i+1,label}))]);
   protected readonly i18n = this.workspace.i18n;
   protected readonly t = this.i18n.t;
   protected readonly faFloppyDisk = faFloppyDisk;

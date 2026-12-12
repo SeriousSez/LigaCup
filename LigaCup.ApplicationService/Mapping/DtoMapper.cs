@@ -107,7 +107,7 @@ public static class DtoMapper
             match.AwayPenalties,
             ToClockDto(tournament, match, atUtc ?? DateTime.UtcNow),
             match.Notes,
-            events) { Revision = match.Revision, LiveRevision = EditRevision.For(match, true) };
+            events) { PitchLabel = match.PitchLabel, Revision = match.Revision, LiveRevision = EditRevision.For(match, true) };
     }
 
     private static MatchClockDto ToClockDto(Tournament tournament, Match match, DateTime atUtc)

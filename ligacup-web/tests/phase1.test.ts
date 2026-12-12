@@ -93,7 +93,7 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
     })) }], withComponentInputBinding()),
     { provide: ApiService, useValue: { getTournament: () => of(data), assignTeamGroup: (...args: any[]) => { calls.push(args); return of(null); } } },
     { provide: LiveService, useValue: { state: signal('connecting'), watch: () => connection } },
-    { provide: I18nService, useValue: { t: signal(english), locale: signal('en-US'), format: (s: string) => s } },
+    { provide: I18nService, useValue: { t: signal(english), locale: signal('en-US'), language: signal('en'), format: (s: string) => s } },
   ] });
   TestBed.overrideComponent(AdminSetup, { set: { providers: [] } });
   const harness = await RouterTestingHarness.create();
@@ -159,7 +159,9 @@ test('release configuration accepts only the matching HTTPS API and its public f
   const production = 'https://ligacupfodbold.dk';
   const apiBaseUrl = 'https://api.ligacupfodbold.dk';
   assert.equal(validateRuntimeConfig(production, { apiBaseUrl, release }), apiBaseUrl);
-  for (const invalid of [{ apiBaseUrl }, { apiBaseUrl, release, Jwt: {} },
+  const staging='https://staging.ligacupfodbold.dk', stagingApi='https://staging.api.ligacupfodbold.dk';
+  assert.equal(validateRuntimeConfig(staging,{apiBaseUrl:stagingApi,release,mapsBrowserKey:'synthetic-browser-only'}),stagingApi);
+  for (const invalid of [{apiBaseUrl,release,mapsBrowserKey:{}},{ apiBaseUrl }, { apiBaseUrl, release, Jwt: {} },
     { apiBaseUrl: 'https://staging.api.ligacupfodbold.dk', release }, { apiBaseUrl: 'http://api.ligacupfodbold.dk', release }])
     assert.throws(() => validateRuntimeConfig(production, invalid));
   assert.throws(() => validateRuntimeConfig('https://staging.ligacupfodbold.dk', { apiBaseUrl, release }));

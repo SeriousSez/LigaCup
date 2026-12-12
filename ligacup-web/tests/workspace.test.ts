@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { emptyPlan, minorUnits, moneyText } from '../src/app/core/organizer';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { english, danish } from '../src/app/core/i18n/strings';
 
@@ -19,28 +21,40 @@ const { I18nService } = await import('../src/app/core/i18n/i18n.service');
 const { CreateTournament } = await import('../src/app/pages/admin/create-tournament');
 const { workspaceRoutes } = await import('../src/app/pages/admin/workspace.routes');
 
-test('creation validates before sending, blocks repeat submits and navigates to the returned slug', async () => {
-  const acknowledgement = new Subject<string>();
-  const writes: any[] = [], navigations: string[][] = [];
-  const injector = Injector.create({ providers:[
-    { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
-    { provide:I18nService, useValue:{t:() => english} },
-    { provide:ApiService, useValue:{createTournament:(body:unknown) => { writes.push(body); return acknowledgement; }} },
-    { provide:Router, useValue:{navigate:(path:string[]) => { navigations.push(path); return Promise.resolve(true); }} },
-  ] });
-  const page = runInInjectionContext(injector,() => new CreateTournament()) as any;
-  await page.create();
+test('planner validates, guards duplicate submissions, preserves edits on conflict and resumes the saved event', async () => {
+  const acknowledgement = new Subject<any>();
+  const writes: any[] = [], paths:string[]=[];
+  const params={get:()=>null};
+  const injector=Injector.create({providers:[
+    {provide:Confirmation,useValue:{ask:()=>true}},{provide:I18nService,useValue:{t:()=>english,language:()=>'en'}},
+    {provide:ApiService,useValue:{}},{provide:AuthService,useValue:{user:()=>({username:"tester"}),organization:()=>({id:9})}},{provide:Router,useValue:{}},
+    {provide:ActivatedRoute,useValue:{snapshot:{paramMap:params,queryParamMap:params},queryParamMap:of(params)}},
+    {provide:Location,useValue:{replaceState:(p:string)=>paths.push(p)}},
+    {provide:HttpClient,useValue:{get:()=>of([]),post:(_:string,body:unknown)=>{writes.push(body);return acknowledgement;}}}
+  ]});
+  const page=runInInjectionContext(injector,()=>new CreateTournament());
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(await page.save(),false);
   assert.equal(writes.length,0);
-  assert.equal(page.error(),english.adminHome.nameRequired);
-  page.draft.name = 'Fjordby Vinterstævne';
-  const submitted = page.create();
-  await page.create();
-  assert.equal(writes.length,1);
-  assert.equal(page.canDeactivate(),false);
-  acknowledgement.next('fjordby-vinterstævne');
-  await submitted;
-  assert.deepEqual(navigations,[['/admin/tournaments','fjordby-vinterstævne']]);
-  assert.equal(page.dirty(),false);
+  page.d.planning.name='Fjord Cup';await page.go(3);page.amount('default','150');
+  const pending=page.save();
+  assert.equal(await page.save(),false);assert.equal(await page.canDeactivate(),false);
+  assert.equal(writes.length,1);assert.equal(writes[0].defaultFeeMinor,15000);
+  const state={...page.d,preview:{id:42,slug:'fjord-cup'},version:1};
+  acknowledgement.next(state);assert.equal(await pending,true);
+  assert.deepEqual(paths,['/admin/org/plan/fjord-cup']);assert.equal(page.dirty(),false);
+  page.d.planning.name='Revised';const conflict=page.save();
+  acknowledgement.error(new HttpErrorResponse({status:409}));
+  assert.equal(await conflict,false);assert.equal(page.dirty(),true);assert.equal(page.error(),english.commercial.conflict);
+});
+
+test('organizer amounts round-trip decimal comma and point without changing the commercial integer',()=>{
+  for(const currency of ['DKK','EUR','SEK']){
+    for(const text of ['150,05','150.05'])assert.equal(minorUnits(text,currency),15005);
+    assert.equal(minorUnits('150',currency),15000);
+    assert.equal(moneyText(15005,currency,true),'150,05');assert.equal(moneyText(15005,currency,false),'150.05');
+    for(const invalid of ['1.001','-1','1e2','21474836.48',''])assert.equal(minorUnits(invalid,currency),null);
+  }
 });
 
 test('out-of-order context replies and transient network loss cannot replace the selected workspace', async () => {

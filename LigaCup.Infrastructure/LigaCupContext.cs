@@ -39,6 +39,8 @@ public class LigaCupContext : DbContext
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
     public DbSet<CommandReceipt> CommandReceipts => Set<CommandReceipt>();
 
+    public DbSet<OrganizationVenue> Venues => Set<OrganizationVenue>();
+    public DbSet<VenueVersion> VenueVersions => Set<VenueVersion>();
     public DbSet<CommercialListing> Listings => Set<CommercialListing>();
     public DbSet<OrganizationContact> Contacts => Set<OrganizationContact>();
     public IQueryable<Tournament> PublishedTournaments => Tournaments.Where(t => Listings.Any(l => l.TournamentId == t.Id && l.Publication == PublicationState.Published) && Organizations.Any(o => o.Id == t.OrganizationId && o.IsActive));

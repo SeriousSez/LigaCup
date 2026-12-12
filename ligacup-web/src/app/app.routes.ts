@@ -1,3 +1,7 @@
+import { adminGuard } from './core/admin.guard';
+import { PRIVATE_PREVIEW } from './core/public-page';
+import { TournamentStore } from './core/tournament.store';
+import { LiveService } from './core/live.service';
 import type { Strings } from './core/i18n/strings';
 import { Routes } from '@angular/router';
 
@@ -16,6 +20,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/login/login').then((module) => module.Login),
         data: { titleLabel: (s: Strings) => s.login.title },
     },
+    { path:'preview/:slug', canActivate:[adminGuard],providers:[TournamentStore,LiveService,{provide:PRIVATE_PREVIEW,useValue:true}],
+      loadComponent:()=>import('./pages/tournament/tournament').then(m=>m.Tournament) },
+    { path:'preview/:slug/matches/:matchId', canActivate:[adminGuard],providers:[TournamentStore,LiveService,{provide:PRIVATE_PREVIEW,useValue:true}],
+      loadComponent:()=>import('./pages/match/match-detail').then(m=>m.MatchDetail) },
     {
         path: 'admin',
         loadChildren: () => import('./pages/admin/workspace.routes').then(m => m.workspaceRoutes),

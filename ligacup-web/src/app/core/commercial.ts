@@ -12,6 +12,7 @@ export interface Listing {
   id: number; slug: string; title: string; format: TournamentFormat; teamCount: number | null; status: TournamentStatus; summary: string | null; details: string | null; resultsOnly: boolean;
   tournamentDateUtc: string | null; endsUtc: string | null; venue: string | null; address: string | null;
   locationUrl: string | null; coverUrl: string | null; opensUtc: string | null; closesUtc: string | null;
+  parking?:string|null; parkingMap?:string|null; practical?:string|null; rules?:string|null;
   contacts: Contact[]; offerings: (Offering & { availability: Availability; competitionSlug: string | null })[];
 }
 export interface Editor {
@@ -19,7 +20,7 @@ export interface Editor {
   summary: string | null; details: string | null; venue: string | null; address: string | null;
   locationUrl: string | null; coverUrl: string | null; endsUtc: string | null; opensUtc: string | null; closesUtc: string | null;
   contactIds: number[]; contactOptions: (Contact & {id: number})[]; required: string[]; preview: Listing;
-  offerings: (Offering & { active: boolean; manuallyClosed: boolean; competitionId: number | null; sortOrder: number })[];
+  offerings: (Offering & { inheritFee?:boolean; inheritCapacity?:boolean; active: boolean; manuallyClosed: boolean; competitionId: number | null; sortOrder: number })[];
 }
 export interface OrganizationContact extends Contact {
   id: number; revision?: string; verified: boolean; isPublic: boolean; purpose: Purpose; active: boolean;

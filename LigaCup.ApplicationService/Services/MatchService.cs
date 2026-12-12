@@ -55,6 +55,13 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
         match.HomePlaceholder = request.HomePlaceholder;
         match.AwayPlaceholder = request.AwayPlaceholder;
         match.KickoffUtc = request.KickoffUtc;
+        if (match.PitchNumber != request.PitchNumber)
+        {
+            var pitches = TournamentService.SelectedPitches(await tournamentService.PlanningFor(tournamentId, cancellationToken));
+            if (pitches.Length > 0 && request.PitchNumber > pitches.Length)
+                throw new RequestValidationException("pitchNumber", "Select an available tournament pitch.");
+            match.PitchLabel = pitches.Length > 0 && request.PitchNumber is int pitch ? pitches[pitch - 1] : null;
+        }
         match.PitchNumber = request.PitchNumber is > 0 ? request.PitchNumber : null;
         match.Venue = request.Venue;
         match.UpdatedUtc = DateTime.UtcNow;

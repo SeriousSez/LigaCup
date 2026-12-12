@@ -29,7 +29,7 @@ internal sealed class TableData(IEntityType entity)
 
 internal sealed class DatabaseSnapshot
 {
-    internal static readonly Type[] ImportOrder = [typeof(Organization), typeof(User), typeof(OrganizationMembership), typeof(Tournament), typeof(TournamentGroup),
+    internal static readonly Type[] ImportOrder = [typeof(Organization), typeof(OrganizationVenue), typeof(VenueVersion), typeof(User), typeof(OrganizationMembership), typeof(Tournament), typeof(TournamentGroup),
         typeof(Team), typeof(Player), typeof(Match), typeof(MatchEvent), typeof(CommercialListing), typeof(ParticipationOffering), typeof(OrganizationContact), typeof(ListingContact), typeof(CommandReceipt), typeof(RefreshToken)];
     internal List<TableData> Tables { get; } = [];
     internal TableData Table<T>() => Tables.Single(t => t.Type == typeof(T));
@@ -112,6 +112,13 @@ internal sealed class DatabaseSnapshot
     internal void ValidateRelationships(ImportReport report)
     {
         var tournaments = Rows<Tournament>().ToDictionary(t => t.Id);
+        var venues = Rows<OrganizationVenue>().ToDictionary(v => v.Id);
+        var versions = Rows<VenueVersion>().ToDictionary(v => v.Id);
+        foreach (var listing in Rows<CommercialListing>().Where(l => l.VenueVersionId.HasValue))
+            if (!versions.TryGetValue(listing.VenueVersionId!.Value, out var version)
+                || !venues.TryGetValue(version.VenueId, out var venue)
+                || !tournaments.TryGetValue(listing.TournamentId, out var cup) || venue.OrganizationId != cup.OrganizationId)
+                report.Block("foreign-venue", $"Listings/{listing.Id}");
         var listings = Rows<CommercialListing>().ToDictionary(l => l.Id);
         var contacts = Rows<OrganizationContact>().ToDictionary(c => c.Id);
         foreach (var o in Rows<ParticipationOffering>())

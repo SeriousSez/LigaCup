@@ -47,9 +47,20 @@ import { I18nService } from '../../core/i18n/i18n.service';
           @if (auth.organization()) {
             <a routerLink="/admin/org/tournaments" [class.current]="inTournaments()" [attr.aria-current]="inTournaments() ? 'location' : null"><fa-icon [icon]="icons.cups" />{{ t().workspace.tournaments }}</a>
           }
+          @if(auth.canEdit()){<a routerLink="/admin/org/venues" routerLinkActive="current"><fa-icon [icon]="icons.org" />{{ i18n.language()==='da'?'Spillesteder':'Venues' }}</a>}
           @if (auth.canManageMembers()) { <a routerLink="/admin/org/members" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members" />{{ t().organization.members }}</a> }
           @if (auth.organization()?.role === 'Owner') { <a routerLink="/admin/org/contacts" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().commercial.contactOrg }}</a><a routerLink="/admin/org/settings" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.settings" />{{ t().organization.settings }}</a> }
         </nav>
+        @if(contextSlug();as slug){<nav class="work-nav" [attr.aria-label]="t().editing.sections">
+          <small>{{ t().workspace.workspace }}</small><a [routerLink]="['/admin/tournaments',slug]">{{ t().workspace.overview }}</a>
+          <small>{{ i18n.language()==='da'?'Planlægning':'Planning' }}</small>
+          @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',slug]" [queryParams]="{step:link.step}">{{ link.label }}</a>}
+          <small>{{ t().commercial.sports }}</small>
+          @for(path of competitionLinks;track path){<a [routerLink]="['/admin/tournaments',slug,path]" routerLinkActive="current">{{ t().workspace[path] }}</a>}
+          <small>{{ t().setup.publicPage }}</small><a [routerLink]="['/preview',slug]">{{ t().commercial.preview }}</a>
+          <a [routerLink]="['/admin/org/plan',slug]" [queryParams]="{step:5}">{{ t().commercial.publication }}</a>
+          <details><summary>{{ t().workspace.settings }}</summary>@for(link of advancedLinks();track link.path){<a [routerLink]="['/admin/tournaments',slug,link.path]">{{ link.label }}</a>}</details>
+        </nav>}
         @if (auth.isAdmin()) {
           <nav class="work-nav platform-nav" [attr.aria-label]="t().workspace.platform"><small>{{ t().workspace.platform }}</small>
             <a routerLink="/admin/platform/organizations" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().workspace.organizations }}</a>
@@ -84,6 +95,13 @@ export class WorkspaceShell {
   }
   @HostListener('window:resize')
   resize(): void { if (window.innerWidth > 800 && this.drawer()!.nativeElement.open) this.drawer()!.nativeElement.close(); }
+  protected contextSlug(){const segments=this.router.parseUrl(this.router.url).root.children['primary']?.segments.map(s=>s.path)??[];
+    return segments[1]==='tournaments'?segments[2]:segments[2]==='plan'?segments[3]:null;}
+  protected readonly competitionLinks=['teams','groups','schedule','live'] as const;
+  protected planningLinks(){return [{step:1,label:this.i18n.language()==='da'?'Stævneoplysninger':'Tournament information'},{step:2,label:this.t().commercial.offerings},
+    {step:3,label:this.t().commercial.registration},{step:4,label:this.i18n.language()==='da'?'Praktisk information':'Practical information'}];}
+  protected advancedLinks(){return [{path:'settings',label:this.t().workspace.settings},{path:'rules',label:this.t().setup.rules},
+    {path:'parking',label:this.t().setup.parking},{path:'commercial',label:this.t().commercial.presentation}];}
   protected inTournaments(): boolean {
     return ['/admin/org/tournaments', '/admin/tournaments/', '/admin/org/create'].some(path => this.router.url.startsWith(path));
   }

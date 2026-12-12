@@ -13,6 +13,13 @@ public sealed class CommercialListing
     public Tournament Tournament { get; set; } = null!;
     public PublicationState Publication { get; set; }
     public bool ResultsOnly { get; set; }
+    public int? VenueVersionId { get; set; }
+    public VenueVersion? VenueVersion { get; set; }
+    public string? SelectedPitches { get; set; }
+    public int DefaultFeeMinor { get; set; }
+    [MaxLength(3)] public string? DefaultCurrency { get; set; }
+    public int? DefaultCapacity { get; set; }
+    public int WizardStep { get; set; }
     public int Version { get; set; }
     [MaxLength(120)] public string? PublicTitle { get; set; }
     [MaxLength(320)] public string? Summary { get; set; }
@@ -39,6 +46,9 @@ public sealed class ParticipationOffering
     [MaxLength(60)] public string? Level { get; set; }
     [MaxLength(40)] public string? PlayingFormat { get; set; }
     public int? Capacity { get; set; }
+    public bool InheritFee { get; set; }
+    public bool InheritCapacity { get; set; }
+    public bool PreparedCompetition { get; set; }
     public int FeeMinor { get; set; }
     [MaxLength(3)] public string Currency { get; set; } = "DKK";
     public DateTime? OpensUtc { get; set; }
@@ -51,7 +61,7 @@ public sealed class ParticipationOffering
     {
         if (listing.ResultsOnly || !organizationActive || listing.Publication != PublicationState.Published || !Active || ManuallyClosed
             || now >= (ClosesUtc ?? listing.ClosesUtc)) return RegistrationAvailability.Closed;
-        if (Capacity == 0) return RegistrationAvailability.Unavailable;
+        if ((InheritCapacity ? listing.DefaultCapacity : Capacity) == 0) return RegistrationAvailability.Unavailable;
         if (now < (OpensUtc ?? listing.OpensUtc)) return RegistrationAvailability.NotYetOpen;
         return RegistrationAvailability.Open;
     }

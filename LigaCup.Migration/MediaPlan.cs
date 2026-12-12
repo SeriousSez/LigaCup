@@ -54,6 +54,12 @@ internal sealed partial class MediaPlan
             t.Parking = Html(t.Parking);
         }
         foreach (var listing in data.Rows<CommercialListing>()) if (listing.CoverUrl != null) listing.CoverUrl = Url(listing.CoverUrl);
+        foreach (var version in data.Rows<VenueVersion>())
+        {
+            var details = version.Read();
+            if (details.ParkingMap != null && Url(details.ParkingMap) is string mapped && mapped != details.ParkingMap)
+                version.Content = System.Text.Json.JsonSerializer.Serialize(details with { ParkingMap = mapped });
+        }
         foreach (var t in data.Rows<Team>()) if (t.LogoUrl is not null) t.LogoUrl = Url(t.LogoUrl);
         Walk(source);
         foreach (var reference in references.Except(expected.Keys))

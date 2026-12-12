@@ -7,6 +7,9 @@ internal static class CommercialModel
 {
     internal static void Configure(ModelBuilder model)
     {
+        model.Entity<OrganizationVenue>().HasOne<Organization>().WithMany().HasForeignKey(v => v.OrganizationId);
+        model.Entity<VenueVersion>().HasIndex(v => new { v.VenueId, v.Version }).IsUnique();
+        model.Entity<CommercialListing>().HasOne(l => l.VenueVersion).WithMany().HasForeignKey(l => l.VenueVersionId).OnDelete(DeleteBehavior.Restrict);
         var listing = model.Entity<CommercialListing>();
         listing.HasOne(l => l.Tournament).WithOne().HasForeignKey<CommercialListing>(l => l.TournamentId);
         listing.HasMany(l => l.Offerings).WithOne().HasForeignKey(o => o.ListingId);

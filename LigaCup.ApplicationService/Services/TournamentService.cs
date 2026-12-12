@@ -394,6 +394,15 @@ public class TournamentService(LigaCupContext dbContext)
         return true;
     }
 
+    public Task<CommercialListing?> PlanningFor(int tournamentId, CancellationToken ct) =>
+        dbContext.Listings.Include(l => l.Offerings).Include(l => l.VenueVersion)
+            .Where(l => (dbContext.OrganizationScope == null || l.Tournament.OrganizationId == dbContext.OrganizationScope)
+                && (l.TournamentId == tournamentId || l.Offerings.Any(o => o.PreparedCompetition && o.CompetitionId == tournamentId)))
+            .OrderBy(l => l.TournamentId == tournamentId).FirstOrDefaultAsync(ct);
+
+    public static string[] SelectedPitches(CommercialListing? plan) => plan?.SelectedPitches == null
+        ? [] : System.Text.Json.JsonSerializer.Deserialize<string[]>(plan.SelectedPitches)!;
+
     public async Task<int> GenerateFixturesAsync(int tournamentId, GenerateFixturesRequest request, CancellationToken cancellationToken = default)
     {
         var tournament = await dbContext.Tournaments
@@ -483,7 +492,20 @@ public class TournamentService(LigaCupContext dbContext)
             (generated, completedExisting, removedPartialFixtures) = MergeExistingGroupFixtures(tournament.Matches, generated);
         }
 
-        AssignKickoffTimes(tournament, generated);
+        var plan = await PlanningFor(tournamentId, cancellationToken);
+        var selected = SelectedPitches(plan);
+        if (plan?.VenueVersion?.Read().Pitches.Any(p => p.Active) == true && selected.Length == 0)
+            throw new RequestValidationException("pitches", "Select the tournament pitches before generating fixtures.");
+        var reserved = tournament.Matches.Where(m => !removedPartialFixtures.Contains(m)
+            && dbContext.Entry(m).State != EntityState.Deleted).Select(m => (m, tournament.ScheduledMatchDurationMinutes)).ToList();
+        if (plan != null && selected.Length > 0)
+        {
+            var siblings = plan.Offerings.Where(o => o.PreparedCompetition).Select(o => o.CompetitionId).Append(plan.TournamentId).ToArray();
+            var other = await dbContext.Matches.Include(m => m.Tournament).Where(m => m.TournamentId != tournamentId
+                && siblings.Contains(m.TournamentId) && m.KickoffUtc != null).ToListAsync(cancellationToken);
+            reserved.AddRange(other.Select(m => (m, m.Tournament!.ScheduledMatchDurationMinutes)));
+        }
+        FixtureSchedule.Assign(tournament, generated, selected, reserved);
 
         dbContext.Matches.RemoveRange(removedPartialFixtures);
         dbContext.Matches.AddRange(generated);
@@ -585,29 +607,6 @@ public class TournamentService(LigaCupContext dbContext)
 
     private static (int Low, int High) PairKey(int firstTeamId, int secondTeamId) =>
         firstTeamId < secondTeamId ? (firstTeamId, secondTeamId) : (secondTeamId, firstTeamId);
-
-    private static void AssignKickoffTimes(Tournament tournament, IReadOnlyCollection<Match> matches)
-    {
-        if (tournament.TournamentDateUtc is null)
-        {
-            return;
-        }
-
-        var slotDuration = tournament.ScheduledMatchDurationMinutes + (tournament.MatchIntervalMinutes ?? 0);
-        foreach (var roundMatches in matches
-            .Where(match => match.Stage == MatchStage.Group)
-            .GroupBy(match => match.Round))
-        {
-            var ordered = roundMatches.ToList();
-            for (var index = 0; index < ordered.Count; index++)
-            {
-                var slot = index / Math.Max(1, tournament.MatchesPerTimeSlot);
-                ordered[index].KickoffUtc = tournament.TournamentDateUtc.Value
-                    .AddMinutes(((ordered[0].Round - 1) + slot) * slotDuration);
-                ordered[index].PitchNumber = index % Math.Max(1, tournament.MatchesPerTimeSlot) + 1;
-            }
-        }
-    }
 
     private async Task<string> EnsureUniqueSlugAsync(string slug, CancellationToken cancellationToken)
     {

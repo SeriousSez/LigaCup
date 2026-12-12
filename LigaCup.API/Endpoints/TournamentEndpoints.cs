@@ -8,7 +8,7 @@ namespace LigaCup.API.Endpoints;
 
 public static class TournamentEndpoints
 {
-    private const long MaximumRuleImageSize = 5 * 1024 * 1024;
+    internal const long MaximumRuleImageSize = 5 * 1024 * 1024;
 
     public static void MapTournamentEndpoints(this IEndpointRouteBuilder app)
     {
@@ -64,40 +64,7 @@ public static class TournamentEndpoints
             CancellationToken cancellationToken) =>
         {
             if (!await db.Tournaments.AnyAsync(t => t.Id == id, cancellationToken)) return Results.NotFound();
-            if (file.Length is 0 or > MaximumRuleImageSize)
-            {
-                return Results.BadRequest(new { message = "Images must be between 1 byte and 5 MB." });
-            }
-
-            var extension = ResolveImageExtension(file);
-            if (extension is null)
-            {
-                return Results.BadRequest(new { message = "Only PNG, JPEG, GIF and WebP images are supported." });
-            }
-
-            await using (var source = file.OpenReadStream())
-            {
-                var header = new byte[12];
-                var bytesRead = await source.ReadAsync(header, cancellationToken);
-                if (!HasValidImageSignature(extension, header.AsSpan(0, bytesRead)))
-                {
-                    return Results.BadRequest(new { message = "The uploaded file is not a valid image." });
-                }
-            }
-
-            var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
-            var uploadDirectory = Path.Combine(webRoot, "uploads", "rules", db.OrganizationScope!.Value.ToString(), id.ToString());
-            Directory.CreateDirectory(uploadDirectory);
-
-            var fileName = $"{Guid.NewGuid():N}{extension}";
-            var filePath = Path.Combine(uploadDirectory, fileName);
-            await using (var target = new FileStream(filePath, FileMode.CreateNew))
-            {
-                await file.CopyToAsync(target, cancellationToken);
-            }
-
-            var url = $"{request.Scheme}://{request.Host}{request.PathBase}/uploads/rules/{db.OrganizationScope}/{id}/{fileName}";
-            return Results.Ok(new { url });
+            return await StoreImage(file, db.OrganizationScope!.Value, id.ToString(), request, environment, cancellationToken);
         })
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaximumRuleImageSize + 64 * 1024));
@@ -176,6 +143,45 @@ public static class TournamentEndpoints
             [".gif"] = "image/gif",
             [".webp"] = "image/webp"
         };
+
+    internal static async Task<IResult> StoreImage(IFormFile file, int org, string scope, HttpRequest request,
+        IWebHostEnvironment environment, CancellationToken cancellationToken)
+    {
+        if (file.Length is 0 or > MaximumRuleImageSize)
+        {
+            return Results.BadRequest(new { message = "Images must be between 1 byte and 5 MB." });
+        }
+
+        var extension = ResolveImageExtension(file);
+        if (extension is null)
+        {
+            return Results.BadRequest(new { message = "Only PNG, JPEG, GIF and WebP images are supported." });
+        }
+
+        await using (var source = file.OpenReadStream())
+        {
+            var header = new byte[12];
+            var bytesRead = await source.ReadAsync(header, cancellationToken);
+            if (!HasValidImageSignature(extension, header.AsSpan(0, bytesRead)))
+            {
+                return Results.BadRequest(new { message = "The uploaded file is not a valid image." });
+            }
+        }
+
+        var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
+        var uploadDirectory = Path.Combine(webRoot, "uploads", "rules", org.ToString(), scope);
+        Directory.CreateDirectory(uploadDirectory);
+
+        var fileName = $"{Guid.NewGuid():N}{extension}";
+        var filePath = Path.Combine(uploadDirectory, fileName);
+        await using (var target = new FileStream(filePath, FileMode.CreateNew))
+        {
+            await file.CopyToAsync(target, cancellationToken);
+        }
+
+        var url = $"{request.Scheme}://{request.Host}{request.PathBase}/uploads/rules/{org}/{scope}/{fileName}";
+        return Results.Ok(new { url });
+    }
 
     private static string? ResolveImageExtension(IFormFile file)
     {

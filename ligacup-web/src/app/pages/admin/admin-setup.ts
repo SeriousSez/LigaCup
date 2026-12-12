@@ -9,11 +9,10 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { defaultTournamentRulesWithoutDate } from '../../core/default-rules';
 import { TournamentStore } from '../../core/tournament.store';
 import { FormSkeleton, HeadingSkeleton } from '../../shared/loading-skeletons';
-import { FormsModule } from '@angular/forms';
-import { SelectField, SelectOption } from '../../shared/select-field';
+import { SelectOption } from '../../shared/select-field';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { Match, SaveTournamentRequest, Team, TiebreakerRule, TournamentFormat, TournamentStatus } from '../../core/models';
-import { ActivatedRoute, Router, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { ViewEncapsulation } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { LiveService } from '../../core/live.service';
@@ -23,7 +22,7 @@ import { ScheduleEditing } from './schedule-editing';
 @Component({
   selector: 'app-admin-setup',
   providers: [TournamentStore, LiveService],
-  imports: [FormsModule, SelectField, CommonModule, RouterLink, RouterLinkActive, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
+  imports: [CommonModule, RouterLink, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
   encapsulation: ViewEncapsulation.None,
   styles: `@use './tournament-workspace';`,
   template: `
@@ -38,16 +37,6 @@ import { ScheduleEditing } from './schedule-editing';
         @else{<a class="work-action" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
         <a class="work-action primary" routerLink="live">{{ t().workspace.live }}</a></div>
       </header>
-      <nav class="cup-nav" [attr.aria-label]="t().editing.sections">
-        @for (section of sections(); track section.path) {
-          <a [routerLink]="section.path || './'" routerLinkActive="current" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact:true}"
-             [attr.data-guide-tab]="section.path === 'teams' ? 'squads' : section.path === 'schedule' ? 'fixtures' : null">{{ section.label }}</a>
-        }
-      </nav>
-      <label class="section-picker">{{ t().editing.sections }}
-        <app-select [label]="t().editing.sections" [options]="sectionOptions()" [ngModel]="currentSection()"
-          (ngModelChange)="changeSection($event, sectionSelect)" #sectionSelect />
-      </label>
     @if (currentSection() !== '' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
     <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
       <span class="edit-status" role="status">{{ statusText() }}</span>
@@ -151,25 +140,10 @@ export class AdminSetup {
   readonly contentVersion = signal(0);
   private readonly router = inject(Router, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
-  readonly sections = computed(() => {
-    const w = this.t().workspace;
-    return [
-      { path:'', label:w.overview }, { path:'commercial', label:this.t().commercial.publication }, { path:'settings', label:w.settings },
-      { path:'teams', label:w.teams }, { path:'groups', label:w.groups },
-      { path:'schedule', label:w.schedule }, { path:'rules', label:this.t().setup.rules },
-      { path:'parking', label:this.t().setup.parking }, { path:'live', label:w.live },
-    ];
-  });
   readonly currentSection = computed(() => {
     this.router?.lastSuccessfulNavigation();
     return this.route?.snapshot.firstChild?.routeConfig?.path ?? '';
   });
-  readonly sectionOptions = computed(() => this.sections().map(s => ({ value:s.path, label:s.label })));
-  async changeSection(target: string, select: SelectField<string>): Promise<void> {
-    select.writeValue(this.currentSection());
-    await this.router?.navigate(['/admin/tournaments', this.slug(), ...(target ? [target] : [])]);
-    select.writeValue(this.currentSection());
-  }
   readonly slug = input.required<string>();
 
   readonly api = inject(ApiService);

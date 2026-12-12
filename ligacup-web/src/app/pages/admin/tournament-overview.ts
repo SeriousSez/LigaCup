@@ -1,3 +1,8 @@
+import { HttpClient } from '@angular/common/http';
+import { toObservable,toSignal } from '@angular/core/rxjs-interop';
+import { catchError,of,startWith,switchMap } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { PlanEditor } from '../../core/organizer';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -6,6 +11,13 @@ import { AdminSetup } from './admin-setup';
 @Component({
   imports: [RouterLink, DatePipe],
   template: `@if (workspace.store.detail(); as data) {
+    @if(plan();as event){<section class="panel"><div class="page-head"><h2>{{ t().commercial.publication }}</h2><span class="badge">{{ t().commercial[event.publication] }}</span></div>
+      <p>{{ event.preview.venue || data.tournament.location }} · {{ data.tournament.tournamentDateUtc|date:'mediumDate':undefined:workspace.i18n.locale() }}</p>
+      <p>{{ t().commercial.offerings }} · @for(o of event.offerings;track o.id){<span>{{ o.name }} </span>} @empty{—}</p>
+      <p>{{ t().commercial.registration }} · {{ (event.opensUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }} – {{ (event.closesUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }}</p>
+      @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
+      <a class="work-action primary" [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:nextStep(event)}">{{ nextLabel(event) }}</a>
+      <a class="work-action" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a></section>}
     <dl class="metric-strip">
       <div><dt>{{ t().setup.teams }}</dt><dd>{{ data.teams.length }}</dd></div>
       @if (hasGroups()) { <div><dt>{{ t().workspace.groups }}</dt><dd>{{ data.groups.length }}</dd></div> }
@@ -30,6 +42,14 @@ export class TournamentOverview {
   protected readonly workspace = inject(AdminSetup);
   protected readonly t = this.workspace.t;
   private readonly detail = this.workspace.store.detail;
+  private readonly http=inject(HttpClient);
+  readonly plan=toSignal(toObservable(computed(()=>this.detail()?.tournament.id)).pipe(switchMap(id=>{
+    return id?this.http.get<PlanEditor>(environment.apiBaseUrl+'/api/admin/commercial/'+id).pipe(startWith(null),catchError(()=>of(null))):of(null);
+  })));
+  missing(e:PlanEditor){const c=this.t().commercial;return e.required.map(key=>c[key as keyof typeof c]??key).join(', ');}
+  nextStep(e:PlanEditor){return e.required.includes('venue')||e.required.includes('dates')?1:e.required.includes('offerings')?2:e.required.includes('contacts')?4:5;}
+  nextLabel(e:PlanEditor){return this.nextStep(e)===2?this.t().commercial.newOffer:this.nextStep(e)===4?this.t().commercial.contacts:
+    this.nextStep(e)===5?this.t().commercial.publication:this.t().workspace.settings;}
   protected readonly hasGroups = computed(() => ['GroupsOnly','GroupsThenKnockout'].includes(this.detail()?.tournament.format ?? ''));
   protected readonly finished = computed(() => this.detail()?.matches.filter(m => m.status === 'Finished').length ?? 0);
   protected readonly active = this.workspace.store.liveMatches;

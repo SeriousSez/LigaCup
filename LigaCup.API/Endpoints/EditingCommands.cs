@@ -39,7 +39,7 @@ public static class EditingCommands
             app.Logger.LogInformation("Platform operation {Method} {Path} by account {AccountId}",
                 context.Request.Method, path, context.User.FindFirstValue(ClaimTypes.NameIdentifier));
         if (read) {
-            if (path.StartsWith("/api/admin/tournaments/") || path.StartsWith("/api/admin/commercial/"))
+            if (path.StartsWith("/api/admin/tournaments/") || path.StartsWith("/api/admin/commercial/") || path == "/api/admin/organizer/venues")
                 await context.SignInAsync(TournamentMedia.Scheme, context.User);
             await next(context);
             return;

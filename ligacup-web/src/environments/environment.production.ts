@@ -4,7 +4,7 @@ const apiOrigins: Record<string, string> = {
 };
 
 export function validateRuntimeConfig(origin: string, value: unknown): string {
-    if (!value || typeof value !== 'object' || Object.keys(value).sort().join(',') !== 'apiBaseUrl,release'
+    if (!value || typeof value !== 'object' || Object.keys(value).some(k => !['apiBaseUrl','release','mapsBrowserKey'].includes(k)) || ('mapsBrowserKey' in value && typeof value.mapsBrowserKey !== 'string')
         || !('apiBaseUrl' in value) || typeof value.apiBaseUrl !== 'string'
         || !Object.hasOwn(apiOrigins, origin) || value.apiBaseUrl !== apiOrigins[origin]
         || !('release' in value) || typeof value.release !== 'string'
@@ -13,12 +13,16 @@ export function validateRuntimeConfig(origin: string, value: unknown): string {
 }
 
 export const environment = {
+    browserKey:'',
+    async mapsKey(){return this.browserKey;},
     production: true,
     apiBaseUrl: '',
     async load() {
         const response = await fetch('/runtime-config.json', { cache: 'no-store', redirect: 'error' });
         if (!response.ok) throw new Error('Runtime configuration unavailable.');
-        this.apiBaseUrl = validateRuntimeConfig(location.origin, await response.json());
+        const config = await response.json();
+        this.apiBaseUrl = validateRuntimeConfig(location.origin, config);
+        this.browserKey = config.mapsBrowserKey ?? '';
         if (location.origin === 'https://staging.ligacupfodbold.dk') {
             const access = await fetch(this.apiBaseUrl + '/api/health', {
                 credentials: 'include', cache: 'no-store', redirect: 'error',

@@ -191,6 +191,7 @@ public class Match
     public string? AwayPlaceholder { get; set; }
 
     public DateTime? KickoffUtc { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(60)] public string? PitchLabel { get; set; }
     public int? PitchNumber { get; set; }
     public string? Venue { get; set; }
 

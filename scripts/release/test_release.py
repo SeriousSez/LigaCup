@@ -51,6 +51,12 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_browser_runtime_and_local_maps_configuration_are_excluded_from_candidates(self):
+        for part in bundle.PARTS:
+            for path in ("maps.local.json", "runtime-config.json"):
+                with self.subTest(part=part, path=path), self.assertRaises(bundle.ReleaseError):
+                    bundle.artifact_name(part, path)
+
     def test_internal_review_media_is_excluded_from_all_archives(self):
         for part in bundle.PARTS:
             for path in ("assets/June.MP4", "assets/August.m4v", "assets/private-media/poster.png", "media/renamed-thumbnail.webp", "assets/hero.jpg", "assets/review.webm"):
@@ -221,7 +227,7 @@ class CandidateTests(unittest.TestCase):
 
         for target in target_sites:
             env = dict(os.environ, FTP_SERVER="ftp.example.test", CONFIRMED_FTP_HOST="ftp.example.test", FTP_USERNAME="test",
-                       FTP_PASSWORD="synthetic", DB_CONNECTION=target.database, JWT_KEY=target.env*8, ADMIN_USERNAME="user",
+                       MAPS_BROWSER_KEY="synthetic-browser-only", FTP_PASSWORD="synthetic", DB_CONNECTION=target.database, JWT_KEY=target.env*8, ADMIN_USERNAME="user",
                        ADMIN_PASSWORD="synthetic", ADMIN_EMAIL="user@example.test", AGE_RECIPIENT=recipient,
                        APPROVED_MIGRATION=self.manifest["migrations"][-1], PRODUCTION_WEB_ROOT="/",
                        GITHUB_SHA=self.manifest["commit"], MANIFEST_SHA=self.sha, RUNNER_TEMP=str(self.root),
@@ -289,7 +295,10 @@ class CandidateTests(unittest.TestCase):
             self.assertFalse((api / "release-readonly.flag").exists())
             self.assertEqual((api / "wwwroot/uploads/rules/map.png").read_bytes(), b"historical image")
             self.assertEqual((web / "owner.txt").read_text(), "preserve")
-            self.assertEqual(set(json.loads((web / "runtime-config.json").read_text())), {"apiBaseUrl", "release"})
+            config = json.loads((web / "runtime-config.json").read_text())
+            self.assertEqual(set(config), {"apiBaseUrl", "release", "mapsBrowserKey"} if target.env == "Staging" else {"apiBaseUrl", "release"})
+            if target.env == "Staging":
+                self.assertEqual(config["mapsBrowserKey"], "synthetic-browser-only")
             variables = {v.get("name"): v.get("value") for v in ET.parse(api / "web.config").iter("environmentVariable")}
             self.assertEqual(variables["Database__ExpectedName"], target.database)
             self.assertEqual(variables["Jwt__Issuer"], "LigaCup." + target.env)

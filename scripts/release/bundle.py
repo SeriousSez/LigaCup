@@ -45,7 +45,7 @@ def artifact_name(part, name):
             and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v", ".webm", ".mov", ".ogv"))
             and not (pieces[-1].startswith("appsettings.") and pieces[-1] != "appsettings.json")
             and pieces[-1] not in {"hero.jpg", "june.jpg", "august.jpg"}
-            and pieces[-1] not in {"runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json"},
+            and pieces[-1] not in {"maps.local.json", "runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json"},
             "Private or environment-specific file in artifact")
     if pieces[-1].endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".heic", ".bmp")):
         require(part == "web" and name in {"assets/liga-cup-logo.png", "assets/parking.png"},

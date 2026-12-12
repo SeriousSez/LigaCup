@@ -3,6 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { PRIVATE_PREVIEW } from '../core/public-page';
 import { I18nService } from '../core/i18n/i18n.service';
 import { mapsUrl } from '../core/maps';
 import { MatchClockService } from '../core/match-clock.service';
@@ -15,7 +16,7 @@ import { Match, TournamentSummary } from '../core/models';
     <article class="match" [class.is-live]="isLive()">
       <a
         class="match-link"
-        [routerLink]="['/', tournament().slug, 'matches', match().id]"
+        [routerLink]="[preview?'/preview':'/', tournament().slug, 'matches', match().id]"
         [attr.aria-label]="detailLabel()"
       >
       <div class="meta">
@@ -29,7 +30,7 @@ import { Match, TournamentSummary } from '../core/models';
           </span>
         }
         @if (match().pitchNumber) {
-          <span class="pitch">{{ t().matchCard.pitch }} {{ match().pitchNumber }}</span>
+          <span class="pitch">{{ t().matchCard.pitch }} {{ match().pitchLabel ?? match().pitchNumber }}</span>
         }
       </div>
 
@@ -215,6 +216,7 @@ import { Match, TournamentSummary } from '../core/models';
   `,
 })
 export class MatchCard {
+  readonly preview=inject(PRIVATE_PREVIEW,{optional:true})===true;
   protected readonly faLocationDot = faLocationDot;
   protected readonly mapsUrl = mapsUrl;
   readonly match = input.required<Match>();

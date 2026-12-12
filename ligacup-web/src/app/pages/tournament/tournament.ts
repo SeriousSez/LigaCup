@@ -1,4 +1,4 @@
-import { PublicPage } from '../../core/public-page';
+import { PRIVATE_PREVIEW, PublicPage } from '../../core/public-page';
 import { ListingDetail } from './listing-detail';
 import { Listing } from '../../core/commercial';
 import { environment } from '../../../environments/environment';
@@ -32,11 +32,12 @@ type FixtureView = 'rounds' | 'all';
     } @else if (store.error()) {
       <p class="error">{{ t().tournament.notFound }}</p>
     } @else if (detail(); as data) {
+      @if(privatePreview){<aside class="card"><strong>{{ t().commercial.preview }}</strong> · <a [routerLink]="auth.canEdit()?['/admin/org/plan',slug()]:['/admin/org/tournaments']">{{ auth.canEdit()?t().workspace.workspace:t().workspace.tournaments }}</a></aside>}
       <a class="back-directory" routerLink="/staevner/oversigt">← {{ t().brand.all }}</a>
       @if (listing(); as event) { @if (!event.resultsOnly) { <app-listing-detail [listing]="event" /> } }
       @if (listing() && !listing()!.resultsOnly && !data.matches.length) {
         @if (data.rules) { <section class="card rules-page"><h2>{{ t().setup.rulesContent }}</h2><div class="rules-content" [innerHTML]="data.rules"></div></section> }
-        @if (data.tournament.parking) { <section class="card rules-page"><h2>{{ t().setup.parkingContent }}</h2><div class="rules-content" [innerHTML]="data.tournament.parking"></div></section> }
+        @if (data.tournament.parking || listing()?.parking) { <section class="card rules-page"><h2>{{ t().setup.parkingContent }}</h2><div class="rules-content" [innerHTML]="data.tournament.parking || listing()?.parking"></div></section> }
       } @else {
       <section class="spread heading" data-guide-target="tournament-header">
         <div>
@@ -400,9 +401,10 @@ type FixtureView = 'rounds' | 'all';
   `,
 })
 export class Tournament {
+  readonly privatePreview=inject(PRIVATE_PREVIEW,{optional:true})===true;
   readonly slug = input.required<string>();
   private readonly http = inject(HttpClient);
-  readonly listing = toSignal(toObservable(this.slug).pipe(switchMap(slug => this.http.get<Listing>(environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(slug))
+  readonly listing = toSignal(toObservable(this.slug).pipe(switchMap(slug => this.http.get<Listing>(environment.apiBaseUrl + (this.privatePreview ? '/api/admin/commercial/preview/' : '/api/listings/') + encodeURIComponent(slug))
     .pipe(startWith(null), catchError(() => of(null))))));
   protected readonly faLocationDot = faLocationDot;
   protected readonly mapsUrl = mapsUrl;
@@ -530,8 +532,8 @@ export class Tournament {
 
   private readonly publicPage = inject(PublicPage);
   constructor() {
-    effect(() => this.publicPage.listing.set(this.listing() ?? null));
+    if(!this.privatePreview) effect(() => this.publicPage.listing.set(this.listing() ?? null));
     inject(DestroyRef).onDestroy(() => this.publicPage.listing.set(null));
-    effect(() => { const slug = this.slug(); void this.store.load(slug); });
+    effect(() => { const slug = this.slug(); void this.store.load(slug,this.privatePreview); });
   }
 }

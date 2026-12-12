@@ -70,12 +70,15 @@ public static class TournamentImport
         var expectedSource = names.Append("__EFMigrationsHistory").ToHashSet();
         var history = (await source.Database.GetAppliedMigrationsAsync()).ToArray();
         var known = source.Database.GetMigrations().ToArray();
-        var legacy = history.LastOrDefault() == "20261113000000_CommandReceipts" && history.SequenceEqual(known.SkipLast(2));
-        var organizationSchema = history.LastOrDefault() == "20261212025446_OrganizationFoundation" && history.SequenceEqual(known.SkipLast(1));
+        var legacy = history.LastOrDefault() == "20261113000000_CommandReceipts" && history.SequenceEqual(known.Take(history.Length));
+        var organizationSchema = history.LastOrDefault() == "20261212025446_OrganizationFoundation" && history.SequenceEqual(known.Take(history.Length));
+        var commercialSchema = history.LastOrDefault() == "20261212064814_CommercialFoundation" && history.SequenceEqual(known.Take(history.Length));
+        var upgrade = legacy || organizationSchema || commercialSchema;
+        if (upgrade) expectedSource.ExceptWith(["Venues", "VenueVersions"]);
         if (legacy || organizationSchema)
             expectedSource.ExceptWith(["Listings", "ParticipationOffering", "Contacts", "ListingContact"]);
         if (legacy) expectedSource.ExceptWith(["Organizations", "OrganizationMemberships"]);
-        if (!expectedSource.SetEquals(sourceTables.Where(n => n != "__EFMigrationsLock")) || (!legacy && !organizationSchema && !history.SequenceEqual(known)))
+        if (!expectedSource.SetEquals(sourceTables.Where(n => n != "__EFMigrationsLock")) || (!upgrade && !history.SequenceEqual(known)))
             report.Block("unsupported-sqlite-schema", "source");
         if (!(await Strings(source, "PRAGMA integrity_check")).SequenceEqual(["ok"])) report.Block("integrity-check", "source");
         if ((await Strings(source, "SELECT name FROM sqlite_master WHERE type IN ('view','trigger')")).Count > 0)
@@ -84,10 +87,10 @@ public static class TournamentImport
         if ((await Strings(source, "PRAGMA foreign_key_check")).Count != 0)
         {
             report.Block("foreign-key-check", "source");
-            if (legacy || organizationSchema) return;
+            if (upgrade) return;
         }
 
-        if (legacy || organizationSchema)
+        if (upgrade)
         {
             // SQLite rebuilds some tables during this upgrade. Reject unknown legacy columns before the rebuild.
             foreach (var type in DatabaseSnapshot.ImportOrder.Where(t => expectedSource.Contains(source.Model.FindEntityType(t)!.GetTableName()!)))
@@ -95,6 +98,9 @@ public static class TournamentImport
                 var entity = source.Model.FindEntityType(type)!;
                 var columns = await Strings(source, $"SELECT name FROM pragma_table_info('{entity.GetTableName()}')");
                 var expectedColumns = entity.GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+                if (type == typeof(Match)) expectedColumns.Remove("PitchLabel");
+                if (type == typeof(CommercialListing)) expectedColumns.ExceptWith(["VenueVersionId", "SelectedPitches", "DefaultFeeMinor", "DefaultCurrency", "DefaultCapacity", "WizardStep"]);
+                if (type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["InheritFee", "InheritCapacity", "PreparedCompetition"]);
                 if (legacy && (type == typeof(Tournament) || type == typeof(CommandReceipt))) expectedColumns.Remove("OrganizationId");
                 if (legacy && type == typeof(MatchEvent)) expectedColumns.Remove("TournamentId");
                 if (!expectedColumns.SetEquals(columns)) report.Block("unexpected-legacy-columns", entity.GetTableName()!);

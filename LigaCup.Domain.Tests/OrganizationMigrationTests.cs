@@ -47,7 +47,7 @@ public class OrganizationMigrationTests
         await Insert(new Team { Id = 50, TournamentId = 40, GroupId = 20, Name = "Home" });
         await Insert(new Team { Id = 51, TournamentId = 40, Name = "Away" });
         await Insert(new Player { Id = 70, TeamId = 50, Name = "Player" });
-        await Insert(new Match { Id = 60, TournamentId = 40, GroupId = 20, HomeTeamId = 50, AwayTeamId = 51, HomeScore = 2 });
+        await Insert(new Match { Id = 60, TournamentId = 40, GroupId = 20, HomeTeamId = 50, AwayTeamId = 51, HomeScore = 2 }, "PitchLabel");
         await Insert(new MatchEvent { Id = 80, MatchId = 60, TeamId = 50, PlayerId = 70, Minute = 12 }, "TournamentId");
         await Insert(new CommandReceipt { Id = "11:prior", RequestHash = new string('A', 64), StatusCode = 200, Body = "{}",
             ContentType = "application/json" }, "OrganizationId");
@@ -76,7 +76,7 @@ public class OrganizationMigrationTests
         Assert.Equal(Assert.Single(preOrganization.Tournaments).Fingerprint, row.Fingerprint);
         Assert.Equal((40, "classic", 2, 1, 0, 1, "OwnerReview"), (row.Id, row.Slug, row.TeamCount, row.MatchCount, row.CompletedMatchCount, row.MediaCount, row.Proposed));
         await db.Database.MigrateAsync();
-        Assert.Equal(before, (await db.Database.GetAppliedMigrationsAsync()).SkipLast(1));
+        Assert.Equal(before, (await db.Database.GetAppliedMigrationsAsync()).Take(before.Length));
         Assert.Empty(await db.PublishedTournaments.ToListAsync());
         Assert.Empty(await db.Contacts.ToListAsync());
         Assert.Equal("ligacup-fodbold", (await db.Organizations.SingleAsync()).Slug);
