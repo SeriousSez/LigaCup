@@ -120,9 +120,12 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         .AllowCredentials();
 }));
 
+if (builder.Environment.IsStaging()) builder.AddStagingAccess();
 var app = builder.Build();
 
 app.UseRequestErrors();
+app.UseCors();
+if (app.Environment.IsStaging()) app.UseStagingAccess();
 if (hosted != null)
 {
     app.Use(async (context, next) =>
@@ -137,7 +140,6 @@ if (hosted != null)
     });
 }
 app.UseStaticFiles();
-app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseEditingCommands();
@@ -256,7 +258,7 @@ static async Task SeedAdminUserAsync(LigaCupContext dbContext, IConfiguration co
     });
 
     await dbContext.SaveChangesAsync();
-    logger.LogInformation("Created administrator '{Username}'.", username);
+    logger.LogInformation("Created bootstrap administrator.");
 }
 
 public partial class Program { }

@@ -139,6 +139,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
     // Only attach the bearer token to our own API so it never leaks to third-party hosts.
     const isOwnApi = new URL(request.url, window.location.origin).origin === environment.apiBaseUrl;
+    if (isOwnApi && environment.apiBaseUrl === 'https://staging.api.ligacupfodbold.dk') {
+        request = request.clone({ withCredentials: true });
+    }
     const isAuthCall = AUTH_FREE_PATHS.some((path) => request.url.includes(path));
 
     if (!isOwnApi || isAuthCall) {

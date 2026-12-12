@@ -181,7 +181,11 @@ class CandidateTests(unittest.TestCase):
                 return bundle.digest(path)
             def http(host, path, gate=None):
                 self.assertIn(host, (target.api, target.host))
+                if host == target.api and (api / "app_offline.htm").exists():
+                    return 503, (api / "app_offline.htm").read_bytes(), {}
                 if target.env == "Staging" and gate != env["STAGING_GATE_KEY"]:
+                    if host == target.host:
+                        return 302, b"", {"Location": "/staging-login.aspx"}
                     return 403, b"", {}
                 headers = {"X-Robots-Tag": "noindex, nofollow"} if target.env == "Staging" else {}
                 if host == target.api:

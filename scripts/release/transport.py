@@ -60,9 +60,30 @@ class Remote:
         self.ftp.close()
 
 
+def initialize_staging_markers(remote, target):
+    require(target.env == "Staging" and target.roots == {"web": "/staging", "api": "/staging.api"},
+            "Marker initialization is restricted to staging")
+    roots = remote.entries("/")
+    missing = []
+    for part, root in target.roots.items():
+        require(roots.get(root[1:]) == "dir", "Staging directory is missing or linked")
+        entries = remote.entries(root)
+        name = "ligacup-target.txt"
+        require(all(p == name or p.casefold() != name for p in entries), "Conflicting marker spelling")
+        if name in entries:
+            Directory(remote, target, part)
+        else:
+            require(not (set(entries) - {"logs"}), "Unmarked staging directory contains existing files")
+            missing.append((part, root))
+    for part, root in missing:
+        remote.store(root + "/ligacup-target.txt", io.BytesIO(target.marker(part).encode("ascii")))
+        Directory(remote, target, part)
+
+
 class Directory:
     def __init__(self, remote, target, part):
         self.remote, self.root, self.part = remote, target.roots[part], part
+        self.staging = target.env == "Staging"
         if self.root != "/":
             require(self.entry("/", self.root[1:]) == "dir", "Target root is absent or not a directory")
         require(self.read("ligacup-target.txt").decode().strip() == target.marker(part), "FTPS target marker mismatch")
@@ -82,6 +103,8 @@ class Directory:
         elif name == "ligacup-files.json" or self.part == "api" and name in {"app_offline.htm", "release-readonly.flag"}:
             return
         elif self.part == "web" and name == "runtime-config.json":
+            return
+        elif self.staging and self.part == "web" and name == "staging-login.aspx":
             return
         elif self.part == "api" and (name == "wwwroot/uploads" or name.startswith("wwwroot/uploads/")):
             require(not write, "Uploaded media is read-only")

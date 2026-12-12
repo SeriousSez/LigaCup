@@ -1,0 +1,60 @@
+<%@ Page Language="C#" EnableViewState="false" EnableSessionState="false" %>
+<%@ Import Namespace="System.Configuration" %>
+<%@ Import Namespace="System.Security.Cryptography" %>
+<%@ Import Namespace="System.Web.Security" %>
+<script runat="server">
+protected void Page_Load(object sender, EventArgs e)
+{
+    Response.Cache.SetCacheability(HttpCacheability.NoCache);
+    Response.Cache.SetNoStore();
+    if (Request.HttpMethod != "POST") return;
+    if (Request.Headers["Origin"] == "https://staging.ligacupfodbold.dk" && Request.ContentLength <= 1024)
+    {
+        using (var sha = SHA256.Create())
+        {
+            var input = System.Text.Encoding.UTF8.GetBytes(Request.Form["password"] ?? "");
+            var digest = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
+            if (String.Equals(digest, ConfigurationManager.AppSettings["TesterPasswordHash"], StringComparison.OrdinalIgnoreCase))
+            {
+                FormsAuthentication.SetAuthCookie("tester", false);
+                Response.Redirect("/", false);
+                return;
+            }
+        }
+    }
+    Response.StatusCode = 403;
+    Response.TrySkipIisCustomErrors = true;
+}
+</script>
+<!doctype html>
+<html lang="da"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>LigaCup staging</title>
+<style>body{font:1.1rem system-ui;max-width:24rem;margin:10vh auto;padding:1rem}input,button{box-sizing:border-box;font:inherit;width:100%;margin:.5rem 0;padding:.6rem}</style>
+</head><body>
+<h1>LigaCup staging</h1>
+<form method="post" action="/staging-login.aspx">
+<label for="password">Adgangskode til staging</label>
+<input id="password" name="password" type="password" required autocomplete="current-password">
+<button>Åbn staging</button><p role="alert"></p>
+</form>
+<script>
+const form = document.querySelector('form');
+form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+        const response = await fetch('https://staging.api.ligacupfodbold.dk/staging-access', {
+            method: 'POST', credentials: 'include', redirect: 'error',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(new FormData(form))
+        });
+        if (response.status !== 204) throw new Error();
+        form.submit();
+    } catch {
+        form.querySelector('[role=alert]').textContent = 'Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.';
+        button.disabled = false;
+    }
+});
+</script></body></html>

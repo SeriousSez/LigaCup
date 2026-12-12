@@ -8,6 +8,10 @@ on:
         type: choice
         default: prepare
         options: [prepare, staging, promote]
+      initialize_staging_markers:
+        description: Place and verify markers in the confirmed staging roots on first install
+        type: boolean
+        default: false
   push:
     branches: [main, feature/ligacup-2.0]
 
@@ -66,6 +70,7 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL_STAGING }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD_STAGING }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          INITIALIZE_STAGING_MARKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'staging' && inputs.initialize_staging_markers }}
       - name: Bind successful staging evidence to the candidate
         id: verified
         env:

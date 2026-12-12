@@ -1,6 +1,7 @@
 """Staging-first deployment. prepare and apply are separated by durable backup upload."""
 import argparse
 import hashlib
+import http.cookiejar
 import json
 import os
 import re
@@ -10,14 +11,16 @@ import tarfile
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
+from functools import lru_cache
 from pathlib import Path
 
 import recovery
 from bundle import RELEASE, ReleaseError, artifact_name, digest, require, verify
-from transport import Directory, Remote, Target
+from transport import Directory, Remote, Target, initialize_staging_markers
 
 
 def validate(env, target, manifest):
@@ -31,7 +34,30 @@ def validate(env, target, manifest):
         require(re.fullmatch(r"[a-f0-9]{64}", env.get("STAGING_GATE_KEY", "")), "Missing staging access gate")
 
 
+def staging_web_access(root, server, password_hash):
+    settings = ET.SubElement(root, "appSettings")
+    ET.SubElement(settings, "add", key="TesterPasswordHash", value=password_hash)
+    web = ET.SubElement(root, "system.web")
+    ET.SubElement(web, "httpCookies", httpOnlyCookies="true", requireSSL="true", sameSite="Strict")
+    auth = ET.SubElement(web, "authentication", mode="Forms")
+    ET.SubElement(auth, "forms", name="__Host-LigaCupStageWeb", loginUrl="/staging-login.aspx",
+                  path="/", timeout="480", slidingExpiration="false", requireSSL="true",
+                  cookieless="UseCookies", cookieSameSite="Strict", protection="All")
+    ET.SubElement(ET.SubElement(web, "authorization"), "deny", users="?")
+    login = ET.SubElement(root, "location", path="staging-login.aspx")
+    ET.SubElement(ET.SubElement(ET.SubElement(login, "system.web"), "authorization"), "allow", users="*")
+    modules = ET.SubElement(server, "modules")
+    for name in ("FormsAuthentication", "UrlAuthorization"):
+        ET.SubElement(modules, "remove", name=name)
+        ET.SubElement(modules, "add", name=name, type="System.Web.Security." + name + "Module",
+                      preCondition="integratedMode")
+
+
 def overlays(tree, target, env, release):
+    stage = target.env == "Staging"
+    if stage:
+        password_hash = hashlib.sha256(env["STAGING_GATE_KEY"].encode()).hexdigest()
+        (tree / "web/staging-login.aspx").write_bytes(Path(__file__).with_name("staging-login.aspx").read_bytes())
     for part in ("api", "web"):
         path = tree / part / "web.config"
         root = ET.parse(path).getroot()
@@ -53,8 +79,9 @@ def overlays(tree, target, env, release):
             ET.SubElement(rule, "action", type="CustomResponse", statusCode="403", statusReason="Forbidden")
         deny("LigaCup hostname", "{HTTP_HOST}", "^" + re.escape(target.api if part == "api" else target.host) + "(:443)?$")
         deny("Require origin TLS", "{HTTPS}", "^(?:ON|on)$")
-        if target.env == "Staging":
-            deny("Authenticated staging gateway", "{HTTP_X_LIGACUP_STAGING_GATE}", "^" + env["STAGING_GATE_KEY"] + "$")
+        if stage:
+            if part == "web":
+                staging_web_access(root, server, password_hash)
             headers = server.find("httpProtocol/customHeaders")
             if headers is None:
                 headers = ET.SubElement(ET.SubElement(server, "httpProtocol"), "customHeaders")
@@ -71,6 +98,8 @@ def overlays(tree, target, env, release):
                       "Jwt__Audience": "LigaCup.Clients." + target.env, "Jwt__Key": env["JWT_KEY"],
                       "Admin__Username": env["ADMIN_USERNAME"], "Admin__Email": env["ADMIN_EMAIL"],
                       "Admin__Password": env["ADMIN_PASSWORD"], "Cors__AllowedOrigins__0": "https://" + target.host}
+            if stage:
+                config["StagingAccess__PasswordHash"] = password_hash
             for key, value in config.items():
                 ET.SubElement(values, "environmentVariable", name=key, value=value)
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
@@ -82,11 +111,33 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def get(host, path, gate=None):
-    opener = urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
-    headers = {"Cache-Control": "no-cache", "User-Agent": "LigaCup-release"}
+@lru_cache(maxsize=3)
+def browser(host, gate):
+    opener = urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context()),
+                                         urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     if gate:
-        headers["X-LigaCup-Staging-Gate"] = gate
+        stage = Target("Staging")
+        require(host in (stage.host, stage.api), "Unexpected staging login host")
+        api = host == stage.api
+        url = "https://" + host + ("/staging-access" if api else "/staging-login.aspx")
+        login = urllib.request.Request(url, data=urllib.parse.urlencode({"password": gate}).encode(),
+                                       headers={"Origin": "https://" + stage.host})
+        try:
+            response = opener.open(login, timeout=15)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            require(response.status == (204 if api else 302), "Staging browser sign-in failed")
+            cookies = response.headers.get_all("Set-Cookie", [])
+            name = "__Host-LigaCupStage" + ("Api" if api else "Web") + "="
+            require(any(c.startswith(name) and all(a in c.lower() for a in ("secure", "httponly", "samesite=strict", "path=/"))
+                        and "domain=" not in c.lower() for c in cookies), "Missing protected host-only staging cookie")
+    return opener
+
+
+def get(host, path, gate=None):
+    opener = browser(host, gate)
+    headers = {"Cache-Control": "no-cache", "User-Agent": "LigaCup-release"}
     request = urllib.request.Request("https://" + host + path, headers=headers)
     try:
         response = opener.open(request, timeout=15)
@@ -120,7 +171,11 @@ def smoke(target, manifest, tree, gate, api_only=False):
     if api_only:
         return
     if stage:
-        require(get(target.host, "/index.html")[0] == 403, "Staging frontend allowed an ungated request")
+        for path in ("/index.html", "/runtime-config.json"):
+            code, _, headers = get(target.host, path)
+            login = urllib.parse.urljoin("https://" + target.host, headers.get("Location", ""))
+            require(code == 302 and login.split("?")[0] == "https://" + target.host + "/staging-login.aspx",
+                    "Staging frontend did not require browser sign-in")
     class Entrypoints(HTMLParser):
         def __init__(self):
             super().__init__()
@@ -147,7 +202,7 @@ def smoke(target, manifest, tree, gate, api_only=False):
 
 
 def allowed(part, name):
-    if part == "web" and name == "runtime-config.json":
+    if part == "web" and name in ("runtime-config.json", "staging-login.aspx"):
         return
     artifact_name(part, name)
 
@@ -224,7 +279,7 @@ def prepare(dirs, env, target, manifest, tree, work):
     dirs["api"].put("release-readonly.flag", offline)
     if had_api:
         def stopped():
-            code, data, _ = get(target.api, "/api/ready", env.get("STAGING_GATE_KEY"))
+            code, data, _ = get(target.api, "/api/ready")
             return code == 503 and offline in data
         wait_for(stopped)
     dirs["api"].backup_media(backup / "api")
@@ -263,6 +318,12 @@ def run_step(mode, target, env, work, private):
     overlays(tree, target, env, manifest["release"])
     remote = Remote(env)
     try:
+        if mode == "prepare" and env.get("INITIALIZE_STAGING_MARKERS") == "true":
+            initialize_staging_markers(remote, target)
+            for part, host in (("web", target.host), ("api", target.api)):
+                code, data, _ = get(host, "/ligacup-target.txt")
+                require(code == 200 and data.strip() == target.marker(part).encode(),
+                        "HTTPS origin does not serve the expected staging directory")
         dirs = {part: Directory(remote, target, part) for part in ("api", "web")}
         if mode == "prepare":
             prepare(dirs, env, target, manifest, tree, work)
