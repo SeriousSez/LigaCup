@@ -316,6 +316,16 @@ def review(browser, args, password):
     expect(field).to_have_value("Engparkens Nytårscup")
     page.reload()
     expect(field).to_have_value("Engparkens Nytårscup")
+    field.fill("Andet stævne · kladde")
+    page.locator(".back-link").click()
+    expect(page.locator(".cancel-action")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(field).to_have_value("Andet stævne · kladde")
+    page.locator(".back-link").click()
+    page.locator(".confirm-action").click()
+    page.locator(".cup-list h2 a").filter(has_text=name).click()
+    page.locator('.cup-nav a[href$="/settings"]').click()
+    expect(field).to_have_value(name)
     page.set_viewport_size({"width":390,"height":844})
     toggle=page.locator(".menu-toggle")
     before=page.locator(".work-content").bounding_box()["y"]
@@ -323,6 +333,12 @@ def review(browser, args, password):
     page.keyboard.press("Enter")
     expect(page.locator("#work-menu")).to_be_visible()
     assert abs(page.locator(".work-content").bounding_box()["y"]-before)<1
+    focus=page.locator("#work-menu .drawer-close")
+    expect(focus).to_be_focused()
+    assert focus.evaluate("e=>parseFloat(getComputedStyle(e).outlineWidth)") >= 2
+    assert page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    for link in page.locator("#work-menu nav a").all():
+        assert link.inner_text().strip() and link.bounding_box()["height"]>=44
     page.screenshot(path=shots/"mobile-navigation.png",timeout=6000)
     page.keyboard.press("Escape")
     expect(toggle).to_be_focused()
