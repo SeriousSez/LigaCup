@@ -15,18 +15,13 @@ import { environment } from '../../../environments/environment';
     <div><p class="date">{{ dates(l,i.locale()) }}</p>
     <h1>{{ l.title }}</h1>@if(l.summary){<p class="lead">{{ l.summary }}</p>}
 
-    @if(l.practical){<p class="prose">{{ l.practical }}</p>}
-    @if(l.parkingMap){<a [href]="l.parkingMap.startsWith('/uploads/') ? base+l.parkingMap : l.parkingMap" target="_blank" rel="noopener">{{ i.language()==='da'?'Åbn parkeringskort':'Open parking map' }}</a>}
-    @if(l.details){<p class="prose">{{ l.details }}</p>}</div>
+    @if(l.details){<p class="prose">{{ l.details }}</p>}
+    @if(l.venue || l.address || l.locationUrl){<p class="venue-address">
+      @if(l.venue && l.address){<strong>{{ l.venue }}</strong> }
+      @if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener noreferrer">{{ l.address || l.venue || directions() }} ↗</a>}
+      @else{ {{ l.address || l.venue }} }</p>}
+    </div>
   </section>
-  @if(l.venue || l.address || l.locationUrl){<section class="location">
-    <h2>{{ i.language()==='da'?'Spillested':'Venue location' }}</h2>
-    @if(l.address && l.venue){<strong>{{ l.venue }}</strong>}
-    <p>@if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener noreferrer">{{ l.address || l.venue || directions() }} ↗</a>}
-      @else{ {{ l.address || l.venue }} }</p>
-    @if(l.showVenueMap && l.mapLocation){<app-location-map [location]="l.mapLocation" />
-      <a [href]="l.locationUrl" target="_blank" rel="noopener noreferrer">{{ directions() }} ↗</a>}
-  </section>}
   @if(l.offerings.length){
     <section class="entries"><h2>{{ c().offerings }}</h2>
       <div class="options">@for(o of l.offerings; track o.id){
@@ -39,6 +34,21 @@ import { environment } from '../../../environments/environment';
       <p class="note">{{ c().future }}</p>
     </section>
   }
+  @let rulesContent=rules() || l.rules;
+  @let parkingContent=parking() || l.parking;
+  @if(l.practical || rulesContent || parkingContent || l.parkingMap){
+    <section class="practical"><h2>{{ i.language()==='da'?'Praktisk information':'Practical information' }}</h2>
+      @if(l.practical){<p class="prose">{{ l.practical }}</p>}
+      @if(rulesContent){<h3>{{ i.t().setup.rulesContent }}</h3><div class="rules-content" [innerHTML]="rulesContent"></div>}
+      @if(parkingContent || l.parkingMap){<h3>{{ i.t().setup.parkingContent }}</h3>
+        @if(parkingContent){<div class="rules-content" [innerHTML]="parkingContent"></div>}
+        @if(l.parkingMap){<a [href]="l.parkingMap.startsWith('/uploads/') ? base+l.parkingMap : l.parkingMap" target="_blank" rel="noopener noreferrer">
+          {{ i.language()==='da'?'Åbn parkeringskort':'Open parking map' }} ↗</a>}}
+    </section>}
+  @if(l.showVenueMap && l.mapLocation){<section class="location">
+    <h2>{{ i.language()==='da'?'Spillested':'Venue location' }}</h2>
+    <app-location-map [location]="l.mapLocation" />
+  </section>}
   @if(l.contacts.length){<section class="contact"><h2>{{ c().contacts }}</h2>@for(contact of l.contacts;track contact.email + contact.label){
     <a [href]="'mailto:'+contact.email">{{ contact.label || contact.email }} @if(contact.label){ · {{ contact.email }} }</a>}</section>}
  `,
@@ -48,10 +58,12 @@ import { environment } from '../../../environments/environment';
 
  .date{font-weight:700;color:var(--forest)}h1{font-size:clamp(1.7rem,10cqi,3.8rem);overflow-wrap:break-word;text-wrap:balance;line-height:1.02;letter-spacing:-.05em;margin:.4rem 0}.lead{font-size:1.2rem}.prose{white-space:pre-line;max-width:70ch}
  .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:.9rem}.options h3{font-size:1.35rem;margin:.9rem 0 .4rem}.price{font-size:1.45rem}
+ .venue-address strong{margin-inline-end:.4rem}.practical{margin-block:1.5rem}.practical h3{margin:.85rem 0 .25rem}.practical h2{margin-bottom:.55rem}
  .location{margin-block:1.5rem;padding-block:1rem;border-block:1px solid var(--surface-line)}.location h2,.location p{margin:0 0 .65rem}.options article{max-width:22rem;width:100%;box-sizing:border-box}
  dl{font-size:.89rem}dt,.note{color:var(--text-muted)}dd{margin:0 0 .5rem}.note{max-width:75ch}.contact{padding-block:1rem;border-block:1px solid var(--surface-line);margin-bottom:2rem}.contact a{display:block;min-height:44px}`
 })
 export class ListingDetail {
+ readonly rules=input<string|null>(); readonly parking=input<string|null>();
  readonly listing=input.required<Listing>(); readonly i=inject(I18nService); readonly c=computed(()=>this.i.t().commercial);
  readonly price=price; readonly base=environment.apiBaseUrl; readonly dates = dateRange;
  directions(){return this.i.language()==='da'?'Få rutevejledning':'Get directions';}

@@ -35,3 +35,5 @@ footer span { margin-right: auto; font-size: .9rem; }
   .footer-inner { gap: .2rem 1rem; }
   footer span { flex-basis: calc(100% - 8rem); }
 }
+
+.footer-consent { color: inherit; background: transparent; border: 0; text-decoration: underline; padding-inline: 0; }

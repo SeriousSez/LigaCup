@@ -34,11 +34,10 @@ type FixtureView = 'rounds' | 'all';
     } @else if (detail(); as data) {
       @if(privatePreview){<aside class="card"><strong>{{ t().commercial.preview }}</strong> · <a [routerLink]="auth.canEdit()?['/admin/org/plan',slug()]:['/admin/org/tournaments']">{{ auth.canEdit()?t().workspace.workspace:t().workspace.tournaments }}</a></aside>}
       <a class="back-directory" routerLink="/staevner/oversigt">← {{ t().brand.all }}</a>
-      @if (listing(); as event) { @if (!event.resultsOnly) { <app-listing-detail [listing]="event" /> } }
-      @if (listing() && !listing()!.resultsOnly && !data.matches.length) {
-        @if (data.rules) { <section class="card rules-page"><h2>{{ t().setup.rulesContent }}</h2><div class="rules-content" [innerHTML]="data.rules"></div></section> }
-        @if (data.tournament.parking || listing()?.parking) { <section class="card rules-page"><h2>{{ t().setup.parkingContent }}</h2><div class="rules-content" [innerHTML]="data.tournament.parking || listing()?.parking"></div></section> }
-      } @else {
+      @if (listing(); as event) { @if (!event.resultsOnly) {
+        <app-listing-detail [listing]="event" [rules]="data.rules" [parking]="data.tournament.parking" />
+      } }
+      @if (!listing() || listing()!.resultsOnly || data.matches.length) {
       <section class="spread heading" data-guide-target="tournament-header">
         <div>
           @if (listing() && !listing()!.resultsOnly) { <h2>{{ t().commercial.sports }}</h2> } @else { <h1>{{ listing()?.title || data.tournament.name }}</h1> }
@@ -48,7 +47,7 @@ type FixtureView = 'rounds' | 'all';
             @if (data.tournament.tournamentDateUtc) {
               &middot; {{ data.tournament.tournamentDateUtc | date: 'd MMM yyyy HH:mm' : undefined : locale() }}
             }
-            @if (!data.tournament.hideMatchAddresses && data.tournament.location; as address) {
+            @if ((!listing()?.locationUrl || listing()?.resultsOnly) && !data.tournament.hideMatchAddresses && data.tournament.location; as address) {
               &middot;
               <a
                 class="tournament-location"

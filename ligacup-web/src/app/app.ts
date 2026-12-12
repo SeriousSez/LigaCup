@@ -1,3 +1,4 @@
+import { ExternalContentConsent } from './core/external-content-consent';
 import { PublicPage } from './core/public-page';
 import { environment } from '../environments/environment';
 import { Meta } from '@angular/platform-browser';
@@ -48,6 +49,9 @@ import { AdminGuide } from './shared/admin-guide';
       <span>{{ t().brand.slogan }}</span>
       <a routerLink="/staevner/oversigt">{{ t().nav.tournaments }}</a>
       <a routerLink="/" fragment="contact">{{ t().brand.contact }}</a>
+      @if(consent.allows('googleMaps')){
+        <button type="button" class="footer-consent" (click)="consent.setAllowed('googleMaps',false)">
+          {{ i18n.language()==='da'?'Træk samtykke til Google Maps tilbage':'Withdraw Google Maps consent' }}</button>}
     </div></footer>
     }
     @if (showGuide()) { @defer (on immediate) { <app-admin-guide [workspace]="workspace()" /> } }
@@ -55,6 +59,7 @@ import { AdminGuide } from './shared/admin-guide';
   styleUrl: './app.scss',
 })
 export class App {
+  protected readonly consent = inject(ExternalContentConsent);
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;

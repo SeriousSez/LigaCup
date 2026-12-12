@@ -26,30 +26,37 @@ interface Maps {
 
 }
 declare global { interface Window {google?:{maps:Maps}; ligaCupMapsReady?:()=>void; gm_authFailure?:()=>void} }
-let loading:Promise<Maps>|undefined;
-export async function googleMaps(language:string):Promise<Maps> {
-  if(window.google?.maps)return window.google.maps;
+const loading = new WeakMap<Window,Promise<Maps>>();
+export async function googleMaps(language:string, context:Window=window, signal?:AbortSignal):Promise<Maps> {
+  signal?.throwIfAborted();
+  if(context.google?.maps)return context.google.maps;
   const key=await environment.mapsKey();
+  signal?.throwIfAborted();
   if(!key)throw new Error('unavailable');
-  if(loading)return loading;
-  loading=new Promise<Maps>((resolve,reject)=>{
-    const script=document.createElement('script');
+  const existing=loading.get(context);
+  if(existing)return existing;
+  const request=new Promise<Maps>((resolve,reject)=>{
+    const script=context.document.createElement('script');
     const finish=(ok:boolean)=>{
       clearTimeout(timer);
-      delete window.ligaCupMapsReady;
-      if(ok && window.google?.maps)resolve(window.google.maps);
+      signal?.removeEventListener('abort',cancel);
+      delete context.ligaCupMapsReady;
+      if(ok && context.google?.maps)resolve(context.google.maps);
       else {script.remove();reject(new Error('unavailable'));}
     };
-    const timer=setTimeout(()=>finish(false),12000);
-    window.ligaCupMapsReady=()=>finish(true);
-    window.gm_authFailure=()=>{window.dispatchEvent(new Event('ligacup-maps-error'));finish(false);};
-    script.onerror=()=>finish(false);
+    const cancel=()=>finish(false);
+    const timer=setTimeout(cancel,12000);
+    signal?.addEventListener('abort',cancel,{once:true});
+    context.ligaCupMapsReady=()=>finish(true);
+    context.gm_authFailure=()=>{context.dispatchEvent(new Event('ligacup-maps-error'));finish(false);};
+    script.onerror=cancel;
     script.async=true;
     script.referrerPolicy='strict-origin-when-cross-origin';
     script.src='https://maps.googleapis.com/maps/api/js?'+new URLSearchParams({key,v:'weekly',language,region:'DK',loading:'async',callback:'ligaCupMapsReady'});
-    document.head.appendChild(script);
-  }).catch(error=>{loading=undefined;throw error;});
-  return loading;
+    context.document.head.appendChild(script);
+  }).catch(error=>{loading.delete(context);throw error;});
+  loading.set(context,request);
+  return request;
 }
 
 export function addressFields(place:GooglePlace){
@@ -63,19 +70,26 @@ function point(value:Position):Point {
 }
 export async function displayMarker(host:HTMLElement, target:MapLocation, language:string, title:string, signal:AbortSignal,
   onMove?:(value:Point)=>void){
-  const maps=await googleMaps(language);
+  const context=host.ownerDocument.defaultView;
+  if(!context)throw new Error('unavailable');
+  // Organizer tools share the top-level SDK. Each visitor map owns its iframe SDK.
+  const maps=await googleMaps(language,context,context===window?undefined:signal);
+  signal.throwIfAborted();
   let center:Position|undefined;
   if(target.latitude!=null && target.longitude!=null)center={lat:target.latitude,lng:target.longitude};
   else if(target.placeId){
     const {Place}=await maps.importLibrary('places');
+    signal.throwIfAborted();
     const place=new Place({id:target.placeId});
     await place.fetchFields({fields:['location']});
     center=place.location;
   }else if(target.query){
     const {Place}=await maps.importLibrary('places');
+    signal.throwIfAborted();
     const result=await Place.searchByText({textQuery:target.query,fields:['location'],maxResultCount:1,region:'dk'});
     center=result.places[0]?.location;
   }
+  signal.throwIfAborted();
   if(!center)throw new Error('unknown-location');
   const [{Map},{AdvancedMarkerElement}]=await Promise.all([maps.importLibrary('maps'),maps.importLibrary('marker')]);
   if(signal.aborted)return;

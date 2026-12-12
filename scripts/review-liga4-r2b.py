@@ -17,8 +17,8 @@ OUT = base.ROOT / "artifacts/liga4-r2b"
 base.OUT = OUT
 base.WEB = "http://127.0.0.1:42162"
 base.API = "http://127.0.0.1:52162"
-os.environ["LIGACUP_REVIEW_WEB_DIST"] = str(OUT / "browser-build/browser")
-os.environ["LIGACUP_REVIEW_API_DLL"] = str(OUT / "dotnet/bin/LigaCup.API/release/LigaCup.API.dll")
+os.environ["LIGACUP_REVIEW_WEB_DIST"] = str(OUT / "refinement/browser-build/browser")
+os.environ["LIGACUP_REVIEW_API_DLL"] = str(OUT / "refinement/dotnet/bin/LigaCup.API/release/LigaCup.API.dll")
 
 class LocalRuntimeSite(base.Spa):
     def do_GET(self):
@@ -38,6 +38,160 @@ class LocalRuntimeSite(base.Spa):
         self.wfile.write(body)
 
 base.Spa = LocalRuntimeSite
+
+def seed_map_events(api,auth,venue):
+    headers={"Authorization":"Bearer "+auth["token"]}
+    def write(path,data,extra=None):
+        response=api.post(base.API+path,data=data,headers={**headers,**(extra or {})})
+        assert response.ok,(path,response.status)
+        return response.json()
+    write("/api/admin/organization/contacts",{"email":"review@example.test","purpose":"General","active":True,"isPublic":True,"verified":True})
+    def create(name,show,publication):
+        listing={"version":0,"publication":publication,"showVenueMap":show,"contactIds":[],
+                 "summary":"Youth football at Parken.","details":"A day of matches for local teams.",
+                 "offerings":[{"name":"U"+str(age),"age":"U"+str(age),"playingFormat":"5v5","currency":"DKK","feeMinor":12500,
+                               "capacity":8,"active":True,"sortOrder":age} for age in range(7,15)]}
+        event={"name":name,"venueVersionId":venue["versionId"],"tournamentDateUtc":"2027-06-01T10:00:00Z",
+               "rules":"<p>Bring both team kits.</p>","parking":"<p>Use the north entrance for parking.</p>",
+               "pitches":[],"wizardStep":5,"defaultCurrency":"DKK","listing":listing}
+        return write("/api/admin/organizer/events/0",event,{"Idempotency-Key":name.replace(" ","-")})["preview"]["slug"]
+    return (create("Parken Juniors",True,"Published"),create("Parken Summer Cup",True,"Published"),
+            create("Parken Autumn Cup",False,"Published"),create("Parken Preview",True,"Draft"))
+
+def verify_public_maps(browser,owner,owner_page,auth,venue):
+    first,second,disabled,draft=seed_map_events(owner.request,auth,venue)
+    assert owner.request.get(base.API+"/api/listings/"+draft).status==404
+    expected=venue["details"]
+    def requests(tab):
+        google=[]
+        suffixes=("google.com","google.dk","googleapis.com","gstatic.com","googleusercontent.com","ggpht.com")
+        def observe(request):
+            host=urlsplit(request.url).hostname or ""
+            if any(host==s or host.endswith("."+s) for s in suffixes):google.append(host)
+        tab.on("request",observe)
+        return google
+    def visit(tab,path):
+        tab.goto(base.WEB+path)
+        tab.locator("app-listing-detail").wait_for()
+        tab.evaluate("window.scrollTo(0,0)")
+    def capture(tab,name):
+        tab.screenshot(path=OUT/name,animations="disabled")
+    def check_layout(tab,enabled):
+        sections=tab.locator("app-listing-detail > section").evaluate_all("els=>els.map(e=>e.className)")
+        assert sections==["event","entries","practical"]+(["location"] if enabled else [])+["contact"],sections
+        assert tab.locator(".venue-address a").count()==1
+        assert "destination=" in tab.locator(".venue-address a").get_attribute("href")
+        assert tab.locator(".practical .rules-content").count()==2
+        assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    def capture_map(tab,name):
+        tab.locator(".location").evaluate("e=>window.scrollBy(0,e.getBoundingClientRect().top-85)")
+        # Keep the native attribution and finished tiles visible in the gallery.
+        tab.frame_locator("app-location-map iframe").locator('a[href*="terms"]').first.wait_for(timeout=15000)
+        tab.wait_for_timeout(650)
+        capture(tab,name)
+    def check_marker(tab):
+        frame=tab.frame_locator("app-location-map iframe")
+        marker=frame.locator("gmp-advanced-marker")
+        marker.wait_for(timeout=20000)
+        point=marker.evaluate("e=>{const p=e.position;return [typeof p.lat==='function'?p.lat():p.lat,typeof p.lng==='function'?p.lng():p.lng]}")
+        assert abs(point[0]-expected["latitude"])<1e-6 and abs(point[1]-expected["longitude"])<1e-6
+        expect(tab.locator("app-location-map .map")).to_have_attribute("aria-busy","false")
+        return frame
+
+    print("Checking draft preview with its own visitor preference",flush=True)
+    visit(owner_page,"/preview/"+draft)
+    check_layout(owner_page,True)
+    owner_page.locator("app-location-map .placeholder button").click()
+    check_marker(owner_page)
+    capture_map(owner_page,"38-private-preview-map.png")
+
+    guest=browser.new_context(viewport={"width":1280,"height":680},locale="en-GB",reduced_motion="reduce")
+    visitor=guest.new_page()
+    visitor.goto(base.WEB)
+    visitor.evaluate("()=>{localStorage.setItem('ligacup.language','en');localStorage.setItem('ligacup-guide-hint-dismissed','true')}")
+    traffic=requests(visitor)
+    print("Checking first visit and actual provider request counts",flush=True)
+    visit(visitor,"/"+first)
+    check_layout(visitor,True)
+    capture(visitor,"34-public-hero-categories.png")
+    placeholder=visitor.locator("app-location-map .placeholder")
+    placeholder.scroll_into_view_if_needed()
+    visitor.wait_for_timeout(650)
+    assert not traffic and visitor.locator("app-location-map iframe").count()==0
+    capture(visitor,"35-public-consent-en.png")
+    placeholder.get_by_role("button").click()
+    check_marker(visitor)
+    assert traffic
+    print("Checking automatic display on another tournament only near the viewport",flush=True)
+    # A new tab keeps consent, starts at the top and has its own network recorder.
+    mobile=guest.new_page()
+    mobile.set_viewport_size({"width":390,"height":780})
+    mobile_traffic=requests(mobile)
+    visit(mobile,"/"+second)
+    mobile.evaluate("localStorage.setItem('ligacup.language','da')")
+    mobile.reload()
+    mobile.locator("app-location-map .map").wait_for(state="attached")
+    check_layout(mobile,True)
+    assert mobile.locator("app-location-map").bounding_box()["y"]>980
+    mobile.wait_for_timeout(650)
+    assert not mobile_traffic and mobile.locator("app-location-map iframe").count()==0
+    mobile.locator("app-location-map .map").evaluate("e=>window.scrollBy(0,e.getBoundingClientRect().top-innerHeight-100)")
+    mobile.locator("app-location-map iframe").wait_for(state="attached")
+    assert mobile.locator("app-location-map .map").bounding_box()["y"]>780
+    mobile.locator("app-location-map").scroll_into_view_if_needed()
+    check_marker(mobile)
+    assert mobile_traffic
+    capture_map(mobile,"36-mobile-automatic-map-da.png")
+
+    print("Checking withdrawal, cross-tab unload and later visits",flush=True)
+    mobile.locator("app-location-map .withdraw").click()
+    expect(mobile.locator("app-location-map iframe")).to_have_count(0)
+    expect(visitor.locator("app-location-map iframe")).to_have_count(0)
+    expect(mobile.locator("app-location-map .placeholder button")).to_have_text("Tillad Google Maps")
+    capture(mobile,"37-mobile-withdrawn-da.png")
+    traffic.clear();mobile_traffic.clear()
+    visit(visitor,"/"+second)
+    visitor.locator("app-location-map .placeholder").scroll_into_view_if_needed()
+    visitor.wait_for_timeout(750)
+    assert not traffic and not mobile_traffic
+
+    print("Checking failure fallback and organizer-disabled map with remembered consent",flush=True)
+    route="https://maps.googleapis.com/maps/api/js?**"
+    visitor.route(route,lambda r:r.abort("failed"))
+    visitor.locator("app-location-map .placeholder button").click()
+    expect(visitor.locator("app-location-map [role=status]").filter(has_text="Kortet er utilgængeligt")).to_be_visible(timeout=16000)
+    assert visitor.locator(".venue-address a").get_attribute("href")
+    capture(visitor,"39-public-unavailable.png")
+    visitor.unroute(route)
+    visitor.locator("app-location-map .panel button").click()
+    check_marker(visitor)
+    fresh=guest.new_page()
+    disabled_traffic=requests(fresh)
+    visit(fresh,"/"+disabled)
+    check_layout(fresh,False)
+    fresh.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+    fresh.wait_for_timeout(650)
+    assert fresh.locator("app-location-map").count()==0 and not disabled_traffic
+    fresh.locator("footer .footer-consent").click()
+    expect(visitor.locator("app-location-map .placeholder")).to_be_visible()
+    print("Checking withdrawal during runtime configuration",flush=True)
+    # Delay only the first-party configuration response, before any provider script can start.
+    pending=[]
+    visitor.route("**/maps.local.json",lambda route:pending.append(route))
+    traffic.clear()
+    visitor.locator("app-location-map .placeholder button").click()
+    visitor.locator("app-location-map iframe").wait_for()
+    for _ in range(40):
+        if pending:break
+        visitor.wait_for_timeout(50)
+    assert len(pending)==1
+    visitor.locator("app-location-map .withdraw").click()
+    expect(visitor.locator("app-location-map iframe")).to_have_count(0)
+    pending[0].fulfill(json={"mapsBrowserKey":"unused-after-withdrawal"})
+    visitor.wait_for_timeout(400)
+    assert not traffic
+    print("Zero Google requests before consent, offscreen and on disabled event. Genuine entrance coordinates verified in private preview and two anonymous tournaments. Withdrawal, persistence, retry and both languages passed.",flush=True)
+    guest.close()
 
 def live_google(pw, password, _):
     browser = pw.chromium.launch(channel="msedge",headless=True)
@@ -119,35 +273,8 @@ def live_google(pw, password, _):
         editor.get_by_role("button",name="Position marker").click()
         editor.locator("gmp-advanced-marker").wait_for()
         print("Genuine map resolved an independently typed address.",flush=True)
-        stage = "genuine public and private location maps"
-        headers={"Authorization":"Bearer "+auth["token"]}
-        def write(path,data,header=None):
-            result=ctx.request.post(base.API+path,data=data,headers={**headers,**(header or {})})
-            assert result.ok,result.status
-            return result.json()
-        write("/api/admin/organization/contacts",{"email":"review@example.test","purpose":"General","active":True,"isPublic":True,"verified":True})
-        listing={"version":0,"publication":"Draft","showVenueMap":True,"contactIds":[],"offerings":[{"name":"U9","currency":"DKK","active":True}]}
-        event={"name":"Maps review","venueVersionId":saved.value.json()["versionId"],"tournamentDateUtc":"2027-06-01T10:00:00Z",
-               "pitches":[],"wizardStep":5,"defaultCurrency":"DKK","listing":listing}
-        draft=write("/api/admin/organizer/events/0",event,{"Idempotency-Key":"live-maps-review"})
-        slug=draft["preview"]["slug"]
-        def view_map(tab,path):
-            tab.goto(base.WEB+path)
-            load=tab.locator("app-location-map button")
-            load.wait_for()
-            assert not tab.locator('script[src*="maps.googleapis.com"]').count()
-            load.click()
-            tab.locator("app-location-map gmp-advanced-marker").wait_for()
-        view_map(page,"/preview/"+slug)
-        event["revision"]=draft["planning"]["revision"]
-        listing.update(version=draft["version"],publication="Published",offerings=draft["offerings"])
-        write("/api/admin/organizer/events/"+str(draft["preview"]["id"]),event)
-        guest=browser.new_context()
-        visitor=guest.new_page()
-        view_map(visitor,"/"+slug)
-        assert "destination=" in visitor.locator(".location a").first.get_attribute("href")
-        guest.close()
-        print("Genuine private preview and anonymous publication displayed the moved marker after consent.",flush=True)
+        stage = "visitor consent, lazy loading and publication"
+        verify_public_maps(browser, ctx, page, auth, saved.value.json())
     except Exception as error:
         # SDK and Playwright errors can include the browser key in a URL.
         print("Live Google check stopped at "+stage+". "+type(error).__name__+". "+", ".join(sorted(codes)),flush=True)
@@ -538,6 +665,12 @@ def review(pw,password,unused_media,checkpoint):
     print("Bilingual viewport checks:",checks,flush=True)
     assert not errors,errors
     live=[(name,title) for name,title in [
+        ("34-public-hero-categories.png","Tournament hero, venue address and participation categories"),
+        ("35-public-consent-en.png","First visit before Google Maps consent"),
+        ("36-mobile-automatic-map-da.png","Remembered consent on a second tournament · Danish mobile"),
+        ("37-mobile-withdrawn-da.png","Consent withdrawn · Danish mobile"),
+        ("38-private-preview-map.png","Private preview with the tournament entrance marker"),
+        ("39-public-unavailable.png","Unavailable Google service with directions preserved"),
         ("32-live-search.png","Genuine Google dropdown for a venue-name search"),
         ("33-live-marker.png","Genuine Google map with the repositioned venue entrance marker")
     ] if (OUT/name).is_file()]
@@ -619,13 +752,15 @@ def controlled_review(pw,password,media):
             expect(page.get_by_text("second@example.test")).to_have_count(0)
             if name=="preview":
                 state["local_key"]["mapsBrowserKey"]=""
-                button("Load Google Maps").click()
-                expect(page.get_by_text("Map unavailable. Use the directions link.")).to_be_visible()
+                page.locator("app-location-map .placeholder button").click()
+                expect(page.get_by_text("Map unavailable.",exact=False)).to_be_visible()
                 expect(link).to_be_visible()
                 state["local_key"]["mapsBrowserKey"]="controlled-test-adapter"
-            button("Load Google Maps").click()
-            expect(page.get_by_text("Controlled map adapter",exact=False)).to_be_visible()
-            assert page.evaluate("window.fixtureMarker.gmpDraggable===false")
+                button("Try again").click()
+            page.locator("app-location-map").scroll_into_view_if_needed()
+            frame=page.frame_locator("app-location-map iframe")
+            expect(frame.get_by_text("Controlled map adapter",exact=False)).to_be_visible()
+            assert frame.locator("body").evaluate("()=>window.fixtureMarker.gmpDraggable===false")
             assert "venue" in page.locator(".location h2").inner_text().lower()
         elif name=="second-event":
             state["visit"]("/fjord-return-cup","app-listing-detail")
@@ -656,6 +791,34 @@ def controlled_review(pw,password,media):
             assert manual["directions"]=="https://example.test/club-directions" and not manual["placeId"]
     review(pw,password,media,checkpoint)
 
+def owner_public_review(pw,password,_):
+    browser=pw.chromium.launch(channel="msedge",headless=False)
+    owner=browser.new_context(viewport={"width":1440,"height":920},timezone_id="Europe/Copenhagen")
+    response=owner.request.post(base.API+"/api/auth/login",data={"username":"review-owner","password":password})
+    assert response.ok
+    auth=response.json()
+    # Independent example address. A venue editor can choose its own entrance for these review records.
+    venue=owner.request.post(base.API+"/api/admin/organizer/venues/0",headers={"Authorization":"Bearer "+auth["token"]},
+        data={"version":0,"archived":False,"details":{"name":"Parken","street":"Per Henrik Lings Allé 2","postalCode":"2100",
+              "city":"København Ø","country":"Danmark","parking":"Use the north entrance for parking.","pitches":[]}})
+    assert venue.ok,venue.status
+    first,_,_,draft=seed_map_events(owner.request,auth,venue.json())
+    preview=owner.new_page()
+    preview.goto(base.WEB)
+    preview.evaluate("auth=>localStorage.setItem('ligacup.auth',JSON.stringify(auth))",auth)
+    preview.goto(base.WEB+"/preview/"+draft)
+    expect(preview.locator("app-listing-detail")).to_be_visible()
+    visitor=browser.new_context(viewport={"width":1280,"height":860},timezone_id="Europe/Copenhagen").new_page()
+    visitor.goto(base.WEB+"/"+first)
+    expect(visitor.locator("app-location-map .placeholder")).to_be_visible()
+    visitor.bring_to_front()
+    print("Local owner review ready. Signed-in draft preview and anonymous tournament are open.",flush=True)
+    try:
+        for page in [visitor,preview]:
+            if not page.is_closed():page.wait_for_event("close",timeout=0)
+    finally:
+        browser.close()
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group()
@@ -663,7 +826,7 @@ if __name__=="__main__":
     mode.add_argument("--live-google",action="store_true")
     args=parser.parse_args()
     if args.owner_review:
-        base.main(r2a.r2.owner_review)
+        base.main(owner_public_review)
     elif args.live_google:
         base.main(live_google)
     else:
