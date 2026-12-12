@@ -1,6 +1,6 @@
 # LIGA4-R1 commercial presentation and UI refinement
 
-**Ready for owner visual review · 12 December 2026**
+**Approved by the owner · 12 December 2026**
 
 [Open the interactive gallery](../../artifacts/liga4-r1/index.html) for 42 desktop and mobile captures. The **Before** links open the corresponding LIGA4 screens. All gallery events, accounts, contact details and films are synthetic. The two genuine recordings have a separate, authenticated local browser preview.
 
@@ -93,9 +93,11 @@ Edge checks covered hover away from the button, keyboard focus, Space and Enter,
 
 Browser validation used Edge on Windows with emulated mobile viewports and touch input. The gallery and candidate are local artifacts, excluded from Git. Actual booking, availability derived from reservations, payments and delivery remain future work.
 
-## Owner decisions
+## Owner sign-off
 
-Review the layout, card price summaries, category labels and publication checklist. Select the intended historical links and public enquiry address before an authorized staging release. The owner has approved the footage for private local review. Wider use requires a separate decision. After visual approval, the next development milestone is **LIGA5, Team Registration and Capacity Management**.
+The owner approved the complete LIGA4-R1 local review at commit `8abe702`, including the commercial presentation, publication workflow and final playback controls. Footage approval covers the montage and both dated recordings in the private local preview.
+
+A future staging release requires an owner-reviewed historical publication list, a public enquiry address and separate release authorization. The next development milestone is **LIGA5, Team Registration and Capacity Management**.
 
 ## Changed-file inventory
 
