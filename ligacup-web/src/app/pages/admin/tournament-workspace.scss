@@ -353,3 +353,11 @@ app-admin-setup {
     .fixture-warning { flex-wrap:wrap; }
   }
 }
+
+app-admin-setup .save-panel { padding:.25rem .75rem; align-items:baseline; }
+.edit-status { font-weight:650; }
+app-admin-setup .save-panel details { min-width:0; max-width:100%; }
+app-admin-setup .form-grid input[type=number] { max-width:8rem; }
+
+app-admin-setup .save-panel.dirty:not(:has(pre)) { position:sticky; top:var(--header-h); z-index:9; }
+app-admin-setup:has(.schedule-toolbar) .save-panel.dirty { position:static; }

@@ -47,6 +47,62 @@ class AppSite(SimpleHTTPRequestHandler):
 
 
 
+def check_login(browser, shots):
+    page = browser.new_page(reduced_motion="reduce")
+    page.goto(WEB+"/login")
+    field = page.locator("input[name=password]")
+    button = page.locator("app-password-input button")
+    password = "local-review-sample"
+    submissions = []
+    page.on("request", lambda r: submissions.append(r.method) if r.url.endswith("/api/auth/login") else None)
+    for invalid in (False, True):
+        if invalid:
+            page.locator("input[name=username]").fill("missing-review-account")
+            field.fill(password)
+            page.locator("button[type=submit]").click()
+            expect(page.get_by_role("alert")).to_be_visible()
+        for lang in ("da", "en"):
+            if page.locator("html").get_attribute("lang") != lang:
+                page.locator("button.lang").click()
+            for width in WIDTHS:
+                page.set_viewport_size({"width":width,"height":844 if width < 800 else 960})
+                field.fill(password)
+                field.focus()
+                button.scroll_into_view_if_needed()
+                rect = button.bounding_box()
+                bounds = field.bounding_box()
+                assert rect["x"]+rect["width"] == bounds["x"]+bounds["width"] and rect["y"] == bounds["y"] and rect["height"] == bounds["height"]
+                style = field.evaluate("e => [e.offsetWidth,e.offsetHeight,getComputedStyle(e).padding,getComputedStyle(e).border,getComputedStyle(e).borderRadius]")
+                for i in range(4):
+                    visible = i % 2 == 0
+                    page.mouse.move(rect["x"]+rect["width"]/2,rect["y"]+rect["height"]/2)
+                    page.mouse.down()
+                    assert button.bounding_box() == rect
+                    page.mouse.up()
+                    expect(field).to_have_attribute("type","text" if visible else "password")
+                    expect(field).to_be_focused()
+                    expect(field).to_have_value(password)
+                    expect(button).to_have_accessible_name((("Skjul" if visible else "Vis")+" adgangskode") if lang=="da" else (("Hide" if visible else "Show")+" password"))
+                    assert button.bounding_box() == rect and field.bounding_box() == bounds
+                    assert style == field.evaluate("e => [e.offsetWidth,e.offsetHeight,getComputedStyle(e).padding,getComputedStyle(e).border,getComputedStyle(e).borderRadius]")
+                    icon = button.locator("svg").bounding_box()
+                    assert abs(icon["y"] + icon["height"]/2 - rect["y"] - rect["height"]/2) <= 1
+                assert page.locator(".login-art").evaluate("""art => {
+                    const range=document.createRange(); range.selectNodeContents(art.querySelector('strong'));
+                    const box=art.getBoundingClientRect();
+                    return [...range.getClientRects()].every(r=>r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom);
+                }"""),("slogan",lang,width)
+                if width in (390,1440) and not invalid:
+                    field.fill("")
+                    field.blur()
+                    page.evaluate("window.scrollTo(0,0)")
+                    suffix = "mobile" if width==390 else "desktop"
+                    page.screenshot(path=shots/f"login-{lang}-{suffix}.png")
+        assert len(submissions) == int(invalid)
+    page.close()
+    print("Login passed: 96 toggle cycles across two languages, six widths and both error states",flush=True)
+
+
 def review(browser, args, password):
     shots = args.output.resolve()
     shots.mkdir(parents=True, exist_ok=True)
@@ -70,22 +126,43 @@ def review(browser, args, password):
     def capture(name, modal=False):
         nonlocal checks
         print("Reviewing",name,flush=True)
-        for lang in (("da",) if modal else ("da","en")):
-            if page.locator("html").get_attribute("lang") != lang:
-                page.locator(".language").click()
-                expect(page.locator("html")).to_have_attribute("lang",lang)
+        def language(lang):
+            if page.locator("html").get_attribute("lang") == lang:
+                return
+            if name=="leave-dialog":
+                expect(page.get_by_role("alertdialog")).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(page.get_by_role("alertdialog")).not_to_be_visible()
+            page.locator(".language").click()
+            expect(page.locator("html")).to_have_attribute("lang",lang)
+            if modal:
+                if name=="leave-dialog":
+                    page.locator(".back-link").click()
+                    expect(page.get_by_role("alertdialog").locator(".cancel-action")).to_be_focused()
+                if name=="dropdown": page.locator(".filters [role=combobox]").first.click()
+                if name=="date-picker": page.locator(".default-settings .picker-input").click()
+                if name=="tournament-actions": page.locator(".cup-list app-action-menu summary").first.click()
+        for lang in ("da","en"):
+            language(lang)
             for width in WIDTHS:
                 page.set_viewport_size({"width":width,"height":844 if width<800 else 960})
                 page.evaluate("window.scrollTo(0,0)")
                 page.locator("body").evaluate("el => el.offsetWidth")
                 page.wait_for_function("(w) => innerWidth === w",arg=width)
+                page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"), (name,lang,width,
                     page.evaluate("[document.documentElement.scrollWidth,innerWidth, ...Array.from(document.querySelectorAll('.workbar > *'),e=>[e.tagName,e.className,Math.round(e.getBoundingClientRect().width)])]"),
                     page.locator("body *").evaluate_all("(els)=>els.filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>[e.tagName,e.className,e.parentElement.className])"))
                 checks+=1
                 if width in (390,1440) and lang=="da":
-                    screenshot(shots/(name+("-mobile" if width==390 else "-desktop")+".png"))
-        if page.locator("html").get_attribute("lang") != "da": page.locator(".language").click()
+                    path=shots/(name+("-mobile" if width==390 else "-desktop")+".png")
+                    if name.startswith("large-"):
+                        target = ".fixture-summary" if name == "large-schedule" else ".team-detail"
+                        page.locator(target).first.evaluate("e => window.scrollBy(0, e.getBoundingClientRect().top - innerHeight * .3)")
+                        page.screenshot(path=path)
+                    else:
+                        screenshot(path)
+        language("da")
         page.set_viewport_size({"width":1440,"height":960})
 
     def visit(path, selector):
@@ -101,6 +178,11 @@ def review(browser, args, password):
         tab.wait_for_url("**/admin")
         tab.locator("app-admin-home h1").wait_for()
 
+    check_login(browser, shots)
+    def choose(trigger, label):
+        trigger.click()
+        page.get_by_role("option",name=label,exact=True).click()
+
     login(page,"review-owner",password)
     capture("empty-overview")
     visit("/admin/org/tournaments",".cup-list")
@@ -109,10 +191,27 @@ def review(browser, args, password):
     form=page.locator("[data-guide-target=admin-create]")
     form.wait_for()
     capture("creation")
+    touch=browser.new_context(storage_state=owner.storage_state(),viewport={"width":360,"height":800},
+        is_mobile=True,has_touch=True,reduced_motion="reduce")
+    phone=touch.new_page()
+    phone.goto(WEB+"/admin/org/create")
+    touch_select=phone.locator("[data-guide-target=admin-create-format] button")
+    touch_select.tap()
+    phone.get_by_role("option",name="Puljespil og slutspil").tap()
+    expect(touch_select).to_be_focused()
+    expect(touch_select).to_contain_text("Puljespil og slutspil")
+    touch_picker=phone.locator("app-date-time-picker")
+    touch_picker.locator(".picker-input").tap()
+    touch_picker.locator(".days button:not(.other-month)").first.tap()
+    touch_picker.locator("input[type=time]").fill("11:45")
+    expect(touch_picker.locator(".picker-input")).to_contain_text("11:45")
+    phone.locator("h1").tap()
+    expect(touch_picker.locator(".calendar")).not_to_be_visible()
+    touch.close()
     name="Fjordby Vinterstævne"
     form.locator("input").first.fill(name)
     form.locator("app-select button").click()
-    page.get_by_role("option",name="Gruppespil og slutspil").click()
+    page.get_by_role("option",name="Puljespil og slutspil").click()
     form.locator("input[type=checkbox]").check()
     with page.expect_response(lambda r:r.url==API+"/api/admin/tournaments" and r.request.method=="POST") as result:
         form.locator("[data-guide-target=admin-create-submit]").evaluate("b=>{b.click(); b.click()}")
@@ -145,12 +244,14 @@ def review(browser, args, password):
             group_form.locator(".add-player button").click()
         assert added_group.value.ok
         g=added_group.value.json()
-        expect(group_form.locator(".badge").filter(has_text=group)).to_be_visible()
+        expect(group_form.locator(".group-card h4").filter(has_text=group)).to_be_visible()
         for team in names:
             request("POST",base+"/teams",{"name":team,"groupId":g["id"],"pointsAdjustment":0})
     visit(workspace+"/teams",".squad .add-player")
     first_team=page.locator(".team-row").first
+    page.locator(".team-choice").first.click()
     first_team.locator(".icon-button").first.click()
+    capture("team-edit",True)
     first_team.locator(".tiny-input").fill("FJB")
     first_team.locator(".primary").click()
     expect(first_team).to_contain_text("FJB")
@@ -159,35 +260,132 @@ def review(browser, args, password):
     player.locator("input").nth(1).fill("7")
     player.locator("button").click()
     expect(page.locator(".squad").first).to_contain_text("Spiller A")
+    roster_row=page.locator(".player-row").first
+    roster_row.locator("button").first.click()
+    roster_row.locator("input").first.fill("Spiller B")
+    roster_row.locator("input[type=number]").fill("9")
+    with page.expect_response(lambda r:r.request.method=="PUT" and "/players/" in r.url) as edited:
+        roster_row.locator("button").first.click()
+    assert edited.value.ok
+    expect(roster_row).to_contain_text("Spiller B")
+    expect(roster_row).to_contain_text("9")
+    visit(workspace+"/groups",".group-team")
+    def move_fjordby(group):
+        row=page.locator(".group-team").filter(has_text="Fjordby")
+        with page.expect_response(lambda r:r.request.method=="PUT" and r.url.endswith("/group")) as moved:
+            choose(row.get_by_role("combobox"),group)
+        assert moved.value.ok
+        expect(page.locator(".group-card").filter(has=page.get_by_role("heading",name=group+" ·",exact=False))).to_contain_text("Fjordby")
+    move_fjordby("Ingen pulje")
+    capture("unassigned")
+    move_fjordby("Pulje B")
+    move_fjordby("Pulje A")
     visit(workspace+"/schedule","[data-guide-target=admin-fixtures]")
+    page.locator(".fixture-tools summary").click()
     with page.expect_response(lambda r:r.url.endswith("/fixtures") and r.request.method=="POST") as generated:
         page.locator("[data-guide-target=admin-fixtures] button.primary").first.click()
     assert generated.value.ok
-    page.locator(".schedule-row").first.wait_for()
+    summaries=page.locator(".fixture-summary")
+    expect(summaries.first).to_be_visible()
+    expect(page.locator(".schedule-row")).to_have_count(0)
+    summaries.first.click()
+    edit_select=page.locator(".schedule-row app-select").first.get_by_role("combobox")
+    edit_select.press("Enter")
+    blocked=page.locator(".options [role=option][aria-disabled=true]")
+    expect(blocked).to_have_count(1)
+    original=edit_select.inner_text()
+    expect(blocked).to_have_attribute("aria-disabled","true")
+    blocked.dispatch_event("click")
+    expect(edit_select).to_contain_text(original)
+    expect(edit_select).to_have_attribute("aria-expanded","true")
+    edit_select.press("ArrowDown")
+    active_id=edit_select.get_attribute("aria-activedescendant")
+    expect(page.locator("#"+active_id)).to_have_attribute("aria-disabled","false")
+    edit_select.press("Escape")
+    expect(edit_select).to_be_focused()
+    capture("match-editor",True)
     pitches=page.locator(".schedule-row input[type=number]")
     pitches.nth(0).fill("3")
-    pitches.nth(1).fill("4")
+    summaries.first.click()
+    search=page.locator(".schedule-filters input[type=search]")
+    search.fill("no-review-match")
+    expect(summaries).to_have_count(0)
+    expect(page.locator(".save-all-schedules")).to_be_enabled()
+    search.fill("")
+    summaries.first.click()
+    expect(pitches.first).to_have_value("3")
+    summaries.nth(1).click()
+    pitches.first.fill("4")
     with page.expect_response(lambda r:r.url.endswith("/matches/bulk") and r.request.method=="PUT") as bulk:
         page.locator(".save-all-schedules").click()
     assert bulk.value.ok
     assert {3,4}.issubset({m["pitchNumber"] for m in detail()["matches"]})
+    summaries.nth(1).click()
+    page.locator(".fixture-tools summary").click()
     capture("schedule")
+    filter_panel=page.locator(".filter-options")
+    filter_panel.locator("summary").click()
+    for pos in range(5):
+        combo=filter_panel.get_by_role("combobox").nth(pos)
+        combo.press("Enter")
+        combo.press("ArrowDown")
+        combo.press("Enter")
+        assert 0 < summaries.count() <= len(detail()["matches"])
+        filter_panel.locator("button").last.click()
+    filter_panel.locator("summary").click()
+    visit(workspace+"/teams",".team-choice")
+    page.locator(".team-row .danger").click()
+    with page.expect_response(lambda r:r.request.method=="DELETE" and "/teams/" in r.url) as restriction:
+        page.get_by_role("alertdialog").locator(".confirm-action").click()
+    assert restriction.value.status==409
+    expect(page.locator(".feedback")).to_contain_text("kamp",ignore_case=True)
+    assert len(detail()["teams"])==8
     visit("/admin","app-admin-home .metric-strip")
     capture("organization-overview")
     visit("/admin/org/tournaments",".cup-list h2")
     capture("tournament-list")
+    state=page.locator(".filters [role=combobox]").first
+    state.focus()
+    state.press("Space")
+    expect(state).to_have_attribute("aria-expanded","true")
+    state.press("ArrowDown")
+    state.press("Enter")
+    expect(state).to_be_focused()
+    state.press("ArrowDown")
+    state.press("Home")
+    state.press("Space")
+    expect(state).to_contain_text("Alle statusser")
+    state.press("Enter")
+    capture("dropdown",True)
+    state.press("Escape")
+    expect(state).to_be_focused()
+    state.click()
+    page.locator("h1").click()
+    expect(state).to_have_attribute("aria-expanded","false")
+    page.locator(".cup-list app-action-menu summary").first.click()
+    capture("tournament-actions",True)
+    page.locator(".cup-list app-action-menu summary").first.press("Escape")
     page.locator('input[type=search]').fill("fjordby")
     expect(page.locator(".cup-list h2")).to_have_count(1)
-    page.locator(".filters select").first.select_option("Archived")
+    choose(page.locator(".filters [role=combobox]").first,"Arkiveret")
     expect(page.locator(".cup-list h2")).to_have_count(0)
-    page.locator(".filters select").first.select_option("")
+    choose(page.locator(".filters [role=combobox]").first,"Alle statusser")
     page.locator('input[type=search]').fill("")
-    page.locator(".filters select").last.select_option("nameAsc")
+    choose(page.locator(".filters [role=combobox]").last,"Navn, A til Z")
     expect(page.locator(".cup-list h2").first).to_contain_text("Engparkens")
     for section,selector,label in [("",".overview-grid","tournament-overview"),("/settings",".default-settings","tournament-settings"),
                                   ("/teams",".squad","teams"),("/groups","[data-guide-target=admin-structure]","groups"),
                                   ("/parking","[contenteditable]","parking"),("/rules","[contenteditable]","rules")]:
         visit(workspace+section,selector)
+        if section == "/settings":
+            picker=page.locator(".default-settings app-date-time-picker")
+            picker.locator(".picker-input").click()
+            capture("date-picker",True)
+            picker.locator(".days .selected").click()
+            picker.locator(".calendar input[type=time]").press("Escape")
+            expect(picker.locator(".picker-input")).to_be_focused()
+        if section == "/teams":
+            page.locator(".team-choice").first.click()
         capture(label)
     page.once("dialog",lambda d:d.accept("Klubmærke"))
     page.locator(".rules-section input[type=file]").set_input_files({"name":"crest.png","mimeType":"image/png","buffer":PNG})
@@ -228,7 +426,9 @@ def review(browser, args, password):
     page.locator(".back-link").click()
     expect(page.locator(".cancel-action")).to_be_focused()
     capture("leave-dialog",True)
+    expect(page.get_by_role("alertdialog").locator(".cancel-action")).to_be_focused()
     page.keyboard.press("Escape")
+    expect(page.get_by_role("alertdialog")).not_to_be_visible()
     expect(field).to_have_value(draftname)
     newer=detail()["tournament"]
     newer["location"]="Fjordby Stadion"
@@ -238,6 +438,8 @@ def review(browser, args, password):
     assert stale.value.status==409
     expect(page.locator(".save-panel pre").first).to_be_attached()
     expect(field).to_have_value(draftname)
+    expect(page.locator(".feedback").first).not_to_contain_text("revision",ignore_case=True)
+    expect(page.locator(".save-panel")).to_contain_text("kladde")
     capture("conflict")
     page.locator(".save-panel button").last.click()
     expect(field).to_have_value(name)
@@ -276,41 +478,62 @@ def review(browser, args, password):
     capture("organization-settings")
     visit("/admin/org/members","app-organization-panel .work-row")
     staff_password=secrets.token_hex(20)
-    staff=page.locator("app-organization-panel details")
+    staff=page.locator("app-organization-panel details").last
     staff.locator("summary").click()
     staff.locator("input").first.fill("review-staff")
     staff.locator("input[type=password]").fill(staff_password)
-    page.once("dialog",lambda d:d.accept())
-    staff.locator("button").click()
+    staff.locator(".reveal").click()
+    staff.locator(".reveal").click()
+    expect(staff.locator("input[type=password]")).to_have_value(staff_password)
+    staff.locator("button").last.click()
+    page.get_by_role("alertdialog").locator(".confirm-action").click()
     expect(page.locator(".work-row").filter(has_text="review-staff")).to_be_visible()
     staff.locator("summary").click()
     capture("members")
     visit("/admin/users","app-admin-users")
     assert page.url.endswith("/admin/platform/accounts")
     capture("platform-accounts")
-    visit("/admin/platform/organizations","app-platform-organizations select")
+    create_account=page.locator("[data-guide-target=admin-user-create]")
+    create_account.locator("summary").click()
+    def verify_mask(container):
+        field=container.locator("input[appPassword]")
+        button=container.locator("button.reveal")
+        expect(field).to_have_attribute("type","password")
+        before=button.bounding_box()
+        button.click()
+        expect(field).to_have_attribute("type","text")
+        button.click()
+        expect(field).to_be_focused()
+        assert button.bounding_box()==before
+    verify_mask(create_account)
+    create_account.locator("summary").click()
+    account=page.locator("section.user").filter(has_text="review-staff")
+    account.locator("button").first.click()
+    account.locator(".user-actions button").nth(1).click()
+    verify_mask(account.locator(".reset"))
+    visit("/admin/platform/organizations","app-platform-organizations app-select")
     platform=page.locator("app-platform-organizations")
     platform.locator("input").nth(0).fill("Engparken")
     platform.locator("input").nth(1).fill("engparken")
-    platform.locator("select").select_option(label="review-owner")
+    choose(platform.get_by_role("combobox"),"review-owner")
     platform.locator("fieldset button").last.click()
     expect(platform.locator(".work-row").filter(has_text="Engparken")).to_be_visible()
     capture("platform-organizations")
-    switch=page.locator(".work-side select")
-    switch.select_option(label="LigaCup Fodbold")
+    switch=page.locator(".work-side [role=combobox]")
+    choose(switch,"LigaCup Fodbold")
     expect(page.locator("app-admin-home .metric-strip dd").first).to_have_text("2")
     visit(workspace+"/settings",".default-settings")
     field.fill("Kladde før skift")
-    switch.select_option(label="Engparken")
+    choose(switch,"Engparken")
     expect(page.locator(".cancel-action")).to_be_focused()
     page.keyboard.press("Escape")
     expect(field).to_have_value("Kladde før skift")
-    switch.select_option(label="Engparken")
+    choose(switch,"Engparken")
     page.locator(".confirm-action").click()
     expect(page.locator("app-admin-home .metric-strip dd").first).to_have_text("0")
     visit(workspace+"/settings","app-admin-home")
-    expect(switch).to_have_value("2")
-    switch.select_option(label="LigaCup Fodbold")
+    expect(switch).to_contain_text("Engparken")
+    choose(switch,"LigaCup Fodbold")
     expect(page.locator("app-admin-home .metric-strip dd").first).to_have_text("2")
     visit("/admin/tournaments/"+other_slug+"/settings",".default-settings")
     expect(field).to_have_value("Engparkens Nytårscup")
@@ -370,6 +593,89 @@ def review(browser, args, password):
     expect(administrator.locator("app-admin-users")).to_be_visible()
     administrator.goto(WEB+workspace+"/schedule")
     expect(administrator.locator("app-admin-home h1")).to_be_visible()
+    page.set_viewport_size({"width":1440,"height":960})
+    large_slug=request("POST","/api/admin/tournaments",dict(model,name="Øresund Sommerstævne",groupRounds=1,
+        teamsAdvancingPerGroup=2,slug=None,revision=None))
+    large_path="/admin/tournaments/"+large_slug
+    large_base="/api/admin/tournaments/"+str(request("GET","/api"+large_path)["tournament"]["id"])
+    for group_index in range(8):
+        group=request("POST",large_base+"/groups",{"name":"Pulje "+chr(65+group_index),"sortOrder":group_index})
+        for i in range(8):
+            number=group_index*8+i+1
+            name=f"Øresund {number:02}"
+            team=request("POST",large_base+"/teams",{"name":name,"shortName":f"Ø{number:02}","groupId":group["id"]})
+            for shirt in range(1,5):
+                request("POST","/api/admin/tournaments/players",{"teamId":team["id"],"name":f"Spiller {number}-{shirt}",
+                    "shirtNumber":shirt,"isActive":True})
+    request("POST",large_base+"/fixtures",{"includeGroupStage":True,"includeKnockoutStage":True,"replaceExisting":False})
+    large=request("GET","/api"+large_path)
+    assert len(large["teams"])==64 and len(large["matches"])>100
+    started=time.perf_counter()
+    visit(large_path+"/schedule",".fixture-summary")
+    expect(summaries).to_have_count(len(large["matches"]))
+    ready_ms=round((time.perf_counter()-started)*1000)
+    expect(page.locator(".schedule-row")).to_have_count(0)
+    capture("large-schedule")
+    samples=[]
+    for number in (64,48,32,16,1):
+        term=f"Øresund {number:02}"
+        started=time.perf_counter()
+        search.fill(term)
+        count=sum(any(m[key]==term for key in ["homeTeamName","awayTeamName"]) for m in large["matches"])
+        expect(summaries).to_have_count(count)
+        samples.append(round((time.perf_counter()-started)*1000))
+    summaries.first.click()
+    expect(page.locator(".schedule-row")).to_have_count(1)
+    selector=page.locator(".schedule-row [role=combobox]").first
+    selector.click()
+    option_search=page.locator(".schedule-row input[type=search]")
+    option_search.fill("Øresund 64")
+    expect(page.get_by_role("option")).to_have_count(1)
+    option_search.press("Escape")
+    expect(selector).to_be_focused()
+    edited_fixture=summaries.first.locator("strong").inner_text()
+    pitches.first.fill("99")
+    summaries.first.click()
+    search.fill("missing-team")
+    expect(summaries).to_have_count(0)
+    expect(page.locator(".save-all-schedules")).to_be_enabled()
+    page.locator('.cup-nav a[href$="/teams"]').click()
+    expect(page.locator(".team-choice")).to_have_count(64)
+    page.locator('.cup-nav a[href$="/schedule"]').click()
+    dirty_summary=summaries.filter(has_text=edited_fixture).filter(has_text="99").first
+    dirty_summary.click()
+    expect(pitches.first).to_have_value("99")
+    # The full live concurrency token also includes schedule fields such as pitch.
+    live_fields=("homeScore","awayScore","homePenalties","awayPenalties","status","clock","events")
+    def sporting_state(matches):
+        return {match["id"]:[match[key] for key in live_fields] for match in matches}
+    before=sporting_state(large["matches"])
+    with page.expect_response(lambda r:r.url.endswith("/matches/bulk") and r.request.method=="PUT") as large_save:
+        page.locator(".save-all-schedules").click()
+    assert large_save.value.ok
+    changed=large_save.value.json()
+    assert len(changed)==1 and changed[0]["pitchNumber"]==99
+    after=request("GET","/api"+large_path)["matches"]
+    assert before==sporting_state(after)
+    prior_tokens={m["id"]:m["liveRevision"] for m in large["matches"]}
+    assert [m["id"] for m in after if prior_tokens[m["id"]]!=m["liveRevision"]]==[changed[0]["id"]]
+    visit(large_path+"/teams",".team-choice")
+    expect(page.locator(".team-choice")).to_have_count(64)
+    page.locator(".team-choice").last.click()
+    expect(page.locator(".player-row")).to_have_count(4)
+    capture("large-teams")
+    team_search=page.locator(".team-directory input[type=search]")
+    team_search.fill("Øresund 48")
+    expect(page.locator(".team-choice")).to_have_count(1)
+    page.locator(".team-choice").click()
+    expect(page.locator(".squad")).to_contain_text("Spiller 48-1")
+    page.set_viewport_size({"width":360,"height":844})
+    page.locator(".back-teams").click()
+    expect(team_search).to_be_visible()
+    page.locator(".team-choice").click()
+    expect(page.locator(".squad")).to_be_visible()
+    print("Scale:",len(large["matches"]),"matches, 64 teams, 256 players, 8 groups; route to rows",ready_ms,
+        "ms; five filter-to-assertion samples (ms)",samples,flush=True)
     assert not errors,errors
     print("Passed;",checks,"responsive combinations; scoped editing, conflicts, redirects, authorization and live WebSocket delivery.",flush=True)
 def main():

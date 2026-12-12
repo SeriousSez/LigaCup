@@ -1,11 +1,32 @@
 import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SelectOption } from '../../shared/select-field';
-import { Group, Team } from '../../core/models';
+import { Group, Player, Team } from '../../core/models';
 import type { AdminSetup } from './admin-setup';
 
 export class RosterEditing {
   constructor(private readonly workspace: AdminSetup) {}
+
+  readonly selectedTeamId = signal<number | null>(null);
+  readonly playerEdits: Record<number, Player> = {};
+  editPlayer(player: Player): void { this.playerEdits[player.id] = structuredClone(player); }
+  cancelPlayer(id: number): void { delete this.playerEdits[id]; }
+
+  async updatePlayer(draft: Player): Promise<void> {
+    await this.workspace.structuralCommand(async () => {
+      const mode = this.workspace.detail()?.tournament.playerRegistrationMode;
+      if ((mode !== 'Numbers' && !draft.name.trim()) ||
+          (mode !== 'Names' && (!Number.isInteger(draft.shirtNumber) || draft.shirtNumber! < 0))) {
+        this.workspace.message.set(this.workspace.t().setup.saveFailed);
+        return;
+      }
+      await firstValueFrom(this.workspace.api.savePlayer(draft.id, {
+        ...draft, name: mode === 'Numbers' && /^#\d+$/.test(draft.name) ? '#' + draft.shirtNumber : draft.name.trim() || '#' + draft.shirtNumber,
+      }));
+      this.cancelPlayer(draft.id);
+      await this.workspace.store.reload();
+    });
+  }
 
   readonly editingTeamId = signal<number | null>(null);
 
@@ -64,7 +85,7 @@ export class RosterEditing {
         return;
       }
 
-      await firstValueFrom(
+      const added = await firstValueFrom(
         this.workspace.api.saveTeam(data.tournament.id, null, {
           name: this.newTeamName.trim(),
           shortName: this.newTeamShort.trim() || null,
@@ -72,6 +93,7 @@ export class RosterEditing {
         }),
       );
 
+      this.selectedTeamId.set(added.id);
       this.newTeamName = '';
       this.newTeamShort = '';
       this.newTeamGroupId = null;
@@ -118,6 +140,7 @@ export class RosterEditing {
     this.workspace.busy.set(true);
     team.name = name;
     team.shortName = team.shortName?.trim() || null;
+    team.pointsAdjustment ??= 0;
 
     try {
       const submitted = structuredClone(team);
@@ -140,11 +163,13 @@ export class RosterEditing {
 
       try {
         await firstValueFrom(this.workspace.api.deleteTeam(data.tournament.id, teamId));
+        for (const player of data.teams.find(team => team.id === teamId)?.players ?? []) this.cancelPlayer(player.id);
+        delete this.playerDrafts[teamId];
+        delete this.playerNumberDrafts[teamId];
         this.workspace.structuralFixtureChange.set(true);
         await this.workspace.store.reload();
       } catch (failure) {
-        const serverMessage = (failure as { error?: { message?: string } })?.error?.message;
-        this.workspace.message.set(serverMessage ?? this.workspace.t().setup.removeTeamBlocked);
+        this.workspace.message.set(this.workspace.t().setup.removeTeamBlocked);
       }
     });
   }
@@ -165,7 +190,7 @@ export class RosterEditing {
 
       await firstValueFrom(this.workspace.api.savePlayer(null, {
         teamId,
-        name: mode === 'Numbers' ? '' : name,
+        name: mode === 'Numbers' ? '#' + shirtNumber : name,
         shirtNumber: mode === 'Names' ? null : shirtNumber,
       }));
       this.playerDrafts[teamId] = '';

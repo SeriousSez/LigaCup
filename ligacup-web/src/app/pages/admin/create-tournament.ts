@@ -1,3 +1,4 @@
+import { Confirmation } from '../../shared/confirmation';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -12,8 +13,8 @@ import { DateTimePicker } from '../../shared/date-time-picker';
 
 @Component({
   imports: [FormsModule, RouterLink, SelectField, DateTimePicker],
-  template: `<fieldset [disabled]="busy()">    <section class="card stack create" data-guide-target="admin-create">
-      <h1>{{ t().workspace.create }}</h1>
+  template: `<header class="page-head"><h1>{{ t().workspace.create }}</h1></header>
+    <fieldset [disabled]="busy()"><section class="panel stack create" data-guide-target="admin-create">
       <div class="form-grid">
         <label>
           {{ t().common.name }}
@@ -44,6 +45,7 @@ import { DateTimePicker } from '../../shared/date-time-picker';
     </section></fieldset>`,
 })
 export class CreateTournament {
+  private readonly confirmation = inject(Confirmation);
   protected readonly t = inject(I18nService).t;
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
@@ -53,7 +55,7 @@ export class CreateTournament {
   protected readonly draft = { name: '', location: '', tournamentDateUtc: localDateTime(new Date().toISOString()), format: 'League' as TournamentFormat, trackPlayers: false };
   private initialDraft = JSON.stringify(this.draft);
   protected dirty(): boolean { return this.initialDraft !== JSON.stringify(this.draft); }
-  canDeactivate(): boolean { return !this.busy() && (!this.dirty() || window.confirm(this.t().editing.discardCup)); }
+  canDeactivate(): boolean | Promise<boolean> { return !this.busy() && (!this.dirty() || this.confirmation.ask(this.t().editing.discardCup)); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   async create(): Promise<void> {

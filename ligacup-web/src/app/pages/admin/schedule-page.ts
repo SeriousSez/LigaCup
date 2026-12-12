@@ -1,5 +1,6 @@
+import { Match } from '../../core/models';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faFloppyDisk, faTrashCan } from '@fortawesome/free-solid-svg-icons';
@@ -7,13 +8,14 @@ import { SelectField } from '../../shared/select-field';
 import { DateTimePicker } from '../../shared/date-time-picker';
 import { AdminSetup } from './admin-setup';
 
+type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
+
 @Component({
   imports: [CommonModule, FormsModule, SelectField, DateTimePicker, FontAwesomeModule],
   styles: `@use './schedule-page';`,
   template: `
 @if (workspace.detail(); as data) {
-        <section class="card stack">
-          <h3>{{ t().setup.fixtureDisplay }}</h3>
+        <details class="card"><summary>{{ t().setup.fixtureDisplay }}</summary><div class="stack">
           <label class="checkbox">
             <input type="checkbox" [(ngModel)]="workspace.settings.showMatchTimesOnly" />
             {{ t().setup.showMatchTimesOnly }}
@@ -27,11 +29,10 @@ import { AdminSetup } from './admin-setup';
               {{ t().editing.saveSettings }}
             </button>
           </div>
-        </section>
+        </div></details>
         <section class="card stack" data-guide-target="admin-fixtures">
         <h3>{{ t().setup.fixtures }}</h3>
-        <p class="muted">{{ t().setup.fixturesHelp }}</p>
-        <div class="row fixture-generator" data-guide-target="admin-fixture-generator">
+        <details class="fixture-tools"><summary>{{ t().setup.generate }}</summary><p class="muted">{{ t().setup.fixturesHelp }}</p><div class="row fixture-generator" data-guide-target="admin-fixture-generator">
           <label class="checkbox">
             <input type="checkbox" [(ngModel)]="workspace.schedule.generateGroups" />
             {{ t().setup.groupStage }}
@@ -88,10 +89,23 @@ import { AdminSetup } from './admin-setup';
             {{ t().setup.seedKnockout }}
           </button>
         </div>
+        </details>
         @if (workspace.schedule.fixtureMessage()) {
           <p class="feedback" role="status">{{ workspace.schedule.fixtureMessage() }}</p>
         }
         @if (data.matches.length) {
+          <div class="schedule-filters">
+            <label>{{ t().workspace.searchTeams }}<input type="search" [(ngModel)]="query" /></label>
+            <details class="filter-options"><summary>{{ t().workspace.filters }} @if (filterCount()) { ({{ filterCount() }}) }</summary>
+              <div class="filter-fields">
+            @for (filter of filterOptions(); track filter.key) {
+              <label>{{ filter.label }}<app-select [label]="filter.label" [options]="filter.options"
+                [ngModel]="filters[filter.key]" (ngModelChange)="filters[filter.key] = $event" /></label>
+            }
+            <button type="button" (click)="resetFilters()">{{ t().workspace.clearFilters }}</button>
+              </div>
+            </details>
+          </div>
           <div class="schedule-toolbar">
             <div class="fixture-view" role="group" [attr.aria-label]="t().tournament.fixtureViewLabel">
               <button
@@ -122,19 +136,21 @@ import { AdminSetup } from './admin-setup';
             </button>
           </div>
 
-          @if (workspace.schedule.fixtureView() === 'rounds') {
+          @let filtered = filterMatches(data.matches);
+          @if (!filtered.length) { <p role="status">{{ t().workspace.noMatchesFound }}</p> }
+          @else if (workspace.schedule.fixtureView() === 'rounds') {
             <div class="schedule-list" data-guide-target="admin-schedule-list">
-              @for (round of workspace.schedule.scheduleRounds(data.matches); track round.key) {
+              @for (round of workspace.schedule.scheduleRounds(filtered); track round.key) {
                 <section class="round-schedule">
                   <div class="schedule-heading">
-                    <h4>{{ t().tournament.matchday }} {{ round.round }}</h4>
+                    <h4>{{ t().stage[round.stage] }} · {{ t().tournament.matchday }} {{ round.round }}</h4>
                     @if (round.isGroupRound) {
                       <div class="schedule-heading-actions">
                         @if (workspace.schedule.selectedSitOutCount(data.teams.length) === 1 && workspace.schedule.byeRounds(data).includes(round.round)) {
                           <label>
                             {{ t().setup.byeTeamForRound }}
                             <app-select [label]="t().setup.byeTeamForRound"
-                              [options]="workspace.schedule.byeTeamOptions(data.teams, round.matches)"
+                              [options]="workspace.schedule.byeTeamOptions(data.teams, fullRound(data.matches, round.round))"
                               [(ngModel)]="workspace.schedule.byeTeamIds[round.round - 1]"
                             />
                           </label>
@@ -159,14 +175,25 @@ import { AdminSetup } from './admin-setup';
             <div class="schedule-heading">
               <h4>{{ t().setup.schedule }}</h4>
             </div>
-            @for (match of workspace.schedule.scheduleMatches(data.matches); track match.id) {
+            @for (match of workspace.schedule.scheduleMatches(filtered); track match.id) {
               <ng-container [ngTemplateOutlet]="scheduleEditor" [ngTemplateOutletContext]="{ $implicit: match, teams: data.teams }" />
             }
           </div>
           }
-        }
+        } @else { <p>{{ t().workspace.noMatches }}</p> }
         </section>
       <ng-template #scheduleEditor let-match let-teams="teams">
+        <button type="button" class="fixture-summary" [attr.aria-expanded]="editing() === match.id"
+          (click)="editing.set(editing() === match.id ? null : match.id)">
+          <time>{{ match.kickoffUtc ? (match.kickoffUtc | date:'d MMM HH:mm':undefined:i18n.locale()) : '·' }}</time>
+          <span><strong>{{ teamName(match, true) }} · {{ teamName(match, false) }}</strong>
+            <small>{{ match.groupName || t().stage[matchStage(match)] }} · {{ t().tournament.matchday }} {{ match.round }}</small></span>
+          <span>{{ t().setup.pitchNumber }} {{ match.pitchNumber ?? '·' }}
+            @if (!workspace.settings.hideMatchAddresses) { <small>{{ match.venue || workspace.settings.location }}</small> }</span>
+          <span>{{ t().matchStatus[matchStatus(match)] }}</span>
+          <span class="edit-label">{{ workspace.schedule.hasScheduleChanges(match) ? t().workspace.unsaved : t().common.edit }}</span>
+        </button>
+        @if (editing() === match.id) {
         <div class="schedule-row" [class.no-venue]="workspace.settings.hideMatchAddresses" [class.knockout]="match.stage !== 'Group'">
           @if (match.stage === 'Group') {
             <label>
@@ -249,11 +276,47 @@ import { AdminSetup } from './admin-setup';
             </button>
           </div>
         </div>
+        }
       </ng-template>
 }
   `,
 })
 export class SchedulePage {
+  protected readonly editing = signal<number | null>(null);
+  protected query = '';
+  protected filters: Partial<Record<FilterKey, string>> = {};
+  protected readonly teamNames = computed(() => new Map(this.workspace.detail()?.teams.map(team => [team.id, team])));
+  protected teamName(match: Match, home: boolean): string {
+    const id = home ? match.homeTeamId : match.awayTeamId;
+    const saved = home ? match.homeTeamName : match.awayTeamName;
+    return id === null ? this.i18n.teamName(saved, id) : this.teamNames().get(id)?.name ?? saved;
+  }
+  protected matchStage(match: Match) { return match.stage; }
+  protected matchStatus(match: Match) { return match.status; }
+  protected fullRound(matches: Match[], round: number) { return matches.filter(match => match.round === round); }
+  protected filterCount(): number { return Object.values(this.filters).filter(Boolean).length; }
+  protected resetFilters(): void { this.filters = {}; this.query = ''; }
+  protected filterMatches(matches: Match[]): Match[] {
+    const term = this.query.trim().toLocaleLowerCase(this.i18n.locale());
+    const keys = Object.keys(this.filters) as FilterKey[];
+    return matches.filter(match => keys.every(key => !this.filters[key] || String(match[key]) === this.filters[key])
+      && (!term || [this.teamName(match, true), this.teamName(match, false)].some(name => name.toLocaleLowerCase(this.i18n.locale()).includes(term))));
+  }
+  protected readonly filterOptions = computed(() => {
+    const data = this.workspace.detail(), t = this.t();
+    const make = (key: FilterKey, label: string, values: {value: string; label: string}[]) =>
+      ({ key, label, options: [{value: '', label: t.workspace.allValues}, ...values] });
+    const distinct = <K extends FilterKey>(key: K) => [...new Set(data?.matches.map(match => match[key]))];
+    const numbers = (key: 'round' | 'pitchNumber') => distinct(key).filter((n): n is number => n !== null)
+      .sort((a,b) => a-b).map(n => ({value: String(n), label: String(n)}));
+    return [
+      make('groupId', t.workspace.groups, data?.groups.map(g => ({value: String(g.id), label: g.name})) ?? []),
+      make('stage', t.workspace.stage, distinct('stage').map(value => ({value, label: t.stage[value]}))),
+      make('round', t.tournament.matchday, numbers('round')),
+      make('pitchNumber', t.setup.pitchNumber, numbers('pitchNumber')),
+      make('status', t.setup.status, distinct('status').map(value => ({value, label: t.matchStatus[value]}))),
+    ];
+  });
   protected readonly workspace = inject(AdminSetup);
   protected readonly i18n = this.workspace.i18n;
   protected readonly t = this.i18n.t;

@@ -1,3 +1,4 @@
+import { requestError } from '../../core/request-error';
 import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -34,9 +35,7 @@ export class ScheduleEditing {
   }
 
   teamOptions(teams: Team[], excludedTeamId: number | null): SelectOption<number | null>[] {
-    return teams
-      .filter((team) => team.id !== excludedTeamId)
-      .map((team) => ({ value: team.id, label: team.name }));
+    return teams.map(team => ({ value: team.id, label: team.name, disabled: team.id === excludedTeamId }));
   }
 
   setMatchTime(match: Match, time: string): void {
@@ -232,8 +231,7 @@ export class ScheduleEditing {
         this.workspace.i18n.format(this.workspace.t().setup.generated, { count: result.generated }),
       );
     } catch (failure) {
-      const serverMessage = (failure as { error?: { message?: string } })?.error?.message;
-      this.fixtureMessage.set(serverMessage ?? this.workspace.t().setup.generateBlocked);
+      this.fixtureMessage.set(requestError(failure, this.workspace.t(), this.workspace.t().setup.generateBlocked));
     } finally {
       this.workspace.busy.set(false);
     }
@@ -349,7 +347,7 @@ export class ScheduleEditing {
       this.fixtureMessage.set(this.workspace.i18n.format(this.workspace.t().setup.roundCopied, { round: targetRound }));
     } catch (failure) {
       if ((failure as any)?.status >= 400 && (failure as any)?.status < 500) this.pendingCopy.delete(round);
-      this.fixtureMessage.set((failure as any)?.error?.message ?? this.workspace.t().common.somethingWentWrong);
+      this.fixtureMessage.set(requestError(failure, this.workspace.t(), this.workspace.t().editing.requestFailed));
     } finally {
       this.workspace.busy.set(false);
     }
@@ -391,22 +389,16 @@ export class ScheduleEditing {
     });
   }
 
-  scheduleRounds(matches: Match[]): Array<{ key: string; round: number; isGroupRound: boolean; matches: Match[] }> {
-    const rounds = new Map<number, Match[]>();
+  scheduleRounds(matches: Match[]) {
+    const rounds = new Map<string, { key:string; round:number; stage:Match['stage']; isGroupRound:boolean; matches:Match[] }>();
     for (const match of matches) {
-      const roundMatches = rounds.get(match.round) ?? [];
-      roundMatches.push(match);
-      rounds.set(match.round, roundMatches);
+      const key = match.stage + '-' + match.round;
+      const round = rounds.get(key) ?? { key, round:match.round, stage:match.stage, isGroupRound:match.stage === 'Group', matches:[] as Match[] };
+      round.matches.push(match);
+      rounds.set(key, round);
     }
-
-    return [...rounds.entries()]
-      .sort(([left], [right]) => left - right)
-      .map(([round, roundMatches]) => ({
-        key: String(round),
-        round,
-        isGroupRound: roundMatches.some((match) => match.stage === 'Group'),
-        matches: roundMatches,
-      }));
+    const stages: Match['stage'][] = ['Group','RoundOf32','RoundOf16','QuarterFinal','SemiFinal','ThirdPlacePlayOff','Final'];
+    return [...rounds.values()].sort((a,b) => stages.indexOf(a.stage) - stages.indexOf(b.stage) || a.round - b.round);
   }
 
   async deleteSchedule(match: Match): Promise<void> {
@@ -419,6 +411,8 @@ export class ScheduleEditing {
     try {
       await firstValueFrom(this.workspace.api.deleteMatch(data.tournament.id, match.id));
       await this.workspace.store.reload();
+    } catch (failure) {
+      await this.workspace.saveFailure(failure);
     } finally {
       this.workspace.busy.set(false);
     }

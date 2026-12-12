@@ -11,7 +11,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DateTimePicker), multi: true }],
   template: `
     <div class="picker">
-      <button class="picker-input" type="button" [disabled]="disabled()" (click)="toggle()">
+      <button class="picker-input" type="button" aria-haspopup="dialog" [attr.aria-expanded]="open()" [disabled]="disabled()" (click)="toggle()">
         <span>{{ displayValue() || placeholder() || t().datePicker.placeholder }}</span>
         <fa-icon [icon]="faCalendarDays" aria-hidden="true" />
       </button>
@@ -49,7 +49,8 @@ import { localDateTime, utcDateTime } from '../core/date-time';
     .picker-input { width: 100%; min-height: var(--tap); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--surface-line); border-radius: 10px; font: inherit; font-size: 16px; text-align: left; color: var(--text); background: var(--surface); }
     .picker-input i { color: var(--accent); }
       .picker-input fa-icon { color: var(--accent); }
-    .calendar { position: absolute; top: calc(100% + 0.45rem); left: 0; width: min(19rem, calc(100vw - 2rem)); padding: 0.8rem; border: 1px solid var(--surface-line); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); z-index: 50; }
+    .calendar { position: absolute; top: calc(100% + 0.45rem); left: var(--calendar-shift, 0px); width: min(19rem, calc(100vw - 1rem)); padding: 0.8rem; border: 1px solid var(--surface-line); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); z-index: 50; }
+    @media (max-width: 600px) { .calendar { width: min(19rem, 100%); } }
     .calendar-header, .weekdays, .days, .calendar-footer { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
     .calendar-header { grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.65rem; }
     .month-title { display: flex; justify-content: center; gap: 0.25rem; }
@@ -98,7 +99,35 @@ export class DateTimePicker implements ControlValueAccessor {
   registerOnChange(fn: (value: string) => void): void { this.onChange = fn; }
   registerOnTouched(fn: () => void): void { this.onTouched = fn; }
   setDisabledState(value: boolean): void { this.disabled.set(value); }
-  toggle(): void { if (!this.disabled()) { this.open.update((value) => !value); this.calendarView.set('days'); } }
+  @HostListener('keydown.escape', ['$event'])
+  dismiss(event: Event): void {
+    if (!this.open()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.open.set(false);
+    this.element.nativeElement.querySelector('.picker-input')?.focus();
+    this.onTouched();
+  }
+  toggle(): void {
+    if (this.disabled()) return;
+    this.open.update(value => !value);
+    this.calendarView.set('days');
+    this.placeCalendar();
+  }
+
+  @HostListener('window:resize')
+  placeCalendar(): void {
+    if (!this.open()) return;
+    requestAnimationFrame(() => {
+      const host: HTMLElement = this.element.nativeElement;
+      const calendar = host.querySelector<HTMLElement>('.calendar');
+      if (!calendar) return;
+      const anchor = host.getBoundingClientRect();
+      const lastLeft = document.documentElement.clientWidth - calendar.offsetWidth;
+      const left = Math.max(0, Math.min(anchor.left, lastLeft));
+      host.style.setProperty('--calendar-shift', (left - anchor.left) + 'px');
+    });
+  }
   selectDate(value: string): void { this.dateValue.set(value); this.calendarView.set('days'); this.emit(); }
   selectMonth(month: number): void { this.viewDate.set(new Date(this.year(), month, 1)); this.calendarView.set('days'); }
   selectYear(year: number): void { this.viewDate.set(new Date(year, this.viewDate().getMonth(), 1)); this.calendarView.set('months'); }

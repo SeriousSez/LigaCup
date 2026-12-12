@@ -1,3 +1,5 @@
+import { requestError } from '../../core/request-error';
+import { Confirmation } from '../../shared/confirmation';
 import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -51,7 +53,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
           <app-select [label]="t().live.match"
             [options]="matchOptions(data.matches)"
             [ngModel]="selectedId()"
-            (ngModelChange)="selectMatch($event)"
+            (ngModelChange)="matchSelect.writeValue(selectedId()); selectMatch($event)" #matchSelect
           />
         </label>
       </section>
@@ -175,18 +177,18 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
               <label>
                 {{ t().live.team }}
                 <app-select
-                  [options]="teamOptions(match)"
+                  [label]="t().live.team" [options]="teamOptions(match)"
                   [ngModel]="eventTeamId()"
                   (ngModelChange)="eventTeamId.set($event)"
                 />
               </label>
               <label>
                 {{ t().live.player }}
-                <app-select [options]="playerOptions()" [(ngModel)]="eventPlayerId" />
+                <app-select [label]="t().live.player" [options]="playerOptions()" [(ngModel)]="eventPlayerId" />
               </label>
               <label>
                 {{ t().live.type }}
-                <app-select [options]="eventTypeOptions()" [(ngModel)]="eventType" />
+                <app-select [label]="t().live.type" [options]="eventTypeOptions()" [(ngModel)]="eventType" />
               </label>
               <label>
                 {{ t().live.minute }}
@@ -443,6 +445,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
   `,
 })
 export class LiveConsole implements OnInit {
+  private readonly confirmation = inject(Confirmation);
   readonly slug = input.required<string>();
 
   private readonly api = inject(ApiService);
@@ -473,7 +476,7 @@ export class LiveConsole implements OnInit {
   }
   reviewPenalties(): void { this.penaltiesRevision = this.selected()?.liveRevision; this.commandError.set(null); }
   protected dirty(): boolean { return !!this.formBaseline && this.formBaseline !== this.formState(); }
-  canDeactivate(): boolean { return !this.commandBusy() && (!this.dirty() || window.confirm(this.t().editing.discardEvent)); }
+  canDeactivate(): boolean | Promise<boolean> { return !this.commandBusy() && (!this.dirty() || this.confirmation.ask(this.t().editing.discardEvent)); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   protected readonly commandBusy = signal(false);
@@ -482,7 +485,7 @@ export class LiveConsole implements OnInit {
     if (this.commandBusy()) return;
     this.commandBusy.set(true); this.commandError.set(null);
     try { await action(); }
-    catch (failure) { this.commandError.set((failure as any)?.error?.message ?? this.t().editing.requestFailed); }
+    catch (failure) { this.commandError.set(requestError(failure, this.t(), this.t().editing.requestFailed)); }
     finally { this.commandBusy.set(false); }
   }
 
@@ -515,8 +518,8 @@ export class LiveConsole implements OnInit {
     ].filter((option) => option.value !== null);
   }
 
-  selectMatch(matchId: number | null): void {
-    if (this.dirty() && !window.confirm(this.t().editing.discardLive)) return;
+  async selectMatch(matchId: number | null): Promise<void> {
+    if (this.dirty() && !await this.confirmation.ask(this.t().editing.discardLive)) return;
     this.selectedId.set(matchId);
     this.eventPlayerId = null;
     this.eventMinute = 1;

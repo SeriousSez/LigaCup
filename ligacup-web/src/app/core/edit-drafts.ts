@@ -32,8 +32,12 @@ export class EditDrafts<T extends { id: number; revision?: string }> {
     return [...this.entries.values()].map(entry => entry.value);
   }
   dirty(id?: number): boolean {
-    return [...this.entries].some(([key, entry]) => (id === undefined || key === id)
-      && this.fields.some(field => !equal((entry.value as any)[field], (entry.base as any)[field])));
+    if (id === undefined) {
+      for (const key of this.entries.keys()) if (this.dirty(key)) return true;
+      return false;
+    }
+    const entry = this.entries.get(id);
+    return !!entry && this.fields.some(field => !equal((entry.value as any)[field], (entry.base as any)[field]));
   }
   conflicts() { return [...this.entries].filter(([, e]) => e.conflicts.length).map(([id, e]) => ({ id, fields: e.conflicts, local: e.value, server: e.server })); }
   resolve(id: number, keepDraft: boolean): void {

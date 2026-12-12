@@ -2,6 +2,8 @@
 
 **Ready for local owner review, 12 December 2026.** An organizer now opens an organization overview, finds or creates a tournament and works within eight focused tournament routes. Membership, private organization settings and platform operations each have their own destination. The local gallery contains actual Angular and API captures. [Open the interactive review gallery](../../artifacts/liga2b/index.html)
 
+The subsequent owner-requested usability pass, updated login and gallery are documented in the [LIGA2B-R1 refinement report](LIGA2B-R1-usability-refinement.md).
+
 ## Repository and review environment
 
 | Item | Recorded value |

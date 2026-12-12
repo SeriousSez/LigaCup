@@ -1,3 +1,6 @@
+import { Confirmation } from '../../shared/confirmation';
+import { SelectField } from '../../shared/select-field';
+import { PasswordControl, PasswordInput } from '../../shared/password-input';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { HttpClient } from '@angular/common/http';
 import { Component, HostListener, Input, OnChanges, SimpleChanges, inject, signal, viewChild } from '@angular/core';
@@ -15,35 +18,37 @@ interface Member {
 
 @Component({
   selector: 'app-organization-panel',
-  imports: [FormsModule],
+  imports: [FormsModule, SelectField, PasswordInput, PasswordControl],
   template: `
     <header class="page-head"><h1>{{ t().organization.members }}</h1></header>
     <section class="panel">
       <fieldset [disabled]="busy()" class="stack">
         @for (member of members(); track member.username) {
           <div class="work-row"><strong>{{ member.username }}</strong>
+            <span>{{ t().organization[member.role] }} · {{ member.isActive ? t().organization.active : t().organization.inactive }}</span>
+            @if (edited(member)) { <small>{{ t().workspace.unsaved }}</small> }
             @if (editable(member)) {
-              <select [attr.aria-label]="t().organization.role" [(ngModel)]="member.role">
-                @for (role of roles(); track role) { <option [ngValue]="role">{{ t().organization[role] }}</option> }
-              </select>
+              <button type="button" [attr.aria-expanded]="editing() === member.username" (click)="editing.set(editing() === member.username ? null : member.username)">{{ t().common.edit }}</button>
+            }
+            @if (editable(member) && editing() === member.username) {
+              <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="member.role" />
               <label class="checkbox"><input type="checkbox" [(ngModel)]="member.isActive" /> {{ t().organization.active }}</label>
               <button type="button" (click)="save(member)">{{ t().organization.saveMember }}</button>
-            } @else { <span>{{ t().organization[member.role] }} · {{ member.isActive ? t().organization.active : t().organization.inactive }}</span> }
+            }
           </div>
         }
         </fieldset></section>
-        <section class="panel"><fieldset [disabled]="busy()" class="stack"><h2>{{ t().organization.addExisting }}</h2>
+        <section class="panel"><fieldset [disabled]="busy()" class="stack"><details><summary>{{ t().organization.addExisting }}</summary>
         <div class="row">
           <label>{{ t().users.username }} <input [(ngModel)]="addition.username" /></label>
-          <label>{{ t().organization.role }} <select [(ngModel)]="addition.role">
-            @for (role of roles(); track role) { <option [ngValue]="role">{{ t().organization[role] }}</option> }
-          </select></label>
+          <label>{{ t().organization.role }} <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="addition.role" /></label>
           <button type="button" [disabled]="!addition.username.trim()" (click)="save(addition)">{{ t().organization.addMember }}</button>
-        </div>
+        </div></details>
         </fieldset></section><section class="panel"><fieldset [disabled]="busy()" class="stack"><details><summary>{{ t().organization.createStaff }}</summary>
           <label>{{ t().organization.newUsername }} <input [(ngModel)]="staffName" autocomplete="off" /></label>
-          <label>{{ t().organization.initialPassword }} <input type="password" [(ngModel)]="staffPassword" autocomplete="new-password" /></label>
-          <label>{{ t().organization.role }} <select [(ngModel)]="staffRole">@for (role of roles(); track role) { <option [ngValue]="role">{{ t().organization[role] }}</option> }</select></label>
+          <div class="stack"><label for="staff-password">{{ t().organization.initialPassword }}</label>
+            <app-password-input><input id="staff-password" appPassword type="password" [(ngModel)]="staffPassword" autocomplete="new-password" /></app-password-input></div>
+          <label>{{ t().organization.role }} <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="staffRole" /></label>
           <button type="button" (click)="createStaff()">{{ t().organization.createAccount }}</button>
         </details>
         @if (message()) { <p role="status">{{ message() }}</p> }
@@ -52,12 +57,15 @@ interface Member {
     </section>`,
 })
 export class OrganizationPanel implements OnChanges {
+  private readonly confirmation = inject(Confirmation);
   @Input({ required: true }) organization!: OrganizationContext;
   protected readonly message = signal('');
   protected readonly t = inject(I18nService).t;
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly base = environment.apiBaseUrl + '/api/admin/organization';
+  protected readonly editing = signal<string | null>(null);
+  protected roleOptions() { return this.roles().map(value => ({value, label:this.t().organization[value]})); }
   protected readonly members = signal<Member[]>([]);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
@@ -73,19 +81,20 @@ export class OrganizationPanel implements OnChanges {
   protected editable(member: Member): boolean { return this.roles().includes(member.role); }
 
   private baseline = new Map<string, Member>();
-  private edited(row: Member): boolean {
+  protected edited(row: Member): boolean {
     const saved = this.baseline.get(row.username);
     return !!saved && (row.role !== saved.role || row.isActive !== saved.isActive);
   }
   dirty(): boolean {
     return !!(this.staffName || this.staffPassword || this.addition.username || this.staffRole !== 'Viewer' || this.addition.role !== 'Viewer' || this.members().some(row => this.edited(row)));
   }
-  canDeactivate(): boolean { return !this.busy() && (!this.dirty() || window.confirm(this.t().editing.discardUsers)); }
+  canDeactivate(): boolean | Promise<boolean> { return !this.busy() && (!this.dirty() || this.confirmation.ask(this.t().editing.discardUsers)); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   ngOnChanges(changes: SimpleChanges = {}): void {
     const previous = changes['organization']?.previousValue as OrganizationContext | undefined;
     if (previous?.id === this.organization.id && previous.role === this.organization.role) return;
+    this.editing.set(null);
     this.baseline.clear();
     this.staffName = '';
     this.staffPassword = '';
@@ -98,7 +107,7 @@ export class OrganizationPanel implements OnChanges {
   }
 
   protected async reload(): Promise<void> {
-    if (this.members().some(row => this.edited(row)) && !window.confirm(this.t().workspace.discard)) return;
+    if (this.members().some(row => this.edited(row)) && !await this.confirmation.ask(this.t().workspace.discard)) return;
     if (await this.load(undefined, true)) this.error.set('');
   }
   private async load(acknowledged?: string, discard = false): Promise<boolean> {
@@ -127,7 +136,7 @@ export class OrganizationPanel implements OnChanges {
 
   protected async createStaff(): Promise<void> {
     if (this.busy() || !this.staffName.trim() || !this.staffPassword) return;
-    if (!window.confirm([this.t().organization.createStaff, this.staffName, this.t().organization[this.staffRole]].join(' · '))) return;
+    if (!await this.confirmation.ask([this.t().organization.createStaff, this.staffName, this.t().organization[this.staffRole]].join(' · '))) return;
     this.busy.set(true);
     this.error.set(''); this.message.set('');
     try {
@@ -142,7 +151,7 @@ export class OrganizationPanel implements OnChanges {
   }
   protected async save(member: Member): Promise<void> {
     const prompt = member.role === 'Owner' ? this.t().organization.confirmOwner : this.t().workspace.confirmMember;
-    if (!window.confirm([prompt, member.username, this.t().organization[member.role], member.isActive ? this.t().organization.active : this.t().organization.inactive].join(' · '))) return;
+    if (!await this.confirmation.ask([prompt, member.username, this.t().organization[member.role], member.isActive ? this.t().organization.active : this.t().organization.inactive].join(' · '))) return;
     const username = member.username.trim();
     if (this.busy()) return;
     this.busy.set(true);
@@ -165,5 +174,5 @@ export class OrganizationPanel implements OnChanges {
 export class MembersPage {
   protected readonly auth = inject(AuthService);
   private readonly panel = viewChild(OrganizationPanel);
-  canDeactivate(): boolean { return this.panel()?.canDeactivate() ?? true; }
+  canDeactivate(): boolean | Promise<boolean> { return this.panel()?.canDeactivate() ?? true; }
 }

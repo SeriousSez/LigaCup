@@ -429,3 +429,10 @@ app-organization-panel .row, app-platform-organizations .row { border-bottom: 1p
 app-organization-panel .row select { width: auto; max-width: 100%; }
 app-organization-panel details details { border-top: 1px solid var(--surface-line); }
 app-organization-panel details details label { margin-block: .75rem; }
+
+app-password-input > input[appPassword] {
+    grid-area: 1 / 1;
+    min-width: 0;
+    padding-inline-end: calc(var(--tap) + .5rem);
+}
+input[appPassword]::-ms-reveal { display: none; }

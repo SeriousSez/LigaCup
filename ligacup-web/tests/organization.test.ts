@@ -1,3 +1,4 @@
+import { Confirmation } from '../src/app/shared/confirmation';
 import '@angular/compiler';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -27,7 +28,8 @@ function setup() {
   const members = [{ username: 'staff', role: 'Viewer', isActive: true, revision: 'm1' }];
   const http = { get: (url: string) => of(url.endsWith('/members') ? structuredClone(members) : structuredClone(organizations)),
     put: (url: string, value: any) => { writes.push({ url, value }); return of(null); } };
-  const injector = Injector.create({ providers: [AuthService, { provide: I18nService, useValue: { t: () => english } }, { provide: HttpClient, useValue: http },
+  const injector = Injector.create({ providers: [AuthService, { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
+    { provide: I18nService, useValue: { t: () => english } }, { provide: HttpClient, useValue: http },
     { provide: Router, useValue: { createUrlTree: (paths: string[]) => paths[0] } },
     { provide: ApiService, useValue: { getTournaments: (privateList: boolean) => { assert.equal(privateList, true); return of([{ slug: 'mine' }]); } } }] });
   return { injector, auth: injector.get(AuthService), organizations, writes };

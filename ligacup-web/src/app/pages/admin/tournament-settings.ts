@@ -17,7 +17,7 @@ import { AdminSetup } from './admin-setup';
           </div>
         </div>
         <details class="collapsible default-settings" data-guide-target="admin-rule-settings" open>
-        <summary class="section-summary">{{ t().setup.defaultSettings }}</summary>
+        <summary class="section-summary">{{ t().workspace.general }}</summary>
         <div class="form-grid">
           <label>
             {{ t().common.name }}
@@ -39,10 +39,12 @@ import { AdminSetup } from './admin-setup';
             {{ t().setup.status }}
             <app-select [label]="t().setup.status" [options]="workspace.statusOptions()" [(ngModel)]="workspace.settings.status" />
           </label>
+        </div><h4>{{ t().setup.format }}</h4><div class="form-grid">
           <label>
             {{ t().setup.format }}
             <app-select [label]="t().setup.format" [options]="workspace.formatOptions()" [(ngModel)]="workspace.settings.format" />
           </label>
+        </div><h4>{{ t().workspace.scoring }}</h4><div class="form-grid">
           <label>
             {{ t().setup.pointsWin }}
             <input type="number" inputmode="numeric" [(ngModel)]="workspace.settings.pointsForWin" />
@@ -70,7 +72,7 @@ import { AdminSetup } from './admin-setup';
           </label>
         </div>
 
-        <div class="row toggles">
+        <h4>{{ t().setup.playerRegistration }}</h4><div class="row toggles">
           <label class="checkbox">
             <input type="checkbox" [(ngModel)]="workspace.settings.trackPlayers" />
             {{ t().setup.trackPlayers }}

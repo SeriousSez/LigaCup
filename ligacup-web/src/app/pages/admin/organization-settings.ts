@@ -1,3 +1,4 @@
+import { Confirmation } from '../../shared/confirmation';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -23,6 +24,7 @@ import { environment } from '../../../environments/environment';
     }`,
 })
 export class OrganizationSettings {
+  private readonly confirmation = inject(Confirmation);
   protected readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   protected readonly t = inject(I18nService).t;
@@ -37,11 +39,11 @@ export class OrganizationSettings {
     return { name: org?.name ?? '', description: org?.description ?? '', contactEmail: org?.contactEmail ?? '' };
   }
   dirty(): boolean { return JSON.stringify(this.draft) !== JSON.stringify(this.baseline); }
-  canDeactivate(): boolean { return !this.busy() && (!this.dirty() || window.confirm(this.t().workspace.discard)); }
+  canDeactivate(): boolean | Promise<boolean> { return !this.busy() && (!this.dirty() || this.confirmation.ask(this.t().workspace.discard)); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   protected async reload(): Promise<void> {
-    if (!this.canDeactivate() || !await this.auth.loadOrganizations()) return;
+    if (!await this.canDeactivate() || !await this.auth.loadOrganizations()) return;
     this.baseline = this.values(); this.draft = { ...this.baseline }; this.revision = this.auth.organization()?.revision;
     this.error.set('');
   }

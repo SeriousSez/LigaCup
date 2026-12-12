@@ -1,3 +1,5 @@
+import { ActionMenu } from '../../shared/action-menu';
+import { SelectField } from '../../shared/select-field';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,17 +13,15 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { OrganizationTournaments } from './organization-tournaments';
 
 @Component({
-  imports: [DatePipe, FormsModule, RouterLink, ConfirmDialog], providers: [OrganizationTournaments],
+  imports: [DatePipe, FormsModule, RouterLink, ConfirmDialog, SelectField, ActionMenu], providers: [OrganizationTournaments],
   template: `
     <header class="page-head"><h1>{{ t().workspace.tournaments }}</h1>
       @if (auth.canEdit()) { <a class="work-action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }</header>
     <section class="panel">
       <div class="filters">
         <label>{{ t().workspace.search }}<input type="search" [(ngModel)]="query"></label>
-        <label>{{ t().setup.status }}<select [(ngModel)]="status"><option value="">{{ t().workspace.allStates }}</option>
-          @for (state of states; track state) { <option [value]="state">{{ t().tournamentStatus[state] }}</option> }</select></label>
-        <label>{{ t().workspace.sort }}<select [(ngModel)]="sort">
-          @for (key of sorts; track key) { <option [value]="key">{{ t().workspace[key] }}</option> }</select></label>
+        <label>{{ t().setup.status }}<app-select [label]="t().setup.status" [options]="stateOptions()" [(ngModel)]="status" /></label>
+        <label>{{ t().workspace.sort }}<app-select [label]="t().workspace.sort" [options]="sortOptions()" [(ngModel)]="sort" /></label>
       </div>
       @if (error()) { <p role="alert">{{ error() }}</p> }
       @if (source.result(); as result) {
@@ -31,14 +31,17 @@ import { OrganizationTournaments } from './organization-tournaments';
             @for (cup of visible(); track cup.id) {
               <li><div><span class="badge">{{ t().tournamentStatus[cup.status] }}</span>
                 <h2><a [routerLink]="auth.canEdit() ? ['/admin/tournaments',cup.slug] : ['/',cup.slug]">{{ cup.name }}</a></h2>
-                <span>{{ cup.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</span> <span>{{ cup.location }}</span>
+                <div class="cup-meta"><time>{{ cup.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time> <span>{{ cup.location }}</span></div>
               </div><div class="numbers">{{ cup.teamCount }} {{ t().common.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</div>
-              <div class="actions"><a [routerLink]="['/',cup.slug]">{{ t().setup.publicPage }} ↗</a>
+              <div class="actions">@if (auth.canEdit()) { <a class="work-action primary" [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
+              <app-action-menu [label]="t().workspace.actions">
+              @if (auth.canEdit()) { <a [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
+              <a [routerLink]="['/',cup.slug]">{{ t().setup.publicPage }} ↗</a>
                 @if (auth.canEdit()) {
                   <a [routerLink]="['/admin/tournaments',cup.slug,'live']">{{ t().workspace.live }}</a>
                   <button class="danger" [disabled]="busy()" (click)="pending.set(cup)">{{ t().adminHome.delete }}</button>
                 }
-              </div></li>
+              </app-action-menu></div></li>
             } @empty { <li>{{ result.cups.length ? t().workspace.noResults : t().adminHome.empty }}</li> }
           </ul>
         }
@@ -49,6 +52,7 @@ import { OrganizationTournaments } from './organization-tournaments';
   styles: `.filters { display:grid; grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); gap:.8rem; }
     .cup-list { list-style:none; padding:0; margin-bottom:0; } li { display:grid; align-items:center; grid-template-columns:minmax(0,2fr) minmax(5rem,1fr) auto; gap:1rem; border-top:1px solid var(--surface-line); padding:1rem 0; }
     li h2 { margin:.4rem 0; } .numbers,li span { color:var(--text-muted); } .actions { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .85rem; } .actions a { display:inline-grid; align-items:center; min-height:44px; }
+    .cup-meta {display:flex;flex-wrap:wrap;gap:.25rem .8rem;} .actions {justify-content:flex-end;}
     @media(max-width:1150px) {li {grid-template-columns:1fr auto;} .actions {grid-column:1/-1;} }
     @media(max-width:620px) {.filters,li {grid-template-columns:minmax(0,1fr);} }`,
 })
@@ -63,6 +67,9 @@ export class TournamentManagement {
   protected readonly status = signal<TournamentStatus | ''>('');
   protected readonly sorts = ['dateAsc','dateDesc','nameAsc','nameDesc'] as const;
   protected readonly sort = signal<typeof this.sorts[number]>('dateAsc');
+  protected readonly stateOptions = computed(() => [{value: '', label:this.t().workspace.allStates},
+    ...this.states.map(value => ({value, label:this.t().tournamentStatus[value]}))]);
+  protected readonly sortOptions = computed(() => this.sorts.map(value => ({value, label:this.t().workspace[value]})));
   protected readonly pending = signal<TournamentSummary | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');

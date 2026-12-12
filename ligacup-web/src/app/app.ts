@@ -1,3 +1,4 @@
+import { LanguageButton } from './shared/language-button';
 import { Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -9,7 +10,7 @@ import { AdminGuide } from './shared/admin-guide';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
+  imports: [LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
   template: `
     <a class="skip" href="#content" (click)="skip($event)">{{ t().brand.skip }}</a>
     @if (!workspace()) {
@@ -19,9 +20,7 @@ import { AdminGuide } from './shared/admin-guide';
           <img src="assets/liga-cup-logo.png" width="44" height="44" alt="" />
           <span class="wordmark">Liga<i>Cup</i><small>{{ t().brand.football }}</small></span>
         </a>
-        <button class="lang" type="button" [attr.aria-label]="t().nav.languageLabel" (click)="i18n.toggle()">
-          <span [class.current]="i18n.language() === 'da'" lang="da">DA</span> / <span [class.current]="i18n.language() === 'en'" lang="en">EN</span>
-        </button>
+        <button appLanguage class="lang"></button>
         <button #toggle class="menu" type="button" aria-controls="site-nav" [attr.aria-expanded]="open()" (click)="open.set(!open())">
           <span aria-hidden="true">{{ open() ? '×' : '☰' }}</span> {{ t().brand.menu }}
         </button>

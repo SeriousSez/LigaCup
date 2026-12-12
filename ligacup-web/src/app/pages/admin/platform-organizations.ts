@@ -1,6 +1,8 @@
+import { Confirmation } from '../../shared/confirmation';
+import { SelectField } from '../../shared/select-field';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -12,7 +14,7 @@ interface Organization { id: number; slug: string; name: string; isActive: boole
 
 @Component({
   selector: 'app-platform-organizations',
-  imports: [FormsModule],
+  imports: [FormsModule, SelectField],
   template: `
     <header class="page-head"><h1>{{ t().workspace.organizations }}</h1></header>
     <section class="panel">
@@ -26,11 +28,7 @@ interface Organization { id: number; slug: string; name: string; isActive: boole
         <label>{{ t().common.name }} <input [(ngModel)]="name" maxlength="120" /></label>
         <label>{{ t().organization.slug }} <input [(ngModel)]="slug" maxlength="120" /></label>
         <label>{{ t().organization.initialOwner }}
-          <select [(ngModel)]="ownerId"><option [ngValue]="0" disabled>{{ t().organization.selectAccount }}</option>
-            @for (account of accounts(); track account.id) {
-              @if (account.isActive) { <option [ngValue]="account.id">{{ account.username }}</option> }
-            }
-          </select>
+          <app-select [label]="t().organization.initialOwner" [options]="ownerOptions()" [placeholder]="t().organization.selectAccount" [(ngModel)]="ownerId" />
         </label>
         <button type="button" [disabled]="!ownerId || !name.trim() || !slug.trim()" (click)="create()">{{ t().organization.create }}</button>
         @if (error()) { <p role="alert">{{ error() }}</p> }
@@ -38,7 +36,9 @@ interface Organization { id: number; slug: string; name: string; isActive: boole
     </section>`,
 })
 export class PlatformOrganizations {
+  private readonly confirmation = inject(Confirmation);
   protected readonly accounts = signal<User[]>([]);
+  protected readonly ownerOptions = computed(() => this.accounts().filter(account => account.isActive).map(account => ({value:account.id,label:account.username})));
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   protected readonly t = inject(I18nService).t;
@@ -51,7 +51,7 @@ export class PlatformOrganizations {
   protected slug = '';
   protected ownerId = 0;
 
-  canDeactivate(): boolean { return !this.busy() && (!(this.name || this.slug || this.ownerId) || window.confirm(this.t().workspace.discard)); }
+  canDeactivate(): boolean | Promise<boolean> { return !this.busy() && (!(this.name || this.slug || this.ownerId) || this.confirmation.ask(this.t().workspace.discard)); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void {
     if (this.name || this.slug || this.ownerId) { event.preventDefault(); event.returnValue = ''; }
@@ -68,7 +68,7 @@ export class PlatformOrganizations {
   }
   protected async activate(org: Organization): Promise<void> {
     if (this.busy()) return;
-    if (org.isActive && !window.confirm(this.t().organization.confirmDeactivate + ' ' + org.name + '?')) return;
+    if (org.isActive && !await this.confirmation.ask(this.t().organization.confirmDeactivate + ' ' + org.name + '?')) return;
     this.busy.set(true);
     this.error.set('');
     try {

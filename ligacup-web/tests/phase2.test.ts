@@ -1,3 +1,4 @@
+import { Confirmation } from '../src/app/shared/confirmation';
 import '@angular/compiler';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -35,6 +36,7 @@ function setup() {
   const injector = Injector.create({ providers: [TournamentStore,
     { provide: ApiService, useValue: api },
     { provide: LiveService, useValue: { state: signal('connected'), watch: async (_slug: string, apply: any, reload: any) => { push = apply; reconnect = reload; } } },
+    { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
     { provide: I18nService, useValue: { t: signal(english), locale: signal('en-GB'), format: (text: string) => text } },
     { provide: ElementRef, useValue: { nativeElement: {} } },
   ] });
@@ -122,6 +124,7 @@ test('account refresh and another successful row save preserve failed and unsave
     server[id - 1] = { ...server[id - 1], ...body, revision: 'r2' }; return of(server[id - 1]); } };
   const injector = Injector.create({ providers: [
     { provide: ApiService, useValue: api }, { provide: AuthService, useValue: { user: signal(null) } },
+    { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
     { provide: I18nService, useValue: { t: signal(english), locale: signal('en-GB') } },
   ] });
   const page = runInInjectionContext(injector, () => new AdminUsers()) as any;
@@ -220,6 +223,7 @@ test('live form failures preserve inputs, prevent overlapping actions and protec
     { provide: ApiService, useValue: { adjustScore: () => { requests++; return pending; }, setScore: () => throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Score changed' } })) } },
     { provide: ActivatedRoute, useValue: {} }, { provide: MatchClockService, useValue: {} },
     { provide: TournamentStore, useValue: { detail, patchMatch: () => {} } },
+    { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
     { provide: I18nService, useValue: { t: signal(english) } },
   ] });
   const page = runInInjectionContext(injector, () => new LiveConsole()) as any;
@@ -228,4 +232,51 @@ test('live form failures preserve inputs, prevent overlapping actions and protec
   await page.savePenalties(match); assert.equal(page.homePenalties, 3); assert.equal(page.commandError(), 'Score changed');
   const first = page.adjust(1, 'home', 1); await page.adjust(1, 'home', 1); assert.equal(requests, 1);
   pending.next(match); pending.complete(); await first; assert.equal(page.commandBusy(), false);
+});
+
+test('player edits keep the original revision, identity and hidden roster properties on retry', async () => {
+  const x = setup();
+  x.server.tournament.playerRegistrationMode = 'Names';
+  await x.component.ngOnInit();
+  const player = {id: 14, teamId: 2, revision: 'p1', name: 'Before', shirtNumber: 8, position: 'GK', isActive: false};
+  const roster = x.component.roster;
+  roster.editPlayer(player);
+  roster.playerEdits[14].name = 'After';
+  x.api.savePlayer = () => throwError(() => new HttpErrorResponse({status: 409}));
+  await roster.updatePlayer(roster.playerEdits[14]);
+  assert.equal(roster.playerEdits[14].name, 'After');
+  assert.equal(roster.playerEdits[14].revision, 'p1');
+  assert.equal(x.component.hasUnsavedChanges(), true);
+  x.api.savePlayer = (id: number, body: unknown) => {
+    assert.equal(id, 14);
+    assert.deepEqual(body, {...player, name:'After'});
+    return of(body);
+  };
+  await roster.updatePlayer(roster.playerEdits[14]);
+  assert.equal(player.name, 'Before');
+  assert.equal(roster.playerEdits[14], undefined);
+});
+
+test('number-only player creation carries an identifying name and accepts shirt zero', async () => {
+  const x = setup();
+  x.server.tournament.playerRegistrationMode = 'Numbers';
+  await x.component.ngOnInit();
+  x.component.roster.playerNumberDrafts[2] = '0';
+  x.api.savePlayer = (id: number | null, body: unknown) => {
+    assert.equal(id, null);
+    assert.deepEqual(body, {teamId:2, name:'#0', shirtNumber:0});
+    return of(body);
+  };
+  await x.component.roster.addPlayer(2);
+  assert.equal(x.component.roster.playerNumberDrafts[2], '');
+});
+
+test('round grouping separates stages and keeps manual order within each group', () => {
+  const schedule = setup().component.schedule;
+  const matches = [
+    {...original, id:3, sortOrder:2}, {...original, id:2, sortOrder:1}, {...original, id:4, stage:'Final'},
+  ];
+  const rounds = schedule.scheduleRounds(matches);
+  assert.deepEqual(rounds.map((r: any) => r.key), ['Group-1','Final-1']);
+  assert.deepEqual(schedule.roundScheduleMatches(rounds[0].matches, 1).map((m: any) => m.id), [2,3]);
 });

@@ -1,3 +1,4 @@
+import { Confirmation } from '../src/app/shared/confirmation';
 import '@angular/compiler';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -22,6 +23,7 @@ test('creation validates before sending, blocks repeat submits and navigates to 
   const acknowledgement = new Subject<string>();
   const writes: any[] = [], navigations: string[][] = [];
   const injector = Injector.create({ providers:[
+    { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
     { provide:I18nService, useValue:{t:() => english} },
     { provide:ApiService, useValue:{createTournament:(body:unknown) => { writes.push(body); return acknowledgement; }} },
     { provide:Router, useValue:{navigate:(path:string[]) => { navigations.push(path); return Promise.resolve(true); }} },
@@ -81,6 +83,7 @@ test('saving one membership preserves unrelated rows, revision and add-account d
   const injector = Injector.create({providers:[
     {provide:HttpClient, useValue:{get:() => of(structuredClone(rows)), put:() => of(null)}},
     {provide:AuthService, useValue:{organization:() => org,loadOrganizations:async () => true}},
+    { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
     {provide:I18nService, useValue:{t:() => english}},
   ]});
   const editor = runInInjectionContext(injector, () => new OrganizationPanel()) as any;

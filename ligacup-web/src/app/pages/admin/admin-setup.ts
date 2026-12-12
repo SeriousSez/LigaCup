@@ -1,3 +1,4 @@
+import { requestError } from '../../core/request-error';
 import { EditDrafts, scheduleFields, teamFields } from '../../core/edit-drafts';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
@@ -8,7 +9,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { defaultTournamentRulesWithoutDate } from '../../core/default-rules';
 import { TournamentStore } from '../../core/tournament.store';
 import { FormSkeleton, HeadingSkeleton } from '../../shared/loading-skeletons';
-import { SelectOption } from '../../shared/select-field';
+import { FormsModule } from '@angular/forms';
+import { SelectField, SelectOption } from '../../shared/select-field';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { Match, SaveTournamentRequest, Team, TiebreakerRule, TournamentFormat, TournamentStatus } from '../../core/models';
 import { ActivatedRoute, Router, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -21,7 +23,7 @@ import { ScheduleEditing } from './schedule-editing';
 @Component({
   selector: 'app-admin-setup',
   providers: [TournamentStore, LiveService],
-  imports: [CommonModule, RouterLink, RouterLinkActive, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
+  imports: [FormsModule, SelectField, CommonModule, RouterLink, RouterLinkActive, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
   encapsulation: ViewEncapsulation.None,
   styles: `@use './tournament-workspace';`,
   template: `
@@ -42,21 +44,23 @@ import { ScheduleEditing } from './schedule-editing';
         }
       </nav>
       <label class="section-picker">{{ t().editing.sections }}
-        <select (change)="changeSection($event)">
-          @for (section of sections(); track section.path) {
-            <option [value]="section.path" [selected]="currentSection() === section.path">{{ section.label }}</option>
-          }
-        </select>
+        <app-select [label]="t().editing.sections" [options]="sectionOptions()" [ngModel]="currentSection()"
+          (ngModelChange)="changeSection($event, sectionSelect)" #sectionSelect />
       </label>
     @if (currentSection() !== '' && currentSection() !== 'live' || hasUnsavedChanges() || settingsConflict()) {
-    <section class="save-panel" aria-live="polite">
+    <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
+      <span class="edit-status" role="status">{{ statusText() }}</span>
+      @if (schedule.hasUnsavedScheduleChanges() && currentSection() !== 'schedule') {
+        <button (click)="schedule.saveAllSchedules()">{{ t().setup.saveAllSchedule }}</button>
+      }
+      @if (hasUnsavedSettingsChanges()) { <button (click)="saveSettings()">{{ t().editing.saveSettings }}</button> }
       <details><summary>{{ t().editing.saveHelp }}</summary>
-      <p>{{ t().editing.scope }}</p></details>
-      @if (hasUnsavedChanges()) { <strong>{{ t().editing.dirtySetup }}</strong> }
-      <button type="button" [disabled]="busy()" (click)="reload()">{{ t().editing.reload }}</button>
+      <p>{{ t().editing.scope }}</p>
+
+      <button type="button" [disabled]="busy()" (click)="reload()">{{ t().editing.reload }}</button></details>
       @if (settingsConflict()) {
         <p>{{ t().editing.settingsChanged }}</p>
-        <details><summary>{{ t().editing.settings }}</summary><pre>{{ conflictValues(store.detail()?.tournament) }}</pre></details>
+        <details><summary>{{ t().editing.compare }}</summary><strong>{{ t().workspace.draft }}</strong><pre>{{ conflictValues(settings) }}</pre><strong>{{ t().editing.settings }}</strong><pre>{{ conflictValues(store.detail()?.tournament) }}</pre></details>
         <button (click)="resolveSettings(true)">{{ t().editing.keepSettings }}</button>
         <button (click)="resolveSettings(false)">{{ t().editing.discardSettings }}</button>
       }
@@ -85,7 +89,7 @@ import { ScheduleEditing } from './schedule-editing';
         </aside>
       }
 
-      @if (message()) { <p class="feedback" role="status">{{ message() }}</p> }
+      @if (message()) { <p class="feedback" role="status">{{ feedback() }}</p> }
       @if (busy()) { <p role="status">{{ t().workspace.saving }}</p> }
       <router-outlet />
       <app-confirm-dialog
@@ -159,12 +163,11 @@ export class AdminSetup {
     this.router?.lastSuccessfulNavigation();
     return this.route?.snapshot.firstChild?.routeConfig?.path ?? '';
   });
-  async changeSection(event: Event): Promise<void> {
-    const select = event.target as HTMLSelectElement;
-    const target = select.value;
-    select.value = this.currentSection();
+  readonly sectionOptions = computed(() => this.sections().map(s => ({ value:s.path, label:s.label })));
+  async changeSection(target: string, select: SelectField<string>): Promise<void> {
+    select.writeValue(this.currentSection());
     await this.router?.navigate(['/admin/tournaments', this.slug(), ...(target ? [target] : [])]);
-    select.value = this.currentSection();
+    select.writeValue(this.currentSection());
   }
   readonly slug = input.required<string>();
 
@@ -183,6 +186,7 @@ export class AdminSetup {
   resolveDraft(scope: 'matches' | 'teams', id: number, keep: boolean): void {
     (scope === 'matches' ? this.matchDrafts : this.teamDrafts).resolve(id, keep);
     this.draftRefresh.update(v => v + 1);
+    this.clearConflictFeedback();
   }
   settingsConflict(): boolean {
     return this.settingsLoaded() && !!this.settings.revision && this.settings.revision !== this.store.detail()?.tournament.revision;
@@ -198,11 +202,31 @@ export class AdminSetup {
     }
     this.settings.revision = server.revision;
     if (!keep) this.settingsSnapshot = this.settingsState();
+    this.clearConflictFeedback();
+  }
+  private clearConflictFeedback(): void {
+    this.lastFailure.set(null);
+    this.message.set(null);
   }
   conflictValues(value: unknown): string { return JSON.stringify(value, null, 2); }
   async saveFailure(failure: unknown): Promise<void> {
-    this.message.set((failure as any)?.error?.message ?? this.t().setup.saveFailed);
+    const message = requestError(failure, this.t(), this.t().editing.requestFailed);
+    this.lastFailure.set({ failure, message });
+    this.message.set(message);
     if ((failure as any)?.status === 409) { try { await this.store.reload(); } catch { /* Draft stays available. */ } }
+  }
+
+  private readonly lastFailure = signal<{failure: unknown; message: string} | null>(null);
+  protected feedback(): string | null {
+    const failed = this.lastFailure();
+    return failed && this.message() === failed.message
+      ? requestError(failed.failure, this.t(), this.t().editing.requestFailed) : this.message();
+  }
+  statusText(): string {
+    if (this.busy()) return this.t().workspace.saving;
+    if (this.settingsConflict() || this.matchDrafts.conflicts().length || this.teamDrafts.conflicts().length) return this.t().workspace.conflictLabel;
+    if (this.lastFailure()?.message === this.message()) return this.t().workspace.failed;
+    return this.hasUnsavedChanges() ? this.t().workspace.unsaved : this.t().workspace.allSaved;
   }
 
   readonly busy = signal(false);
@@ -419,6 +443,7 @@ export class AdminSetup {
     this.detail(); // Reconcile before rendering dirty/conflict indicators, even when settings are dirty.
     return this.hasUnsavedSettingsChanges() || this.schedule.hasUnsavedScheduleChanges() || this.teamDrafts.dirty()
       || (this.schedule.generatorSnapshot !== null && this.schedule.generatorSnapshot !== this.schedule.generationState())
+      || Object.keys(this.roster.playerEdits).length > 0
       || !!(this.roster.newGroupName || this.roster.newTeamName || this.roster.newTeamShort || this.roster.newTeamGroupId !== null || Object.values(this.roster.playerDrafts).some(Boolean) || Object.values(this.roster.playerNumberDrafts).some(Boolean));
   }
 

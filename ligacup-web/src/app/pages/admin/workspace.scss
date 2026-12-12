@@ -12,9 +12,9 @@
   .work-label { border-left:1px solid var(--surface-line); padding-left:1rem; font-size:.86rem; }
   .language { margin-left:auto; background:white; border:0; white-space:nowrap; font-size:.85rem; }
   .work-account { position:relative; min-width:0; }
-  .work-account summary { display:flex; gap:.45rem; align-items:center; list-style:none; padding:.6rem; min-height:44px; cursor:pointer; font-weight:650; }
-  .work-account summary span { display:inline-block; max-width:9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
-  .work-account > div { position:absolute; z-index:2; right:0; top:100%; min-width:12rem; background:white; padding:1rem; box-shadow:0 6px 22px #17221d22; border:1px solid var(--surface-line); }
+  .work-account summary { border:0; display:flex; gap:.45rem; align-items:center; list-style:none; padding:.6rem; min-height:44px; cursor:pointer; font-weight:650; }
+  .work-account .account-name { display:inline-block; max-width:9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+  .work-account .items { position:absolute; z-index:2; right:0; top:100%; min-width:12rem; background:white; padding:1rem; box-shadow:0 6px 22px #17221d22; border:1px solid var(--surface-line); }
   .work-side { align-self:start; position:sticky; top:4rem; height:calc(100svh - 4rem); overflow:auto; background:white; border-right:1px solid var(--surface-line); padding:1.3rem .85rem; }
   .work-context { display:grid; padding:.4rem .65rem 1.2rem; gap:.2rem; }
   small,.work-context span { color:var(--text-muted); font-size:.8rem; }
@@ -54,7 +54,7 @@
     .work-brand { width:fit-content; }
     .language { padding-inline:.4rem; }
 
-    .work-account summary span { display:none; }
+    .work-account .account-name { display:none; }
     .work-account summary { min-width:44px; justify-content:center; }
     .work-account summary fa-icon { font-size:1.25rem; }
     .work-brand b { font-size:1.2rem; }
