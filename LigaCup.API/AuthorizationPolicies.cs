@@ -1,21 +1,48 @@
+using System.Security.Claims;
 using LigaCup.Domain.Enums;
-using Microsoft.AspNetCore.Authorization;
+using LigaCup.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace LigaCup.API;
 
+public enum Permission { Context, Platform, Read, Edit, Members, Settings }
+
 public static class AuthorizationPolicies
 {
-    /// <summary>Account management and anything else that can lock people out.</summary>
-    public const string Admin = "Admin";
+    public static bool CanManage(this OrganizationRole actor, OrganizationRole target) =>
+        actor == OrganizationRole.Owner || actor == OrganizationRole.Administrator &&
+            target is OrganizationRole.TournamentManager or OrganizationRole.Viewer;
 
-    /// <summary>Running a tournament: fixtures, scores and live updates.</summary>
-    public const string Editor = "Editor";
-
-    public static void AddLigaCupPolicies(this AuthorizationOptions options)
+    public static async Task<bool> AuthorizeAsync(HttpContext http, LigaCupContext db, Permission permission)
     {
-        options.AddPolicy(Admin, policy => policy.RequireRole(nameof(UserRole.Admin)));
+        var ct = http.RequestAborted;
+        var id = int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        if (permission == Permission.Context) return true;
+        if (permission == Permission.Platform)
+            return await db.Users.AnyAsync(u => u.Id == id && u.IsActive && u.Role == UserRole.Admin, ct);
 
-        options.AddPolicy(Editor, policy =>
-            policy.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Editor)));
+        var memberships = db.OrganizationMemberships.AsNoTracking().Where(m =>
+            m.UserId == id && m.User.IsActive && m.IsActive && m.Organization.IsActive);
+        if (http.Request.Headers.TryGetValue("X-Organization-Id", out var selected))
+        {
+            if (!int.TryParse(selected, out var orgId) || orgId <= 0) return false;
+            memberships = memberships.Where(m => m.OrganizationId == orgId);
+        }
+
+        var choices = await memberships.Select(m => new { m.OrganizationId, m.Role }).Take(2).ToListAsync(ct);
+        if (choices.Count != 1) return false;
+        var membership = choices[0];
+        db.OrganizationScope = membership.OrganizationId;
+        http.Items[typeof(OrganizationRole)] = membership.Role;
+        return permission switch
+        {
+            Permission.Read => Enum.IsDefined(membership.Role),
+            Permission.Edit => membership.Role is OrganizationRole.Owner or OrganizationRole.Administrator or OrganizationRole.TournamentManager,
+            Permission.Members => membership.Role is OrganizationRole.Owner or OrganizationRole.Administrator,
+            Permission.Settings => membership.Role == OrganizationRole.Owner,
+            _ => false
+        };
     }
 }
+
+public sealed record OrganizationPolicy(Permission Permission, bool UseEditingContract = false);

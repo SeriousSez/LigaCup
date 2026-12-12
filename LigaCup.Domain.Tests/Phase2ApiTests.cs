@@ -23,13 +23,30 @@ public class Phase2ApiTests
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var db = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>().UseSqlite(connection).Options);
-        var previous = db.Database.GetMigrations().Where(id => id != "20261113000000_CommandReceipts").Last();
-        await db.GetService<IMigrator>().MigrateAsync(previous);
-        db.Tournaments.Add(new Tournament { Id = 1, Name = "Preserve", Slug = "preserve", Rules = "Existing custom content" });
-        await db.SaveChangesAsync();
-        var before = JsonSerializer.Serialize(await db.Tournaments.AsNoTracking().SingleAsync());
+        await db.GetService<IMigrator>().MigrateAsync("20260929214833_HideMatchAddresses");
+        // Seed the historical schema with historical SQL. The current entity requires an organization.
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Tournaments (Name, Slug, Rules, Season, Format, Status, PointsForWin, PointsForDraw,
+                PointsForLoss, GroupRounds, TeamsAdvancingPerGroup, IncludeBestThirdPlaced, HasThirdPlacePlayOff,
+                TrackPlayers, TrackCards, TiebreakerOrder, CreatedUtc, UpdatedUtc, PeriodCount, PeriodDurationMinutes,
+                BreakDurationMinutes, TrackMatchClock, AllowTimeouts, UseStoppageTime, MatchesPerTimeSlot, PlayerRegistrationMode)
+            VALUES ('Preserve','preserve','Existing custom content',2026,0,0,3,1,0,1,2,0,0,0,0,'',
+                '2026-01-01','2026-01-01',2,45,15,1,0,0,1,0)
+            """);
+        async Task<string> Snapshot(bool upgraded)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM Tournaments";
+            using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            if (upgraded) Assert.Equal(1L, reader["OrganizationId"]);
+            return JsonSerializer.Serialize(Enumerable.Range(0, reader.FieldCount)
+                .Where(i => reader.GetName(i) != "OrganizationId").ToDictionary(reader.GetName, reader.GetValue)
+                .OrderBy(p => p.Key));
+        }
+        var before = await Snapshot(false);
         await db.Database.MigrateAsync();
-        Assert.Equal(before, JsonSerializer.Serialize(await db.Tournaments.AsNoTracking().SingleAsync()));
+        Assert.Equal(before, await Snapshot(true));
         Assert.Contains("20261113000000_CommandReceipts", await db.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await db.CommandReceipts.ToListAsync());
         Assert.False(db.Database.HasPendingModelChanges());

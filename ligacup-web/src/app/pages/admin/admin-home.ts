@@ -1,4 +1,5 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { OrganizationPanel } from './organization-panel';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -18,18 +19,32 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
 
 @Component({
   selector: 'app-admin-home',
-  imports: [RouterLink, FormsModule, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, DateTimePicker, ConfirmDialog],
+  imports: [OrganizationPanel, RouterLink, FormsModule, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, DateTimePicker, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
     @if (dirty()) { <p role="status">Unsaved tournament form. Create saves this form only.</p> }
     <h1>{{ t().adminHome.title }}</h1>
 
+    @if (auth.organizations().length > 1) {
+      <label>{{ t().organization.organization }}
+        <select [ngModel]="auth.organization()?.id ?? 0" (ngModelChange)="select($event)">
+          <option [ngValue]="0" disabled>{{ t().organization.select }}</option>
+          @for (org of auth.organizations(); track org.id) { <option [ngValue]="org.id">{{ org.name }}</option> }
+        </select>
+      </label>
+    }
+    @if (auth.organization(); as org) {
+      <h2>{{ org.name }}</h2><p>{{ t().organization[org.role] }}</p>
+      @if (auth.canManageMembers()) { <app-organization-panel [organization]="org" (membershipChanged)="refresh()" /> }
+    } @else if (!auth.organizations().length) { <p>{{ t().organization.noMembership }}</p> }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
     @if (auth.isAdmin()) {
       <p>
         <a routerLink="/admin/users"><button type="button">{{ t().users.manage }}</button></a>
       </p>
     }
 
+    @if (auth.canEdit()) {
     <section class="card stack create" data-guide-target="admin-create">
       <h3>{{ t().adminHome.newTournament }}</h3>
       <div class="form-grid">
@@ -54,12 +69,11 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
         <button class="primary" data-guide-target="admin-create-submit" type="button" [disabled]="busy()" (click)="create()">
           {{ t().adminHome.create }}
         </button>
-        @if (error()) {
-          <span class="error">{{ error() }}</span>
-        }
       </div>
     </section>
 
+    }
+    @if (auth.organization()) {
     <section class="stack">
       <h3>{{ t().adminHome.yourTournaments }}</h3>
       @if (loading()) {
@@ -80,12 +94,14 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
               {{ t().common.matches }}
             </p>
             <div class="tournament-actions">
+              @if (auth.canEdit()) {
               <a [routerLink]="['/admin', tournament.slug]">
                 <button type="button">{{ t().adminHome.setup }}</button>
               </a>
               <a [routerLink]="['/admin', tournament.slug, 'live']">
                 <button class="primary" type="button">{{ t().adminHome.liveConsole }}</button>
               </a>
+              }
               <a [routerLink]="['/', tournament.slug]">
                 <button
                   class="ghost icon-button"
@@ -96,6 +112,7 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
                   <fa-icon [icon]="faEye" aria-hidden="true" />
                 </button>
               </a>
+              @if (auth.canEdit()) {
               <button
                 class="danger icon-button"
                 type="button"
@@ -105,6 +122,7 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
               >
                 <fa-icon [icon]="faTrashCan" aria-hidden="true" />
               </button>
+              }
             </div>
           </article>
         } @empty {
@@ -114,6 +132,7 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
       }
     </section>
 
+    }
     <app-confirm-dialog
       [open]="pendingDelete() !== null"
       [title]="t().adminHome.delete"
@@ -211,9 +230,24 @@ export class AdminHome {
     void this.refresh();
   }
 
+  async select(id: number): Promise<void> {
+    if (!this.canDeactivate()) return;
+    this.draft = JSON.parse(this.initialDraft);
+    this.pendingDelete.set(null);
+    this.auth.selectOrganization(id);
+    await this.refresh();
+  }
+
   async refresh(): Promise<void> {
+    const selected = this.auth.organization()?.id;
+    this.tournaments.set([]);
+    if (!selected) return;
+    this.loading.set(true);
     try {
-      this.tournaments.set(await firstValueFrom(this.api.getTournaments()));
+      const cups = await firstValueFrom(this.api.getTournaments(true));
+      if (this.auth.organization()?.id === selected) this.tournaments.set(cups);
+    } catch {
+      this.error.set(this.t().organization.listFailed);
     } finally {
       this.loading.set(false);
     }

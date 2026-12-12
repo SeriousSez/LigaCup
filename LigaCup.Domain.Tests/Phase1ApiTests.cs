@@ -57,6 +57,8 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
         else builder.UseSetting("ConnectionStrings:LigaCupMySql", mysql.ConnectionString);
         builder.UseSetting("Database:Provider", mysql is null ? "Sqlite" : "MySql");
         builder.UseSetting("Jwt:Key", "phase-one-tests-only-signing-key-never-used-outside-tests");
+        builder.UseSetting("Bootstrap:OwnerUserId", "1");
+        builder.UseSetting("Bootstrap:PlatformAdminUserId", "1");
         builder.UseSetting("Admin:Username", "phase1-admin");
         builder.UseSetting("Admin:Password", "local-test-password!");
         builder.ConfigureLogging(logging => logging.ClearProviders());
@@ -117,8 +119,8 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
         await InDb(async db =>
         {
             db.Tournaments.AddRange(
-                new Tournament { Id = 10, Name = "Local cup", Slug = "phase-one", Format = TournamentFormat.GroupsOnly },
-                new Tournament { Id = 20, Name = "Other cup", Slug = "phase-one-other" });
+                new Tournament { OrganizationId = 1, Id = 10, Name = "Local cup", Slug = "phase-one", Format = TournamentFormat.GroupsOnly },
+                new Tournament { OrganizationId = 1, Id = 20, Name = "Other cup", Slug = "phase-one-other" });
             await db.SaveChangesAsync();
             db.Groups.AddRange(new TournamentGroup { Id = 10, TournamentId = 10, Name = "A" },
                 new TournamentGroup { Id = 11, TournamentId = 10, Name = "B" },

@@ -10,7 +10,7 @@ public static class UserEndpoints
     {
         var users = app.MapGroup("/api/admin/users")
             .WithTags("Users")
-            .RequireAuthorization(AuthorizationPolicies.Admin);
+            .RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Platform, UseEditingContract: true));
 
         users.MapGet("/", async (UserService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetAllAsync(cancellationToken)));

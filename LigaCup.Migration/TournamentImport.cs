@@ -68,15 +68,38 @@ public static class TournamentImport
         var names = DatabaseSnapshot.ImportOrder.Select(t => target.Model.FindEntityType(t)!.GetTableName()!).ToHashSet();
         var sourceTables = await Strings(source, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'");
         var expectedSource = names.Append("__EFMigrationsHistory").ToHashSet();
-        if (!expectedSource.SetEquals(sourceTables.Where(n => n != "__EFMigrationsLock"))
-            || !source.Database.GetMigrations().SequenceEqual(await source.Database.GetAppliedMigrationsAsync()))
+        var history = (await source.Database.GetAppliedMigrationsAsync()).ToArray();
+        var known = source.Database.GetMigrations().ToArray();
+        var legacy = history.LastOrDefault() == "20261113000000_CommandReceipts" && history.SequenceEqual(known.SkipLast(1));
+        if (legacy) expectedSource.ExceptWith(["Organizations", "OrganizationMemberships"]);
+        if (!expectedSource.SetEquals(sourceTables.Where(n => n != "__EFMigrationsLock")) || (!legacy && !history.SequenceEqual(known)))
             report.Block("unsupported-sqlite-schema", "source");
         if (!(await Strings(source, "PRAGMA integrity_check")).SequenceEqual(["ok"])) report.Block("integrity-check", "source");
         if ((await Strings(source, "SELECT name FROM sqlite_master WHERE type IN ('view','trigger')")).Count > 0)
             report.Block("unexpected-source-view-or-trigger", "source");
-        if ((await Strings(source, "PRAGMA foreign_key_check")).Count != 0) report.Block("foreign-key-check", "source");
         if (report.ExitCode != 0) return;
+        if ((await Strings(source, "PRAGMA foreign_key_check")).Count != 0)
+        {
+            report.Block("foreign-key-check", "source");
+            if (legacy) return;
+        }
 
+        if (legacy)
+        {
+            // SQLite rebuilds some tables during this upgrade. Reject unknown legacy columns before the rebuild.
+            foreach (var type in DatabaseSnapshot.ImportOrder.Where(t => t != typeof(Organization) && t != typeof(OrganizationMembership)))
+            {
+                var entity = source.Model.FindEntityType(type)!;
+                var columns = await Strings(source, $"SELECT name FROM pragma_table_info('{entity.GetTableName()}')");
+                var expectedColumns = entity.GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+                if (type == typeof(Tournament) || type == typeof(CommandReceipt)) expectedColumns.Remove("OrganizationId");
+                if (type == typeof(MatchEvent)) expectedColumns.Remove("TournamentId");
+                if (!expectedColumns.SetEquals(columns)) report.Block("unexpected-legacy-columns", entity.GetTableName()!);
+            }
+            if (report.ExitCode != 0) return;
+            await source.Database.MigrateAsync();
+            report.Info("upgraded-in-memory-backup", "source");
+        }
         var expected = await DatabaseSnapshot.ReadAsync(source, target, report, true);
         expected.ValidateRelationships(report);
         foreach (var type in target.Model.GetEntityTypes())
@@ -85,8 +108,11 @@ public static class TournamentImport
             var parent = expected.Tables.Single(t => t.Type == fk.PrincipalEntityType.ClrType);
             foreach (var row in expected.Tables.Single(t => t.Type == type.ClrType).Rows.Values)
             {
-                var value = fk.Properties.Single().PropertyInfo!.GetValue(row);
-                if (value is not null && !parent.Rows.ContainsKey(value)) report.Block("missing-parent", type.GetTableName()!);
+                var values = fk.Properties.Select(p => p.PropertyInfo!.GetValue(row)).ToArray();
+                if (values.Any(v => v == null)) continue;
+                if (!parent.Rows.TryGetValue(values[0]!, out var principal) ||
+                    !fk.PrincipalKey.Properties.Select(p => p.PropertyInfo!.GetValue(principal)).SequenceEqual(values))
+                    report.Block("missing-parent", type.GetTableName()!);
             }
         }
         await CheckLoginNames(target, expected, report);
@@ -144,21 +170,33 @@ public static class TournamentImport
             {
                 var count = int.Parse((await Strings(target, $"SELECT COUNT(*) FROM `{table.Name}`")).Single());
                 report.Tables[table.Name] = report.Tables[table.Name] with { Actual = count };
+                if (table.Type == typeof(Organization) && count == 1 && await target.Organizations.AnyAsync(o =>
+                    o.Id == 1 && o.Slug == "ligacup-fodbold" && o.Name == "LigaCup Fodbold" && o.IsActive &&
+                    o.Description == null && o.ContactEmail == null && o.CreatedAtUtc == new DateTime(2026, 12, 12)
+                    && o.UpdatedAtUtc == o.CreatedAtUtc)) continue;
                 if (count != 0) report.Block("target-has-data", table.Name);
             }
             if (report.ExitCode != 0) return;
             if (options.Mode == ImportMode.DryRun) { report.Stage = "complete"; return; }
 
             report.Stage = "import";
+            // Replace only the pristine migration seed, inside the import transaction.
+            await target.Organizations.Where(o => o.Id == 1).ExecuteDeleteAsync();
             foreach (var table in expected.Tables.Where(t => t.Type != typeof(RefreshToken)))
             {
                 foreach (var batch in table.Rows.Values.Chunk(250))
                 {
-                    target.AddRange(batch.Select(table.Copy));
+                    var copies = batch.Select(table.Copy).ToList();
+                    // The initial home team points back into the tournament being imported.
+                    // Restore that optional edge after both parents have their original IDs.
+                    foreach (var cup in copies.OfType<Tournament>()) cup.FirstHomeTeamId = null;
+                    target.AddRange(copies);
                     await target.SaveChangesAsync();
                     target.ChangeTracker.Clear();
                 }
             }
+            foreach (var cup in expected.Rows<Tournament>().Where(t => t.FirstHomeTeamId.HasValue))
+                await target.Tournaments.Where(t => t.Id == cup.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.FirstHomeTeamId, cup.FirstHomeTeamId));
         }
         report.Stage = "reconcile";
         var actual = await DatabaseSnapshot.ReadAsync(target, target, report, false);

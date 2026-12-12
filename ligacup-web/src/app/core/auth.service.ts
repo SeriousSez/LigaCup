@@ -8,9 +8,23 @@ import {
 } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, from, switchMap, tap, throwError } from 'rxjs';
+import { Observable, firstValueFrom, catchError, from, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthResponse } from './models';
+
+export type OrganizationRole = 'Owner' | 'Administrator' | 'TournamentManager' | 'Viewer';
+export interface OrganizationContext {
+    id: number;
+    name: string;
+    role: OrganizationRole;
+    description: string | null;
+    contactEmail: string | null;
+    revision: string;
+}
+
+export function selectOrganization(choices: OrganizationContext[], preferred: number): OrganizationContext | null {
+    return choices.find(o => o.id === preferred) ?? (choices.length === 1 ? choices[0] : null);
+}
 
 const STORAGE_KEY = 'ligacup.auth';
 
@@ -29,6 +43,34 @@ export class AuthService {
     readonly user = computed(() => this.session());
     readonly isLoggedIn = computed(() => this.session() !== null);
     readonly isAdmin = computed(() => this.session()?.role === 'Admin');
+
+    readonly organizations = signal<OrganizationContext[]>([]);
+    readonly organization = signal<OrganizationContext | null>(null);
+    readonly canEdit = computed(() => !!this.organization() && this.organization()?.role !== 'Viewer');
+    readonly canManageMembers = computed(() => ['Owner', 'Administrator'].includes(this.organization()?.role ?? ''));
+
+    async loadOrganizations(): Promise<boolean> {
+        const account = this.user()?.username;
+        if (!account) return false;
+        try {
+            const choices = await firstValueFrom(this.http.get<OrganizationContext[]>(`${environment.apiBaseUrl}/api/admin/organization/context`));
+            if (account !== this.user()?.username) return false;
+            this.organizations.set(choices);
+            this.organization.set(selectOrganization(choices, Number(sessionStorage.getItem('ligacup.org.' + account))));
+            return true;
+        } catch {
+            this.organizations.set([]);
+            this.organization.set(null);
+            return false;
+        }
+    }
+
+    selectOrganization(id: number): void {
+        const choice = this.organizations().find(o => o.id === id);
+        if (!choice) return;
+        sessionStorage.setItem('ligacup.org.' + this.user()?.username, String(id));
+        this.organization.set(choice);
+    }
 
     login(username: string, password: string) {
         return this.http
@@ -109,6 +151,8 @@ export class AuthService {
 
     private clear(): void {
         this.session.set(null);
+        this.organization.set(null);
+        this.organizations.set([]);
         localStorage.removeItem(STORAGE_KEY);
     }
 }
@@ -148,6 +192,11 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return next(request);
     }
 
+    const selected = auth.organization()?.id;
+    const path = new URL(request.url, window.location.origin).pathname;
+    if (selected && (path.startsWith('/api/admin/') || path.startsWith('/api/live/'))) {
+        request = request.clone({ setHeaders: { 'X-Organization-Id': String(selected) } });
+    }
     return from(auth.validToken()).pipe(
         switchMap((token) => {
             const authorised = token

@@ -130,7 +130,7 @@ public class DatabaseFoundationTests
             var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             if (LocalMySqlDatabase.Enabled)
             {
-                Assert.EndsWith("_InitialMySql", Assert.Single(history));
+                Assert.Equal(new[] { "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation" }, history);
                 var collations = await db.Database.SqlQueryRaw<string>(
                     "SELECT DISTINCT COLLATION_NAME AS Value FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Teams' AND DATA_TYPE = 'varchar'").ToListAsync();
                 Assert.Equal("utf8mb4_0900_bin", Assert.Single(collations));
@@ -171,7 +171,7 @@ public class DatabaseFoundationTests
         });
         await factory.InDb(async db =>
         {
-            db.MatchEvents.Add(new MatchEvent { MatchId = match.Id, TeamId = 10, PlayerId = 10 });
+            db.MatchEvents.Add(new MatchEvent { TournamentId = 10, MatchId = match.Id, TeamId = 10, PlayerId = 10 });
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
             db.Players.Remove((await db.Players.FindAsync(10))!);
@@ -205,6 +205,8 @@ public class DatabaseFoundationTests
             var name = role.ToString();
             var password = Guid.NewGuid().ToString("N");
             (await admin.PostAsJsonAsync("/api/admin/users", new CreateUserRequest(name, null, password, role))).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync("/api/admin/organization/members", new { username = name,
+                role = role == UserRole.Editor ? "TournamentManager" : "Viewer", isActive = true })).EnsureSuccessStatusCode();
             using var client = factory.CreateClient();
             var auth = await Phase1ApiFactory.Login(client, name, password);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/admin/users")).StatusCode);

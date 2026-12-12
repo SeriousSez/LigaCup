@@ -2,6 +2,6 @@
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../LigaCup.Infrastructure/LigaCup.Infrastructure.csproj" />
+    <ProjectReference Include="../LigaCup.ApplicationService/LigaCup.ApplicationService.csproj" />
   </ItemGroup>
 </Project>

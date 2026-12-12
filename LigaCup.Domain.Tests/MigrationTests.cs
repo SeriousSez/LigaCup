@@ -104,7 +104,7 @@ public class MigrationTests
         replay.EnsureSuccessStatusCode();
         Assert.Equal(fixture.PriorReply, await replay.Content.ReadAsStringAsync());
         Assert.Equal(3, (await target.Matches.FindAsync(100))!.HomeScore);
-        var extra = new Tournament { Name = "After cutover", Slug = "after-cutover" };
+        var extra = new Tournament { OrganizationId = 1, Name = "After cutover", Slug = "after-cutover" };
         target.Tournaments.Add(extra);
         await target.SaveChangesAsync();
         Assert.True(extra.Id > 300);
@@ -155,6 +155,7 @@ public class MigrationTests
         await conn.OpenAsync();
         using var edit = conn.CreateCommand();
         edit.CommandText = """
+            PRAGMA foreign_keys=OFF;
             UPDATE Tournaments SET FirstHomeTeamId=200 WHERE Id=100;
             UPDATE Matches SET HomeTeamId=200 WHERE Id=100;
             UPDATE MatchEvents SET PlayerId=200 WHERE Id=100;

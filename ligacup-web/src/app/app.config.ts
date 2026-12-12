@@ -9,6 +9,6 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([commandRetryInterceptor, authInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, commandRetryInterceptor])),
   ],
 };

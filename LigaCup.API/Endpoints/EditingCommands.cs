@@ -15,27 +15,50 @@ public static class EditingCommands
     public static void UseEditingCommands(this WebApplication app) => app.Use(async (context, next) =>
     {
         var path = (context.Request.Path.Value ?? "").ToLowerInvariant().TrimEnd('/');
-        if (!(path.StartsWith("/api/admin/") || path.StartsWith("/api/live/"))
-            || context.Request.Method is "GET" or "HEAD" or "OPTIONS"
-            || (path == "/api/admin/tournaments/rules/images" && context.Request.HasFormContentType))
-        { await next(context); return; }
+        var policy = context.GetEndpoint()?.Metadata.GetMetadata<OrganizationPolicy>();
+        if (policy == null) { await next(context); return; }
 
+        context.Response.Headers.CacheControl = "private, no-store";
         var db = context.RequestServices.GetRequiredService<LigaCupContext>();
-        context.Request.EnableBuffering();
-        var body = await new StreamReader(context.Request.Body, leaveOpen: true).ReadToEndAsync();
-        context.Request.Body.Position = 0;
-        var key = context.Request.Headers["Idempotency-Key"].ToString();
+        var ct = context.RequestAborted;
+        var read = context.Request.Method is "GET" or "HEAD";
+        await using var transaction = read ? null : await db.BeginWriteAsync(ct);
+        var auth = context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>();
+        if (!read && !await auth.IsSessionValidAsync(context.User, ct))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+        if (!await AuthorizationPolicies.AuthorizeAsync(context, db, policy.Permission))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (policy.Permission == Permission.Platform)
+            app.Logger.LogInformation("Platform operation {Method} {Path} by account {AccountId}",
+                context.Request.Method, path, context.User.FindFirstValue(ClaimTypes.NameIdentifier));
+        if (read) { await next(context); return; }
+        var useReceipt = policy.UseEditingContract && !context.Request.HasFormContentType;
+        var body = "";
+        if (useReceipt)
+        {
+            context.Request.EnableBuffering();
+            body = await new StreamReader(context.Request.Body, leaveOpen: true).ReadToEndAsync(ct);
+            context.Request.Body.Position = 0;
+        }
+        var key = useReceipt ? context.Request.Headers["Idempotency-Key"].ToString() : "";
         if (key.Length > 100) throw new RequestValidationException("operation", "Operation key is too long.");
         var scope = context.User.FindFirstValue(ClaimTypes.NameIdentifier) + ":" + key;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(context.Request.Method + context.Request.Path.Value + body)));
-        await using var transaction = await db.BeginWriteAsync(context.RequestAborted)
-            ?? throw new InvalidOperationException("The HTTP command must own its write transaction.");
         if (key.Length > 0)
         {
             var receipt = await db.CommandReceipts.FindAsync(scope);
             if (receipt is not null)
             {
-                if (receipt.RequestHash != hash) throw new RequestConflictException("This operation ID was already used for a different request.");
+                // Historical receipts all belonged to the initial organization. Platform account commands
+                // still require current platform authority and the exact original path and payload.
+                if (receipt.RequestHash != hash || (policy.Permission != Permission.Platform && receipt.OrganizationId != db.OrganizationScope))
+                    throw new RequestConflictException("This operation ID was already used for a different request.");
                 context.Response.StatusCode = receipt.StatusCode;
                 context.Response.ContentType = receipt.ContentType;
                 await context.Response.WriteAsync(receipt.Body);
@@ -44,7 +67,7 @@ public static class EditingCommands
         }
 
         // Intentional immediate commands have their own semantics. Replacement forms need a baseline.
-        if (context.Request.Method == "PUT" && !path.EndsWith("/group") && !path.EndsWith("/password")
+        if (useReceipt && context.Request.Method == "PUT" && !path.EndsWith("/group") && !path.EndsWith("/password")
             && !path.EndsWith("/status") && !path.EndsWith("/stoppage") && !path.EndsWith("/matches/bulk"))
         {
             object? entity = null;
@@ -77,13 +100,13 @@ public static class EditingCommands
                 buffer.Position = 0;
                 var result = await new StreamReader(buffer, leaveOpen: true).ReadToEndAsync();
                 if (key.Length > 0)
-                    db.CommandReceipts.Add(new CommandReceipt { Id = scope, RequestHash = hash,
+                    db.CommandReceipts.Add(new CommandReceipt { Id = scope, OrganizationId = db.OrganizationScope, RequestHash = hash,
                         StatusCode = context.Response.StatusCode, Body = result, ContentType = context.Response.ContentType ?? "application/json" });
                 await db.SaveChangesAsync(context.RequestAborted);
-                await transaction.CommitAsync(context.RequestAborted);
+                await transaction!.CommitAsync(context.RequestAborted);
                 await context.RequestServices.GetRequiredService<PendingNotifications>().FlushAsync();
             }
-            else await transaction.RollbackAsync();
+            else await transaction!.RollbackAsync();
             buffer.Position = 0;
             await buffer.CopyToAsync(original);
         }

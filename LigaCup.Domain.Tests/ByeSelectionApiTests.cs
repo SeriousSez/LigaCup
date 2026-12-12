@@ -94,10 +94,10 @@ public class ByeSelectionApiTests
     {
         db.Tournaments.Add(new Tournament
         {
-            Id = 100, Name = "F02 synthetic cup", Slug = "f02-test", Format = TournamentFormat.League,
+            OrganizationId = 1, Id = 100, Name = "F02 synthetic cup", Slug = "f02-test", Format = TournamentFormat.League,
             GroupRounds = 1, Teams = Enumerable.Range(1, count).Select(id => new Team { Id = id, Name = $"Team {id}", SortOrder = id }).ToList()
         });
-        db.Tournaments.Add(new Tournament { Id = 200, Name = "Other cup", Slug = "f02-other", Teams = [new Team { Id = 99, Name = "Foreign team" }] });
+        db.Tournaments.Add(new Tournament { OrganizationId = 1, Id = 200, Name = "Other cup", Slug = "f02-other", Teams = [new Team { Id = 99, Name = "Foreign team" }] });
         await db.SaveChangesAsync();
     });
 }

@@ -23,8 +23,8 @@ export class ApiService {
     private readonly http = inject(HttpClient);
     private readonly base = environment.apiBaseUrl;
 
-    getTournaments() {
-        return this.http.get<TournamentSummary[]>(`${this.base}/api/tournaments`);
+    getTournaments(admin = false) {
+        return this.http.get<TournamentSummary[]>(`${this.base}/api/${admin ? 'admin/' : ''}tournaments`);
     }
 
     getUsers() {
@@ -47,8 +47,8 @@ export class ApiService {
         return this.http.delete<void>(`${this.base}/api/admin/users/${id}`);
     }
 
-    getTournament(slug: string) {
-        return this.http.get<TournamentDetail>(`${this.base}/api/tournaments/${slug}`);
+    getTournament(slug: string, admin = false) {
+        return this.http.get<TournamentDetail>(`${this.base}/api/${admin ? 'admin/' : ''}tournaments/${slug}`);
     }
 
     createTournament(request: SaveTournamentRequest) {

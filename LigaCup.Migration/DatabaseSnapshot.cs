@@ -29,7 +29,7 @@ internal sealed class TableData(IEntityType entity)
 
 internal sealed class DatabaseSnapshot
 {
-    internal static readonly Type[] ImportOrder = [typeof(User), typeof(Tournament), typeof(TournamentGroup),
+    internal static readonly Type[] ImportOrder = [typeof(Organization), typeof(User), typeof(OrganizationMembership), typeof(Tournament), typeof(TournamentGroup),
         typeof(Team), typeof(Player), typeof(Match), typeof(MatchEvent), typeof(CommandReceipt), typeof(RefreshToken)];
     internal List<TableData> Tables { get; } = [];
     internal TableData Table<T>() => Tables.Single(t => t.Type == typeof(T));

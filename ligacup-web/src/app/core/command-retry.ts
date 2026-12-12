@@ -16,7 +16,7 @@ export class CommandRetries {
 export const commandRetryInterceptor: HttpInterceptorFn = (request, next) => {
   if (!['POST', 'PUT', 'DELETE'].includes(request.method) || !/\/api\/(admin|live)\//.test(request.url) || request.body instanceof FormData) return next(request);
   const retries = inject(CommandRetries);
-  const fingerprint = JSON.stringify([request.method, request.url, request.body]);
+  const fingerprint = JSON.stringify([request.headers.get('X-Organization-Id'), request.method, request.url, request.body]);
   const updated = request.clone({ setHeaders: { 'Idempotency-Key': retries.key(fingerprint) } });
   return next(updated).pipe(
     tap(event => { if ('status' in event && event.status >= 200) retries.complete(fingerprint); }),

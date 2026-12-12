@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, administratorGuard } from './core/admin.guard';
+import { adminGuard, administratorGuard, tournamentAdminGuard } from './core/admin.guard';
 import { unsavedChangesGuard } from './core/unsaved-changes.guard';
 
 export const routes: Routes = [
@@ -29,7 +29,7 @@ export const routes: Routes = [
     },
     {
         path: 'admin/:slug',
-        canActivate: [adminGuard],
+        canActivate: [tournamentAdminGuard],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./pages/admin/admin-setup').then((module) => module.AdminSetup),
         title: 'Setup - Liga Cup',
@@ -37,7 +37,7 @@ export const routes: Routes = [
     {
         path: 'admin/:slug/live',
         canDeactivate: [unsavedChangesGuard],
-        canActivate: [adminGuard],
+        canActivate: [tournamentAdminGuard],
         loadComponent: () => import('./pages/admin/live-console').then((module) => module.LiveConsole),
         title: 'Live console - Liga Cup',
     },

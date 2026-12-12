@@ -14,7 +14,51 @@ type AdminGuideKey =
     | 'connectivityTitle' | 'connectivityText' | 'connectivityStatusTitle' | 'connectivityStatusText' | 'connectivityUpdatesTitle' | 'connectivityUpdatesText'
     | 'noKnockout' | 'noMatches' | 'noPlayerTracking' | 'organizerOnly' | 'adminOnly';
 
+const organizationEnglish = {
+    organization: 'Organization',
+    select: 'Select an organization',
+    noMembership: 'No active organization membership.',
+    administration: 'Organization administration',
+    settings: 'Settings',
+    email: 'Contact email',
+    description: 'Description',
+    saveSettings: 'Save settings',
+    members: 'Members',
+    role: 'Organization role',
+    active: 'Active',
+    inactive: 'Inactive',
+    saveMember: 'Save member',
+    addExisting: 'Add an existing account',
+    addMember: 'Add member',
+    createStaff: 'Create a staff account',
+    newUsername: 'New username',
+    initialPassword: 'Initial password',
+    createAccount: 'Create account',
+    membersFailed: 'Could not load members.',
+    createFailed: 'Could not create this account.',
+    changeFailed: 'Change declined. Check your permissions and the latest member list.',
+    confirmOwner: 'Save ownership permissions for',
+    platform: 'Platform organizations',
+    activate: 'Activate',
+    deactivate: 'Deactivate',
+    createOrganization: 'Create organization',
+    slug: 'Permanent slug',
+    initialOwner: 'Initial owner',
+    selectAccount: 'Select an account',
+    create: 'Create',
+    organizationsFailed: 'Could not load organizations.',
+    statusFailed: 'Organization status could not be saved.',
+    checkOrganization: 'Check the slug, name and active owner.',
+    confirmDeactivate: 'Deactivate administration for',
+    listFailed: 'Tournament list could not be loaded.',
+    Owner: 'Owner',
+    Administrator: 'Organization administrator',
+    TournamentManager: 'Tournament manager',
+    Viewer: 'Viewer',
+};
+
 export interface Strings {
+    organization: typeof organizationEnglish;
     nav: {
         tournaments: string;
         admin: string;
@@ -427,6 +471,48 @@ export interface Strings {
 }
 
 export const danish: Strings = {
+    organization: {
+        organization: 'Organisation',
+        select: 'Vælg en organisation',
+        noMembership: 'Ingen aktive organisationsmedlemskaber.',
+        administration: 'Organisationsadministration',
+        settings: 'Indstillinger',
+        email: 'Kontaktmail',
+        description: 'Beskrivelse',
+        saveSettings: 'Gem indstillinger',
+        members: 'Medlemmer',
+        role: 'Organisationsrolle',
+        active: 'Aktiv',
+        inactive: 'Inaktiv',
+        saveMember: 'Gem medlem',
+        addExisting: 'Tilføj en eksisterende konto',
+        addMember: 'Tilføj medlem',
+        createStaff: 'Opret en medarbejderkonto',
+        newUsername: 'Nyt brugernavn',
+        initialPassword: 'Midlertidig adgangskode',
+        createAccount: 'Opret konto',
+        membersFailed: 'Medlemmer kunne ikke indlæses.',
+        createFailed: 'Kontoen kunne ikke oprettes.',
+        changeFailed: 'Ændringen blev afvist. Kontrollér dine rettigheder og den seneste medlemsliste.',
+        confirmOwner: 'Gem ejerrettigheder for',
+        platform: 'Platformens organisationer',
+        activate: 'Aktivér',
+        deactivate: 'Deaktivér',
+        createOrganization: 'Opret organisation',
+        slug: 'Permanent URL-navn',
+        initialOwner: 'Første ejer',
+        selectAccount: 'Vælg en konto',
+        create: 'Opret',
+        organizationsFailed: 'Organisationer kunne ikke indlæses.',
+        statusFailed: 'Organisationens status kunne ikke gemmes.',
+        checkOrganization: 'Kontrollér URL-navn, navn og aktiv ejer.',
+        confirmDeactivate: 'Deaktivér administrationen for',
+        listFailed: 'Turneringslisten kunne ikke indlæses.',
+        Owner: 'Ejer',
+        Administrator: 'Organisationsadministrator',
+        TournamentManager: 'Turneringsleder',
+        Viewer: 'Læseadgang',
+    },
     nav: {
         tournaments: 'Turneringer',
         admin: 'Admin',
@@ -552,9 +638,9 @@ export const danish: Strings = {
         hidePassword: 'Skjul adgangskode',
     },
     userRole: {
-        Viewer: 'Tilskuer',
-        Editor: 'Redaktør',
-        Admin: 'Administrator',
+        Viewer: 'Standardkonto',
+        Editor: 'Standardkonto (tidligere redaktør)',
+        Admin: 'Platformadministrator',
     },
     users: {
         title: 'Brugere',
@@ -580,7 +666,7 @@ export const danish: Strings = {
         confirmDelete: 'Er du sikker på, at du vil slette denne bruger?',
         empty: 'Der er ingen andre brugere endnu.',
         roleHelp:
-            'Tilskuere kan kun se siden. Redaktører kan styre kampe og resultater. Administratorer kan desuden oprette brugere.',
+            'Sideadgang styres af organisationsmedlemskaber. Platformadministratorer kan administrere alle brugerkonti.',
         you: 'Dig',
     },
     tournamentStatus: {
@@ -915,6 +1001,7 @@ export const danish: Strings = {
 };
 
 export const english: Strings = {
+    organization: organizationEnglish,
     nav: {
         tournaments: 'Tournaments',
         admin: 'Admin',
@@ -1040,9 +1127,9 @@ export const english: Strings = {
         hidePassword: 'Hide password',
     },
     userRole: {
-        Viewer: 'Viewer',
-        Editor: 'Editor',
-        Admin: 'Administrator',
+        Viewer: 'Standard account',
+        Editor: 'Standard account (legacy editor)',
+        Admin: 'Platform administrator',
     },
     users: {
         title: 'Users',
@@ -1068,7 +1155,7 @@ export const english: Strings = {
         confirmDelete: 'Are you sure you want to delete this user?',
         empty: 'There are no other users yet.',
         roleHelp:
-            'Viewers can only read the site. Editors can run matches and results. Administrators can also create users.',
+            'Organization memberships grant tournament access. Platform administrators can manage all user accounts.',
         you: 'You',
     },
     tournamentStatus: {

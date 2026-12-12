@@ -30,12 +30,15 @@ export class TournamentStore {
             ) ?? [],
     );
 
-    async load(slug: string): Promise<void> {
+    private admin = false;
+
+    async load(slug: string, admin = false): Promise<void> {
+        this.admin = admin;
         this.loading.set(true);
         this.error.set(null);
 
         try {
-            this.detail.set(await firstValueFrom(this.api.getTournament(slug)));
+            this.detail.set(await firstValueFrom(this.api.getTournament(slug, this.admin)));
             await this.live.watch(
                 slug,
                 (update) => this.apply(update),
@@ -52,7 +55,7 @@ export class TournamentStore {
     async reload(): Promise<void> {
         const slug = this.detail()?.tournament.slug;
         if (slug) {
-            this.detail.set(await firstValueFrom(this.api.getTournament(slug)));
+            this.detail.set(await firstValueFrom(this.api.getTournament(slug, this.admin)));
         }
     }
 

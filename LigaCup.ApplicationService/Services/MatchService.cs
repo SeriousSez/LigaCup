@@ -209,6 +209,7 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
 
         dbContext.MatchEvents.Add(new MatchEvent
         {
+            TournamentId = match.TournamentId,
             MatchId = match.Id,
             TeamId = request.TeamId,
             PlayerId = request.PlayerId,

@@ -24,7 +24,15 @@ public static class TournamentEndpoints
 
         var adminApi = app.MapGroup("/api/admin/tournaments")
             .WithTags("Admin")
-            .RequireAuthorization(AuthorizationPolicies.Editor);
+            .RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Edit, UseEditingContract: true));
+
+        adminApi.MapGet("/", async (TournamentService service, CancellationToken ct) =>
+            Results.Ok(await service.GetAllAsync(ct))).WithMetadata(new OrganizationPolicy(Permission.Read));
+        adminApi.MapGet("/{slug}", async (string slug, TournamentService service, CancellationToken ct) =>
+        {
+            var tournament = await service.LoadGraphAsync(slug, ct);
+            return tournament == null ? Results.NotFound() : Results.Ok(service.BuildDetail(tournament));
+        }).WithMetadata(new OrganizationPolicy(Permission.Read));
 
         adminApi.MapPost("/", async (SaveTournamentRequest request, TournamentService service, CancellationToken cancellationToken) =>
         {
@@ -43,6 +51,7 @@ public static class TournamentEndpoints
 
         adminApi.MapPost("/rules/images", async (
             IFormFile file,
+            LigaCup.Infrastructure.LigaCupContext db,
             HttpRequest request,
             IWebHostEnvironment environment,
             CancellationToken cancellationToken) =>
@@ -69,17 +78,17 @@ public static class TournamentEndpoints
             }
 
             var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
-            var uploadDirectory = Path.Combine(webRoot, "uploads", "rules");
+            var uploadDirectory = Path.Combine(webRoot, "uploads", "rules", db.OrganizationScope!.Value.ToString());
             Directory.CreateDirectory(uploadDirectory);
 
             var fileName = $"{Guid.NewGuid():N}{extension}";
             var filePath = Path.Combine(uploadDirectory, fileName);
-            await using (var target = File.Create(filePath))
+            await using (var target = new FileStream(filePath, FileMode.CreateNew))
             {
                 await file.CopyToAsync(target, cancellationToken);
             }
 
-            var url = $"{request.Scheme}://{request.Host}{request.PathBase}/uploads/rules/{fileName}";
+            var url = $"{request.Scheme}://{request.Host}{request.PathBase}/uploads/rules/{db.OrganizationScope}/{fileName}";
             return Results.Ok(new { url });
         })
             .DisableAntiforgery()
@@ -192,7 +201,7 @@ public static class TournamentEndpoints
     {
         var live = app.MapGroup("/api/live")
             .WithTags("Live")
-            .RequireAuthorization(AuthorizationPolicies.Editor);
+            .RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Edit, UseEditingContract: true));
 
         live.MapPut("/matches/{matchId:int}/score", async (int matchId, UpdateScoreRequest request, MatchService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.UpdateScoreAsync(matchId, request, cancellationToken)));

@@ -19,7 +19,7 @@ public class TournamentSchedulingTests
         using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var db = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>().UseSqlite(connection).Options);
-        await db.Database.EnsureCreatedAsync();
+        await db.Database.MigrateAsync();
         var tournament = CreateTournament();
         db.Tournaments.Add(tournament);
         await db.SaveChangesAsync();
@@ -44,7 +44,7 @@ public class TournamentSchedulingTests
         using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var db = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>().UseSqlite(connection).Options);
-        await db.Database.EnsureCreatedAsync();
+        await db.Database.MigrateAsync();
         var tournament = CreateTournament();
         db.Tournaments.Add(tournament);
         await db.SaveChangesAsync();
@@ -87,7 +87,7 @@ public class TournamentSchedulingTests
 
     private static Tournament CreateTournament() => new()
     {
-        Name = "Local U9 regression", Slug = "local-u9-regression", Format = TournamentFormat.League,
+        OrganizationId = 1, Name = "Local U9 regression", Slug = "local-u9-regression", Format = TournamentFormat.League,
         TournamentDateUtc = new DateTime(2026, 10, 25, 12, 0, 0, DateTimeKind.Utc),
         PeriodCount = 1, PeriodDurationMinutes = 10, MatchIntervalMinutes = 5, MatchesPerTimeSlot = 4,
         Teams = Enumerable.Range(1, 8).Select(i => new Team { Name = $"Team {i}", SortOrder = i }).ToList()

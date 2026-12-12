@@ -103,7 +103,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization(options => options.AddLigaCupPolicies());
+builder.Services.AddAuthorization();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:4200"];
@@ -178,6 +178,7 @@ app.MapAuthEndpoints();
 app.MapTournamentEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();
+app.MapOrganizationEndpoints();
 app.MapHub<LiveHub>("/hubs/live");
 
 await InitializeDatabaseAsync(app, hosted);
@@ -201,7 +202,10 @@ static async Task InitializeDatabaseAsync(WebApplication app, HostedDatabase? ho
 
         app.Logger.LogInformation("LigaCup database ready using {Provider}.", dbContext.Database.ProviderName);
         await using var transaction = await dbContext.BeginWriteAsync();
-        await SeedAdminUserAsync(dbContext, app.Configuration, app.Logger);
+        await InitialAccount.CreateAsync(dbContext, app.Configuration["Admin:Username"], app.Configuration["Admin:Password"],
+            app.Configuration["Admin:Email"], app.Logger);
+        await OrganizationBootstrap.AssignAsync(dbContext, app.Configuration["Bootstrap:OwnerUserId"],
+            app.Configuration["Bootstrap:PlatformAdminUserId"], app.Logger);
         await transaction.CommitOwnedAsync();
     }
     catch (Exception exception) when (DatabaseConfiguration.GetProvider(app.Configuration) == DatabaseProvider.MySql)
@@ -240,41 +244,6 @@ static async Task MigrateWithSqliteRetryAsync(LigaCupContext dbContext, ILogger 
             await Task.Delay(delay);
         }
     }
-}
-
-static async Task SeedAdminUserAsync(LigaCupContext dbContext, IConfiguration configuration, ILogger logger)
-{
-    var username = configuration["Admin:Username"];
-    var password = configuration["Admin:Password"];
-    var email = configuration["Admin:Email"];
-
-    if (string.IsNullOrWhiteSpace(username))
-    {
-        username = "admin";
-    }
-
-    // Only ever creates a missing account. An existing password is never reset from configuration.
-    if (await dbContext.Users.AnyAsync(user => user.Username == username))
-    {
-        return;
-    }
-
-    if (string.IsNullOrWhiteSpace(password))
-    {
-        logger.LogWarning("Administrator is missing. Configure Admin:Password to provision it.");
-        return;
-    }
-
-    dbContext.Users.Add(new User
-    {
-        Username = username,
-        Email = string.IsNullOrWhiteSpace(email) ? null : email,
-        PasswordHash = PasswordHasher.Hash(password),
-        Role = UserRole.Admin
-    });
-
-    await dbContext.SaveChangesAsync();
-    logger.LogInformation("Created bootstrap administrator.");
 }
 
 public partial class Program { }

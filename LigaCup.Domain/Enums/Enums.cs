@@ -89,3 +89,11 @@ public enum UserRole
     Editor = 1,
     Admin = 2
 }
+
+public enum OrganizationRole
+{
+    Viewer = 0,
+    TournamentManager = 1,
+    Administrator = 2,
+    Owner = 3
+}

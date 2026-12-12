@@ -4,6 +4,8 @@ namespace LigaCup.Domain.Entities;
 
 public class Tournament
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int OrganizationId { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string Revision => EditRevision.For(this);
     public int Id { get; set; }
@@ -247,6 +249,7 @@ public class Match
 
 public class MatchEvent
 {
+    public int TournamentId { get; set; }
     public int Id { get; set; }
     public int MatchId { get; set; }
     public Match? Match { get; set; }
@@ -272,7 +275,7 @@ public class User
     public string Username { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
-    public UserRole Role { get; set; } = UserRole.Admin;
+    public UserRole Role { get; set; } = UserRole.Viewer;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginUtc { get; set; }

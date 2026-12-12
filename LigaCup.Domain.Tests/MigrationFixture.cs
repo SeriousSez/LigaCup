@@ -30,6 +30,8 @@ internal sealed class MigrationHost(string provider, string connection, string k
         builder.UseSetting("Database:Provider", provider);
         builder.UseSetting("ConnectionStrings:LigaCup" + provider, connection);
         builder.UseSetting("Jwt:Key", key);
+        builder.UseSetting("Bootstrap:OwnerUserId", "17");
+        builder.UseSetting("Bootstrap:PlatformAdminUserId", "17");
         builder.UseSetting("Admin:Username", MigrationFixture.Username);
         builder.ConfigureLogging(logging => logging.ClearProviders());
     }
@@ -78,8 +80,8 @@ internal sealed class MigrationFixture : IDisposable
             {
                 var id = (n + 1) * 100;
                 var group = format == TournamentFormat.GroupsThenKnockout ? id : (int?)null;
-                db.Tournaments.Add(new Tournament { Id = id, Slug = "cup-" + id, Name = "Øresund ⚽ " + id, Format = format,
-                    Season = 2024, FirstHomeTeamId = id, TrackPlayers = true, ShowMatchTimesOnly = false, TournamentDateUtc = date, Status = TournamentStatus.InProgress,
+                db.Tournaments.Add(new Tournament { OrganizationId = 1, Id = id, Slug = "cup-" + id, Name = "Øresund ⚽ " + id, Format = format,
+                    Season = 2024, TrackPlayers = true, ShowMatchTimesOnly = false, TournamentDateUtc = date, Status = TournamentStatus.InProgress,
                     Rules = "<p>Regler <img src='https://old.example.test/uploads/rules/2024/kort.png'></p>",
                     Parking = "<img src='/uploads/rules/2024/kort.png'><a href='https://external.example.test/uploads/rules/x'>P</a>" });
                 if (group.HasValue) db.Groups.Add(new TournamentGroup { Id = id, TournamentId = id, Name = "Pulje Å", SortOrder = 2 });
@@ -94,8 +96,10 @@ internal sealed class MigrationFixture : IDisposable
                     ClockStartedUtc = n == 0 ? DateTime.UtcNow.AddSeconds(-120) : null, PeriodElapsedSeconds = 12 });
                 if (n != 0) db.Matches.Add(new Match { Id = id+1, TournamentId = id, Stage = MatchStage.Final,
                     HomeTeamId = n == 2 ? id : null, AwayPlaceholder = "Vinder SF2", Round = 3 });
-                db.MatchEvents.Add(new MatchEvent { Id = id, MatchId = id, TeamId = id, PlayerId = id, Minute = 6, Type = MatchEventType.Goal });
+                db.MatchEvents.Add(new MatchEvent { TournamentId = id, Id = id, MatchId = id, TeamId = id, PlayerId = id, Minute = 6, Type = MatchEventType.Goal });
             }
+            await db.SaveChangesAsync();
+            foreach (var cup in db.Tournaments.Local) cup.FirstHomeTeamId = cup.Id;
             await db.SaveChangesAsync();
         }
         using (var app = new MigrationHost("Sqlite", Sqlite(live), Key))

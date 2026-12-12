@@ -1605,7 +1605,7 @@ export class AdminSetup implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.settingsLoaded.set(false);
-    await this.store.load(this.slug());
+    await this.store.load(this.slug(), true);
     const data = this.detail();
     if (!data) {
       return;

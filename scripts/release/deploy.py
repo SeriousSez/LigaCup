@@ -357,6 +357,7 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
     sql_hash = recovery.snapshot(Path(env["MYSQL_OPTION_FILE"]), target.database, backup, plan["charset"], plan["collation"])
     receipt = dict(environment=target.env, release=manifest["release"], manifest=env["MANIFEST_SHA"], initialFiles=initial,
                    priorStagingConfigs=prior_configs, priorStagingInventories=prior_inventories,
+                   bootstrapOwnerId=plan.get("bootstrapOwnerId"), bootstrapPlatformId=plan.get("bootstrapPlatformId"),
                    database=plan["database"], previous=plan["applied"], pending=plan["pending"], verifiedDump=sql_hash)
     (backup / "recovery.json").write_text(json.dumps(receipt))
     tar = tree.parent / "recovery.tar.gz"
@@ -420,6 +421,9 @@ def run_step(mode, target, env, work, private):
             require(hashlib.sha256(record).hexdigest() == expected, "Managed staging inventory changed after backup")
             owned[part] = dict(json.loads(record)["files"], **{"ligacup-files.json": expected})
         env["BACKED_UP_MIGRATIONS"] = json.dumps(receipt["previous"])
+        for key, setting in (("bootstrapOwnerId", "BOOTSTRAP_OWNER_USER_ID"), ("bootstrapPlatformId", "BOOTSTRAP_PLATFORM_ADMIN_USER_ID")):
+            if receipt.get(key) is not None:
+                require(receipt[key] == env.get(setting), "Bootstrap designation changed after backup")
         db_command("apply", env, target, manifest, tree)
         deploy_files(dirs["api"], "api", target, tree / "api", manifest["release"], owned.get("api"),
                      first_policy="api" in receipt.get("initialFiles", {}))

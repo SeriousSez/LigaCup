@@ -54,6 +54,24 @@ try
         var tables = new HashSet<string>();
         using (var reader = await command.ExecuteReaderAsync()) while (await reader.ReadAsync()) tables.Add(reader.GetString(0));
         if (applied.Length == 0 && tables.Count != 0) throw new InvalidOperationException("Nonempty unversioned schema.");
+        // Validate the operator's two designations before taking the site through an upgrade.
+        var needsOwners = pending.Contains("20261212025453_OrganizationFoundation");
+        if (needsOwners && applied.Length > 0) await OrganizationBootstrap.CheckHistoricalRelationshipsAsync(db);
+        if (!needsOwners && applied.Contains("20261212025453_OrganizationFoundation"))
+        {
+            needsOwners = !await db.OrganizationMemberships.AnyAsync(m => m.Organization.Slug == "ligacup-fodbold" &&
+                m.Role == LigaCup.Domain.Enums.OrganizationRole.Owner && m.IsActive && m.User.IsActive) ||
+                !await db.Users.AnyAsync(u => u.IsActive && u.Role == LigaCup.Domain.Enums.UserRole.Admin);
+        }
+        var owner = Environment.GetEnvironmentVariable("BOOTSTRAP_OWNER_USER_ID");
+        var platform = Environment.GetEnvironmentVariable("BOOTSTRAP_PLATFORM_ADMIN_USER_ID");
+        if (needsOwners)
+        {
+            var fresh = applied.Length == 0 && tables.Count == 0;
+            foreach (var value in new[] { owner, platform })
+                if (!int.TryParse(value, out var id) || id <= 0 || (fresh ? id != 1 : !await db.Users.AnyAsync(u => u.Id == id && u.IsActive)))
+                    throw new InvalidOperationException("Set both bootstrap account IDs to designated active users.");
+        }
         if (args[0] == "plan")
         {
             var path = Environment.GetEnvironmentVariable("MYSQL_OPTION_FILE") ?? throw new InvalidOperationException();
@@ -73,9 +91,19 @@ try
             if (Environment.GetEnvironmentVariable("APPROVED_MIGRATION") != migrations[^1]
                 || backedUp is null || !backedUp.SequenceEqual(applied)) throw new InvalidOperationException();
             await db.Database.MigrateAsync();
+            if (needsOwners)
+            {
+                await using var tx = await db.BeginWriteAsync();
+                if (applied.Length == 0 && tables.Count == 0)
+                    await LigaCup.ApplicationService.Security.InitialAccount.CreateAsync(db,
+                        Environment.GetEnvironmentVariable("ADMIN_USERNAME"), Environment.GetEnvironmentVariable("ADMIN_PASSWORD"),
+                        Environment.GetEnvironmentVariable("ADMIN_EMAIL"), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+                await OrganizationBootstrap.AssignAsync(db, owner, platform, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+                await tx.CommitOwnedAsync();
+            }
             await site.Ready(db);
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { database = site.Name, existing = tables.Count != 0, applied, pending, charset, collation }));
+        Console.WriteLine(JsonSerializer.Serialize(new { database = site.Name, existing = tables.Count != 0, applied, pending, charset, collation, bootstrapOwnerId = needsOwners ? owner : null, bootstrapPlatformId = needsOwners ? platform : null }));
     }
     return 0;
 }

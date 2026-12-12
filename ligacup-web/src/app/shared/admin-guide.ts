@@ -93,7 +93,7 @@ interface AdminGuideStep {
                 role="tab"
                 [class.active]="guideCategory() === 'visitor'"
                 [attr.aria-selected]="guideCategory() === 'visitor'"
-                (click)="guideCategory.set('visitor')"
+                (click)="selectGuideCategory('visitor')"
               >
                 <fa-icon [icon]="faEye" aria-hidden="true" />
                 {{ t().adminGuide.visitorGuides }}
@@ -103,7 +103,7 @@ interface AdminGuideStep {
                 role="tab"
                 [class.active]="guideCategory() === 'organizer'"
                 [attr.aria-selected]="guideCategory() === 'organizer'"
-                (click)="guideCategory.set('organizer')"
+                (click)="selectGuideCategory('organizer')"
               >
                 <fa-icon [icon]="faBullhorn" aria-hidden="true" />
                 {{ t().adminGuide.organizerGuides }}
@@ -380,8 +380,7 @@ export class AdminGuide {
   }
   protected isGuideCompleted(id: GuideId): boolean { return this.completedGuides().includes(id); }
   protected canSeeOrganizerGuides(): boolean {
-    const role = this.auth.user()?.role;
-    return role === 'Editor' || role === 'Admin';
+    return this.auth.canEdit();
   }
   protected visibleGuideIds(): GuideId[] {
     return this.guideCategory() === 'organizer' && this.canSeeOrganizerGuides()
@@ -421,17 +420,23 @@ export class AdminGuide {
     this.isOpen.set(true);
     this.contextPromise = this.resolveGuideContexts();
   }
+  protected selectGuideCategory(category: 'visitor' | 'organizer'): void {
+    this.guideCategory.set(category);
+    this.contextPromise = this.resolveGuideContexts();
+  }
+
   private loadGuideContexts(): Promise<void> {
     this.contextPromise ??= this.resolveGuideContexts();
     return this.contextPromise;
   }
   private async resolveGuideContexts(): Promise<void> {
+    const admin = this.guideCategory() === 'organizer';
     try {
-      const tournaments = await firstValueFrom(this.api.getTournaments());
+      const tournaments = await firstValueFrom(this.api.getTournaments(admin));
       const bracketCandidates = tournaments.filter((tournament) => tournament.format === 'GroupsThenKnockout' || tournament.format === 'KnockoutOnly');
       let withBracket = null;
       for (const tournament of bracketCandidates) {
-        const detail = await firstValueFrom(this.api.getTournament(tournament.slug));
+        const detail = await firstValueFrom(this.api.getTournament(tournament.slug, admin));
         if (detail.bracket.length) {
           withBracket = tournament;
           break;
@@ -440,6 +445,7 @@ export class AdminGuide {
       const withPlayers = tournaments.find((tournament) => tournament.trackPlayers && tournament.teamCount > 0);
       const withPlayerMatches = tournaments.find((tournament) => tournament.trackPlayers && tournament.matchCount > 0);
       const withFixtures = tournaments.find((tournament) => tournament.matchCount > 0);
+      if (admin !== (this.guideCategory() === 'organizer')) return;
       this.defaultSlug.set(tournaments[0]?.slug ?? null);
       this.knockoutSlug.set(withBracket?.slug ?? null);
       this.squadSlug.set(withPlayers?.slug ?? null);
@@ -447,7 +453,7 @@ export class AdminGuide {
       this.fixtureSlug.set(withFixtures?.slug ?? null);
 
       if (withFixtures) {
-        const detail = await firstValueFrom(this.api.getTournament(withFixtures.slug));
+        const detail = await firstValueFrom(this.api.getTournament(withFixtures.slug, admin));
         const match = detail.matches[0];
         this.matchRoute.set(match ? `/${withFixtures.slug}/matches/${match.id}` : null);
       } else {

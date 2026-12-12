@@ -32,13 +32,25 @@ $localAdmin = Get-Credential -Message 'Choose your LigaCup development username 
         Email = Read-Host 'Development admin email'
         Password = $localAdmin.GetNetworkCredential().Password
     }
+    Bootstrap = @{
+        OwnerUserId = Read-Host 'Designated active organization owner ID (1 for your first account on a fresh database)'
+        PlatformAdminUserId = Read-Host 'Designated active platform administrator ID (1 for that same fresh account)'
+    }
     Jwt = @{ Key = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48)) }
 } | ConvertTo-Json | dotnet user-secrets set --project LigaCup.API
 Remove-Variable localAdmin
 dotnet run --project LigaCup.API
 ```
 
-The development profile listens on port 5099 and uses SQLite at `App_Data/ligacup.dev.db` under the API working directory. The configured database path is authoritative. For an older installation that used a hosting fallback directory, set `ConnectionStrings__LigaCupSqlite` to the absolute path of the existing file. The API seeds a missing administrator when `Admin:Password` is configured.
+The development profile listens on port 5099 and uses SQLite at `App_Data/ligacup.dev.db` under the API working directory. The configured database path is authoritative. For an older installation that used a hosting fallback directory, set `ConnectionStrings__LigaCupSqlite` to the absolute path of the existing file. The API provisions the first account on an empty database from `Admin` configuration. Ownership and platform administration require explicit designation.
+
+## Organizations and bootstrap
+
+For an upgrade, identify the two designated active account IDs in a trusted, read-only copy of `Users` before starting the API. Confirm the business owner's identity separately. Set `Bootstrap__OwnerUserId` and `Bootstrap__PlatformAdminUserId` in the local environment or use the corresponding user secrets above. The same person may hold both roles. Invalid or missing required IDs stop startup and roll back the bootstrap transaction. Remove the bootstrap settings after assignment. Subsequent startups preserve assigned roles.
+
+The migration assigns historical tournaments and memberships to LigaCup Fodbold. Legacy viewers, editors and administrators become organization viewers, tournament managers and organization administrators respectively. The platform account role `Admin` is reserved for explicitly authorized platform account management. Organization access comes from active membership. In administration, choose an organization if prompted. Owners can change settings and assign another owner before relinquishing their own membership. Organization administrators can manage viewers and tournament managers. Platform administrators can manage organizations and staff accounts from the users page.
+
+Public tournament URLs retain their global slugs. The importer accepts both the LIGA3B backup schema and the organization schema. It upgrades a historical backup in memory, excludes its sessions, and reconciles the MySQL data and public media before cutover. The review includes the exact staging settings and local evidence. [LIGA3D organization foundation](docs/reviews/LIGA3D-organization-foundation.md)
 
 ## Language
 

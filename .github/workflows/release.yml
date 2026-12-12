@@ -54,6 +54,8 @@ jobs:
         if: success() || failure()
         env:
           DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          BOOTSTRAP_OWNER_USER_ID: ${{ vars.BOOTSTRAP_OWNER_USER_ID }}
+          BOOTSTRAP_PLATFORM_ADMIN_USER_ID: ${{ vars.BOOTSTRAP_PLATFORM_ADMIN_USER_ID }}
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
         run: |
           export MYSQL_OPTION_FILE="$RUNNER_TEMP/ligacup-staging-client.cnf"
@@ -98,6 +100,8 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
           AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+          BOOTSTRAP_OWNER_USER_ID: ${{ vars.BOOTSTRAP_OWNER_USER_ID }}
+          BOOTSTRAP_PLATFORM_ADMIN_USER_ID: ${{ vars.BOOTSTRAP_PLATFORM_ADMIN_USER_ID }}
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
           DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
           JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
@@ -173,6 +177,8 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
           AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+          BOOTSTRAP_OWNER_USER_ID: ${{ vars.BOOTSTRAP_OWNER_USER_ID }}
+          BOOTSTRAP_PLATFORM_ADMIN_USER_ID: ${{ vars.BOOTSTRAP_PLATFORM_ADMIN_USER_ID }}
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
           DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__ }}
           JWT_KEY: ${{ secrets.JWT_KEY }}

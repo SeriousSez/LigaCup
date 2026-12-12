@@ -579,7 +579,7 @@ export class LiveConsole implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
-    await this.store.load(this.slug());
+    await this.store.load(this.slug(), true);
 
     const matches = this.detail()?.matches ?? [];
     const requestedId = Number(this.route.snapshot.queryParamMap.get('match'));

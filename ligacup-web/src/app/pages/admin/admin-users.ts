@@ -1,3 +1,4 @@
+import { PlatformOrganizations } from './platform-organizations';
 import { EditDrafts } from '../../core/edit-drafts';
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
@@ -16,7 +17,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 @Component({
   selector: 'app-admin-users',
-  imports: [FormsModule, RouterLink, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
+  imports: [PlatformOrganizations, FormsModule, RouterLink, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
     <div class="users-page">
@@ -36,6 +37,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
       <a routerLink="/admin"><button class="ghost" type="button">{{ t().adminHome.title }}</button></a>
     </section>
 
+    <app-platform-organizations [accounts]="users()" />
     <section class="card stack create-card" data-guide-target="admin-user-create">
       <div class="section-heading">
         <div>
@@ -331,7 +333,7 @@ export class AdminUsers {
 
   protected readonly rowDrafts = new EditDrafts<User>(['email', 'role', 'isActive']);
   protected readonly users = signal<User[]>([]);
-  protected dirty(): boolean { return this.rowDrafts.dirty() || !!(this.draft.username || this.draft.email || this.draft.password || this.newPassword || this.draft.role !== 'Editor'); }
+  protected dirty(): boolean { return this.rowDrafts.dirty() || !!(this.draft.username || this.draft.email || this.draft.password || this.newPassword || this.draft.role !== 'Viewer'); }
   canDeactivate(): boolean { return !this.dirty() || window.confirm('Discard unsaved account edits?'); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
@@ -359,7 +361,7 @@ export class AdminUsers {
     username: '',
     email: null,
     password: '',
-    role: 'Editor' as UserRole,
+    role: 'Viewer' as UserRole,
   };
 
   constructor() {
@@ -390,7 +392,7 @@ export class AdminUsers {
         }),
       );
 
-      this.draft = { username: '', email: null, password: '', role: 'Editor' as UserRole };
+      this.draft = { username: '', email: null, password: '', role: 'Viewer' as UserRole };
       this.message.set(this.t().users.created);
       await this.refresh();
     } catch (failure) {

@@ -152,7 +152,7 @@ public class TournamentService(LigaCupContext dbContext)
         RequestValidation.Text(request.Rules, "rules", 20000);
         RequestValidation.Text(request.Parking, "parking", 20000);
         var tournament = id is null
-            ? new Tournament()
+            ? new Tournament { OrganizationId = dbContext.OrganizationScope ?? throw new InvalidOperationException("Select an organization.") }
             : await dbContext.Tournaments.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
               ?? throw new KeyNotFoundException($"Tournament {id} was not found.");
 
@@ -207,14 +207,23 @@ public class TournamentService(LigaCupContext dbContext)
 
     public async Task<bool> DeleteTournamentAsync(int id, CancellationToken cancellationToken = default)
     {
+        await using var tx = await dbContext.BeginWriteAsync(cancellationToken);
         var tournament = await dbContext.Tournaments.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
         if (tournament is null)
         {
             return false;
         }
 
+        if (tournament.FirstHomeTeamId != null)
+        {
+            tournament.FirstHomeTeamId = null;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        // Scope was resolved above under the writer lock. Use the exact parent key for this set-based delete.
+        await dbContext.Matches.IgnoreQueryFilters().Where(m => m.TournamentId == tournament.Id).ExecuteDeleteAsync(cancellationToken);
         dbContext.Tournaments.Remove(tournament);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await tx.CommitOwnedAsync(cancellationToken);
         return true;
     }
 
@@ -313,6 +322,8 @@ public class TournamentService(LigaCupContext dbContext)
             throw new InvalidOperationException("Remove the team's fixtures before deleting the team.");
         }
 
+        await dbContext.Tournaments.Where(t => t.Id == tournamentId && t.FirstHomeTeamId == teamId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.FirstHomeTeamId, (int?)null), cancellationToken);
         dbContext.Teams.Remove(team);
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
@@ -337,6 +348,11 @@ public class TournamentService(LigaCupContext dbContext)
             RequestValidation.Require(originalTournamentId == targetTeam!.TournamentId, "teamId", "A player cannot be moved to another tournament.");
             if (await dbContext.MatchEvents.AnyAsync(e => e.PlayerId == player.Id, cancellationToken))
                 throw new RequestConflictException("A player with recorded match events cannot be moved to another team.");
+            // TeamId participates in the event attribution key. EF tracks alternate keys as immutable.
+            await dbContext.Players.IgnoreQueryFilters().Where(p => p.Id == player.Id && p.TeamId == player.TeamId).ExecuteUpdateAsync(
+                setters => setters.SetProperty(p => p.TeamId, request.TeamId), cancellationToken);
+            dbContext.Entry(player).State = EntityState.Detached;
+            player = await dbContext.Players.SingleAsync(p => p.Id == playerId, cancellationToken);
         }
 
         player.TeamId = request.TeamId;
@@ -588,7 +604,7 @@ public class TournamentService(LigaCupContext dbContext)
         var candidate = slug;
         var suffix = 2;
 
-        while (await dbContext.Tournaments.AnyAsync(tournament => tournament.Slug == candidate, cancellationToken))
+        while (await dbContext.Tournaments.IgnoreQueryFilters().AnyAsync(tournament => tournament.Slug == candidate, cancellationToken))
         {
             candidate = $"{slug}-{suffix++}";
         }

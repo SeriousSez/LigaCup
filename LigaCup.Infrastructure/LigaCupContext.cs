@@ -33,6 +33,10 @@ public class LigaCupContext : DbContext
         base.ConfigureConventions(configurationBuilder);
     }
 
+    // Set only by private HTTP authorization. Public reads and the offline importer use the full graph.
+    public int? OrganizationScope { get; set; }
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
     public DbSet<CommandReceipt> CommandReceipts => Set<CommandReceipt>();
 
     public DbSet<Tournament> Tournaments => Set<Tournament>();
@@ -46,8 +50,32 @@ public class LigaCupContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Organization>(entity =>
+        {
+            entity.Property(o => o.Name).HasMaxLength(120);
+            entity.Property(o => o.Slug).HasMaxLength(120);
+            entity.Property(o => o.ContactEmail).HasMaxLength(200);
+            entity.Property(o => o.Description).HasMaxLength(2000);
+            entity.HasIndex(o => o.Slug).IsUnique();
+        });
+        modelBuilder.Entity<OrganizationMembership>(entity =>
+        {
+            entity.HasIndex(m => new { m.OrganizationId, m.UserId }).IsUnique();
+            entity.HasOne(m => m.Organization).WithMany().HasForeignKey(m => m.OrganizationId);
+            entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId);
+        });
+        modelBuilder.Entity<Tournament>().HasOne<Organization>().WithMany().HasForeignKey(t => t.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CommandReceipt>().HasOne<Organization>().WithMany().HasForeignKey(r => r.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Tournament>().HasQueryFilter(t => OrganizationScope == null || t.OrganizationId == OrganizationScope);
+        modelBuilder.Entity<TournamentGroup>().HasQueryFilter(g => OrganizationScope == null || g.Tournament!.OrganizationId == OrganizationScope);
+        modelBuilder.Entity<Team>().HasQueryFilter(t => OrganizationScope == null || t.Tournament!.OrganizationId == OrganizationScope);
+        modelBuilder.Entity<Player>().HasQueryFilter(p => OrganizationScope == null || p.Team!.Tournament!.OrganizationId == OrganizationScope);
+        modelBuilder.Entity<Match>().HasQueryFilter(m => OrganizationScope == null || m.Tournament!.OrganizationId == OrganizationScope);
+        modelBuilder.Entity<MatchEvent>().HasQueryFilter(e => OrganizationScope == null || e.Match!.Tournament!.OrganizationId == OrganizationScope);
+
         modelBuilder.Entity<Tournament>(entity =>
         {
+            entity.Property(tournament => tournament.Id).ValueGeneratedOnAdd();
             entity.Property(tournament => tournament.Name).HasMaxLength(120).IsRequired();
             entity.Property(tournament => tournament.Slug).HasMaxLength(120).IsRequired();
             entity.Property(tournament => tournament.Description).HasMaxLength(2000);
@@ -126,12 +154,14 @@ public class LigaCupContext : DbContext
             // Restricted so deleting a team never silently wipes match history.
             entity.HasOne(match => match.HomeTeam)
                 .WithMany()
-                .HasForeignKey(match => match.HomeTeamId)
+                .HasForeignKey(match => new { match.HomeTeamId, match.TournamentId })
+                .HasPrincipalKey(team => new { team.Id, team.TournamentId })
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(match => match.AwayTeam)
                 .WithMany()
-                .HasForeignKey(match => match.AwayTeamId)
+                .HasForeignKey(match => new { match.AwayTeamId, match.TournamentId })
+                .HasPrincipalKey(team => new { team.Id, team.TournamentId })
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(match => new { match.TournamentId, match.Stage, match.Round });
@@ -143,12 +173,14 @@ public class LigaCupContext : DbContext
 
             entity.HasOne(matchEvent => matchEvent.Match)
                 .WithMany(match => match.Events)
-                .HasForeignKey(matchEvent => matchEvent.MatchId)
+                .HasForeignKey(e => new { e.MatchId, e.TournamentId })
+                .HasPrincipalKey(m => new { m.Id, m.TournamentId })
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(matchEvent => matchEvent.Team)
                 .WithMany()
-                .HasForeignKey(matchEvent => matchEvent.TeamId)
+                .HasForeignKey(e => new { e.TeamId, e.TournamentId })
+                .HasPrincipalKey(t => new { t.Id, t.TournamentId })
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(matchEvent => matchEvent.Player)
@@ -156,6 +188,22 @@ public class LigaCupContext : DbContext
                 .HasForeignKey(matchEvent => matchEvent.PlayerId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
+
+        modelBuilder.Entity<Tournament>().HasOne<Team>().WithMany()
+            .HasForeignKey(t => new { t.FirstHomeTeamId, t.Id }).HasPrincipalKey(t => new { t.Id, t.TournamentId })
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // The original single-column group/player references retain ON DELETE SET NULL.
+        // These additional keys reject relationships with an otherwise valid ID from a different tournament or team.
+        modelBuilder.Entity<Team>().HasOne<TournamentGroup>().WithMany()
+            .HasForeignKey(t => new { t.GroupId, t.TournamentId }).HasPrincipalKey(g => new { g.Id, g.TournamentId })
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<Match>().HasOne<TournamentGroup>().WithMany()
+            .HasForeignKey(m => new { m.GroupId, m.TournamentId }).HasPrincipalKey(g => new { g.Id, g.TournamentId })
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<MatchEvent>().HasOne<Player>().WithMany()
+            .HasForeignKey(e => new { e.PlayerId, e.TeamId }).HasPrincipalKey(p => new { p.Id, p.TeamId })
+            .OnDelete(DeleteBehavior.NoAction);
 
         modelBuilder.Entity<User>(entity =>
         {
