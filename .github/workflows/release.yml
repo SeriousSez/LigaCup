@@ -122,6 +122,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Verify the owner-approved staging commit
+        if: vars.APPROVED_STAGING_COMMIT != ''
+        env:
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+        run: test "$GITHUB_SHA" = "$APPROVED_STAGING_COMMIT"
       - name: Require a successful manual staging deployment before automation
         if: github.event_name == 'push'
         env:
