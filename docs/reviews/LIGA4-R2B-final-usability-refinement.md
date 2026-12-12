@@ -60,3 +60,5 @@ The browser journey covered manual creation, venue reuse, multiple pitches with 
 ## Handoff
 
 The final refinement builds on approved checkpoint `e558ac4` on `codex/liga4-r2`. The review opens a signed-in draft preview and a separate anonymous tournament in Edge. Two published tournaments have maps enabled and a third has its map disabled. The database, sessions and acceptance fixtures are disposable and local. The implementation is ready for staging integration once the owner accepts the final public-map refinement. [First tournament](http://127.0.0.1:42162/parken-juniors) · [Second tournament](http://127.0.0.1:42162/parken-summer-cup) · [Map disabled](http://127.0.0.1:42162/parken-autumn-cup) · [Signed-in draft preview](http://127.0.0.1:42162/preview/parken-preview)
+
+The owner accepted the final implementation at `6f233d7`. The organizer usability review is closed. [Integration and staging release preparation](LIGA4-R2-INT-integration.md)
