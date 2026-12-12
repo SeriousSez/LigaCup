@@ -21,7 +21,8 @@ var hosted = builder.Environment.IsProduction() || builder.Environment.IsStaging
 string? releaseId = null;
 if (hosted != null)
 {
-    hosted.Validate(builder.Configuration);
+    var connection = hosted.Validate(builder.Configuration);
+    builder.Configuration["ConnectionStrings:LigaCupMySql"] = connection.ConnectionString;
     releaseId = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "release-id.txt")).Trim();
     if (string.IsNullOrEmpty(releaseId) || releaseId != builder.Configuration["Release:Id"]
         || builder.Configuration["Jwt:Issuer"] != "LigaCup." + hosted.Environment

@@ -52,7 +52,10 @@ public class ReleaseIsolationTests
         cs.Server = HostedDatabase.Server;
         cs.SslMode = MySqlSslMode.Required;
         Set();
-        Assert.Throws<InvalidOperationException>(() => site.Validate(config));
+        if (selected == "Staging")
+            Assert.Equal(MySqlSslMode.VerifyFull, site.Validate(config).SslMode);
+        else
+            Assert.Throws<InvalidOperationException>(() => site.Validate(config));
     }
 
     [Fact]

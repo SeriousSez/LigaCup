@@ -19,6 +19,9 @@ public sealed record HostedDatabase(string Name, string WebHost, string ApiHost,
         if (DatabaseConfiguration.GetProvider(config) != DatabaseProvider.MySql || config["Database:ExpectedName"] != Name)
             throw new InvalidOperationException("Invalid hosted database selection.");
         var cs = new MySqlConnectionStringBuilder(DatabaseConfiguration.GetMySqlConnectionString(config));
+        // The shared host's connection template may omit certificate verification.
+        // Staging always opens its session with hostname and chain verification.
+        if (Environment == "Staging") cs.SslMode = MySqlSslMode.VerifyFull;
         if (cs.Server != Server || cs.Port != 3306 || cs.SslMode != MySqlSslMode.VerifyFull || cs.Database != Name
             || cs.ConnectionProtocol != MySqlConnectionProtocol.Sockets)
             throw new InvalidOperationException("Hosted MySQL requires the expected TCP endpoint, database and verified TLS.");

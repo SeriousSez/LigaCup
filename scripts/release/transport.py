@@ -56,7 +56,13 @@ class Remote:
 
     def entries(self, path):
         try:
-            return {name: facts["type"] for name, facts in self.ftp.mlsd(path, facts=["type"]) if name not in (".", "..")}
+            # Request the server's default MLSD facts. Some gateways reject OPTS MLST.
+            entries = {}
+            for name, facts in self.ftp.mlsd(path):
+                if name not in (".", ".."):
+                    require("type" in facts and name not in entries, "Incomplete FTPS directory metadata")
+                    entries[name] = facts["type"]
+            return entries
         except ftplib.all_errors as exc:
             raise self.failure("list directory metadata", exc) from None
 
