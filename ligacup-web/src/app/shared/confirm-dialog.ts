@@ -1,11 +1,10 @@
-import { Component, HostListener, input, output } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, input, output } from '@angular/core';
 
 @Component({
     selector: 'app-confirm-dialog',
     template: `
     @if (open()) {
-      <div class="backdrop" role="presentation">
-        <section class="dialog" role="alertdialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.aria-describedby]="messageId">
+      <dialog #panel class="dialog" role="alertdialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.aria-describedby]="messageId">
           <h2 [id]="titleId">{{ title() }}</h2>
           <p [id]="messageId">{{ message() }}</p>
           <div class="actions" [class.has-alternate]="alternateLabel() !== null">
@@ -15,8 +14,7 @@ import { Component, HostListener, input, output } from '@angular/core';
               <button type="button" class="primary alternate-action" (click)="alternate.emit()">{{ label }}</button>
             }
           </div>
-        </section>
-      </div>
+      </dialog>
     }
   `,
     styles: `
@@ -25,22 +23,16 @@ import { Component, HostListener, input, output } from '@angular/core';
       z-index: 100;
     }
 
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      display: grid;
-      place-items: center;
-      padding: 1rem;
-      background: rgb(0 0 0 / 0.68);
-    }
+    .dialog::backdrop { background: rgb(23 34 29 / 54%); }
 
     .dialog {
-      width: min(100%, 28rem);
+      width: min(calc(100% - 2rem), 28rem);
+      max-height: calc(100dvh - 2rem);
+      color: var(--text);
       padding: 1.25rem;
       border: 1px solid var(--accent);
       border-radius: 10px;
-      background: var(--surface-raised);
+      background: var(--surface);
       box-shadow: var(--shadow);
     }
 
@@ -99,6 +91,20 @@ export class ConfirmDialog {
 
     protected readonly titleId = `confirm-dialog-title-${Math.random().toString(36).slice(2)}`;
     protected readonly messageId = `confirm-dialog-message-${Math.random().toString(36).slice(2)}`;
+
+    private opener: HTMLElement | null = null;
+
+    @ViewChild('panel')
+    set panel(ref: ElementRef<HTMLDialogElement> | undefined) {
+        if (ref) {
+            this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            ref.nativeElement.showModal();
+            ref.nativeElement.querySelector<HTMLButtonElement>('.cancel-action')?.focus();
+        } else if (this.opener?.isConnected) {
+            this.opener.focus();
+            this.opener = null;
+        }
+    }
 
     @HostListener('document:keydown', ['$event'])
     protected onKeydown(event: KeyboardEvent): void {

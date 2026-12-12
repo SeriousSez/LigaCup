@@ -47,7 +47,7 @@ import { Match, TournamentSummary } from '../core/models';
 
       <div class="status">
         @if (isLive()) {
-          <span class="badge live"><span class="pulse"></span> {{ minuteLabel() }}</span>
+          <span class="badge live"><span class="pulse"></span> {{ t().matchStatus.Live }} · {{ minuteLabel() }}</span>
         } @else if (match().status === 'HalfTime') {
           <span class="badge">{{ breakLabel() }}</span>
         } @else {
@@ -140,7 +140,7 @@ import { Match, TournamentSummary } from '../core/models';
 
     .scoreline {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
       align-items: center;
       gap: 0.75rem;
     }
@@ -154,7 +154,8 @@ import { Match, TournamentSummary } from '../core/models';
     }
 
     .score {
-      font-size: 1.5rem;
+      background: var(--surface-raised); border-radius: 5px; padding: .1rem .5rem;
+      font-size: 1.65rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.02em;

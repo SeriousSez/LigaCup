@@ -27,30 +27,6 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
   imports: [CommonModule, FormsModule, RouterLink, FontAwesomeModule, HeadingSkeleton, FormSkeleton, SelectField, DateTimePicker, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
-    <section class="card stack" aria-live="polite">
-      <p>Save scopes: tournament settings include rules, parking and display. Match saves include schedules only. Teams save individually. Live scoring and add/remove/copy actions apply immediately; copying uses the saved round. Generation options apply only when you generate fixtures.</p>
-      @if (hasUnsavedChanges()) { <strong>Unsaved edits — save each affected form before leaving.</strong> }
-      <button type="button" [disabled]="busy()" (click)="store.reload()">Reload server values (preserve drafts)</button>
-      @if (settingsConflict()) {
-        <p>Server tournament settings changed. Your settings draft is preserved.</p>
-        <details><summary>Server settings</summary><pre>{{ conflictValues(store.detail()?.tournament) }}</pre></details>
-        <button (click)="resolveSettings(true)">Keep my settings draft for review</button>
-        <button (click)="resolveSettings(false)">Discard settings draft and use server</button>
-      }
-      @for (conflict of matchDrafts.conflicts(); track conflict.id) {
-        <p>Match {{ conflict.id }} conflict: {{ conflict.fields.join(', ') }}</p>
-        <details><summary>Compare draft and server</summary><pre>{{ conflictValues(conflict.local) }}</pre><pre>{{ conflictValues(conflict.server) }}</pre></details>
-        @if (conflict.server) { <button (click)="resolveDraft('matches', conflict.id, true)">Keep my match draft for review</button> }
-        <button (click)="resolveDraft('matches', conflict.id, false)">Discard match draft and use server</button>
-      }
-      @for (conflict of teamDrafts.conflicts(); track conflict.id) {
-        <p>Team {{ conflict.id }} conflict: {{ conflict.fields.join(', ') }}</p>
-        <details><summary>Compare draft and server</summary><pre>{{ conflictValues(conflict.local) }}</pre><pre>{{ conflictValues(conflict.server) }}</pre></details>
-        @if (conflict.server) { <button (click)="resolveDraft('teams', conflict.id, true)">Keep my team draft for review</button> }
-        <button (click)="resolveDraft('teams', conflict.id, false)">Discard team draft and use server</button>
-      }
-    </section>
-
     @if (settingsLoaded() ? detail() : null; as data) {
       <section class="spread heading">
         <div>
@@ -67,7 +43,32 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
         </div>
       </section>
 
-      <nav class="admin-tabs" role="tablist" aria-label="Admin setup sections">
+    <section class="save-panel" aria-live="polite">
+      <details><summary>{{ t().editing.saveHelp }}</summary>
+      <p>{{ t().editing.scope }}</p></details>
+      @if (hasUnsavedChanges()) { <strong>{{ t().editing.dirtySetup }}</strong> }
+      <button type="button" [disabled]="busy()" (click)="store.reload()">{{ t().editing.reload }}</button>
+      @if (settingsConflict()) {
+        <p>{{ t().editing.settingsChanged }}</p>
+        <details><summary>{{ t().editing.settings }}</summary><pre>{{ conflictValues(store.detail()?.tournament) }}</pre></details>
+        <button (click)="resolveSettings(true)">{{ t().editing.keepSettings }}</button>
+        <button (click)="resolveSettings(false)">{{ t().editing.discardSettings }}</button>
+      }
+      @for (conflict of matchDrafts.conflicts(); track conflict.id) {
+        <p>{{ i18n.format(t().editing.matchChanged, { id: conflict.id, fields: conflict.fields.join(', ') }) }}</p>
+        <details><summary>{{ t().editing.compare }}</summary><pre>{{ conflictValues(conflict.local) }}</pre><pre>{{ conflictValues(conflict.server) }}</pre></details>
+        @if (conflict.server) { <button (click)="resolveDraft('matches', conflict.id, true)">{{ t().editing.keepMatch }}</button> }
+        <button (click)="resolveDraft('matches', conflict.id, false)">{{ t().editing.discardMatch }}</button>
+      }
+      @for (conflict of teamDrafts.conflicts(); track conflict.id) {
+        <p>{{ i18n.format(t().editing.teamChanged, { id: conflict.id, fields: conflict.fields.join(', ') }) }}</p>
+        <details><summary>{{ t().editing.compare }}</summary><pre>{{ conflictValues(conflict.local) }}</pre><pre>{{ conflictValues(conflict.server) }}</pre></details>
+        @if (conflict.server) { <button (click)="resolveDraft('teams', conflict.id, true)">{{ t().editing.keepTeam }}</button> }
+        <button (click)="resolveDraft('teams', conflict.id, false)">{{ t().editing.discardTeam }}</button>
+      }
+    </section>
+
+      <nav class="admin-tabs" role="tablist" [attr.aria-label]="t().editing.sections">
         <button
           type="button"
           role="tab"
@@ -138,10 +139,10 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
           <h3>{{ t().setup.rules }}</h3>
           <div class="rules-actions">
             @if (message()) {
-              <span class="muted">{{ message() }}</span>
+              <span class="feedback" role="status">{{ message() }}</span>
             }
             <button class="primary" type="button" (click)="saveSettings()" [disabled]="busy() || !hasUnsavedSettingsChanges()">
-              Save all tournament settings
+              {{ t().editing.saveSettings }}
             </button>
           </div>
         </div>
@@ -371,10 +372,10 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
             <h3>{{ t().setup.parking }}</h3>
             <div class="rules-actions">
               @if (message()) {
-                <span class="muted">{{ message() }}</span>
+                <span class="feedback" role="status">{{ message() }}</span>
               }
               <button class="primary" type="button" (click)="saveSettings()" [disabled]="busy() || !hasUnsavedSettingsChanges()">
-                Save all tournament settings
+                {{ t().editing.saveSettings }}
               </button>
             </div>
           </div>
@@ -573,7 +574,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
           </label>
           <div class="row">
             <button type="button" (click)="saveSettings()" [disabled]="busy() || !hasUnsavedSettingsChanges()">
-              Save all tournament settings
+              {{ t().editing.saveSettings }}
             </button>
             @if (message()) { <span class="muted" role="status">{{ message() }}</span> }
           </div>
@@ -639,7 +640,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
           </button>
         </div>
         @if (fixtureMessage()) {
-          <p class="muted">{{ fixtureMessage() }}</p>
+          <p class="feedback" role="status">{{ fixtureMessage() }}</p>
         }
         @if (data.matches.length) {
           <div class="schedule-toolbar">
@@ -757,7 +758,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
               />
             </label>
           }
-          <div class="schedule-order-controls" aria-label="Reorder matches">
+          <div class="schedule-order-controls" [attr.aria-label]="t().editing.reorder">
             <button
               type="button"
               class="icon-button"
@@ -827,7 +828,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
         [message]="t().setup.unsavedScheduleMessage"
         [confirmLabel]="t().setup.discardScheduleChanges"
         [cancelLabel]="t().setup.stayOnPage"
-        [alternateLabel]="'Save tournament settings and match schedules'"
+        [alternateLabel]="t().editing.saveTogether"
         (confirmed)="resolveLeave(true)"
         (cancelled)="resolveLeave(false)"
         (alternate)="saveAllAndLeave()"
@@ -857,6 +858,8 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
       margin: 0;
     }
 
+    .save-panel { margin-bottom: 1rem; padding: .65rem 1rem; background: white; border-inline-start: 3px solid var(--control-line); }
+    .save-panel p { margin-block: .4rem; } .save-panel button { margin: .25rem .4rem .25rem 0; }
     .admin-tabs {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -879,7 +882,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
     }
 
     .admin-tabs button.active {
-      background: var(--pitch-800);
+      background: var(--surface);
       color: var(--text);
       box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
     }
@@ -1000,7 +1003,7 @@ type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
       border: 1px solid var(--surface-line);
       border-radius: 10px;
       overflow: hidden;
-      background: var(--pitch-800);
+      background: var(--surface);
     }
 
     .rules-content-panel {
@@ -1418,7 +1421,7 @@ export class AdminSetup implements OnInit {
   readonly slug = input.required<string>();
 
   private readonly api = inject(ApiService);
-  private readonly i18n = inject(I18nService);
+  protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly store = inject(TournamentStore);
   protected readonly matchDrafts = new EditDrafts<Match>(scheduleFields);
@@ -1683,7 +1686,7 @@ export class AdminSetup implements OnInit {
   }
 
   async saveSettings(): Promise<void> {
-    if (this.settingsConflict()) { this.message.set('Resolve the tournament settings conflict before saving.'); return; }
+    if (this.settingsConflict()) { this.message.set(this.t().editing.settingsConflict); return; }
     const data = this.detail();
     if (!data) {
       return;
@@ -1695,7 +1698,7 @@ export class AdminSetup implements OnInit {
     try {
       await this.saveSettingsRequest(data.tournament.id);
       try { await this.store.reload(); }
-      catch { this.message.set('Tournament settings were saved. Reload failed; your drafts are preserved. Reload before saving settings again.'); return; }
+      catch { this.message.set(this.t().editing.savedReload); return; }
       this.message.set(this.t().common.saved);
     } catch (failure) {
       await this.saveFailure(failure);
@@ -2101,7 +2104,7 @@ export class AdminSetup implements OnInit {
   }
 
   async saveSchedule(match: Match): Promise<void> {
-    if (this.matchDrafts.conflicts().some(c => c.id === match.id)) { this.message.set('Resolve this match conflict before saving.'); return; }
+    if (this.matchDrafts.conflicts().some(c => c.id === match.id)) { this.message.set(this.t().editing.matchConflict); return; }
     const data = this.detail();
     if (!data) {
       return;
@@ -2123,7 +2126,7 @@ export class AdminSetup implements OnInit {
   }
 
   protected async saveAllSchedules(): Promise<boolean> {
-    if (this.matchDrafts.conflicts().length) { this.message.set("Resolve match conflicts before saving."); return false; }
+    if (this.matchDrafts.conflicts().length) { this.message.set(this.t().editing.matchConflicts); return false; }
     const data = this.detail();
     if (!data) return false;
 
@@ -2330,7 +2333,7 @@ export class AdminSetup implements OnInit {
   }
 
   async saveTeam(team: Team): Promise<void> {
-    if (this.teamDrafts.conflicts().some(c => c.id === team.id)) { this.message.set('Resolve this team conflict before saving.'); return; }
+    if (this.teamDrafts.conflicts().some(c => c.id === team.id)) { this.message.set(this.t().editing.teamConflict); return; }
     const data = this.detail();
     const name = team.name.trim();
     if (!data || !name) {
@@ -2512,7 +2515,7 @@ export class AdminSetup implements OnInit {
     }
 
     if (this.busy()) return;
-    if (this.pendingMatch && this.pendingMatch.round !== round) { this.message.set('Retry the pending add-match action before adding a different match.'); return; }
+    if (this.pendingMatch && this.pendingMatch.round !== round) { this.message.set(this.t().editing.pendingMatch); return; }
     this.busy.set(true);
     try {
       const groupRounds = data.matches
@@ -2536,7 +2539,7 @@ export class AdminSetup implements OnInit {
       await firstValueFrom(this.api.saveMatch(data.tournament.id, null, this.pendingMatch.body));
       this.pendingMatch = null;
       try { await this.store.reload(); }
-      catch { this.message.set('Match added successfully. Reload failed; reload to see it.'); }
+      catch { this.message.set(this.t().editing.matchAdded); }
     } catch (failure) {
       if ((failure as any)?.status >= 400 && (failure as any)?.status < 500) this.pendingMatch = null;
       await this.saveFailure(failure);
@@ -2571,7 +2574,7 @@ export class AdminSetup implements OnInit {
       await firstValueFrom(this.api.copyRound(data.tournament.id, round, targetRound));
       this.pendingCopy.delete(round);
       try { await this.store.reload(); }
-      catch { this.fixtureMessage.set('Round copied successfully. Reload failed; reload to see the saved round.'); return; }
+      catch { this.fixtureMessage.set(this.t().editing.roundCopied); return; }
       this.fixtureMessage.set(this.i18n.format(this.t().setup.roundCopied, { round: targetRound }));
     } catch (failure) {
       if ((failure as any)?.status >= 400 && (failure as any)?.status < 500) this.pendingCopy.delete(round);

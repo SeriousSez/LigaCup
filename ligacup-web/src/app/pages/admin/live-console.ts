@@ -16,10 +16,9 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
   imports: [FormsModule, RouterLink, HeadingSkeleton, ScoreboardSkeleton, SelectField, ConfirmDialog],
   template: `
     <fieldset [disabled]="commandBusy()" style="border:0;padding:0;margin:0;min-width:0">
-    <p>Scores, status and event actions save immediately. Penalties and added time save separately.</p>
-    @if (dirty()) { <p role="status">Unsaved live form inputs.</p> }
-    @if (commandBusy()) { <p role="status">Saving action...</p> }
-    @if (commandError()) { <p role="alert">{{ commandError() }}</p><button (click)="store.reload()">Reload server result (keep inputs)</button><button (click)="reviewPenalties()">Use displayed score as penalty-save baseline</button> }
+    @if (dirty()) { <p role="status">{{ t().editing.dirtyLive }}</p> }
+    @if (commandBusy()) { <p role="status">{{ t().editing.saving }}</p> }
+    @if (commandError()) { <p role="alert">{{ commandError() }}</p><button (click)="store.reload()">{{ t().editing.reloadLive }}</button><button (click)="reviewPenalties()">{{ t().editing.penaltyBaseline }}</button> }
 
     @if (detail(); as data) {
       <section class="heading">
@@ -131,6 +130,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
             </div>
           </div>
 
+          <p class="note muted save-note">{{ t().editing.liveHelp }}</p>
           <div class="statuses" data-guide-target="admin-status-control">
             @for (status of statuses(data.tournament); track status) {
               <button
@@ -307,8 +307,9 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
       gap: 0.5rem;
     }
 
+    .links { flex-wrap: wrap; }
     .links a {
-      flex: 1;
+      flex: 1 1 6rem;
     }
 
     .links button {
@@ -323,14 +324,11 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
       max-width: 520px;
     }
 
-    .clock {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 0.9rem;
-    }
+    .save-note { padding-top: .75rem; }
 
     /* Each team gets its own full-width row so the buttons stay thumb-sized. */
     .scorer {
+      color: white; background: var(--forest); padding: clamp(.85rem,2.5vw,1.8rem); border-radius: var(--radius);
       display: grid;
       gap: 0.9rem;
     }
@@ -348,12 +346,12 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
       max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
 
     .counter {
       display: grid;
-      grid-template-columns: 1fr 3ch 1fr;
+      grid-template-columns: minmax(44px,1fr) minmax(3.2em,auto) minmax(44px,1fr);
       align-items: center;
       gap: 0.75rem;
       width: 100%;
@@ -367,7 +365,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
     }
 
     .value {
-      font-size: 2.6rem;
+      font-size: clamp(2.8rem,5vw,4.2rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       text-align: center;
@@ -391,6 +389,8 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
     .period {
       font-size: 0.8rem;
     }
+
+    .statuses .primary:disabled { opacity: 1; border-color: var(--forest); }
 
     .stoppage {
       display: grid;
@@ -480,7 +480,7 @@ export class LiveConsole implements OnInit {
   }
   reviewPenalties(): void { this.penaltiesRevision = this.selected()?.liveRevision; this.commandError.set(null); }
   protected dirty(): boolean { return !!this.formBaseline && this.formBaseline !== this.formState(); }
-  canDeactivate(): boolean { return !this.dirty() || window.confirm('Discard unsaved event, penalties or added-time inputs?'); }
+  canDeactivate(): boolean { return !this.dirty() || window.confirm(this.t().editing.discardEvent); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   protected readonly commandBusy = signal(false);
@@ -489,7 +489,7 @@ export class LiveConsole implements OnInit {
     if (this.commandBusy()) return;
     this.commandBusy.set(true); this.commandError.set(null);
     try { await action(); }
-    catch (failure) { this.commandError.set((failure as any)?.error?.message ?? 'Request failed. Your inputs are preserved. Retry the same action to recover its result.'); }
+    catch (failure) { this.commandError.set((failure as any)?.error?.message ?? this.t().editing.requestFailed); }
     finally { this.commandBusy.set(false); }
   }
 
@@ -523,7 +523,7 @@ export class LiveConsole implements OnInit {
   }
 
   selectMatch(matchId: number | null): void {
-    if (this.dirty() && !window.confirm('Discard unsaved inputs for this match?')) return;
+    if (this.dirty() && !window.confirm(this.t().editing.discardLive)) return;
     this.selectedId.set(matchId);
     this.eventPlayerId = null;
     this.eventMinute = 1;

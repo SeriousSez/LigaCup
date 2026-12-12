@@ -3,7 +3,7 @@ import { EditDrafts } from '../../core/edit-drafts';
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { StatusToast } from '../../shared/status-toast';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
 import { firstValueFrom } from 'rxjs';
@@ -17,24 +17,23 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 @Component({
   selector: 'app-admin-users',
-  imports: [PlatformOrganizations, FormsModule, RouterLink, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
+  imports: [PlatformOrganizations, FormsModule, StatusToast, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
     <div class="users-page">
-    @if (dirty()) { <p role="status">Unsaved account edits. Save each account separately; password reset is a separate action.</p> }
-    <button (click)="refresh()">Reload accounts (preserve drafts)</button>
+    @if (dirty()) { <p role="status">{{ t().editing.dirtyUsers }}</p> }
     @for (conflict of rowDrafts.conflicts(); track conflict.id) {
-      <p>Account {{ conflict.id }} changed on the server. Your draft is preserved.</p>
-      <details><summary>Compare draft and server</summary><pre>{{ values(conflict.local) }}</pre><pre>{{ values(conflict.server) }}</pre></details>
-      @if (conflict.server) { <button (click)="resolve(conflict.id, true)">Keep my draft for review</button> }
-      <button (click)="resolve(conflict.id, false)">Discard draft and use server</button>
+      <p>{{ i18n.format(t().editing.accountChanged, { id: conflict.id }) }}</p>
+      <details><summary>{{ t().editing.compare }}</summary><pre>{{ values(conflict.local) }}</pre><pre>{{ values(conflict.server) }}</pre></details>
+      @if (conflict.server) { <button (click)="resolve(conflict.id, true)">{{ t().editing.keep }}</button> }
+      <button (click)="resolve(conflict.id, false)">{{ t().editing.discard }}</button>
     }
     <section class="spread heading">
       <div>
         <h1>{{ t().users.title }}</h1>
         <p class="muted">{{ t().users.subtitle }}</p>
       </div>
-      <a routerLink="/admin"><button class="ghost" type="button">{{ t().adminHome.title }}</button></a>
+      <button (click)="refresh()">{{ t().editing.reloadUsers }}</button>
     </section>
 
     <app-platform-organizations [accounts]="users()" />
@@ -44,7 +43,6 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
           <h2>{{ t().users.newUser }}</h2>
           <p class="muted">{{ t().users.passwordHint }}</p>
         </div>
-        <span class="section-mark">+</span>
       </div>
       <div class="form-grid create-grid">
         <label>
@@ -85,11 +83,11 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         <button class="primary" type="button" [disabled]="busy()" (click)="create()">
           {{ t().users.create }}
         </button>
-        @if (message()) {
-          <span class="muted">{{ message() }}</span>
+        @if (message(); as status) {
+          <app-status-toast [message]="status" (dismissed)="message.set(null)" />
         }
         @if (error()) {
-          <span class="error">{{ error() }}</span>
+          <span class="error" role="alert">{{ error() }}</span>
         }
       </div>
     </section>
@@ -192,13 +190,6 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
       margin-bottom: 1rem;
     }
 
-    .create-card {
-      border-color: rgb(53 208 127 / 35%);
-      background:
-        linear-gradient(135deg, rgb(53 208 127 / 7%), transparent 42%),
-        var(--surface);
-    }
-
     .section-heading {
       display: flex;
       align-items: flex-start;
@@ -213,18 +204,6 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
     .section-heading p {
       margin: 0;
       font-size: 0.85rem;
-    }
-
-    .section-mark {
-      display: grid;
-      place-items: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 50%;
-      background: rgb(53 208 127 / 14%);
-      color: var(--accent);
-      font-size: 1.35rem;
-      line-height: 1;
     }
 
     .create-grid {
@@ -326,7 +305,7 @@ export class AdminUsers {
   protected readonly faEye = faEye;
   protected readonly faEyeSlash = faEyeSlash;
   private readonly api = inject(ApiService);
-  private readonly i18n = inject(I18nService);
+  protected readonly i18n = inject(I18nService);
   protected readonly auth = inject(AuthService);
   protected readonly t = this.i18n.t;
   protected readonly locale = this.i18n.locale;
@@ -334,7 +313,7 @@ export class AdminUsers {
   protected readonly rowDrafts = new EditDrafts<User>(['email', 'role', 'isActive']);
   protected readonly users = signal<User[]>([]);
   protected dirty(): boolean { return this.rowDrafts.dirty() || !!(this.draft.username || this.draft.email || this.draft.password || this.newPassword || this.draft.role !== 'Viewer'); }
-  canDeactivate(): boolean { return !this.dirty() || window.confirm('Discard unsaved account edits?'); }
+  canDeactivate(): boolean { return !this.dirty() || window.confirm(this.t().editing.discardUsers); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   resolve(id: number, keep: boolean): void { this.rowDrafts.resolve(id, keep); this.users.set([...this.users()]); }
@@ -403,7 +382,7 @@ export class AdminUsers {
   }
 
   async save(user: User): Promise<void> {
-    if (this.rowDrafts.conflicts().some(c => c.id === user.id)) { this.error.set('Resolve this account conflict before saving.'); return; }
+    if (this.rowDrafts.conflicts().some(c => c.id === user.id)) { this.error.set(this.t().editing.accountConflict); return; }
     this.busy.set(true);
     this.message.set(null);
     this.error.set(null);
@@ -430,7 +409,7 @@ export class AdminUsers {
   }
 
   startReset(userId: number): void {
-    if (this.newPassword && !window.confirm('Discard the unsaved password?')) return;
+    if (this.newPassword && !window.confirm(this.t().editing.discardPassword)) return;
     this.newPassword = '';
     this.resettingId.set(this.resettingId() === userId ? null : userId);
   }

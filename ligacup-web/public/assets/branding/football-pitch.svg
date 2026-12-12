@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 900" fill="none" stroke="#d7ffae" stroke-width="3" aria-hidden="true">
+<rect x="40" y="40" width="560" height="820" rx="4"/>
+<path d="M40 450H600"/>
+<circle cx="320" cy="450" r="85"/>
+<circle cx="320" cy="450" r="3" fill="#d7ffae"/>
+<path d="M155 40V185H485V40M245 40V95H395V40M155 860V715H485V860M245 860V805H395V860"/>
+<path d="M250 185A85 85 0 0 0 390 185M250 715A85 85 0 0 1 390 715"/>
+</svg>

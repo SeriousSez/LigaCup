@@ -10,7 +10,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
     selector: 'app-login',
     imports: [FormsModule, FontAwesomeModule],
     template: `
-    <section class="card login">
+    <section class="login-layout"><div class="login-art" aria-hidden="true"><div class="pitch-art"></div><strong>{{ t().brand.slogan }}</strong></div><div class="login">
       <h1>{{ t().login.title }}</h1>
       <p class="muted">{{ t().login.subtitle }}</p>
 
@@ -43,18 +43,25 @@ import { I18nService } from '../../core/i18n/i18n.service';
         </div>
 
         @if (failed()) {
-          <p class="error">{{ t().login.failed }}</p>
+          <p class="error" role="alert">{{ t().login.failed }}</p>
         }
 
         <button class="primary" type="submit" [disabled]="busy()">
           {{ busy() ? t().login.submitting : t().login.submit }}
         </button>
-      </form>
+      </form></div>
     </section>
   `,
     styles: `
-    .login {
-      max-width: 380px;
+    .login-layout { display: grid; grid-template-columns: .95fr 1fr; max-width: 56rem; margin: clamp(.5rem,5vw,5rem) auto; background: white; border: 1px solid var(--surface-line); border-radius: var(--radius); overflow: hidden; }
+    .login-art { position: relative; overflow: hidden; display: flex; align-items: flex-end; background: var(--forest); padding: 2rem; }
+    .login-art strong { position: relative; color: white; font: italic 800 clamp(2.2rem,4vw,3.8rem)/1 var(--display); letter-spacing: -.05em; }
+    .login-art .pitch-art { --pitch-rotation: 28deg; --pitch-scale: 1.6; --pitch-opacity: .38; --pitch-mask: linear-gradient(white 10%,transparent 90%); }
+    @media (max-width: 600px) {
+      .login-layout { grid-template-columns: 1fr; } .login-art { min-height: 7rem; padding: 1rem 1.5rem; } .login-art strong { max-width: 15ch; }
+    }
+    .login { padding: clamp(1.25rem,3vw,2.5rem); width: 100%;
+      max-width: 30rem;
       margin-inline: auto;
       display: grid;
       gap: 1rem;
@@ -89,7 +96,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
       top: 50%;
       transform: translateY(-50%);
       border-color: transparent;
-      min-height: 38px;
+      min-height: var(--tap);
       padding-inline: 0.5rem;
       font-size: 1rem;
       line-height: 1;

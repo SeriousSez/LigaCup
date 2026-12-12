@@ -167,7 +167,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
       border: 1px solid var(--accent-strong);
       border-radius: 10px;
       background: var(--accent-strong);
-      color: var(--pitch-900);
+      color: var(--forest);
       font-weight: 600;
       text-decoration: none;
     }

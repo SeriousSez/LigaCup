@@ -1,31 +1,34 @@
+/* LigaCup matchday palette. Dark ink and light surfaces are independent of CTA fills. */
 :root {
-    --pitch-900: #04140b;
-    --pitch-800: #072617;
-    --pitch-700: #0b3a23;
-    --surface: #0f1b14;
-    --surface-raised: #16261d;
-    --surface-line: #1f3a2b;
-    --text: #eef7f1;
-    --text-muted: #9ab5a6;
-    --accent: #35d07f;
-    --accent-strong: #12b76a;
-    --warn: #f5a524;
-    --danger: #f4485b;
-    --radius: 14px;
-    --shadow: 0 10px 30px rgb(0 0 0 / 35%);
+    color-scheme: light;
+    --forest: #123326;
+    --lime: #c6fa57;
+    --gold: #d4af37;
+    --paper: #f5f6f2;
+    --surface: #fff;
+    --surface-raised: #f2f3ef;
+    --surface-line: #d3d8d1;
+    --control-line: #818a82;
+    --text: #17221d;
+    --text-muted: #526057;
+    --accent: #286044;
+    --accent-strong: var(--lime);
+    --success: #246340;
+    --warning: #805100;
+    --warn: var(--warning);
+    --danger: #ac273b;
+    --radius: 10px;
+    --control-radius: 6px;
+    --shadow: 0 3px 12px rgb(23 34 29 / 5%);
     --tap: 44px;
-    --gutter: 0.85rem;
-    --header-h: 3.85rem;
+    --gutter: clamp(1rem, 3.5vw, 3rem);
+    --space-page: clamp(1.2rem, 3vw, 2.7rem);
+    --container: 1280px;
+    --header-h: 4.5rem;
+    --display: 'Inter', 'Segoe UI', Arial, sans-serif;
     --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-
-@media (min-width: 700px) {
-    :root {
-        --gutter: 1rem;
-        --header-h: 4.5rem;
-    }
-}
-
+@media (max-width: 760px) { :root { --header-h: 3.75rem; } }
 * {
     box-sizing: border-box;
 }
@@ -42,9 +45,7 @@ html {
 }
 
 body {
-    background:
-        radial-gradient(1200px 600px at 50% -10%, var(--pitch-700), transparent 70%),
-        var(--pitch-900);
+    background: var(--paper);
     color: var(--text);
     font-family:
         'Inter',
@@ -66,7 +67,8 @@ h3 {
 }
 
 h1 {
-    font-size: clamp(1.5rem, 6vw, 2.6rem);
+    font: 800 clamp(1.95rem, 4vw, 3.4rem)/1.05 var(--display);
+    letter-spacing: -.05em;
 }
 
 h2 {
@@ -118,7 +120,7 @@ a:hover {
 
 .container {
     width: 100%;
-    max-width: 1180px;
+    max-width: var(--container);
     margin-inline: auto;
     padding-inline: var(--gutter);
 }
@@ -164,7 +166,7 @@ a:hover {
 button {
     font: inherit;
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--control-radius);
     border: 1px solid var(--surface-line);
     background: var(--surface-raised);
     color: var(--text);
@@ -192,10 +194,10 @@ button:disabled {
     cursor: not-allowed;
 }
 
-button.primary {
+button.primary, .action.primary {
     background: var(--accent-strong);
     border-color: var(--accent-strong);
-    color: #04140b;
+    color: var(--forest);
     font-weight: 600;
 }
 
@@ -215,9 +217,9 @@ textarea {
     /* Anything under 16px makes iOS zoom the page when the field is focused. */
     font-size: 16px;
     color: var(--text);
-    background: var(--pitch-800);
+    background: var(--surface);
     border: 1px solid var(--surface-line);
-    border-radius: 10px;
+    border-radius: var(--control-radius);
     padding: 0.6rem 0.7rem;
     min-height: var(--tap);
     width: 100%;
@@ -290,17 +292,17 @@ th.numeric {
 .badge.live {
     background: rgb(244 72 91 / 15%);
     border-color: var(--danger);
-    color: #ff8a97;
+    color: var(--danger);
 }
 
 .badge.qualifying {
-    background: rgb(53 208 127 / 15%);
+    background: #eef4ea;
     border-color: var(--accent);
     color: var(--accent);
 }
 
 .badge.connected {
-    background: rgb(53 208 127 / 12%);
+    background: #eef4ea;
     border-color: var(--accent);
     color: var(--accent);
 }
@@ -399,3 +401,31 @@ th.numeric {
     white-space: nowrap;
     border: 0;
 }
+h1, h2, h3, .card, .row, .stack, .spread, li, .form-grid > *, .grid-auto > * { min-width: 0; overflow-wrap: anywhere; }
+.stack { grid-template-columns: minmax(0, 1fr); }
+:focus-visible { outline: 3px solid #1660a5; outline-offset: 3px; }
+[id] { scroll-margin-top: calc(var(--header-h) + 1rem); }
+input, select, textarea, app-select .trigger, app-date-time-picker .picker-input { border-color: var(--control-line); }
+input:is([type=checkbox],[type=radio]) { width: 1.3rem; height: 1.3rem; min-height: 0; accent-color: var(--accent); }
+summary { cursor: pointer; font-weight: 650; min-height: var(--tap); align-content: center; }
+fieldset { min-inline-size: 0; }
+pre { max-width: 100%; overflow: auto; }
+.action { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: .65rem 1.1rem; border-radius: var(--control-radius); }
+.primary:hover:not(:disabled) { background: #b6e752; }
+.page-heading { padding-block: .6rem 1.6rem; }
+.page-heading p, .empty { color: var(--text-muted); }
+.empty { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; border: 1px dashed #a6afa5; padding: 1.3rem; border-radius: var(--radius); background: white; }
+.empty, .page-heading p { margin: 0; }
+.pitch-art { position: absolute; inset: var(--pitch-inset, 0); background: url('/assets/branding/football-pitch.svg') center / contain no-repeat; transform: rotate(var(--pitch-rotation, 0deg)) scale(var(--pitch-scale, 1)); opacity: var(--pitch-opacity, 1); mask-image: var(--pitch-mask, none); pointer-events: none; }
+[role=alert], .error { color: var(--danger); }
+.notice { padding: .65rem 1rem; background: #fff4d6; color: #69420b; border-inline-start: 3px solid var(--warning); }
+.feedback { display: inline-block; padding: .45rem .7rem; border: 1px solid var(--surface-line); border-radius: var(--control-radius); background: var(--surface-raised); color: var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+app-organization-panel fieldset, app-platform-organizations fieldset { border: 0; padding: 1rem 0 0; }
+app-organization-panel .row, app-platform-organizations .row { border-bottom: 1px solid var(--surface-line); padding-block: .5rem; }
+app-organization-panel .row select { width: auto; max-width: 100%; }
+app-organization-panel details details { border-top: 1px solid var(--surface-line); }
+app-organization-panel details details label { margin-block: .75rem; }

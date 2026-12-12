@@ -46,7 +46,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
   styles: `
     :host { display: block; position: relative; width: 100%; align-self: end; }
     .picker { width: 100%; }
-    .picker-input { width: 100%; min-height: var(--tap); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--surface-line); border-radius: 10px; font: inherit; font-size: 16px; text-align: left; color: var(--text); background: var(--pitch-800); }
+    .picker-input { width: 100%; min-height: var(--tap); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--surface-line); border-radius: 10px; font: inherit; font-size: 16px; text-align: left; color: var(--text); background: var(--surface); }
     .picker-input i { color: var(--accent); }
       .picker-input fa-icon { color: var(--accent); }
     .calendar { position: absolute; top: calc(100% + 0.45rem); left: 0; width: min(19rem, calc(100vw - 2rem)); padding: 0.8rem; border: 1px solid var(--surface-line); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); z-index: 50; }
@@ -59,16 +59,16 @@ import { localDateTime, utcDateTime } from '../core/date-time';
     .days button { min-height: 2rem; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text); }
     .days button:hover, .days button.today { border: 1px solid var(--accent); }
     .days button.other-month { color: var(--text-muted); opacity: 0.55; }
-    .days button.selected { background: var(--accent-strong); color: var(--pitch-900); font-weight: 700; }
+    .days button.selected { background: var(--accent-strong); color: var(--forest); font-weight: 700; }
     .time-field { display: flex; align-items: center; justify-content: space-between; margin-top: 0.8rem; color: var(--text-muted); font-size: 0.8rem; }
     .time-field input { width: 7rem; min-height: 2.2rem; padding: 0.35rem 0.5rem; }
     .calendar-footer { grid-template-columns: 1fr 1fr; margin-top: 0.7rem; }
     .clear, .today-button { min-height: 2.2rem; padding: 0.35rem; }
     .clear { color: var(--danger); }
-    .today-button { background: var(--pitch-700); color: var(--accent); }
+    .today-button { background: var(--surface-raised); color: var(--accent); }
     .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
     .choice-grid button { min-height: 2.5rem; padding: 0.35rem; }
-    .choice-grid button.selected { background: var(--accent-strong); color: var(--pitch-900); font-weight: 700; }
+    .choice-grid button.selected { background: var(--accent-strong); color: var(--forest); font-weight: 700; }
   `,
 })
 export class DateTimePicker implements ControlValueAccessor {

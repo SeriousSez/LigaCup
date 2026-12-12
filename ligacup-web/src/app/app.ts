@@ -1,6 +1,9 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
+import type { Strings } from './core/i18n/strings';
 import { I18nService } from './core/i18n/i18n.service';
 import { AdminGuide } from './shared/admin-guide';
 
@@ -8,162 +11,86 @@ import { AdminGuide } from './shared/admin-guide';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
   template: `
-    <header class="site-header">
-      <div class="container spread">
-        <a routerLink="/" class="brand">
-          <img src="assets/liga-cup-logo.png" alt="" />
-          <span>Liga Cup</span>
+    <a class="skip" href="#content" (click)="skip($event)">{{ t().brand.skip }}</a>
+    <header class="site-header" #header (focusout)="leaveHeader($event)">
+      <div class="container bar">
+        <a routerLink="/" class="brand" aria-label="LigaCup">
+          <img src="assets/liga-cup-logo.png" width="44" height="44" alt="" />
+          <span class="wordmark">Liga<i>Cup</i><small>{{ t().brand.football }}</small></span>
         </a>
-
-        <nav>
-          <a
-            class="home-link"
-            routerLink="/"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: true }"
-            >{{ t().nav.tournaments }}</a
-          >
+        <button class="lang" type="button" [attr.aria-label]="t().nav.languageLabel" (click)="i18n.toggle()">
+          <span [class.current]="i18n.language() === 'da'" lang="da">DA</span> / <span [class.current]="i18n.language() === 'en'" lang="en">EN</span>
+        </button>
+        <button #toggle class="menu" type="button" aria-controls="site-nav" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+          <span aria-hidden="true">{{ open() ? '×' : '☰' }}</span> {{ t().brand.menu }}
+        </button>
+        <nav id="site-nav" [class.open]="open()" [attr.aria-label]="t().brand.navigation">
+          <a routerLink="/staevner/oversigt" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().nav.tournaments }}</a>
+          <a routerLink="/" fragment="about" (click)="open.set(false)">{{ t().brand.about }}</a>
+          <a routerLink="/" fragment="contact" (click)="open.set(false)">{{ t().brand.contact }}</a>
           @if (auth.isLoggedIn()) {
             <a routerLink="/admin" routerLinkActive="active">{{ t().nav.admin }}</a>
-            <button class="ghost sign-out" type="button" (click)="auth.logout()">
-              {{ t().nav.signOut }}
-            </button>
+            <button type="button" (click)="open.set(false); auth.logout()">{{ t().nav.signOut }}</button>
           } @else {
-            <a routerLink="/login" routerLinkActive="active">{{ t().nav.signIn }}</a>
+            <a class="login-link" routerLink="/login" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
           }
-          <button
-            class="ghost lang"
-            type="button"
-            [attr.aria-label]="t().nav.languageLabel"
-            (click)="i18n.toggle()"
-          >
-            {{ i18n.language() === 'da' ? 'DA' : 'EN' }}
-          </button>
         </nav>
       </div>
     </header>
-
-    <main class="container">
-      <router-outlet />
-    </main>
-
-    <footer class="container muted">{{ t().footer }}</footer>
-    <app-admin-guide />
+    @if (workspace() && auth.organization(); as org) {
+      <div class="workspace"><div class="container"><a routerLink="/admin">{{ t().adminHome.title }}</a><span aria-hidden="true">/</span><strong>{{ org.name }}</strong></div></div>
+    }
+    <main id="content" class="container" tabindex="-1"><router-outlet /></main>
+    <footer><div class="container footer-inner">
+      <a routerLink="/" class="wordmark">Liga<i>Cup</i></a>
+      <span>{{ t().brand.slogan }}</span>
+      <a routerLink="/staevner/oversigt">{{ t().nav.tournaments }}</a>
+      <a routerLink="/" fragment="contact">{{ t().brand.contact }}</a>
+    </div></footer>
+    @if (showGuide()) { @defer (on immediate) { <app-admin-guide /> } }
   `,
-  styles: `
-    .site-header {
-      border-bottom: 1px solid var(--surface-line);
-      background: rgb(4 20 11 / 82%);
-      backdrop-filter: blur(10px);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      padding-block: 0.5rem;
-      padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
-      margin-bottom: 1.1rem;
-    }
-
-    .site-header .spread {
-      flex-wrap: nowrap;
-      gap: 0.5rem;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: -0.02em;
-      white-space: nowrap;
-    }
-
-    .brand:hover {
-      text-decoration: none;
-    }
-
-    .brand img {
-      width: 2.2rem;
-      height: 2.2rem;
-      object-fit: contain;
-    }
-
-    nav {
-      display: flex;
-      align-items: center;
-      gap: 0.15rem;
-    }
-
-    nav a {
-      color: var(--text-muted);
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--tap);
-      padding-inline: 0.55rem;
-      font-size: 0.9rem;
-      white-space: nowrap;
-    }
-
-    nav a.active {
-      color: var(--accent);
-    }
-
-    /* The brand already links home, so the phone header drops the duplicate. */
-    nav a.home-link {
-      display: none;
-    }
-
-    @media (min-width: 560px) {
-      nav a.home-link {
-        display: inline-flex;
-      }
-    }
-
-    .sign-out {
-      border-color: transparent;
-      color: var(--text-muted);
-      font-size: 0.9rem;
-      padding-inline: 0.55rem;
-      white-space: nowrap;
-    }
-
-    .lang {
-      border-color: var(--surface-line);
-      color: var(--text-muted);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      padding-inline: 0.5rem;
-      margin-left: 0.15rem;
-    }
-
-    main {
-      padding-bottom: 2rem;
-      min-height: 60vh;
-    }
-
-    footer {
-      padding-block: 1.25rem;
-      padding-bottom: calc(1.25rem + var(--safe-bottom));
-      border-top: 1px solid var(--surface-line);
-      font-size: 0.85rem;
-    }
-
-    @media (min-width: 700px) {
-      .site-header {
-        padding-block: 0.85rem;
-        margin-bottom: 1.75rem;
-      }
-
-      .brand {
-        font-size: 1.15rem;
-      }
-    }
-  `,
+  styleUrl: './app.scss',
 })
 export class App {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
+  protected readonly open = signal(false);
+  protected readonly workspace = signal(false);
+  protected readonly showGuide = signal(false);
+  private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
+  private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
+
+  private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
+
+  constructor() {
+    effect(() => {
+      const label = this.routeLabel()?.(this.t());
+      document.title = label ? label + ' | LigaCup' : 'LigaCup';
+    });
+    const router = inject(Router);
+    router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(event => {
+        this.routeLabel.set(router.routerState.snapshot.root.firstChild?.data['titleLabel']);
+        this.open.set(false);
+        const path = event.urlAfterRedirects.split(/[?#]/)[0];
+        this.workspace.set(path.startsWith('/admin/'));
+        this.showGuide.set(!['/', '/staevner/oversigt', '/login'].includes(path));
+      });
+  }
+  protected skip(event: Event): void {
+    event.preventDefault();
+    document.getElementById('content')?.focus();
+  }
+  protected leaveHeader(event: FocusEvent): void {
+    if (!this.header().nativeElement.contains(event.relatedTarget as Node | null)) this.open.set(false);
+  }
+  @HostListener('document:click', ['$event'])
+  protected outside(event: Event): void {
+    if (this.open() && !this.header().nativeElement.contains(event.target as Node)) this.open.set(false);
+  }
+  @HostListener('document:keydown.escape')
+  protected escape(): void {
+    if (this.open()) { this.open.set(false); this.toggle().nativeElement.focus(); }
+  }
 }

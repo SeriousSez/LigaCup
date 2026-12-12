@@ -33,7 +33,7 @@ interface Member {
               <select [attr.aria-label]="t().organization.role" [(ngModel)]="member.role">
                 @for (role of roles(); track role) { <option [ngValue]="role">{{ t().organization[role] }}</option> }
               </select>
-              <label><input type="checkbox" [(ngModel)]="member.isActive" /> {{ t().organization.active }}</label>
+              <label class="checkbox"><input type="checkbox" [(ngModel)]="member.isActive" /> {{ t().organization.active }}</label>
               <button type="button" (click)="save(member)">{{ t().organization.saveMember }}</button>
             } @else { <span>{{ t().organization[member.role] }} · {{ member.isActive ? t().organization.active : t().organization.inactive }}</span> }
           </div>

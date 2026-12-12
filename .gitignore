@@ -40,3 +40,8 @@ npm-debug.log*
 .code-assistant/
 LigaCup.API/wwwroot/uploads/
 __pycache__/
+
+# Tournament review footage belongs in separately protected storage.
+*.[mM][pP]4
+*.[mM]4[vV]
+private-media/

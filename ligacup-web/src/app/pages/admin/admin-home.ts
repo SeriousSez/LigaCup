@@ -22,7 +22,7 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
   imports: [OrganizationPanel, RouterLink, FormsModule, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, DateTimePicker, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
-    @if (dirty()) { <p role="status">Unsaved tournament form. Create saves this form only.</p> }
+    @if (dirty()) { <p role="status">{{ t().editing.dirtyCup }}</p> }
     <h1>{{ t().adminHome.title }}</h1>
 
     @if (auth.organizations().length > 1) {
@@ -34,7 +34,7 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
       </label>
     }
     @if (auth.organization(); as org) {
-      <h2>{{ org.name }}</h2><p>{{ t().organization[org.role] }}</p>
+      <div class="org-context"><h2>{{ org.name }}</h2><span>{{ t().organization[org.role] }}</span></div>
       @if (auth.canManageMembers()) { <app-organization-panel [organization]="org" (membershipChanged)="refresh()" /> }
     } @else if (!auth.organizations().length) { <p>{{ t().organization.noMembership }}</p> }
     @if (error()) { <p role="alert">{{ error() }}</p> }
@@ -145,6 +145,8 @@ import { SaveTournamentRequest, TournamentFormat, TournamentSummary } from '../.
     </fieldset>
   `,
   styles: `
+    .org-context { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1rem; margin-block: 1.5rem .75rem; }
+    .org-context h2 { margin: 0; } .org-context span { color: var(--text-muted); }
     .create {
       margin-bottom: 1.75rem;
     }
@@ -222,7 +224,7 @@ export class AdminHome {
 
   private initialDraft = JSON.stringify(this.draft);
   protected dirty(): boolean { return this.initialDraft !== JSON.stringify(this.draft); }
-  canDeactivate(): boolean { return !this.dirty() || window.confirm('Discard the unsaved tournament form?'); }
+  canDeactivate(): boolean { return !this.dirty() || window.confirm(this.t().editing.discardCup); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
 

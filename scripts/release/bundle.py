@@ -41,8 +41,8 @@ def safe_name(name):
 def artifact_name(part, name):
     require(safe_name(name), "Invalid artifact member")
     pieces = name.lower().split("/")
-    require(not set(pieces).intersection({"uploads", "logs", "app_data", "node_modules", "staging", "staging.api"})
-            and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf"))
+    require(not set(pieces).intersection({"uploads", "logs", "app_data", "node_modules", "private-media", "staging", "staging.api"})
+            and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v"))
             and not (pieces[-1].startswith("appsettings.") and pieces[-1] != "appsettings.json")
             and pieces[-1] not in {"runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json"},
             "Private or environment-specific file in artifact")

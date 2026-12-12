@@ -25,6 +25,7 @@ type FixtureView = 'rounds' | 'all';
     } @else if (store.error()) {
       <p class="error">{{ t().tournament.notFound }}</p>
     } @else if (detail(); as data) {
+      <a class="back-directory" routerLink="/staevner/oversigt">← {{ t().brand.all }}</a>
       <section class="spread heading" data-guide-target="tournament-header">
         <div>
           <h1>{{ data.tournament.name }}</h1>
@@ -92,6 +93,7 @@ type FixtureView = 'rounds' | 'all';
                 type="button"
                 [attr.data-guide-tab]="option.id"
                 [class.active]="tab() === option.id"
+                [attr.aria-pressed]="tab() === option.id"
                 (click)="tab.set(option.id)"
               >
                 {{ option.label }}
@@ -182,7 +184,7 @@ type FixtureView = 'rounds' | 'all';
           </div>
         }
         @case ('scorers') {
-          <div class="card">
+          <div class="card scroll-x">
             <table>
               <thead>
                 <tr>
@@ -235,6 +237,7 @@ type FixtureView = 'rounds' | 'all';
     }
   `,
   styles: `
+    .back-directory { display: inline-flex; align-items: center; min-height: var(--tap); font-size: .9rem; font-weight: 650; }
     .heading {
       margin-bottom: 1rem;
     }
@@ -256,7 +259,7 @@ type FixtureView = 'rounds' | 'all';
       border: 1px solid var(--accent-strong);
       border-radius: 10px;
       background: var(--accent-strong);
-      color: var(--pitch-900);
+      color: var(--forest);
       font-weight: 600;
       text-decoration: none;
     }
@@ -280,7 +283,7 @@ type FixtureView = 'rounds' | 'all';
     }
 
     .fixture-view button {
-      min-height: 2.25rem;
+      min-height: var(--tap);
       padding: 0.4rem 0.75rem;
       border-color: transparent;
       background: transparent;
@@ -304,7 +307,8 @@ type FixtureView = 'rounds' | 'all';
       position: sticky;
       top: var(--header-h);
       z-index: 5;
-      background: var(--pitch-900);
+      background: var(--surface);
+      border-block: 1px solid var(--surface-line);
       padding-block: 0.5rem;
       margin-inline: calc(var(--gutter) * -1);
       padding-inline: var(--gutter);
@@ -357,7 +361,8 @@ type FixtureView = 'rounds' | 'all';
     }
 
     @media (min-width: 700px) {
-      .heading {
+      .back-directory { display: inline-flex; align-items: center; min-height: var(--tap); font-size: .9rem; font-weight: 650; }
+    .heading {
         margin-bottom: 1.5rem;
       }
 
