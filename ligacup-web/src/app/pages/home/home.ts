@@ -6,11 +6,12 @@ import { Contact } from '../../core/commercial';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { VideoPlayer } from '../../shared/video-player';
 import { TournamentList } from './tournament-list';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, TournamentList],
+  imports: [RouterLink, TournamentList, VideoPlayer],
   template: `
     <section class="hero">
       <div class="copy">
@@ -23,9 +24,8 @@ import { TournamentList } from './tournament-list';
         <div class="field"><div class="pitch-art"></div><i class="player p1"></i><i class="player p2"></i><i class="player p3"></i></div>
         <div class="poster-mark"></div>
         @if (files().includes('hero.mp4') && !staticOnly() && !failed()) {
-          <video #hero class="hero-video" [src]="media + 'hero.mp4'" [poster]="poster('hero')" autoplay [muted]="true" loop playsinline crossorigin="use-credentials"
-            aria-hidden="true" (error)="failed.set(true)" (play)="paused.set(false)" (pause)="paused.set(true)"></video>
-          <button class="play-toggle" type="button" (click)="hero.paused ? hero.play() : hero.pause()">{{ paused() ? t().commercial.play : t().commercial.pause }}</button>
+          <app-video-player videoId="hero-video" [src]="media + 'hero.mp4'" [poster]="poster('hero')"
+            [montage]="true" (mediaError)="failed.set(true)" />
         }
       </div>
     </section>
@@ -45,9 +45,9 @@ import { TournamentList } from './tournament-list';
     @if (files().includes('june.mp4') || files().includes('august.mp4')) {
       <section class="recordings">@for (clip of clips; track clip) { @if(files().includes(clip + '.mp4')) {
         <figure><figcaption>LigaCup · {{ t().commercial[clip] }}</figcaption>
-        @if(playing().includes(clip)) { <video controls playsinline autoplay crossorigin="use-credentials" [src]="media + clip + '.mp4'" [attr.aria-label]="t().commercial[clip]"></video> }
-        @else { <button type="button" (click)="playClip(clip)">
-          @if(poster(clip)){<img [src]="poster(clip)" alt="" loading="lazy">}<span>{{ t().commercial.play }} · {{ t().commercial[clip] }}</span></button> }</figure> } }</section>
+          <app-video-player [videoId]="clip + '-video'" [src]="media + clip + '.mp4'" [poster]="poster(clip)"
+            [title]="t().commercial[clip]" />
+        </figure> } }</section>
     }
     <section id="contact" class="contact"><div><h2>{{ t().commercial.contactHeading }}</h2><p>{{ t().brand.contact }}</p></div>
       <div>@for(c of contacts(); track c.email){ <a [href]="'mailto:'+c.email">{{ c.label || c.email }} @if(c.label){ · {{ c.email }} }</a> }
@@ -63,11 +63,8 @@ export class Home {
     : of<string[]>([]), {initialValue: [] as string[]});
   readonly contacts = toSignal(this.http.get<Contact[]>(environment.apiBaseUrl + '/api/contact').pipe(catchError(() => of([]))), {initialValue: [] as Contact[]});
   readonly clips = ['june','august'] as const;
-  readonly playing = signal<string[]>([]);
   readonly failed = signal(false);
-  readonly paused = signal(false);
   readonly staticOnly = signal(true);
-  playClip(clip: string) { this.playing.update(items => [...items, clip]); }
   poster(key:string) { return this.files().includes(key+'.jpg') ? this.media+key+'.jpg' : ''; }
   constructor() {
     const preference = matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');

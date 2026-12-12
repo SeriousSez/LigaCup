@@ -117,6 +117,92 @@ button{padding:.7rem 1rem;margin:0 .4rem 1rem 0}figcaption{padding:.7rem 0;font-
         "".join(cards)+"""</main><script>for(const b of document.querySelectorAll('button'))b.onclick=()=>{for(const t of document.querySelectorAll('button'))t.setAttribute('aria-pressed',String(t===b));for(const f of document.querySelectorAll('figure'))f.hidden=b.textContent!=='All'&&f.dataset.size!==b.textContent}</script></html>""",encoding="utf-8")
 
 
+def check_video_controls(page, size, capture):
+    hero = page.locator(".pitch-poster app-video-player")
+    if size == "Desktop":
+        toggle = hero.get_by_role("button")
+        expect(toggle).to_have_accessible_name("Pause video")
+        expect(toggle.locator("svg")).to_have_attribute("data-icon", "pause")
+        page.mouse.move(0, 0)
+        expect(toggle).to_have_css("opacity", "0")
+        before = toggle.bounding_box()
+        hero.hover(position={"x": 4, "y": 4})
+        expect(toggle).to_have_css("opacity", "1")
+        assert toggle.bounding_box() == before
+        frame = hero.bounding_box()
+        for axis, length in [("x", "width"), ("y", "height")]:
+            gap = frame[axis] + frame[length] - before[axis] - before[length]
+            assert 12 <= gap <= 20, (axis, gap)
+        page.mouse.move(0, 0)
+        page.locator(".hero a").focus()
+        page.keyboard.press("Tab")
+        expect(toggle).to_be_focused()
+        expect(toggle).to_have_css("opacity", "1")
+        page.keyboard.press("Space")
+        expect(toggle).to_have_accessible_name("Play video")
+        expect(toggle.locator("svg")).to_have_attribute("data-icon", "play")
+        assert hero.locator("video").evaluate("v => v.paused && v.muted && v.loop")
+        capture(page, "video", "Paused synthetic video hero", size)
+        page.keyboard.press("Enter")
+        expect(toggle).to_have_accessible_name("Pause video")
+    else:
+        expect(hero).to_have_count(0)
+        # A touch tablet can display the autoplaying hero at its wider breakpoint.
+        page.set_viewport_size({"width": 900, "height": 920})
+        toggle = hero.get_by_role("button")
+        expect(toggle).to_have_accessible_name("Pause video")
+        expect(toggle).to_have_css("opacity", "1")
+        tap_target = toggle.bounding_box()
+        assert min(tap_target["width"], tap_target["height"]) >= 44
+        toggle.tap()
+        expect(toggle).to_have_accessible_name("Play video")
+        page.set_viewport_size({"width": 390, "height": 920})
+        expect(hero).to_have_count(0)
+
+    recordings = page.locator(".recordings")
+    for index, date in enumerate(["13 June 2026", "30 August 2026"]):
+        figure = recordings.locator("figure").nth(index)
+        player = figure.locator("app-video-player")
+        toggle = player.get_by_role("button")
+        video = player.locator("video")
+        assert video.get_attribute("src") is None
+        expect(toggle).to_have_accessible_name("Play video · " + date)
+        player.scroll_into_view_if_needed()
+        frame, button = player.bounding_box(), toggle.bounding_box()
+        assert min(button["width"], button["height"]) >= 44
+        for axis, length in [("x", "width"), ("y", "height")]:
+            assert abs(frame[axis] + frame[length]/2 - button[axis] - button[length]/2) <= 1
+        caption = figure.locator("figcaption").bounding_box()
+        assert caption["y"] + caption["height"] <= frame["y"] + 1
+        if size == "Desktop":
+            page.mouse.move(0, 0)
+            expect(toggle).to_have_css("opacity", "0")
+            player.hover(position={"x": 4, "y": 4})
+        expect(toggle).to_have_css("opacity", "1")
+        if index == 0:
+            capture(page, "experience", "On-demand experience films", size, recordings)
+        if size == "Mobile":
+            toggle.tap()
+        else:
+            toggle.click()
+        expect(toggle).to_have_accessible_name("Pause video · " + date)
+        expect(toggle.locator("svg")).to_have_attribute("data-icon", "pause")
+        expect(video).to_have_js_property("controls", True)
+        video.evaluate("v => v.pause()")
+        expect(toggle).to_have_accessible_name("Play video · " + date)
+        video.evaluate("async v => { await v.play(); v.currentTime = v.duration - 0.1; }")
+        expect(video).to_have_js_property("ended", True)
+        expect(toggle.locator("svg")).to_have_attribute("data-icon", "play")
+        toggle.press("Enter")
+        expect(toggle).to_have_accessible_name("Pause video · " + date)
+        video.evaluate("v => v.pause()")
+
+    page.emulate_media(reduced_motion="reduce")
+    expect(hero).to_have_count(0)
+    expect(recordings.locator("button").first).to_have_css("transition-property", "none")
+    expect(recordings.locator("video").first).to_have_js_property("paused", True)
+
+
 def review(pw,password,media):
     browser=pw.chromium.launch(channel="msedge",headless=True,args=["--disable-gpu"])
     public=browser.new_context()
@@ -205,18 +291,7 @@ def review(pw,password,media):
         visit(p,"/",".listing"); grant_tester(p,password)
         expect(p.locator(".recordings")).to_be_visible()
         assert ctx.request.get(API+"/api/review-media/hero.mp4",headers={"Range":"bytes=0-31"}).status==206
-        if size=="Desktop":
-            p.locator(".hero-video").evaluate("v=>v.play()");p.get_by_role("button",name="Pause video").click()
-            assert p.locator(".hero-video").evaluate("v=>v.paused && v.muted && v.loop")
-            capture(p,"video","Paused synthetic video hero",size)
-        else: expect(p.locator(".hero-video")).to_have_count(0)
-        capture(p,"experience","On-demand experience films",size,p.locator(".recordings"))
-        p.locator(".recordings button").first.click()
-        loaded=p.locator(".recordings video").first
-        expect(loaded).to_be_visible()
-        loaded.evaluate("v=>v.play()")
-        p.wait_for_function("document.querySelector('.recordings video')?.readyState>=2",timeout=20000)
-        p.emulate_media(reduced_motion="reduce");expect(p.locator(".hero-video")).to_have_count(0)
+        check_video_controls(p, size, capture)
         p.evaluate("a=>localStorage.setItem('ligacup.auth',JSON.stringify(a))",auth)
         visit(p,"/admin/org/members",".work-row")
         for lang in ["da","en"]:
@@ -306,8 +381,12 @@ def private_review(pw,password,synthetic):
         r=ctx.request.get(API+f"/api/review-media/{film}.mp4",headers={"Range":"bytes=0-15"})
         assert r.status==206 and len(r.body())==16 and "no-store" in r.headers["cache-control"]
     for clip in ["june","august"]:
-        p.locator(".recordings button").first.click()
+        control = p.locator(f'.recordings button[aria-controls="{clip}-video"]')
+        control.click()
+        expect(control).to_have_accessible_name(re.compile("^Sæt video på pause"))
         p.wait_for_function("clip=>[...document.querySelectorAll('.recordings video')].some(v=>v.src.endsWith(clip+'.mp4') && v.readyState>=2)",arg=clip)
+        control.click()
+        expect(control).to_have_accessible_name(re.compile("^Afspil video"))
     p.reload(); expect(p.locator(".hero-video")).to_be_visible()
     p.locator(".hero-video").evaluate("v=>v.play()")
     p.get_by_role("button",name="Sæt video på pause").click()

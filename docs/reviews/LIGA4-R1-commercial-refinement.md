@@ -6,7 +6,7 @@
 
 ## Baseline and release status
 
-Work continued on `codex/liga4-commercial` from implementation `e88107f` and review `3678244`. R1 implementation and tested candidate source are `1bfd5b5c009054f3df8a4bb994fa4425b01f82e7`. The branch retains the approved event, offering, competition and authorization model. R1 introduces no schema migration.
+Work continued on `codex/liga4-commercial` from implementation `e88107f` and review `3678244`. The initial R1 packaged candidate uses `1bfd5b5c009054f3df8a4bb994fa4425b01f82e7`. The branch retains the approved event, offering, competition and authorization model. R1 introduces no schema migration.
 
 LIGA2B hosted acceptance passed on the same development baseline, `00250ddb970e691161ddb4fd482bd422b53f0fd2`. The permanent owner signed in. Six tournament graphs, nine fixtures and four previously recorded media digests passed preservation checks. The remote development branch still pointed to that commit at final inspection. The acceptance report and screenshots created in the primary worktree belong to that separate milestone. R1 ran locally. [LIGA2B release run](https://github.com/SeriousSez/LigaCup/actions/runs/48942820111) · [LIGA4 foundation](LIGA4-commercial-foundation.md)
 
@@ -67,9 +67,15 @@ Local CLI rehearsal created one approved archive, returned zero additions on ret
 
 ## Actual recordings and privacy
 
-The owner explicitly authorized **internal local review of both recordings** during this refinement. Offline processing produced two silent full-length H.264 copies (36.1 seconds for 13 June and 32.1 seconds for 30 August), one 12-second 640 × 360 montage and three posters. The review cut uses June 16.9–22.9 seconds and August 22–28 seconds. These are editorial starting points for the owner's review. The originals were preserved. All derivatives live under the owner’s local application-data folder outside the repository and web roots.
+The owner explicitly authorized **internal local review of both recordings** during this refinement. Offline processing produced two silent full-length H.264 copies (36.1 seconds for 13 June and 32.1 seconds for 30 August), one 12-second 640 × 360 montage and three posters. The review cut uses June 16.9–22.9 seconds and August 22–28 seconds. The owner visually approved this montage and both dated film presentations for private local review. The originals were preserved. All derivatives live under the owner’s local application-data folder outside the repository and web roots.
 
 A dedicated Edge window hosts the private preview on loopback. The API requires a release-bound tester cookie for the manifest, posters, films and range requests. The private development mode requires explicit loopback-only server bindings. The review browser restricts network requests to the local host. The owner can pause the montage, open each dated film on demand, and see the pitch fallback at small widths or with reduced motion. The actual-film session verified anonymous denial, authenticated partial reads, both complete video sources decoding, muted playback, pause/resume and reduced motion. Closing that dedicated window ends the session. A local launcher beside the private media can reopen it. The gallery and release candidate contain no identifiable capture. Protected staging review, public promotional use and music licensing require separate decisions.
+
+### Final playback controls
+
+The montage and both dated videos use one player with white Font Awesome play and pause icons. Hovering anywhere over a video reveals its control. Keyboard focus also reveals it, and touch controls stay visible. The montage control sits in the lower-right corner. Each dated video has a centered control and keeps its date above the poster. After a dated video starts, its native timeline and fullscreen controls remain available.
+
+Edge checks covered hover away from the button, keyboard focus, Space and Enter, phone and tablet touch input, the translated action names and icon changes after pause, ending and replay. With reduced motion enabled, the montage uses the pitch artwork and the controls have no fade. Gallery captures use synthetic films. [Hero control](../../artifacts/liga4-r1/video-desktop.png) · [Dated videos on desktop](../../artifacts/liga4-r1/experience-desktop.png) · [Dated videos on mobile](../../artifacts/liga4-r1/experience-mobile.png)
 
 ## Validation
 
@@ -89,7 +95,7 @@ Browser validation used Edge on Windows with emulated mobile viewports and touch
 
 ## Owner decisions
 
-Review the layout, card price summaries, category labels and publication checklist. Select the intended historical links and public enquiry address before an authorized staging release. Review the real-footage cut in the private window and decide whether to authorize any wider use. After visual approval, the next development milestone is **LIGA5, Team Registration and Capacity Management**.
+Review the layout, card price summaries, category labels and publication checklist. Select the intended historical links and public enquiry address before an authorized staging release. The owner has approved the footage for private local review. Wider use requires a separate decision. After visual approval, the next development milestone is **LIGA5, Team Registration and Capacity Management**.
 
 ## Changed-file inventory
 
@@ -126,6 +132,7 @@ Relative to the original LIGA4 review checkpoint `3678244`.
 - `ligacup-web/src/app/shared/match-card.ts`
 - `ligacup-web/src/app/shared/select-field.ts`
 - `ligacup-web/src/app/shared/standings-table.ts`
+- `ligacup-web/src/app/shared/video-player.ts`
 - `ligacup-web/src/styles.scss`
 - `ligacup-web/tests/redesign.test.ts`
 
