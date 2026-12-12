@@ -7,7 +7,7 @@ on:
         required: true
         type: choice
         default: prepare
-        options: [prepare, staging, promote]
+        options: [prepare, inspect-staging, staging, promote]
       initialize_staging_markers:
         description: Place and verify markers in the confirmed staging roots on first install
         type: boolean
@@ -25,8 +25,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  inspect-staging:
+    if: >-
+      github.repository == 'SeriousSez/LigaCup' && github.event_name == 'workflow_dispatch' &&
+      inputs.target == 'inspect-staging' && vars.STAGING_ENABLED == 'true' &&
+      (github.ref == 'refs/heads/feature/ligacup-2.0' || github.ref == 'refs/heads/main')
+    environment: staging
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Check staging FTPS and both directory bindings
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+        run: python scripts/release/inspect_staging.py
+      - name: Verify the staging MySQL connection and migration plan
+        if: success() || failure()
+        env:
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+        run: |
+          export MYSQL_OPTION_FILE="$RUNNER_TEMP/ligacup-staging-client.cnf"
+          trap 'rm -f -- "$MYSQL_OPTION_FILE"' EXIT
+          dotnet run --project LigaCup.ReleaseDb -c Release -- plan Staging "$APPROVED_MIGRATION"
+
   candidate:
-    if: github.repository == 'SeriousSez/LigaCup' && (github.event_name == 'workflow_dispatch' || vars.AUTO_STAGING == 'true')
+    if: github.repository == 'SeriousSez/LigaCup' && ((github.event_name == 'workflow_dispatch' && inputs.target != 'inspect-staging') || (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
     uses: ./.github/workflows/ci.yml
 
   staging:

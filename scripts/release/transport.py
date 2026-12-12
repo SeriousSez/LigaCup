@@ -6,7 +6,7 @@ import re
 import ssl
 import uuid
 
-from bundle import artifact_name, require, safe_name
+from bundle import ReleaseError, artifact_name, require, safe_name
 
 
 class Target:
@@ -34,12 +34,31 @@ class Remote:
         require(host == settings["CONFIRMED_FTP_HOST"] and re.fullmatch(r"[a-z0-9.-]+", host)
                 and "." in host, "Unexpected FTPS server")
         self.ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60)
-        self.ftp.connect(host, 21)
-        self.ftp.login(settings["FTP_USERNAME"], settings["FTP_PASSWORD"])
-        self.ftp.prot_p()
+        phase = "connect"
+        try:
+            self.ftp.connect(host, 21)
+            phase = "verify control-channel TLS"
+            self.ftp.auth()
+            phase = "authenticate"
+            self.ftp.login(settings["FTP_USERNAME"], settings["FTP_PASSWORD"])
+            phase = "protect data channel"
+            self.ftp.prot_p()
+        except ftplib.all_errors as exc:
+            self.ftp.close()
+            raise self.failure(phase, exc) from None
+
+    @staticmethod
+    def failure(phase, exc):
+        # Never include the server's reply text, which may contain a login or path.
+        match = re.match(r"^([1-5][0-9]{2})(?:\s|$)", str(exc)) if isinstance(exc, ftplib.Error) else None
+        code = match[1] if match else type(exc).__name__
+        return ReleaseError(f"FTPS could not {phase} ({code})")
 
     def entries(self, path):
-        return {name: facts["type"] for name, facts in self.ftp.mlsd(path, facts=["type"]) if name not in (".", "..")}
+        try:
+            return {name: facts["type"] for name, facts in self.ftp.mlsd(path, facts=["type"]) if name not in (".", "..")}
+        except ftplib.all_errors as exc:
+            raise self.failure("list directory metadata", exc) from None
 
     def read(self, path, output):
         self.ftp.retrbinary("RETR " + path, output.write)

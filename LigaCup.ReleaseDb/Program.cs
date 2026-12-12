@@ -19,7 +19,16 @@ try
             ["Database:Provider"] = "MySql", ["Database:ExpectedName"] = site.Name,
             ["ConnectionStrings:LigaCupMySql"] = Environment.GetEnvironmentVariable("DB_CONNECTION")
         };
-        var connection = site.Validate(config);
+        MySqlConnectionStringBuilder connection;
+        try { connection = site.Validate(config); }
+        catch (InvalidOperationException)
+        {
+            var supplied = new MySqlConnectionStringBuilder(config.GetConnectionString("LigaCupMySql"));
+            Console.Error.WriteLine($"Staging/release connection policy: expected host={supplied.Server == HostedDatabase.Server}, " +
+                $"port={supplied.Port == 3306}, database={supplied.Database == site.Name}, " +
+                $"TCP={supplied.ConnectionProtocol == MySqlConnectionProtocol.Sockets}, verified TLS={supplied.SslMode == MySqlSslMode.VerifyFull}.");
+            return 1;
+        }
         connection.Pooling = false;
         if (args[2] != migrations[^1]) throw new InvalidOperationException();
         await using var db = new MySqlLigaCupContext(new DbContextOptionsBuilder<MySqlLigaCupContext>().UseMySQL(connection.ConnectionString).Options);
