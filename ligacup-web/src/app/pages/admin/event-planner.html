@@ -1,8 +1,11 @@
 <header class="page-head"><div><h1>{{ d.planning.name || t().workspace.create }}</h1></div>
   @if(id){<a [routerLink]="['/admin/tournaments',slug]">{{ t().workspace.overview }}</a>}</header>
 @if(loaded()){
-  <nav class="steps" [attr.aria-label]="t().editing.sections">@for(title of steps();track $index){
-    <button type="button" [disabled]="busy() || recoveryNeeded || !!creatingVenue || addingContact" [attr.aria-current]="step===$index+1?'step':null" (click)="go($index+1)">{{ $index+1 }}. {{ title }}</button>}</nav>
+  <nav class="steps" [attr.aria-label]="t().editing.sections"><ol>@for(title of steps();track $index;let n=$index){
+    @let done=n+1<step && !stepIssues(n+1).length;
+    <li [class.done]="done" [class.current]="step===n+1"><button type="button" [disabled]="blocked()"
+      [attr.aria-current]="step===n+1?'step':null" [attr.aria-label]="title+(done?' · '+t().commercial.complete:'')" (click)="go(n+1)">
+      <span class="marker" aria-hidden="true">{{ done?'✓':n+1 }}</span><span>{{ title }}</span></button></li>}</ol></nav>
   <fieldset class="panel stack" [disabled]="busy() || recoveryNeeded"><h2>{{ steps()[step-1] }}</h2>
   @switch(step){
     @case(1){
@@ -10,9 +13,12 @@
       <div class="fields"><label>{{ t().common.tournamentDateTime }}<app-date-time-picker [(ngModel)]="d.planning.tournamentDateUtc" /></label>
       <label>{{ t().commercial.endsUtc }} · {{ tr('valgfrit','optional') }}<app-date-time-picker [(ngModel)]="d.endsUtc" /></label></div>
       <label>{{ t().commercial.venue }}<app-select [label]="t().commercial.venue" [options]="venueOptions()" [ngModel]="d.planning.venueVersionId" (ngModelChange)="selectVenue($event)" /></label>
-      @if(!creatingVenue){<div><button (click)="newVenue()">+ {{ tr('Nyt spillested','New venue') }}</button></div>}
-      @if(creatingVenue){<app-venue-editor [venue]="creatingVenue" (saved)="venueSaved($event)" (cancel)="creatingVenue=null" />}
-      @if(d.planning.venueSnapshot;as v){<p>{{ v.street }} {{ v.postalCode }} {{ v.city }}</p>
+      <div><button #createVenue (click)="newVenue(createVenue)">+ {{ tr('Nyt spillested','New venue') }}</button></div>
+      @if(creatingVenue){<app-venue-dialog [trigger]="venueTrigger" [venue]="creatingVenue" (saved)="venueSaved($event)" (cancel)="creatingVenue=null" />}
+      @if(d.planning.venueSnapshot;as v){<div class="venue-summary"><strong>{{ v.name }}</strong><span>{{ v.street }} · {{ v.postalCode }} {{ v.city }}</span>
+        @if(newerVenue();as updated){<span>{{ tr('Spillestedet har en nyere version.','An updated venue version is available.') }}</span>
+          <button (click)="selectVenue(updated.versionId)">{{ tr('Brug den nye version','Use updated venue details') }}</button>}
+        @if(editableVenue()){<button #editVenue (click)="editSelectedVenue(editVenue)">{{ tr('Rediger spillested','Edit venue') }}</button>}</div>
         @if(v.pitches.length){<fieldset><legend>{{ tr('Baner til stævnet','Tournament pitches') }}</legend>
           @for(p of v.pitches;track p.identifier){@if(p.active){<label class="checkbox"><input type="checkbox" [checked]="d.planning.pitches.includes(p.identifier)" (change)="togglePitch(p.identifier)">{{ p.name }} · {{ p.identifier }}</label>}}</fieldset>}}
       <label>{{ t().commercial.summary }}<textarea maxlength="320" [(ngModel)]="d.summary"></textarea></label>
@@ -25,7 +31,9 @@
       </details>
     }
     @case(2){@for(o of d.offerings;track o;let index=$index){
-      <details class="category" [open]="!o.id"><summary>{{ o.name || t().commercial.newOffer }}</summary><div class="fields">
+      <details class="category" [open]="expanded===o"><summary (click)="$event.preventDefault();expanded=expanded===o?null:o">
+        <span><strong>{{ o.name || t().commercial.newOffer }}</strong><small>@if(o.name!==suggest(o)){ {{ suggest(o) }} · }{{ !o.active?tr('Inaktiv','Inactive'):availability(o) }}</small></span>
+        <span class="edit-label">{{ expanded===o?tr('Luk','Close'):t().common.edit }}</span></summary><div class="fields">
         @for(key of props;track key){<label>{{ t().commercial[key] }}<app-select [label]="t().commercial[key]" [options]="options(key)" [ngModel]="isCustom(o,key)?'*':o[key]" (ngModelChange)="change(o,key,$event)" />
           @if(isCustom(o,key)){<input [attr.aria-label]="t().commercial[key]" [ngModel]="o[key]" (ngModelChange)="change(o,key,$event,true)">}</label>}
         <label>{{ t().common.name }}<input maxlength="120" [(ngModel)]="o.name"></label></div>
@@ -43,10 +51,11 @@
     @case(3){
       <div class="fields"><label>{{ t().commercial.perTeam }}<input inputmode="decimal" [ngModel]="text('default')" (ngModelChange)="amount('default',$event)"></label>
         <label>{{ t().commercial.currency }}<app-select [options]="currencies" [(ngModel)]="d.defaultCurrency" /></label>
-        <label>{{ t().commercial.capacity }}<input type="number" min="0" [(ngModel)]="d.defaultCapacity"></label>
+        <label>{{ tr('Maksimalt antal hold pr. kategori som standard','Default maximum teams per category') }}<input type="number" min="0" [(ngModel)]="d.defaultCapacity"></label>
         <label>{{ t().commercial.opensUtc }}<app-date-time-picker [(ngModel)]="d.opensUtc" /></label>
         <label>{{ t().commercial.closesUtc }}<app-date-time-picker [(ngModel)]="d.closesUtc" /></label></div>
-      @for(o of d.offerings;track o){<details><summary>{{ o.name }} · {{ fee(o) }}</summary>
+      @for(o of d.offerings;track o){<details class="terms"><summary><strong>{{ o.name }}</strong><small>{{ inherited(o)?tr('Stævnets standarder','Tournament defaults'):tr('Egne indstillinger','Custom settings') }} · {{ fee(o) }} · {{ t().commercial.capacity }} {{ capacity(o) }} · {{ period(o) }}</small></summary>
+        @if(!inherited(o)){<button (click)="clearTerms(o)">{{ tr('Brug alle stævnets standarder','Restore all tournament defaults') }}</button>}
         <label class="checkbox"><input type="checkbox" [(ngModel)]="o.inheritFee">{{ tr('Brug stævnets gebyr','Use tournament fee') }}</label>
         @if(!o.inheritFee){<div class="fields"><label>{{ t().commercial.perTeam }}<input inputmode="decimal" [ngModel]="text(o)" (ngModelChange)="amount(o,$event)"></label>
         <label>{{ t().commercial.currency }}<app-select [options]="currencies" [(ngModel)]="o.currency" /></label></div>}
@@ -58,33 +67,60 @@
       </details>}
     }
     @case(4){
-      <fieldset><legend>{{ t().commercial.contacts }}</legend><p>{{ t().commercial.fallbackContacts }}</p>
-        @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox" [checked]="d.contactIds.includes(c.id)" (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
+      <fieldset><legend>{{ t().commercial.contacts }}</legend><div class="inherited"><strong>{{ d.contactIds.length?tr('Stævnets valgte adresser','Selected tournament addresses'):tr('Organisationens standardadresser','Organization default addresses') }}</strong>
+        @for(c of selectedContacts();track c.id){<span>{{ c.label }} {{ c.email }}</span>} @empty{<span>{{ tr('Ingen offentlige kontaktadresser endnu.','No eligible public addresses yet.') }}</span>}</div>
+        @if(d.contactOptions.length){<details><summary>{{ tr('Vælg kontaktadresser til stævnet','Choose tournament-specific addresses') }}</summary>
+          @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox" [checked]="d.contactIds.includes(c.id)" (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
+          @if(d.contactIds.length){<button (click)="d.contactIds=[]">{{ tr('Brug organisationens standardadresser','Restore organization defaults') }}</button>}</details>}
         @if(!d.contactOptions.length && auth.organization()?.role!=='Owner'){<p>{{ tr('Bed en organisationsejer om at tilføje en offentlig mailadresse.','Ask an organization owner to add a public email address.') }}</p>}
         @if(auth.organization()?.role==='Owner' && !addingContact){<button (click)="addingContact=true">{{ t().commercial.newContact }}</button>}
         @if(addingContact){<app-contact-emails [embedded]="true" (changed)="contactSaved()" /><button (click)="closeContact()">{{ t().common.cancel }}</button>}
       </fieldset>
       <p class="hint">{{ tr('De øvrige oplysninger er valgfrie.','The remaining information is optional.') }}</p>
-      <label>{{ t().commercial.details }}<textarea [(ngModel)]="d.details"></textarea></label>
+      <details class="practical-extra"><summary>{{ tr('Beskrivelse og regler','Description and rules') }}</summary><label>{{ t().commercial.details }}<textarea [(ngModel)]="d.details"></textarea></label>
       @if(rich(d.planning.rules)){<div [innerHTML]="d.planning.rules"></div><button (click)="editContent('rules')">{{ t().common.edit }} · {{ t().setup.rules }}</button>}
       @else{<label>{{ t().setup.rules }}<textarea [(ngModel)]="d.planning.rules"></textarea></label>}
-      @if(rich(d.planning.parking)){<div [innerHTML]="d.planning.parking"></div><button (click)="editContent('parking')">{{ t().common.edit }} · {{ t().setup.parking }}</button>}
-      @else{<label>{{ t().setup.parking }}<textarea [placeholder]="d.planning.venueSnapshot?.parking||''" [(ngModel)]="d.planning.parking"></textarea></label>}
-      <app-image-upload [label]="t().commercial.coverUrl" [src]="d.coverUrl ? base+d.coverUrl : null" [busy]="busy()" (selected)="upload($event)" (remove)="d.coverUrl=null" />
+      </details><fieldset><legend>{{ t().setup.parking }}</legend>
+        @if(d.planning.venueSnapshot;as v){<div class="inherited"><strong>{{ tr('Fra spillestedet','From venue') }} · {{ v.name }}</strong>
+          <span>{{ v.parking || tr('Ingen parkeringsvejledning angivet.','No parking instructions provided.') }}</span></div>}
+        @if(parkingOverride || d.planning.parking){
+          @if(rich(d.planning.parking)){<div [innerHTML]="d.planning.parking"></div><button (click)="editContent('parking')">{{ t().common.edit }}</button>}
+          @else{<label>{{ tr('Parkering for dette stævne','Parking for this tournament') }}<textarea [(ngModel)]="d.planning.parking"></textarea></label>}
+          <button (click)="parkingOverride=false;d.planning.parking=null">{{ tr('Brug spillestedets oplysninger','Restore venue parking') }}</button>
+        } @else{<button (click)="parkingOverride=true">{{ tr('Tilpas parkering for stævnet','Override parking for this tournament') }}</button>}
+      </fieldset>
+      <details class="cover-extra"><summary>{{ t().commercial.coverUrl }}</summary><app-image-upload [label]="t().commercial.coverUrl" [src]="d.coverUrl ? base+d.coverUrl : null" [busy]="busy()" (selected)="upload($event)" (remove)="d.coverUrl=null" /></details>
     }
-    @case(5){<h3>{{ d.publicTitle || d.planning.name }}</h3>
-      <p>{{ d.planning.tournamentDateUtc | date:'medium':undefined:i.locale() }} @if(d.endsUtc){– {{ d.endsUtc | date:'mediumDate':undefined:i.locale() }}}</p>
-      <p>{{ d.venue || d.planning.venueSnapshot?.name }} {{ d.address || d.planning.venueSnapshot?.street }}</p>
-      @for(o of d.offerings;track o){<p><b>{{ o.name }}</b> · {{ fee(o) }} · {{ t().commercial.registration }} {{ (o.opensUtc || d.opensUtc)|date:'short':undefined:i.locale() }} – {{ (o.closesUtc || d.closesUtc)|date:'short':undefined:i.locale() }}</p>}
-      <p>{{ t().commercial.contacts }} · @for(c of selectedContacts();track c.id){ {{ c.email }} }</p>
-      <p role="status">{{ missing().length ? t().commercial.required+' · '+missing().join(', ') : t().commercial.ready }}</p>
+    @case(5){
+      <div class="review">
+        <section><header><h3>{{ d.publicTitle || d.planning.name }}</h3><button (click)="go(1)">{{ t().common.edit }}</button></header>
+          <p>{{ d.planning.tournamentDateUtc|date:'medium':undefined:i.locale() }} @if(d.endsUtc){– {{ d.endsUtc|date:'mediumDate':undefined:i.locale() }}}</p>
+          <p>{{ d.venue || d.planning.venueSnapshot?.name }} · {{ d.address || d.planning.venueSnapshot?.street }} {{ d.planning.venueSnapshot?.city }}</p>
+          @if(d.planning.pitches.length){<p>{{ tr('Baner','Pitches') }} · {{ d.planning.pitches.join(', ') }}</p>}</section>
+        <section><header><h3>{{ t().commercial.offerings }}</h3><button (click)="go(2)">{{ t().common.edit }}</button></header>
+          @for(o of d.offerings;track o){<div class="review-line"><strong>{{ o.name }}</strong><span>{{ o.competitionId?tr('Sportslig planlægning startet','Sporting preparation started'):tr('Sportslig planlægning afventer','Sporting preparation pending') }}</span></div>}</section>
+        <section><header><h3>{{ t().commercial.registration }}</h3><button (click)="go(3)">{{ t().common.edit }}</button></header>
+          @for(o of d.offerings;track o){<div class="review-line"><strong>{{ o.name }} · {{ fee(o) }}</strong><span>{{ t().commercial.capacity }} {{ capacity(o) }} · {{ availability(o) }}</span><span>{{ period(o) }}</span></div>}</section>
+        <section><header><h3>{{ steps()[3] }}</h3><button (click)="go(4)">{{ t().common.edit }}</button></header>
+          <strong>{{ t().commercial.contacts }}</strong>@for(c of selectedContacts();track c.id){<p>{{ c.email }}</p>}
+          @if(d.coverUrl){<img class="review-cover" [src]="base+d.coverUrl" [alt]="t().commercial.coverUrl">}
+          @if(d.planning.venueSnapshot?.practical){<p>{{ d.planning.venueSnapshot?.practical }}</p>}
+          @if(d.details){<p>{{ d.details }}</p>}@if(d.planning.rules){<div><strong>{{ t().setup.rules }}</strong><div [innerHTML]="d.planning.rules"></div></div>}
+          @if(d.planning.parking || d.planning.venueSnapshot?.parking){<strong>{{ t().setup.parking }}</strong>
+          @if(d.planning.parking){<div [innerHTML]="d.planning.parking"></div>}@else{<p>{{ d.planning.venueSnapshot?.parking }}</p>}}</section>
+      </div>
+      <section class="readiness" role="status"><strong>{{ t().commercial.publication }} · {{ t().commercial[d.publication] }}</strong>
+        @if(missing().length){@for(n of [1,2,3,4];track n){@for(msg of stepIssues(n);track msg){<p>{{ msg }}</p>}}}
+        @else{<p>{{ t().commercial.ready }}</p>}</section>
       <div class="actions"><button (click)="preview()">{{ t().commercial.preview }}</button>
       @if(d.publication!=='Published'){<button class="primary" [disabled]="missing().length" (click)="publish()">{{ t().commercial.publish }}</button>}
       @else{<a [routerLink]="['/',slug]">{{ t().setup.publicPage }}</a><button (click)="withdraw()">{{ t().commercial.unpublish }}</button>}</div>
     }
   }</fieldset>
-  <div class="actions"><button [disabled]="busy() || !!creatingVenue || addingContact" (click)="save()">{{ recoveryNeeded ? tr('Kontrollér lagring','Recover save') : d.publication==='Draft' ? tr('Gem kladde','Save draft') : t().commercial.save }}</button>
-  @if(step<5 && !recoveryNeeded){<button class="primary" [disabled]="busy() || !!creatingVenue || addingContact" (click)="go(step+1)">{{ tr('Næste','Next') }} →</button>}
-  <span role="status">{{ busy()?t().workspace.saving:dirty()?tr('Ikke-gemte ændringer','Unsaved changes'):message() }}</span></div>
+  @if(step<5 && stepIssues(step).length){<div class="issues">@for(msg of stepIssues(step);track msg){<p>{{ msg }}</p>}</div>}
+  <footer class="actions"><button [disabled]="step===1 || blocked()" (click)="go(step-1)">← {{ tr('Tilbage','Back') }}</button>
+  <button [disabled]="busy() || !!creatingVenue || addingContact" (click)="save()">{{ recoveryNeeded ? tr('Kontrollér lagring','Recover save') : d.publication==='Draft' ? tr('Gem kladde','Save draft') : t().commercial.save }}</button>
+  @if(step<5){<button class="primary" [disabled]="blocked() || stepIssues(step).length>0" (click)="go(step+1)">{{ tr('Næste','Next') }} →</button>}
+  <span role="status">{{ busy()?t().workspace.saving:dirty()?tr('Ikke-gemte ændringer','Unsaved changes'):message() }}</span></footer>
 }
 @if(error()){<p role="alert">{{ error() }}</p>}

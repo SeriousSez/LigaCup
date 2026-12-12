@@ -61,3 +61,9 @@
     .work-brand img { width:28px; height:28px; }
   }
 }
+
+.event-context { display:grid;gap:.2rem;padding:.7rem .75rem;border-block:1px solid var(--surface-line);overflow-wrap:anywhere; }
+.event-context time,.event-nav small { color:var(--text-muted); }
+.event-nav > small { margin:.6rem .75rem .1rem;font-weight:650; }
+.event-nav > label { margin:.3rem .6rem; }
+.event-nav details { padding:.65rem .75rem; }

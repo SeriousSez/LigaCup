@@ -240,6 +240,14 @@ static async Task InitializeDatabaseAsync(WebApplication app, HostedDatabase? ho
     {
         var cause = exception.GetBaseException();
         var reason = cause is MySql.Data.MySqlClient.MySqlException sql ? $"MySQL error {sql.Number}" : cause.GetType().Name;
+        if (app.Environment.IsEnvironment("Testing"))
+        {
+            // Method names distinguish provider, migration and bootstrap failures without emitting connection details.
+            var frames = new System.Diagnostics.StackTrace(cause).GetFrames().Take(8)
+                .Select(frame => frame.GetMethod()).Where(method => method != null)
+                .Select(method => method!.DeclaringType?.FullName + "." + method.Name);
+            reason += " at " + string.Join(" > ", frames);
+        }
         throw new InvalidOperationException($"MySQL initialization failed ({reason}). Check database identity, TLS, migrations and permissions.");
     }
     catch (Exception exception)

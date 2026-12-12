@@ -53,8 +53,10 @@ jobs:
           "${compose[@]}" up -d --wait integration
           LIGACUP_TEST_CONTAINER=$("${compose[@]}" ps -q integration)
           export LIGACUP_TEST_CONTAINER
-          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'Category=DatabaseIntegration&Provider!=SQLite'
-          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter Category=Migration
+          # Connector/NET shares mutable TLS state across independent schema connections in a testhost.
+          # Transaction tests still exercise simultaneous writers within each test.
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'Category=DatabaseIntegration&Provider!=SQLite' -- xUnit.ParallelizeTestCollections=false
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter Category=Migration -- xUnit.ParallelizeTestCollections=false
           TEST_RECOVERY_DATABASE=1 python -m unittest discover -s scripts/release -p test_recovery.py -v
       - name: Audit, test and build frontend
         working-directory: ligacup-web

@@ -21,6 +21,7 @@ public class TournamentService(LigaCupContext dbContext)
             .Select(tournament => new
             {
                 Tournament = tournament,
+                HasCategories = !publishedOnly && dbContext.Listings.Any(l => l.TournamentId == tournament.Id && l.Offerings.Any()),
                 ParentSlug = publishedOnly ? null : dbContext.Listings.Where(l => l.Tournament.OrganizationId == tournament.OrganizationId &&
                     l.Offerings.Any(o => o.PreparedCompetition && o.CompetitionId == tournament.Id)).Select(l => l.Tournament.Slug).FirstOrDefault(),
                 Publication = dbContext.Listings.Where(l => l.TournamentId == tournament.Id).Select(l => l.Publication).FirstOrDefault(),
@@ -30,7 +31,7 @@ public class TournamentService(LigaCupContext dbContext)
             .ToListAsync(cancellationToken);
 
         return tournaments
-            .Select(item => DtoMapper.ToSummary(item.Tournament, item.TeamCount, item.MatchCount) with { Publication = item.Publication, PlanningEventSlug = item.ParentSlug })
+            .Select(item => DtoMapper.ToSummary(item.Tournament, item.TeamCount, item.MatchCount) with { Publication = item.Publication, PlanningEventSlug = item.ParentSlug, HasParticipationCategories = item.HasCategories })
             .ToList();
     }
 

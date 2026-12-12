@@ -10,7 +10,10 @@ import { AdminSetup } from './admin-setup';
   styles: `
     .roster-layout { display:grid; grid-template-columns:minmax(12rem,1fr) minmax(0,2fr); align-items:start; }
     .roster-layout > h3 { grid-column:1/-1; } .team-detail,.team-directory,.team-choice { min-width:0; }
-    .team-properties { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.65rem; }
+    .team-properties { display:grid;align-items:start; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.65rem; }
+    .team-properties label { align-content:start; }
+    .team-properties app-colour-picker { grid-column:1/-1;order:1; }
+    .team-properties .tiny-input,.roster-layout .add-team .tiny-input { width:100%;max-width:none; }
     .team-choice { text-align:start; border:0; border-top:1px solid var(--surface-line); border-radius:0; background:white; }
     .team-choice small { display:block; color:var(--text-muted); } .team-choice[aria-pressed=true] { box-shadow:inset 3px 0 var(--forest); background:var(--surface); }
     .team-rows { max-height:55vh; overflow-y:auto; } .back-teams { display:none; }

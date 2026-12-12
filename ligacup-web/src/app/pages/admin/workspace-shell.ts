@@ -6,7 +6,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { FormsModule } from '@angular/forms';
 import { SelectField } from '../../shared/select-field';
 import { Component, ElementRef, HostListener, ViewEncapsulation, computed, inject, signal, viewChild } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -16,7 +16,7 @@ import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
-  selector: 'app-workspace-shell', imports: [ActionMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
+  selector: 'app-workspace-shell', imports: [DatePipe,ActionMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
   encapsulation: ViewEncapsulation.None, styleUrl: './workspace.scss',
   template: `
     <div class="workspace-layout">
@@ -35,6 +35,27 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <ng-container *ngTemplateOutlet="navigation" /></div>
       </dialog>
       <ng-template #navigation>
+        @if(tournamentContext();as ctx){
+          <nav class="work-nav event-nav" [attr.aria-label]="ctx.event.name">
+            <a class="back-link" routerLink="/admin/org/tournaments">← {{ t().workspace.all }}</a>
+            <div class="event-context"><strong>{{ ctx.event.name }}</strong>
+              <time>{{ ctx.event.tournamentDateUtc|date:'mediumDate':undefined:i18n.locale() }}</time></div>
+            <a [routerLink]="['/admin/tournaments',ctx.event.slug]" routerLinkActive="current" [routerLinkActiveOptions]="{exact:true}">{{ t().workspace.overview }}</a>
+            <small>{{ tr('Planlægning','Planning') }}</small>
+            @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:link.step,workspace:'event'}" routerLinkActive="current">{{ link.label }}</a>}
+            <small>{{ tr('Konkurrence','Competition') }}</small>
+            @if(ctx.categories.length){<label>{{ tr('Sportslig kategori','Sporting category') }}<app-select #categories [label]="tr('Sportslig kategori','Sporting category')"
+              [placeholder]="tr('Vælg kategori','Select category')" [options]="categoryOptions()" [ngModel]="ctx.parent ? ctx.slug : null"
+              (ngModelChange)="switchCategory($event,categories)"/></label>}
+            @if(ctx.parent || !ctx.event.hasParticipationCategories || ctx.event.teamCount || ctx.event.matchCount){
+              @for(path of competitionLinks;track path){<a [routerLink]="['/admin/tournaments',ctx.slug,path]" routerLinkActive="current">{{ path==='settings'?tr('Turneringsindstillinger','Competition settings'):t().workspace[path] }}</a>}
+            } @else {<a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:2,workspace:'event'}">{{ tr('Klargør kategorier','Prepare categories') }}</a>}
+            <small>{{ tr('Forhåndsvisning og udgivelse','Preview and publication') }}</small>
+            <a [routerLink]="['/preview',ctx.event.slug]">{{ t().commercial.preview }}</a>
+            <a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:5,workspace:'event'}" routerLinkActive="current">{{ t().commercial.publication }}</a>
+            <details><summary>{{ tr('Flere indstillinger','More settings') }}</summary>@for(link of advancedLinks();track link.path){<a [routerLink]="['/admin/tournaments',ctx.slug,link.path]">{{ link.label }}</a>}</details>
+          </nav>
+        } @else{
         <div class="work-context">
           <small>{{ t().organization.organization }}</small>
           @if (auth.organizations().length > 1) {
@@ -52,21 +73,12 @@ import { I18nService } from '../../core/i18n/i18n.service';
           @if (auth.canManageMembers()) { <a routerLink="/admin/org/members" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members" />{{ t().organization.members }}</a> }
           @if (auth.organization()?.role === 'Owner') { <a routerLink="/admin/org/contacts" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().commercial.contactOrg }}</a><a routerLink="/admin/org/settings" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.settings" />{{ t().organization.settings }}</a> }
         </nav>
-        @if(contextSlug();as slug){<nav class="work-nav" [attr.aria-label]="t().editing.sections">
-          <small>{{ t().workspace.workspace }}</small><a [routerLink]="['/admin/tournaments',slug]">{{ t().workspace.overview }}</a>
-          <small>{{ i18n.language()==='da'?'Planlægning':'Planning' }}</small>
-          @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',context.eventFor(slug)]" [queryParams]="{step:link.step}">{{ link.label }}</a>}
-          <small>{{ t().commercial.sports }}</small>
-          @for(path of competitionLinks;track path){<a [routerLink]="['/admin/tournaments',slug,path]" routerLinkActive="current">{{ t().workspace[path] }}</a>}
-          <small>{{ t().setup.publicPage }}</small><a [routerLink]="['/preview',context.eventFor(slug)]">{{ t().commercial.preview }}</a>
-          <a [routerLink]="['/admin/org/plan',context.eventFor(slug)]" [queryParams]="{step:5}">{{ t().commercial.publication }}</a>
-          <details><summary>{{ t().workspace.settings }}</summary>@for(link of advancedLinks();track link.path){<a [routerLink]="['/admin/tournaments',slug,link.path]">{{ link.label }}</a>}</details>
-        </nav>}
         @if (auth.isAdmin()) {
           <nav class="work-nav platform-nav" [attr.aria-label]="t().workspace.platform"><small>{{ t().workspace.platform }}</small>
             <a routerLink="/admin/platform/organizations" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().workspace.organizations }}</a>
             <a routerLink="/admin/platform/accounts" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.accounts" />{{ t().workspace.accounts }}</a>
           </nav>
+        }
         }
         <a class="work-exit" routerLink="/">{{ t().workspace.publicSite }} ↗</a>
       </ng-template>
@@ -97,12 +109,29 @@ export class WorkspaceShell {
   }
   @HostListener('window:resize')
   resize(): void { if (window.innerWidth > 800 && this.drawer()!.nativeElement.open) this.drawer()!.nativeElement.close(); }
-  protected contextSlug(){const segments=this.router.parseUrl(this.router.url).root.children['primary']?.segments.map(s=>s.path)??[];
-    return segments[1]==='tournaments'?segments[2]:segments[2]==='plan'?segments[3]:null;}
-  protected readonly competitionLinks=['teams','groups','schedule','live'] as const;
+  tr(da:string,en:string){return this.i18n.language()==='da'?da:en;}
+  protected tournamentContext(){
+    const url=this.router.parseUrl(this.router.url),segments=url.root.children['primary']?.segments??[];
+    const slug=segments[1]?.path==='tournaments'?segments[2]?.path:
+      segments[2]?.path==='plan' && url.queryParams['workspace']==='event'?segments[3]?.path:null;
+    const ctx=this.context.current();
+    return ctx && ctx.slug===slug && this.auth.canEdit()?ctx:null;
+  }
+  categoryOptions(){
+    const ctx=this.tournamentContext();
+    return (ctx?.categories??[]).map(c=>({value:c.slug,label:c.name.replace((ctx?.event.name??'')+' · ','')}));
+  }
+  async switchCategory(slug:string,select:SelectField<string>){
+    const ctx=this.tournamentContext();
+    if(!ctx?.categories.some(c=>c.slug===slug))return;
+    select.writeValue(ctx.parent?ctx.slug:null);
+    const section=this.router.parseUrl(this.router.url).root.children['primary']?.segments[3]?.path;
+    await this.router.navigate(['/admin/tournaments',slug,section && this.competitionLinks.some(p=>p===section)?section:'teams']);
+  }
+  protected readonly competitionLinks=['teams','groups','schedule','settings','live'] as const;
   protected planningLinks(){return [{step:1,label:this.i18n.language()==='da'?'Stævneoplysninger':'Tournament information'},{step:2,label:this.t().commercial.offerings},
     {step:3,label:this.t().commercial.registration},{step:4,label:this.i18n.language()==='da'?'Praktisk information':'Practical information'}];}
-  protected advancedLinks(){return [{path:'settings',label:this.t().workspace.settings},{path:'rules',label:this.t().setup.rules},
+  protected advancedLinks(){return [{path:'rules',label:this.t().setup.rules},
     {path:'parking',label:this.t().setup.parking},{path:'commercial',label:this.t().commercial.presentation}];}
   protected inTournaments(): boolean {
     return ['/admin/org/tournaments', '/admin/tournaments/', '/admin/org/create'].some(path => this.router.url.startsWith(path));

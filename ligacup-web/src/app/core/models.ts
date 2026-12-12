@@ -74,6 +74,7 @@ export interface UpdateUserRequest {
 }
 
 export interface TournamentSummary {
+    hasParticipationCategories?: boolean;
     planningEventSlug?: string|null;
     publication?: 'Draft' | 'Published' | 'Unpublished';
     revision?: string;

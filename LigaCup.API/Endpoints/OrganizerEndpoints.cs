@@ -38,8 +38,20 @@ public static class OrganizerEndpoints
         {
             await RequestValidation.Tournament(db, id, ct);
             var plan = await service.PlanningFor(id, ct);
-            return Results.Ok(new { pitches = TournamentService.SelectedPitches(plan), eventSlug = plan == null ? null :
-                await db.Tournaments.Where(t => t.Id == plan.TournamentId).Select(t => t.Slug).SingleAsync(ct) });
+            var relatedIds = plan?.Offerings.Where(o => o.PreparedCompetition && o.CompetitionId.HasValue)
+                .Select(o => o.CompetitionId!.Value).Append(plan.TournamentId).Distinct().ToArray() ?? [];
+            var bookings = await db.Matches.AsNoTracking()
+                .Where(m => m.Tournament!.OrganizationId == db.OrganizationScope && m.TournamentId != id
+                    && relatedIds.Contains(m.TournamentId) && m.KickoffUtc.HasValue)
+                .Select(m => new { m.Id, category = m.Tournament!.Name, m.KickoffUtc, m.PitchLabel, m.PitchNumber, m.Venue,
+                    m.HomeTeamId, m.AwayTeamId, homeTeamName = m.HomeTeam == null ? null : m.HomeTeam.Name,
+                    awayTeamName = m.AwayTeam == null ? null : m.AwayTeam.Name,
+                    minutes = m.Tournament.PeriodCount * m.Tournament.PeriodDurationMinutes
+                        + (m.Tournament.PeriodCount - 1) * m.Tournament.BreakDurationMinutes })
+                .ToArrayAsync(ct);
+            return Results.Ok(new { pitches = TournamentService.SelectedPitches(plan), bookings,
+                eventSlug = plan == null ? null : await db.Tournaments.Where(t => t.Id == plan.TournamentId)
+                    .Select(t => t.Slug).SingleAsync(ct) });
         });
         group.MapPost("/events/{id:int}", SaveEvent);
         group.MapPost("/events/{id:int}/categories/{category:int}/prepare", Prepare);

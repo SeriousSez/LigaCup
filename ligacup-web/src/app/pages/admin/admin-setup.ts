@@ -1,3 +1,4 @@
+import { WorkspaceEvent } from '../../core/admin.guard';
 import { requestError } from '../../core/request-error';
 import { EditDrafts, scheduleFields, teamFields } from '../../core/edit-drafts';
 import { CommonModule } from '@angular/common';
@@ -29,13 +30,14 @@ import { ScheduleEditing } from './schedule-editing';
     <fieldset [disabled]="busy()">
     @if (!authorized()) { <p>{{ t().organization.noMembership }}</p> }
     @else if (settingsLoaded() ? detail() : null; as data) {
-      <a class="back-link" routerLink="/admin/org/tournaments">← {{ t().workspace.all }}</a>
       <header class="page-head"><div><h1>{{ data.tournament.name }}</h1><div class="cup-meta">
         <time>{{ data.tournament.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time>
         <span>{{ auth?.organization()?.name }}</span><span>{{ data.tournament.location }}</span><span class="badge">{{ t().commercial.progress }} · {{ t().tournamentStatus[data.tournament.status] }}</span></div></div>
         <div class="row">@if(data.tournament.publication === 'Published'){<a class="work-action" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>}
         @else{<a class="work-action" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
-        <a class="work-action primary" routerLink="live">{{ t().workspace.live }}</a></div>
+        @if(eventContext?.current()?.event?.hasParticipationCategories && !eventContext?.current()?.parent && !data.teams.length && !data.matches.length){
+          <a class="work-action" [routerLink]="['/admin/org/plan',slug()]" [queryParams]="{step:2,workspace:'event'}">{{ t().commercial.offerings }}</a>
+        } @else{<a class="work-action primary" routerLink="live">{{ t().workspace.live }}</a>}</div>
       </header>
     @if (currentSection() !== '' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
     <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
@@ -130,6 +132,7 @@ import { ScheduleEditing } from './schedule-editing';
   `,
 })
 export class AdminSetup {
+  protected readonly eventContext = inject(WorkspaceEvent,{optional:true});
   protected readonly auth = inject(AuthService, { optional: true });
   private readonly account = this.auth?.user()?.username;
   private readonly organizationId = this.auth?.organization()?.id;

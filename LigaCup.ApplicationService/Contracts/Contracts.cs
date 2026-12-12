@@ -65,6 +65,7 @@ public record TournamentSummaryDto(
     int TeamCount,
     int MatchCount) {
     public string Revision { get; init; } = "";
+    public bool HasParticipationCategories { get; init; }
     public string? PlanningEventSlug { get; init; }
     public LigaCup.Domain.Entities.PublicationState Publication { get; init; }
 }

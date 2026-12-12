@@ -14,19 +14,15 @@ import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
 import { SelectField } from '../../shared/select-field';
 import { ImageUpload } from '../../shared/image-upload';
-import { VenueEditor } from './venue-editor';
+import { VenueDialog } from './venue-dialog';
 import { ContactEmails } from './contact-emails';
 
 type Category=Editor['offerings'][number];
 type Property='age'|'level'|'playingFormat';
 @Component({
- imports:[FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueEditor,ContactEmails],
+ imports:[FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
  templateUrl:'./event-planner.html',
- styles:`.steps,.actions{display:flex;flex-wrap:wrap;gap:.45rem;margin:1rem 0}.steps button[aria-current=step]{background:var(--forest);color:white}
-  fieldset{min-width:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.9rem}
-  .category,details{border-block-start:1px solid var(--surface-line);padding-block:.65rem}.category summary,details summary{cursor:pointer;min-height:44px;font-weight:650}
-  .actions{align-items:center}.actions [role=status]{margin-inline-start:auto}h2{margin-block:.35rem 1rem}.hint{color:var(--text-muted)}.panel{margin-bottom:1rem}
-  @media(max-width:600px){.steps{display:grid;grid-template-columns:1fr 1fr}.steps button{text-align:start}.actions{align-items:stretch}.actions button{flex:1 1 auto}}`
+ styleUrl:'./event-planner.scss'
 })
 export class CreateTournament {
  readonly i=inject(I18nService);readonly t=this.i.t;readonly auth=inject(AuthService);
@@ -43,7 +39,7 @@ export class CreateTournament {
  get recoveryNeeded(){return !!this.pendingCreate;}
   readonly venues=signal<Venue[]>([]);creatingVenue:Venue|null=null;addingContact=false;
  @ViewChild(ContactEmails) contactForm?:ContactEmails;
- @ViewChild(VenueEditor) venueForm?:VenueEditor;
+ @ViewChild(VenueDialog) venueForm?:VenueDialog;
  readonly currencies=['DKK','EUR','SEK'].map(value=>({value,label:value}));
  readonly props:Property[]=['age','playingFormat','level'];
  readonly standards:Record<Property,string[]>={age:Array.from({length:15},(_,i)=>'U'+(i+5)),playingFormat:['3v3','5v5','8v8','11v11'],level:['A','B','C','D']};
@@ -91,14 +87,14 @@ export class CreateTournament {
    }catch{this.error.set(this.t().organization.listFailed);}
  }
  private contacts(){return firstValueFrom(this.http.get<Editor['contactOptions']>(this.url+'/contact-options'));}
- private accept(state:PlanEditor){this.d=state;this.id=state.preview.id;this.slug=state.preview.slug;this.feeInputs.clear();this.baseline=this.signature();}
+ private accept(state:PlanEditor){this.d=state;this.parkingOverride=!!state.planning?.parking;this.id=state.preview.id;this.slug=state.preview.slug;this.feeInputs.clear();this.baseline=this.signature();}
  private signature(){return JSON.stringify([this.d,this.creatingVenue]);}
  dirty(){return this.loaded() && this.signature()!==this.baseline;}
- async canDeactivate(){if(this.busy() || this.venueForm?.busy())return false;
+ async canDeactivate(){if(this.busy() || this.venueForm?.editor?.busy())return false;
    if(this.contactForm && !await this.contactForm.canDeactivate())return false;
    return !this.dirty() || this.confirm.ask(this.t().workspace.discard);}
  @HostListener('window:beforeunload',['$event']) warn(e:BeforeUnloadEvent){if(this.dirty()||this.busy())e.preventDefault();}
- async go(n:number){if(this.busy() || this.recoveryNeeded || this.creatingVenue || this.addingContact)return;this.step=n;this.d.planning.wizardStep=n;this.message.set('');}
+ async go(n:number){if(this.busy() || this.recoveryNeeded || this.creatingVenue || this.addingContact)return;this.expanded=null;this.error.set('');this.step=n;this.d.planning.wizardStep=n;this.message.set('');}
  venueOptions(){const p=this.d.planning;const options=this.venues().filter(v=>!v.archived).map(v=>({value:v.versionId,label:v.details.name}));
    if(p.venueVersionId && !options.some(o=>o.value===p.venueVersionId))options.unshift({value:p.venueVersionId,label:p.venueSnapshot!.name+' · '+this.tr('gemt version','saved version')});
    return options;}
@@ -106,11 +102,58 @@ export class CreateTournament {
    const available=v.details.pitches.filter(p=>p.active).map(p=>p.identifier);
    const pitches=this.d.planning.venueId===v.id?this.d.planning.pitches.filter(p=>available.includes(p)):available;
    Object.assign(this.d.planning,{venueVersionId:id,venueId:v.id,venueSnapshot:v.details,pitches});}
- newVenue(){this.creatingVenue=emptyVenue();}
- venueSaved(v:Venue){this.venues.update(rows=>[...rows,v]);this.creatingVenue=null;this.selectVenue(v.versionId);}
+ expanded:Category|null=null;
+ parkingOverride=false;
+ venueTrigger:HTMLElement|null=null;
+ editSelectedVenue(trigger:HTMLElement){
+   this.venueTrigger=trigger;
+   const latest=this.venues().find(v=>v.id===this.d.planning.venueId && !v.archived);
+   if(latest)this.creatingVenue=structuredClone(latest);
+ }
+ editableVenue(){return this.venues().some(v=>v.id===this.d.planning.venueId && !v.archived);}
+ clearTerms(o:Category){o.inheritFee=true;o.inheritCapacity=true;o.opensUtc=null;o.closesUtc=null;this.feeInputs.delete(o);}
+ inherited(o:Category){return o.inheritFee && o.inheritCapacity && !o.opensUtc && !o.closesUtc;}
+ capacity(o:Category){return (o.inheritCapacity?this.d.defaultCapacity:o.capacity)??this.tr('Ingen grænse','No limit');}
+ period(o:Category){
+   const date=(v:string|null)=>v?new Intl.DateTimeFormat(this.i.locale(),{dateStyle:'short',timeStyle:'short'}).format(new Date(v)):null;
+   const start=date(o.opensUtc??this.d.opensUtc),end=date(o.closesUtc??this.d.closesUtc);
+   if(!start && !end)return this.tr('Ingen tidsgrænse','No time restriction');
+   return [start?this.tr('Fra','From')+' '+start:null,end?this.tr('Til','Until')+' '+end:null].filter(Boolean).join(' · ');
+ }
+ availability(o:Category){
+   const now=Date.now();
+   if(!o.active || o.manuallyClosed)return this.t().commercial.Closed;
+   if(this.d.publication!=='Published')return this.tr('Afventer udgivelse','Awaiting publication');
+   const opens=o.opensUtc??this.d.opensUtc, closes=o.closesUtc??this.d.closesUtc;
+   if(closes && Date.parse(closes)<=now)return this.t().commercial.Closed;
+   if((o.inheritCapacity?this.d.defaultCapacity:o.capacity)===0)return this.t().commercial.Unavailable;
+   return opens && Date.parse(opens)>now?this.t().commercial.NotYetOpen:this.t().commercial.Open;
+ }
+ stepIssues(n:number){
+   const c=this.t().commercial, fields=this.missing();
+   const messages=[
+     [[c.publicTitle,this.tr('Angiv et navn til stævnet.','Enter a tournament name.')],
+      [c.dates,this.tr('Vælg en startdato og en gyldig slutdato, hvis stævnet varer flere dage.','Choose a start date and, for a multi-day event, an end date on or after it.')],
+      [c.venue,this.tr('Vælg et spillested, eller tilføj et nyt.','Choose a venue or add a new one.')]],
+     [[c.offerings,this.tr('Tilføj mindst én aktiv kategori med et navn.','Add at least one active, named category.')]],
+     [[c.fee,this.tr('Angiv et gyldigt gebyr med højst to decimaler.','Enter a fee with up to two decimal places.')],
+      [c.capacity,this.tr('Maksimalt antal hold skal være nul eller højere.','Maximum teams must be zero or greater.')],
+      [c.registration,this.tr('Tilmelding skal lukke efter åbningstidspunktet.','Registration must close after it opens.')]],
+     [[c.contacts,this.tr('Vælg eller opret en offentlig kontaktadresse.','Select or configure an eligible public enquiry address.')]]
+   ];
+   return (messages[n-1]??[]).filter(([field])=>fields.includes(field)).map(([,message])=>message);
+ }
+ blocked(){return this.busy() || this.recoveryNeeded || !!this.creatingVenue || this.addingContact;}
+ newVenue(trigger:HTMLElement){this.venueTrigger=trigger;this.creatingVenue=emptyVenue();}
+ venueSaved(v:Venue){
+   const isNew=!this.creatingVenue?.id;
+   this.venues.update(rows=>[...rows.filter(old=>old.id!==v.id),v]);this.creatingVenue=null;
+   if(isNew)this.selectVenue(v.versionId);
+ }
+ newerVenue(){return this.venues().find(v=>v.id===this.d.planning.venueId && !v.archived && v.versionId!==this.d.planning.venueVersionId);}
  togglePitch(id:string){const p=this.d.planning;p.pitches=p.pitches.includes(id)?p.pitches.filter(v=>v!==id):[...p.pitches,id];}
  suggest(o:Category){return [o.age,o.playingFormat,o.level].filter(Boolean).join(' · ');}
- add(copy?:Category){const o=copy?{...copy,id:0,competitionId:null}:emptyCategory();o.name=copy?o.name:this.suggest(o);this.d.offerings.push(o);}
+ add(copy?:Category){const o=copy?{...copy,id:0,competitionId:null}:emptyCategory();o.name=copy?o.name:this.suggest(o);this.d.offerings.push(o);this.expanded=o;}
  async remove(o:Category){if(await this.confirm.ask(this.t().common.confirmDelete))this.d.offerings=this.d.offerings.filter(v=>v!==o);}
  options(key:Property){return [...this.standards[key].map(value=>({value,label:value})),{value:'*',label:this.tr('Andet','Custom')}];}
  isCustom(o:Category,key:Property){return !!this.custom.get(o)?.has(key)||!!o[key]&&!this.standards[key].includes(o[key]!);}

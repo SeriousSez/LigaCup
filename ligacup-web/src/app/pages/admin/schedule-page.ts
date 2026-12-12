@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, of, startWith, switchMap } from 'rxjs';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { environment } from '../../../environments/environment';
 import { Match } from '../../core/models';
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faFloppyDisk, faTrashCan } from '@fortawesome/free-solid-svg-icons';
@@ -14,6 +14,12 @@ import { DateTimePicker } from '../../shared/date-time-picker';
 import { AdminSetup } from './admin-setup';
 
 type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
+
+interface Booking {
+  category:string; venue?:string|null; kickoffUtc:string|null; pitchLabel?:string|null; pitchNumber:number|null; minutes:number;
+  homeTeamId:number|null; awayTeamId:number|null; homeTeamName:string|null; awayTeamName:string|null;
+}
+interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
 
 @Component({
   imports: [RouterLink, CommonModule, FormsModule, SelectField, DateTimePicker, FontAwesomeModule],
@@ -102,6 +108,8 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
         @if (workspace.schedule.fixtureMessage()) {
           <p class="feedback" role="status">{{ workspace.schedule.fixtureMessage() }}</p>
         }
+        @if(pitchPlan()===null){<p role="alert">{{ i18n.language()==='da'?'Andre kategoriers banetider kunne ikke hentes.':'Pitch bookings for other categories could not be loaded.' }}
+          <button type="button" (click)="refresh()">{{ i18n.language()==='da'?'Prøv igen':'Try again' }}</button></p>}
         @for (message of conflicts(); track message) { <p class="feedback" role="alert">{{ message }}</p> }
         @if (data.matches.length) {
           <div class="schedule-filters">
@@ -295,20 +303,31 @@ type FilterKey = 'groupId' | 'stage' | 'round' | 'pitchNumber' | 'status';
 })
 export class SchedulePage {
   conflicts(): string[] {
-    const matches = this.workspace.detail()?.matches ?? [];
-    const duration = this.workspace.settings.periodCount * this.workspace.settings.periodDurationMinutes
-      + (this.workspace.settings.periodCount - 1) * this.workspace.settings.breakDurationMinutes;
-    const rows = matches.filter(m => m.kickoffUtc).sort((a,b) => Date.parse(a.kickoffUtc!) - Date.parse(b.kickoffUtc!));
-    const conflicts = new Set<string>();
-    for (const [i, first] of rows.entries()) {
-      for (let j = i + 1; j < rows.length; j++) {
-        const second = rows[j];
-        if (Date.parse(second.kickoffUtc!) >= Date.parse(first.kickoffUtc!) + duration * 60000) break;
-        const samePitch = first.pitchLabel && second.pitchLabel ? first.pitchLabel===second.pitchLabel
-          : first.pitchNumber!=null && first.pitchNumber===second.pitchNumber;
-        const sameTeam = [first.homeTeamId, first.awayTeamId].some(id => id != null && (id === second.homeTeamId || id === second.awayTeamId));
-        if (samePitch || sameTeam) conflicts.add((this.workspace.i18n.language() === 'da' ? 'Overlap i kampprogrammet' : 'Schedule conflict')
-          + ' · ' + first.homeTeamName + ' / ' + first.awayTeamName + ' · ' + second.homeTeamName + ' / ' + second.awayTeamName);
+    const data=this.workspace.detail();
+    if(!data)return [];
+    const settings=this.workspace.settings;
+    const minutes=settings.periodCount*settings.periodDurationMinutes+(settings.periodCount-1)*settings.breakDurationMinutes;
+    const rows=data.matches.map(m=>({...m,category:data.tournament.name,minutes,local:true}));
+    const siblings=(this.pitchPlan()?.bookings??[]).map(b=>({...b,local:false}));
+    const booked=[...rows,...siblings].filter(b=>b.kickoffUtc).sort((a,b)=>Date.parse(a.kickoffUtc!)-Date.parse(b.kickoffUtc!));
+    const conflicts=new Set<string>();
+    const describe=(b:Booking)=>{
+      const time=new Intl.DateTimeFormat(this.i18n.locale(),{dateStyle:'short',timeStyle:'short'}).format(new Date(b.kickoffUtc!));
+      const teams=[this.i18n.teamName(b.homeTeamName??'',b.homeTeamId),this.i18n.teamName(b.awayTeamName??'',b.awayTeamId)].join(' – ');
+      return [b.category,teams,this.t().setup.pitchNumber+' '+(b.pitchLabel??b.pitchNumber??'—'),time].join(' · ');
+    };
+    for(const [i,first] of booked.entries()){
+      const end=Date.parse(first.kickoffUtc!)+first.minutes*60000;
+      for(let j=i+1;j<booked.length;j++){
+        const other=booked[j];
+        if(Date.parse(other.kickoffUtc!)>=end)break;
+        if(!first.local && !other.local)continue;
+        const pitch=first.pitchLabel && other.pitchLabel ? first.pitchLabel.toLowerCase()===other.pitchLabel.toLowerCase()
+          : first.pitchNumber!=null && first.pitchNumber===other.pitchNumber;
+        const team=[first.homeTeamId,first.awayTeamId].some(id=>id!=null && (id===other.homeTeamId||id===other.awayTeamId));
+        const sameVenue=(first.venue??'').trim().toLowerCase()===(other.venue??'').trim().toLowerCase()
+          || (!first.venue || !other.venue) && [first.venue,other.venue].every(v=>!v || v.trim().toLowerCase()===data.tournament.location?.trim().toLowerCase());
+        if((pitch && sameVenue)||team)conflicts.add((this.i18n.language()==='da'?'Overlap i kampprogrammet':'Schedule conflict')+' · '+describe(first)+' / '+describe(other));
       }
     }
     return [...conflicts];
@@ -351,8 +370,11 @@ export class SchedulePage {
   });
   protected readonly workspace = inject(AdminSetup);
   private readonly http=inject(HttpClient);
-  readonly pitchPlan=toSignal(toObservable(computed(()=>this.workspace.detail()?.tournament.id)).pipe(switchMap(id=>id?
-    this.http.get<{pitches:string[];eventSlug:string|null}>(environment.apiBaseUrl+'/api/admin/organizer/competitions/'+id+'/pitches').pipe(catchError(()=>of(null))):of(null))));
+  readonly refreshBookings=signal(0);
+  @HostListener('window:focus') refresh(){this.refreshBookings.update(value=>value+1);}
+  readonly pitchPlan=toSignal(toObservable(computed(()=>({detail:this.workspace.detail(),refresh:this.refreshBookings()}))).pipe(
+    switchMap(({detail})=>detail?this.http.get<PitchPlan>(environment.apiBaseUrl+'/api/admin/organizer/competitions/'+detail.tournament.id+'/pitches')
+      .pipe(startWith(undefined),catchError(()=>of(null))):of(undefined))));
   readonly pitchOptions=computed(()=>[{value:null as number|null,label:'—'},...(this.pitchPlan()?.pitches??[]).map((label,i)=>({value:i+1,label}))]);
   protected readonly i18n = this.workspace.i18n;
   protected readonly t = this.i18n.t;
