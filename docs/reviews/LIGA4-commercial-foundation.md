@@ -2,6 +2,8 @@
 
 **Ready for local visual and architectural review · 12 December 2026**
 
+The [LIGA4-R1 review](LIGA4-R1-commercial-refinement.md) records the refined commercial presentation, confirmed LIGA2B hosted acceptance, authorized local footage review and historical publication procedure.
+
 Open the [interactive gallery](../../artifacts/liga4/index.html) to review the public website and organizer workflow side by side at desktop and mobile sizes. The gallery contains 41 actual Edge captures of Angular running against a local API and a disposable SQLite database. All depicted events, email addresses, covers and films are review fixtures.
 
 ## Baseline and release status
