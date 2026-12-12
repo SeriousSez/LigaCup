@@ -122,6 +122,52 @@ public class OrganizationMigrationTests
         Assert.Equal(60, (await db.Matches.SingleAsync()).Id);
     }
 
+    [Fact]
+    public async Task CommercialInventoryMatchesItsBaselineBeforeAndAfterOrganizerMigrations()
+    {
+        using var mysql = LocalMySqlDatabase.Enabled ? new LocalMySqlDatabase() : null;
+        await using LigaCupContext db = mysql == null
+            ? new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>().UseSqlite("Data Source=:memory:").Options)
+            : new MySqlLigaCupContext(new DbContextOptionsBuilder<MySqlLigaCupContext>().UseMySQL(mysql.ConnectionString).Options);
+        await SeedPriorSchema(db);
+        var migrations = db.GetService<IMigrator>();
+        var commercial = mysql == null ? "20261212064814_CommercialFoundation" : "20261212064836_CommercialFoundation";
+        await migrations.MigrateAsync(commercial);
+        Assert.Equal(commercial, (await db.Database.GetAppliedMigrationsAsync()).Last());
+
+        // Seed the deployed schema without asking the current listing model to insert organizer columns.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Listings (TournamentId, Publication, ResultsOnly, Version, CoverUrl)
+            VALUES (40, {(int)PublicationState.Unpublished}, 0, 1, '/uploads/cover.png')
+            """);
+        await db.Database.ExecuteSqlRawAsync("UPDATE Teams SET LogoUrl = '/uploads/rules/map.png' WHERE Id = 50");
+
+        const string origin = "https://review.example.test";
+        var expected = new PublicationRow(1, "LigaCup Fodbold", true, 40, "Classic", "classic", origin + "/classic",
+            null, "Draft", 2, 1, 0, 2, "OwnerReview", "Unpublished",
+            "89C985CAAFAEF26611B4B8A2935A1B76FBC0EB8CDE5853AE50D5B4EB6ACA7816");
+        var before = await HistoricalPublication.Inventory(db, "local-test", origin);
+        Assert.Equal(expected, Assert.Single(before.Tournaments));
+
+        var mapMigration = mysql == null ? "20261212204051_TournamentVenueMap" : "20261212204102_TournamentVenueMap";
+        await migrations.MigrateAsync(mapMigration);
+        var listing = await db.Listings.SingleAsync();
+        listing.VenueVersion = new VenueVersion
+        {
+            Venue = new OrganizationVenue { OrganizationId = 1, Version = 1 },
+            Version = 1,
+            Content = """{"Name":"Club Park","Parking":"North entrance","Pitches":[]}"""
+        };
+        listing.DefaultCapacity = 12;
+        listing.WizardStep = 3;
+        listing.ShowVenueMap = true;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var after = await HistoricalPublication.Inventory(db, "local-test", origin);
+        Assert.Equal(expected, Assert.Single(after.Tournaments));
+    }
+
     [LocalMigrationFact, Trait("Category", "Migration")]
     public async Task PreviousOrganizerBackupRetainsPinnedVenueWhenImported()
     {

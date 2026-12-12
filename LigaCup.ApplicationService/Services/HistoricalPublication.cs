@@ -15,13 +15,17 @@ public sealed record PublicationPlan(string Target, string ApprovedBy, List<Publ
 
 public static class HistoricalPublication
 {
-    // Reads only the organization-era schema before the commercial migration.
+    // The release inventory also runs before pending migrations have been applied.
     public static async Task<PublicationPlan> Inventory(LigaCupContext db, string target, string origin)
     {
         var migrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
         var migrated = migrations.Any(m => m.EndsWith("_CommercialFoundation", StringComparison.Ordinal));
         var hasOrganizations = migrations.Any(m => m.EndsWith("_OrganizationFoundation", StringComparison.Ordinal));
-        var existing = migrated ? await db.Listings.AsNoTracking().ToDictionaryAsync(l => l.TournamentId) : [];
+        var existing = migrated
+            ? await db.Listings.AsNoTracking()
+                .Select(l => new { l.TournamentId, l.Publication, l.CoverUrl })
+                .ToDictionaryAsync(l => l.TournamentId)
+            : [];
         // The organization migration assigns every older record to this baseline organization.
         var orgs = hasOrganizations ? await db.Organizations.AsNoTracking().ToDictionaryAsync(o => o.Id) :
             new Dictionary<int, Organization> { [1] = new() { Id = 1, Name = "LigaCup Fodbold", IsActive = true } };
