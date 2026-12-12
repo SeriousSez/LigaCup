@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 import bundle
 import deploy
 import policy
-from transport import Directory, Target, listing_entries
+from transport import Directory, Target, listing_entries, verify_staging_replace
 
 
 class LocalFiles:
@@ -51,6 +51,30 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_only_reviewed_staging_holding_files_can_be_replaced_and_recovered(self):
+        site = Target("Staging")
+        with tempfile.TemporaryDirectory() as temp:
+            fs = LocalFiles(Path(temp).resolve())
+            for part, root in site.roots.items():
+                folder = fs.local(root)
+                folder.mkdir()
+                (folder / "ligacup-target.txt").write_text(site.marker(part))
+                (folder / "index.html").write_bytes(b"holding")
+                (folder / "web.config").write_bytes(b"<configuration/>")
+                allowed = {name: bundle.digest(folder / name) for name in ("index.html", "web.config")}
+                backup = fs.base / part
+                backup.mkdir()
+                directory = Directory(fs, site, part)
+                self.assertFalse(deploy.previous(directory, part, site, backup, allowed, allowed))
+                self.assertEqual((backup / "web.config").read_bytes(), b"<configuration/>")
+                (folder / "web.config").write_bytes(b"changed")
+                second = fs.base / (part + "-changed")
+                second.mkdir()
+                with self.assertRaises(ValueError):
+                    deploy.previous(directory, part, site, second, allowed, allowed)
+            verify_staging_replace(fs, site)
+            self.assertFalse(list(fs.base.rglob("ligacup-check-*.config")))
+
     def test_list_fallback_preserves_file_types_and_rejects_ambiguous_metadata(self):
         dos = "12-12-26  08:15AM       <DIR>          staging.api"
         self.assertEqual(listing_entries([dos, "12-12-2026  08:16AM               42 ligacup-target.txt"]),
@@ -208,7 +232,7 @@ class CandidateTests(unittest.TestCase):
                                                     release=(api / "release-id.txt").read_text())).encode(), headers
                     self.assertEqual(path, "/api/tournaments")
                     return 200, b"[]", headers
-                return 200, (web / path.lstrip("/")).read_bytes(), headers
+                return 200, (web / (path.lstrip("/") or "index.html")).read_bytes(), headers
             # The normal workflow extracts candidate/ under its working directory.
             def verified(path, checksum, commit, dest):
                 return original(self.candidate, checksum, commit, dest)

@@ -121,7 +121,7 @@ def listing_entries(lines):
     return entries
 
 
-def initialize_staging_markers(remote, target):
+def initialize_staging_markers(remote, target, initial):
     require(target.env == "Staging" and target.roots == {"web": "/staging", "api": "/staging.api"},
             "Marker initialization is restricted to staging")
     roots = remote.entries("/")
@@ -134,11 +134,38 @@ def initialize_staging_markers(remote, target):
         if name in entries:
             Directory(remote, target, part)
         else:
-            require(not (set(entries) - {"logs"}), "Unmarked staging directory contains existing files")
+            require(not (set(entries) - {"logs"} - set(initial.get(part, {}))),
+                    "Unmarked staging directory contains unreviewed files")
             missing.append((part, root))
     for part, root in missing:
         remote.store(root + "/ligacup-target.txt", io.BytesIO(target.marker(part).encode("ascii")))
         Directory(remote, target, part)
+
+
+def verify_staging_replace(remote, target):
+    require(target.env == "Staging", "Replacement probe requires staging")
+    for root in target.roots.values():
+        prefix = root + "/ligacup-check-" + uuid.uuid4().hex
+        old, new = prefix + "-old.config", prefix + "-new.config"
+        token = uuid.uuid4().bytes
+        try:
+            remote.store(old, io.BytesIO(token + b"old"))
+            remote.store(new, io.BytesIO(token + b"new"))
+            try:
+                remote.rename(new, old)
+            except ftplib.all_errors as exc:
+                raise Remote.failure("replace a staging probe file", exc) from None
+            actual = io.BytesIO()
+            remote.read(old, actual)
+            require(actual.getvalue() == token + b"new", "FTPS replacement probe failed")
+        finally:
+            entries = remote.entries(root)
+            for path in (old, new):
+                if entries.get(posixpath.basename(path)) == "file":
+                    contents = io.BytesIO()
+                    remote.read(path, contents)
+                    if contents.getvalue() in (token + b"old", token + b"new"):
+                        remote.remove(path)
 
 
 class Directory:

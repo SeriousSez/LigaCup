@@ -5,13 +5,16 @@ import io
 import xml.etree.ElementTree as ET
 from transport import Directory, Remote, Target
 from bundle import ReleaseError, require
-from deploy import get
+from deploy import bootstrap_staging, get
 
 
 def inspect():
     site = Target("Staging")
     remote = Remote(os.environ)
     try:
+        if os.environ.get("MARK_STAGING") == "true":
+            bootstrap_staging(remote, site, os.environ)
+            print("Both staging bindings, markers and FTPS replacement probes verified")
         roots = remote.entries("/")
         for part, root in site.roots.items():
             require(roots.get(root[1:]) == "dir", "Expected staging directory is missing or linked")

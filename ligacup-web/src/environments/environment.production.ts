@@ -19,5 +19,14 @@ export const environment = {
         const response = await fetch('/runtime-config.json', { cache: 'no-store', redirect: 'error' });
         if (!response.ok) throw new Error('Runtime configuration unavailable.');
         this.apiBaseUrl = validateRuntimeConfig(location.origin, await response.json());
+        if (location.origin === 'https://staging.ligacupfodbold.dk') {
+            const access = await fetch(this.apiBaseUrl + '/api/health', {
+                credentials: 'include', cache: 'no-store', redirect: 'error',
+            });
+            if (access.status === 403) {
+                location.replace('/staging-login.aspx');
+                throw new Error('Staging sign-in required.');
+            }
+        }
     },
 };

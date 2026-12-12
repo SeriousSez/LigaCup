@@ -20,7 +20,7 @@ from pathlib import Path
 
 import recovery
 from bundle import RELEASE, ReleaseError, artifact_name, digest, require, verify
-from transport import Directory, Remote, Target, initialize_staging_markers
+from transport import Directory, Remote, Target, initialize_staging_markers, verify_staging_replace
 
 
 def validate(env, target, manifest):
@@ -35,6 +35,9 @@ def validate(env, target, manifest):
 
 
 def staging_web_access(root, server, password_hash):
+    defaults = ET.SubElement(ET.SubElement(server, "defaultDocument", enabled="true"), "files")
+    ET.SubElement(defaults, "clear")
+    ET.SubElement(defaults, "add", value="index.html")
     settings = ET.SubElement(root, "appSettings")
     ET.SubElement(settings, "add", key="TesterPasswordHash", value=password_hash)
     web = ET.SubElement(root, "system.web")
@@ -176,6 +179,9 @@ def smoke(target, manifest, tree, gate, api_only=False):
             login = urllib.parse.urljoin("https://" + target.host, headers.get("Location", ""))
             require(code == 302 and login.split("?")[0] == "https://" + target.host + "/staging-login.aspx",
                     "Staging frontend did not require browser sign-in")
+        code, data, _ = get(target.host, "/", gate)
+        require(code == 200 and data == (tree / "web/index.html").read_bytes(),
+                "Staging root did not serve the release entrypoint")
     class Entrypoints(HTMLParser):
         def __init__(self):
             super().__init__()
@@ -211,7 +217,21 @@ def files(tree):
     return {f.relative_to(tree).as_posix(): digest(f) for f in tree.rglob("*") if f.is_file()}
 
 
-def previous(directory, part, target, backup, candidates):
+def keep_compilation_settings(tree, part, prior):
+    setting = ET.fromstring(prior).find("system.web/compilation")
+    if setting is None:
+        return
+    require(not list(setting), "Unexpected nested IIS compilation configuration")
+    path = tree / part / "web.config"
+    xml = ET.parse(path)
+    web = xml.getroot().find("system.web")
+    if web is None:
+        web = ET.SubElement(xml.getroot(), "system.web")
+    web.append(setting)
+    xml.write(path, encoding="utf-8", xml_declaration=True)
+
+
+def previous(directory, part, target, backup, candidates, initial=None):
     record = "ligacup-files.json"
     exists = directory.kind(record)
     old = {}
@@ -229,6 +249,15 @@ def previous(directory, part, target, backup, candidates):
             with path.open("xb") as output:
                 directory.download(name, output)
             require(digest(path) == checksum, "Remote release differs from its record")
+    elif initial:
+        require(target.env == "Staging" and set(initial) == {"index.html", "web.config"},
+                "Unexpected initial staging file inventory")
+        for name, checksum in initial.items():
+            path = backup / name
+            with path.open("xb") as output:
+                directory.download(name, output)
+            require(digest(path) == checksum, "Initial staging file differs from its verified fingerprint")
+        old = initial
     for name in candidates:
         require(name in old or directory.kind(name) is None, "Refusing to overwrite an unmanaged file")
     return bool(exists)
@@ -257,20 +286,41 @@ def marker(release):
     return ("<html><body>LigaCup maintenance " + release + "</body></html>").encode()
 
 
-def prepare(dirs, env, target, manifest, tree, work):
+def bootstrap_staging(remote, target, env):
+    initial = json.loads(env.get("INITIAL_STAGING_FILES") or "{}")
+    require(target.env == "Staging" and (not initial or set(initial) == {"web", "api"}),
+            "Unexpected bootstrap file inventory")
+    for entries in initial.values():
+        require(set(entries) == {"index.html", "web.config"} and
+                all(re.fullmatch(r"[a-f0-9]{64}", v) for v in entries.values()), "Invalid bootstrap fingerprints")
+    initialize_staging_markers(remote, target, initial)
+    for part, host in (("web", target.host), ("api", target.api)):
+        code, data, _ = get(host, "/ligacup-target.txt")
+        require(code == 200 and data.strip() == target.marker(part).encode(),
+                "HTTPS origin does not serve the expected staging directory")
+    verify_staging_replace(remote, target)
+    return initial
+
+
+def prepare(dirs, env, target, manifest, tree, work, initial):
     recovery.run(["age", "-r", env["AGE_RECIPIENT"]], input=b"recipient preflight", stdout=subprocess.DEVNULL)
     backup = tree.parent / "restore"
     backup.mkdir()
     plan = db_command("plan", env, target, manifest, tree)
+    prior_configs = {}
     for part in ("api", "web"):
         folder = backup / part
         folder.mkdir()
-        managed = previous(dirs[part], part, target, folder, files(tree / part))
+        managed = previous(dirs[part], part, target, folder, files(tree / part), initial.get(part))
+        if target.env == "Staging" and (folder / "web.config").is_file():
+            prior_configs[part] = digest(folder / "web.config")
+            keep_compilation_settings(tree, part, (folder / "web.config").read_bytes())
         if part == "api":
             had_api = managed
             if not managed:
                 # With no ANCM configuration there is no worker to acknowledge an offline page.
-                require(set(dirs["api"].remote.entries(dirs["api"].root)) <= {"ligacup-target.txt", "wwwroot", "logs"},
+                require(set(dirs["api"].remote.entries(dirs["api"].root)) <=
+                        {"ligacup-target.txt", "wwwroot", "logs", *initial.get("api", {})},
                         "Initial API target contains unmanaged application files")
     offline = marker(manifest["release"])
     require(all(dirs["api"].kind(n) is None for n in ("app_offline.htm", "release-readonly.flag")),
@@ -285,7 +335,8 @@ def prepare(dirs, env, target, manifest, tree, work):
     dirs["api"].backup_media(backup / "api")
     # Also back up an empty database. The same restore check applies at first install.
     sql_hash = recovery.snapshot(Path(env["MYSQL_OPTION_FILE"]), target.database, backup, plan["charset"], plan["collation"])
-    receipt = dict(environment=target.env, release=manifest["release"], manifest=env["MANIFEST_SHA"],
+    receipt = dict(environment=target.env, release=manifest["release"], manifest=env["MANIFEST_SHA"], initialFiles=initial,
+                   priorStagingConfigs=prior_configs,
                    database=plan["database"], previous=plan["applied"], pending=plan["pending"], verifiedDump=sql_hash)
     (backup / "recovery.json").write_text(json.dumps(receipt))
     tar = tree.parent / "recovery.tar.gz"
@@ -318,15 +369,12 @@ def run_step(mode, target, env, work, private):
     overlays(tree, target, env, manifest["release"])
     remote = Remote(env)
     try:
+        initial = {}
         if mode == "prepare" and env.get("INITIALIZE_STAGING_MARKERS") == "true":
-            initialize_staging_markers(remote, target)
-            for part, host in (("web", target.host), ("api", target.api)):
-                code, data, _ = get(host, "/ligacup-target.txt")
-                require(code == 200 and data.strip() == target.marker(part).encode(),
-                        "HTTPS origin does not serve the expected staging directory")
+            initial = bootstrap_staging(remote, target, env)
         dirs = {part: Directory(remote, target, part) for part in ("api", "web")}
         if mode == "prepare":
-            prepare(dirs, env, target, manifest, tree, work)
+            prepare(dirs, env, target, manifest, tree, work, initial)
             return
         receipt = json.loads((work / "receipt.json").read_text())
         require(env.get("RECOVERY_ARTIFACT_ID", "").isdigit() and receipt["environment"] == stage
@@ -334,6 +382,17 @@ def run_step(mode, target, env, work, private):
                 "Durable recovery point missing")
         offline = marker(manifest["release"])
         require(all(dirs["api"].read(n) == offline for n in ("app_offline.htm", "release-readonly.flag")), "Maintenance window lost")
+        for part, entries in receipt.get("initialFiles", {}).items():
+            require(stage == "Staging" and part in ("api", "web") and set(entries) == {"index.html", "web.config"},
+                    "Unexpected first-install recovery inventory")
+            for name, expected in entries.items():
+                require(hashlib.sha256(dirs[part].read(name)).hexdigest() == expected,
+                        "A staging holding file changed after backup")
+        for part, expected in receipt.get("priorStagingConfigs", {}).items():
+            require(stage == "Staging" and part in ("api", "web"), "Unexpected staging configuration inventory")
+            prior = dirs[part].read("web.config")
+            require(hashlib.sha256(prior).hexdigest() == expected, "Prior staging configuration changed after backup")
+            keep_compilation_settings(tree, part, prior)
         env["BACKED_UP_MIGRATIONS"] = json.dumps(receipt["previous"])
         db_command("apply", env, target, manifest, tree)
         deploy_files(dirs["api"], "api", target, tree / "api", manifest["release"])
