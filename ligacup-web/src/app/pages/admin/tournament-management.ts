@@ -30,13 +30,14 @@ import { OrganizationTournaments } from './organization-tournaments';
           <ul class="cup-list">
             @for (cup of visible(); track cup.id) {
               <li><div><span class="badge">{{ t().tournamentStatus[cup.status] }}</span>
-                <h2><a [routerLink]="auth.canEdit() ? ['/admin/tournaments',cup.slug] : ['/',cup.slug]">{{ cup.name }}</a></h2>
+                <h2><a [routerLink]="auth.canEdit() ? ['/admin/tournaments',cup.slug] : ['/admin/org/preview',cup.slug]">{{ cup.name }}</a></h2>
                 <div class="cup-meta"><time>{{ cup.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time> <span>{{ cup.location }}</span></div>
               </div><div class="numbers">{{ cup.teamCount }} {{ t().common.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</div>
               <div class="actions">@if (auth.canEdit()) { <a class="work-action primary" [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
               <app-action-menu [label]="t().workspace.actions">
               @if (auth.canEdit()) { <a [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
-              <a [routerLink]="['/',cup.slug]">{{ t().setup.publicPage }} ↗</a>
+              @if(cup.publication === 'Published'){<a [routerLink]="['/',cup.slug]">{{ t().setup.publicPage }} ↗</a>}
+              @else{<a [routerLink]="['/admin/org/preview',cup.slug]">{{ t().commercial.preview }}</a>}
                 @if (auth.canEdit()) {
                   <a [routerLink]="['/admin/tournaments',cup.slug,'live']">{{ t().workspace.live }}</a>
                   <button class="danger" [disabled]="busy()" (click)="pending.set(cup)">{{ t().adminHome.delete }}</button>

@@ -64,7 +64,14 @@ public class OrganizationMigrationTests
         await db.Database.ExecuteSqlRawAsync("UPDATE Tournaments SET FirstHomeTeamId = 9999 WHERE Id = 40");
         await Assert.ThrowsAsync<InvalidOperationException>(() => OrganizationBootstrap.CheckHistoricalRelationshipsAsync(db));
         await db.Database.ExecuteSqlRawAsync("UPDATE Tournaments SET FirstHomeTeamId = 50 WHERE Id = 40");
+        // Stage the exact installed organization schema, then exercise the additive LIGA4 upgrade.
+        await db.GetService<IMigrator>().MigrateAsync(db is MySqlLigaCupContext
+            ? "20261212025453_OrganizationFoundation" : "20261212025446_OrganizationFoundation");
+        var before = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
         await db.Database.MigrateAsync();
+        Assert.Equal(before, (await db.Database.GetAppliedMigrationsAsync()).SkipLast(1));
+        Assert.Empty(await db.PublishedTournaments.ToListAsync());
+        Assert.Empty(await db.Contacts.ToListAsync());
         Assert.Equal("ligacup-fodbold", (await db.Organizations.SingleAsync()).Slug);
         var cup = await db.Tournaments.SingleAsync();
         Assert.Equal((40, 1, "classic", 50), (cup.Id, cup.OrganizationId, cup.Slug, cup.FirstHomeTeamId));

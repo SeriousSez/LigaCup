@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -37,7 +38,12 @@ public static class EditingCommands
         if (policy.Permission == Permission.Platform)
             app.Logger.LogInformation("Platform operation {Method} {Path} by account {AccountId}",
                 context.Request.Method, path, context.User.FindFirstValue(ClaimTypes.NameIdentifier));
-        if (read) { await next(context); return; }
+        if (read) {
+            if (path.StartsWith("/api/admin/tournaments/") || path.StartsWith("/api/admin/commercial/"))
+                await context.SignInAsync(TournamentMedia.Scheme, context.User);
+            await next(context);
+            return;
+        }
         var useReceipt = policy.UseEditingContract && !context.Request.HasFormContentType;
         var body = "";
         if (useReceipt)

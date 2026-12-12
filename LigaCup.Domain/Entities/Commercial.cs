@@ -1,0 +1,77 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace LigaCup.Domain.Entities;
+
+public enum PublicationState { Draft, Published, Unpublished }
+public enum RegistrationAvailability { NotYetOpen, Open, Full, Closed }
+public enum ContactPurpose { General, Tournament, Registration, Payment, Operational }
+
+public sealed class CommercialListing
+{
+    public int Id { get; set; }
+    public int TournamentId { get; set; }
+    public Tournament Tournament { get; set; } = null!;
+    public PublicationState Publication { get; set; }
+    public bool ResultsOnly { get; set; }
+    public int Version { get; set; }
+    [MaxLength(120)] public string? PublicTitle { get; set; }
+    [MaxLength(320)] public string? Summary { get; set; }
+    [MaxLength(4000)] public string? Details { get; set; }
+    [MaxLength(160)] public string? Venue { get; set; }
+    [MaxLength(240)] public string? Address { get; set; }
+    [MaxLength(500)] public string? LocationUrl { get; set; }
+    [MaxLength(500)] public string? CoverUrl { get; set; }
+    public DateTime? EndsUtc { get; set; }
+    public DateTime? OpensUtc { get; set; }
+    public DateTime? ClosesUtc { get; set; }
+    public List<ParticipationOffering> Offerings { get; set; } = [];
+    public List<ListingContact> Contacts { get; set; } = [];
+}
+
+public sealed class ParticipationOffering
+{
+    public int Id { get; set; }
+    public int ListingId { get; set; }
+    public int? CompetitionId { get; set; }
+    public Tournament? Competition { get; set; }
+    [MaxLength(120)] public string Name { get; set; } = "";
+    [MaxLength(40)] public string? Age { get; set; }
+    [MaxLength(60)] public string? Level { get; set; }
+    [MaxLength(40)] public string? PlayingFormat { get; set; }
+    public int? Capacity { get; set; }
+    public int FeeMinor { get; set; }
+    [MaxLength(3)] public string Currency { get; set; } = "DKK";
+    public DateTime? OpensUtc { get; set; }
+    public DateTime? ClosesUtc { get; set; }
+    public bool Active { get; set; } = true;
+    public bool ManuallyClosed { get; set; }
+    public int SortOrder { get; set; }
+
+    public RegistrationAvailability Availability(CommercialListing listing, bool organizationActive, DateTime now)
+    {
+        if (listing.ResultsOnly || !organizationActive || listing.Publication != PublicationState.Published || !Active || ManuallyClosed
+            || now >= (ClosesUtc ?? listing.ClosesUtc)) return RegistrationAvailability.Closed;
+        if (now < (OpensUtc ?? listing.OpensUtc)) return RegistrationAvailability.NotYetOpen;
+        return Capacity == 0 ? RegistrationAvailability.Full : RegistrationAvailability.Open;
+    }
+}
+
+public sealed class OrganizationContact
+{
+    public int Id { get; set; }
+    public int OrganizationId { get; set; }
+    [MaxLength(200)] public string Email { get; set; } = "";
+    [MaxLength(80)] public string? Label { get; set; }
+    public ContactPurpose Purpose { get; set; }
+    public bool IsPublic { get; set; }
+    public bool PrimaryPublic { get; set; }
+    public bool Active { get; set; } = true;
+    public bool Verified { get; set; }
+}
+
+public sealed class ListingContact
+{
+    public int Id { get; set; }
+    public int ListingId { get; set; }
+    public int ContactId { get; set; }
+}

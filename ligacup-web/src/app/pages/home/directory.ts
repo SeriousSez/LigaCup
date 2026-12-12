@@ -6,7 +6,7 @@ import { TournamentList } from './tournament-list';
   selector: 'app-directory',
   imports: [TournamentList],
   template: `
-    <header class="page-heading"><h1>{{ t().brand.directory }}</h1><p>{{ t().brand.directoryIntro }}</p></header>
+    <header class="page-heading"><h1>{{ t().brand.directory }}</h1><p>{{ t().commercial.choose }}</p></header>
     <app-tournament-list />
   `,
 })

@@ -53,6 +53,7 @@ internal sealed partial class MediaPlan
             t.Rules = Html(t.Rules);
             t.Parking = Html(t.Parking);
         }
+        foreach (var listing in data.Rows<CommercialListing>()) if (listing.CoverUrl != null) listing.CoverUrl = Url(listing.CoverUrl);
         foreach (var t in data.Rows<Team>()) if (t.LogoUrl is not null) t.LogoUrl = Url(t.LogoUrl);
         Walk(source);
         foreach (var reference in references.Except(expected.Keys))

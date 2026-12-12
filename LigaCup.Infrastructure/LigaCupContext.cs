@@ -39,6 +39,10 @@ public class LigaCupContext : DbContext
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
     public DbSet<CommandReceipt> CommandReceipts => Set<CommandReceipt>();
 
+    public DbSet<CommercialListing> Listings => Set<CommercialListing>();
+    public DbSet<OrganizationContact> Contacts => Set<OrganizationContact>();
+    public IQueryable<Tournament> PublishedTournaments => Tournaments.Where(t => Listings.Any(l => l.TournamentId == t.Id && l.Publication == PublicationState.Published) && Organizations.Any(o => o.Id == t.OrganizationId && o.IsActive));
+
     public DbSet<Tournament> Tournaments => Set<Tournament>();
     public DbSet<TournamentGroup> Groups => Set<TournamentGroup>();
     public DbSet<Team> Teams => Set<Team>();
@@ -50,6 +54,7 @@ public class LigaCupContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        CommercialModel.Configure(modelBuilder);
         modelBuilder.Entity<Organization>(entity =>
         {
             entity.Property(o => o.Name).HasMaxLength(120);

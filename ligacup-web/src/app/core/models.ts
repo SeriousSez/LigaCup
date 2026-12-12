@@ -74,6 +74,7 @@ export interface UpdateUserRequest {
 }
 
 export interface TournamentSummary {
+    publication?: 'Draft' | 'Published' | 'Unpublished';
     revision?: string;
     id: number;
     name: string;

@@ -103,6 +103,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+builder.Services.AddAuthentication().AddCookie(TournamentMedia.Scheme, options => {
+    options.Cookie.Name = "LigaCup.WorkspaceImages";
+    options.Cookie.Path = "/uploads/rules";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+    options.SlidingExpiration = false;
+});
 builder.Services.AddAuthorization();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
@@ -115,7 +124,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         policy.SetIsOriginAllowed(origin =>
             Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
             uri.Scheme == Uri.UriSchemeHttp &&
-            uri.Port == 4200);
+            (uri.Port == 4200 || (uri.IsLoopback && builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview") && allowedOrigins.Contains(origin))));
     }
     else
     {
@@ -127,12 +136,18 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         .AllowCredentials();
 }));
 
-if (builder.Environment.IsStaging()) builder.AddStagingAccess();
+var localReview = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview");
+if (localReview && (!Uri.TryCreate(allowedOrigins.FirstOrDefault(), UriKind.Absolute, out var reviewOrigin) || !reviewOrigin.IsLoopback))
+    throw new InvalidOperationException("Synthetic review requires a loopback client.");
+if (localReview) builder.Configuration["Release:Id"] = "local-synthetic";
+if (builder.Environment.IsStaging() || localReview) builder.AddStagingAccess();
 var app = builder.Build();
 
 app.UseRequestErrors();
 app.UseCors();
-if (app.Environment.IsStaging()) app.UseStagingAccess();
+if (app.Environment.IsStaging()) app.UseStagingAccess(app.Configuration);
+else if (localReview) app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/api/review-media") || ctx.Request.Path == "/staging-access",
+    branch => branch.UseStagingAccess(app.Configuration, allowedOrigins[0]));
 if (hosted != null)
 {
     app.Use(async (context, next) =>
@@ -155,7 +170,14 @@ if (string.IsNullOrEmpty(app.Environment.WebRootPath))
     app.Environment.WebRootFileProvider = files;
     app.Lifetime.ApplicationStopped.Register(files.Dispose);
 }
-app.UseStaticFiles();
+app.Use(async (http, next) => {
+    if (http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
+        || http.Request.Path.StartsWithSegments("/api/contact") || http.Request.Path.StartsWithSegments("/api/tournaments"))
+        http.Response.Headers.CacheControl = "private, no-store";
+    await next();
+});
+app.MapTournamentMedia();
+if (app.Environment.IsStaging() || localReview) app.MapReviewMedia(app.Configuration["ReviewMedia:Root"]);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseEditingCommands();
@@ -176,6 +198,7 @@ if (hosted != null)
 }
 app.MapAuthEndpoints();
 app.MapTournamentEndpoints();
+app.MapCommercialEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();
 app.MapOrganizationEndpoints();

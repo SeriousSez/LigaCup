@@ -57,6 +57,7 @@ public class OrganizationTests
             db.Tournaments.Add(new Tournament { OrganizationId = other, Id = 300, Name = "Other", Slug = "other-cup",
                 Teams = [new Team { Id = 301, Name = "Team" }, new Team { Id = 302, Name = "Opponent" }] });
             await db.SaveChangesAsync();
+            db.Listings.Add(new CommercialListing { TournamentId = 300, ResultsOnly = true, Publication = PublicationState.Published });
             db.Matches.Add(new Match { Id = 300, TournamentId = 300, HomeTeamId = 301, AwayTeamId = 302 });
             await db.SaveChangesAsync();
             db.Matches.Add(new Match { TournamentId = 300, HomeTeamId = 10 });
@@ -104,7 +105,7 @@ public class OrganizationTests
         Assert.Equal(HttpStatusCode.Conflict, (await manager.PostAsJsonAsync("/api/admin/tournaments/10/groups", group)).StatusCode);
         (await owner.PutAsync($"/api/admin/platform/organizations/{other}/active/false", null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Members)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await publicClient.GetAsync("/api/tournaments/other-cup")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await publicClient.GetAsync("/api/tournaments/other-cup")).StatusCode);
     }
 
     [Fact]
@@ -126,7 +127,7 @@ public class OrganizationTests
                 var data = new ByteArrayContent(image);
                 data.Headers.ContentType = new("image/png");
                 form.Add(data, "file", "map.png");
-                return await browser.PostAsync("/api/admin/tournaments/rules/images", form);
+                return await browser.PostAsync("/api/admin/tournaments/10/rules/images", form);
             }
             // Use the host with the isolated static file root for the upload as well as the GET.
             using var scorer = hosted.CreateClient();
@@ -136,6 +137,11 @@ public class OrganizationTests
             var url = (await upload.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("url").GetString();
             Assert.Contains("/uploads/rules/1/", url);
             using var anonymous = hosted.CreateClient();
+            Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(url)).StatusCode);
+            await factory.InDb(async db => {
+                (await db.Tournaments.FindAsync(10))!.Rules = $"<img src='{url}'>";
+                await db.SaveChangesAsync();
+            });
             Assert.Equal(image, await anonymous.GetByteArrayAsync(url));
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             using var socket = await hosted.Server.CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost/hubs/live"), timeout.Token);
@@ -168,6 +174,18 @@ public class OrganizationTests
             do { message = await Receive(); } while (!message.Contains("\"homeScore\":1"));
             Assert.Contains("liveUpdate", message);
             Assert.DoesNotContain("organization", message, StringComparison.OrdinalIgnoreCase);
+            await factory.InDb(async db => {
+                (await db.Listings.SingleAsync(l => l.TournamentId == 10)).Publication = PublicationState.Unpublished;
+                await db.SaveChangesAsync();
+            });
+            Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(url)).StatusCode);
+            (await owner.PostAsync($"/api/live/matches/{match.Id}/score/home/1", null)).EnsureSuccessStatusCode();
+            await Send(new { type = 1, invocationId = "denied", target = "JoinTournament", arguments = new[] { "phase-one" } });
+            do {
+                message = await Receive();
+                Assert.DoesNotContain("liveUpdate", message);
+            } while (!message.Contains("denied"));
+            Assert.Contains("error", message);
         }
         finally { root.Delete(true); }
     }

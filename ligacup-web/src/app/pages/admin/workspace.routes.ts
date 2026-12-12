@@ -28,6 +28,8 @@ export const workspaceRoutes: Routes = [{
     { path: 'org/tournaments', data: title('tournaments'), canActivate: [membership(a => !!a.organization())], loadComponent: () => import('./tournament-management').then(m => m.TournamentManagement) },
     { path: 'org/create', data: title('create'), canActivate: [membership(a => a.canEdit())], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./create-tournament').then(m => m.CreateTournament) },
     { path: 'org/members', canDeactivate: [unsavedChangesGuard], canActivate: [membership(a => a.canManageMembers())], loadComponent: () => import('./organization-panel').then(m => m.MembersPage) },
+    { path: 'org/preview/:slug', canActivate: [membership(a => !!a.organization())], loadComponent: () => import('./listing-preview').then(m => m.ListingPreview) },
+    { path: 'org/contacts', canActivate: [membership(a => a.organization()?.role === 'Owner')], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./contact-emails').then(m => m.ContactEmails) },
     { path: 'org/settings', canActivate: [membership(a => a.organization()?.role === 'Owner')], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./organization-settings').then(m => m.OrganizationSettings) },
     { path: 'platform/organizations', canDeactivate: [unsavedChangesGuard], data: title('organizations'), canActivate: [administratorGuard], loadComponent: () => import('./platform-organizations').then(m => m.PlatformOrganizations) },
     { path: 'platform/accounts', data: title('accounts'), canActivate: [administratorGuard], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./admin-users').then(m => m.AdminUsers) },
@@ -37,6 +39,7 @@ export const workspaceRoutes: Routes = [{
       data: { tournamentWorkspace: true }, loadComponent: () => import('./admin-setup').then(m => m.AdminSetup),
       children: [
         { path: '', pathMatch: 'full', data: title('overview'), loadComponent: () => import('./tournament-overview').then(m => m.TournamentOverview) },
+        { path: 'commercial', canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./commercial-editor').then(m => m.CommercialEditor) },
         { path: 'settings', data: title('settings'), loadComponent: () => import('./tournament-settings').then(m => m.TournamentSettings) },
         { path: 'teams', data: title('teams'), loadComponent: () => import('./roster-pages').then(m => m.TeamsPage) },
         { path: 'groups', data: title('groups'), loadComponent: () => import('./roster-pages').then(m => m.GroupsPage) },

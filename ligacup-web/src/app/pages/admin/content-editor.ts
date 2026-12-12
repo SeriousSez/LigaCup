@@ -236,7 +236,7 @@ export class ContentEditor {
     this.uploadingRuleImage.set(true);
     this.workspace.message.set(null);
     try {
-      const result = await firstValueFrom(this.workspace.api.uploadRulesImage(file));
+      const result = await firstValueFrom(this.workspace.api.uploadRulesImage(file, this.workspace.detail()!.tournament.id));
       const defaultAlt = file.name.replace(/\.[^.]+$/, '')
         || (kind === 'parking' ? this.t().setup.parking : this.t().setup.rulesContent);
       const alt = promptForAlt

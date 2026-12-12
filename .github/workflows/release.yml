@@ -108,6 +108,7 @@ jobs:
           ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME_STAGING }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL_STAGING }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD_STAGING }}
+          STAGING_REVIEW_MEDIA_ROOT: ${{ vars.STAGING_REVIEW_MEDIA_ROOT }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
           INITIALIZE_STAGING_MARKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'staging' && inputs.initialize_staging_markers }}
           INITIAL_STAGING_FILES: ${{ vars.INITIAL_STAGING_FILES }}

@@ -12,24 +12,28 @@ namespace LigaCup.ApplicationService.Services;
 
 public class TournamentService(LigaCupContext dbContext)
 {
-    public async Task<IReadOnlyList<TournamentSummaryDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TournamentSummaryDto>> GetAllAsync(CancellationToken cancellationToken = default, bool publishedOnly = false)
     {
-        var tournaments = await dbContext.Tournaments
+        var tournaments = await (publishedOnly ? dbContext.PublishedTournaments : dbContext.Tournaments)
             .AsNoTracking()
             .OrderByDescending(tournament => tournament.Season)
             .ThenByDescending(tournament => tournament.CreatedUtc)
             .Select(tournament => new
             {
                 Tournament = tournament,
+                Publication = dbContext.Listings.Where(l => l.TournamentId == tournament.Id).Select(l => l.Publication).FirstOrDefault(),
                 TeamCount = tournament.Teams.Count,
                 MatchCount = tournament.Matches.Count
             })
             .ToListAsync(cancellationToken);
 
         return tournaments
-            .Select(item => DtoMapper.ToSummary(item.Tournament, item.TeamCount, item.MatchCount))
+            .Select(item => DtoMapper.ToSummary(item.Tournament, item.TeamCount, item.MatchCount) with { Publication = item.Publication })
             .ToList();
     }
+
+    public Task<Tournament?> LoadPublishedGraphAsync(string slug, CancellationToken ct) =>
+        BuildGraphQuery().Where(t => dbContext.PublishedTournaments.Any(p => p.Id == t.Id)).FirstOrDefaultAsync(t => t.Slug == slug, ct);
 
     public Task<Tournament?> LoadGraphAsync(string slug, CancellationToken cancellationToken = default) =>
         BuildGraphQuery().FirstOrDefaultAsync(tournament => tournament.Slug == slug, cancellationToken);
@@ -163,6 +167,9 @@ public class TournamentService(LigaCupContext dbContext)
         tournament.Parking = RichHtml.Sanitize(request.Parking);
         tournament.Location = string.IsNullOrWhiteSpace(request.Location) ? null : request.Location.Trim();
         tournament.TournamentDateUtc = request.TournamentDateUtc;
+        if (id.HasValue && await dbContext.Listings.AnyAsync(l => l.TournamentId == id && !l.ResultsOnly
+            && l.Publication == PublicationState.Published && (request.TournamentDateUtc == null || request.TournamentDateUtc > l.EndsUtc), cancellationToken))
+            throw new RequestValidationException("tournamentDateUtc", "The published event requires a valid start and end date.");
         tournament.Season = request.Season;
         tournament.Format = request.Format;
         tournament.Status = request.Status;
@@ -219,6 +226,9 @@ public class TournamentService(LigaCupContext dbContext)
             tournament.FirstHomeTeamId = null;
             await dbContext.SaveChangesAsync(cancellationToken);
         }
+        // Categories retain their prices and capacity when their optional sporting competition is removed.
+        await dbContext.Set<ParticipationOffering>().Where(o => o.CompetitionId == tournament.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(o => o.CompetitionId, (int?)null), cancellationToken);
         // Scope was resolved above under the writer lock. Use the exact parent key for this set-based delete.
         await dbContext.Matches.IgnoreQueryFilters().Where(m => m.TournamentId == tournament.Id).ExecuteDeleteAsync(cancellationToken);
         dbContext.Tournaments.Remove(tournament);

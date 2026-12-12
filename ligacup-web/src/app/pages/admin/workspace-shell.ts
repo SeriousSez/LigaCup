@@ -48,7 +48,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
             <a routerLink="/admin/org/tournaments" [class.current]="inTournaments()" [attr.aria-current]="inTournaments() ? 'location' : null"><fa-icon [icon]="icons.cups" />{{ t().workspace.tournaments }}</a>
           }
           @if (auth.canManageMembers()) { <a routerLink="/admin/org/members" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members" />{{ t().organization.members }}</a> }
-          @if (auth.organization()?.role === 'Owner') { <a routerLink="/admin/org/settings" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.settings" />{{ t().organization.settings }}</a> }
+          @if (auth.organization()?.role === 'Owner') { <a routerLink="/admin/org/contacts" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().commercial.contactOrg }}</a><a routerLink="/admin/org/settings" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.settings" />{{ t().organization.settings }}</a> }
         </nav>
         @if (auth.isAdmin()) {
           <nav class="work-nav platform-nav" [attr.aria-label]="t().workspace.platform"><small>{{ t().workspace.platform }}</small>

@@ -24,25 +24,26 @@ public static class StagingAccess
         });
     }
 
-    public static void UseStagingAccess(this WebApplication app)
+    public static void UseStagingAccess(this IApplicationBuilder app, IConfiguration configuration, string webOrigin = WebOrigin)
     {
-        var digest = Convert.FromHexString(app.Configuration["StagingAccess:PasswordHash"]
+        var digest = Convert.FromHexString(configuration["StagingAccess:PasswordHash"]
             ?? throw new InvalidOperationException("Staging tester credential is missing."));
         if (digest.Length != 32) throw new InvalidOperationException("Invalid staging password hash.");
-        var release = app.Configuration["Release:Id"]!;
+        var release = configuration["Release:Id"]!;
         app.Use(async (context, next) =>
         {
+            context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
             context.Response.Headers.CacheControl = "private, no-store";
             var request = context.Request;
             var origin = request.Headers.Origin.ToString();
-            if (origin.Length > 0 && origin != WebOrigin && origin != "https://staging.api.ligacupfodbold.dk")
+            if (origin.Length > 0 && origin != webOrigin && origin != "https://staging.api.ligacupfodbold.dk")
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
             if (request.Path == "/staging-access" && HttpMethods.IsPost(request.Method))
             {
-                if (origin != WebOrigin || request.ContentType != "application/x-www-form-urlencoded"
+                if (origin != webOrigin || request.ContentType != "application/x-www-form-urlencoded"
                     || request.ContentLength is not (> 0 and <= 1024))
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;

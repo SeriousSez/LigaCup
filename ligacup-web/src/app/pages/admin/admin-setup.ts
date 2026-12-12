@@ -33,8 +33,9 @@ import { ScheduleEditing } from './schedule-editing';
       <a class="back-link" routerLink="/admin/org/tournaments">← {{ t().workspace.all }}</a>
       <header class="page-head"><div><h1>{{ data.tournament.name }}</h1><div class="cup-meta">
         <time>{{ data.tournament.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time>
-        <span>{{ auth?.organization()?.name }}</span><span>{{ data.tournament.location }}</span><span class="badge">{{ t().tournamentStatus[data.tournament.status] }}</span></div></div>
-        <div class="row"><a class="work-action" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>
+        <span>{{ auth?.organization()?.name }}</span><span>{{ data.tournament.location }}</span><span class="badge">{{ t().commercial.progress }} · {{ t().tournamentStatus[data.tournament.status] }}</span></div></div>
+        <div class="row">@if(data.tournament.publication === 'Published'){<a class="work-action" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>}
+        @else{<a class="work-action" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
         <a class="work-action primary" routerLink="live">{{ t().workspace.live }}</a></div>
       </header>
       <nav class="cup-nav" [attr.aria-label]="t().editing.sections">
@@ -47,7 +48,7 @@ import { ScheduleEditing } from './schedule-editing';
         <app-select [label]="t().editing.sections" [options]="sectionOptions()" [ngModel]="currentSection()"
           (ngModelChange)="changeSection($event, sectionSelect)" #sectionSelect />
       </label>
-    @if (currentSection() !== '' && currentSection() !== 'live' || hasUnsavedChanges() || settingsConflict()) {
+    @if (currentSection() !== '' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
     <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
       <span class="edit-status" role="status">{{ statusText() }}</span>
       @if (schedule.hasUnsavedScheduleChanges() && currentSection() !== 'schedule') {
@@ -153,7 +154,7 @@ export class AdminSetup {
   readonly sections = computed(() => {
     const w = this.t().workspace;
     return [
-      { path:'', label:w.overview }, { path:'settings', label:w.settings },
+      { path:'', label:w.overview }, { path:'commercial', label:this.t().commercial.publication }, { path:'settings', label:w.settings },
       { path:'teams', label:w.teams }, { path:'groups', label:w.groups },
       { path:'schedule', label:w.schedule }, { path:'rules', label:this.t().setup.rules },
       { path:'parking', label:this.t().setup.parking }, { path:'live', label:w.live },

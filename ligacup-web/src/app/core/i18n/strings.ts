@@ -203,7 +203,10 @@ const editingEnglish = {
     accountChanged: "Account {id} changed on the server. Your draft is preserved.",
 };
 
+import { commercialDanish, commercialEnglish } from './commercial';
+
 export interface Strings {
+    commercial: typeof commercialEnglish;
     workspace: typeof workspaceEnglish;
     editing: typeof editingEnglish;
     brand: typeof brandEnglish;
@@ -734,6 +737,7 @@ export const danish: Strings = {
         teamChanged: "Hold {id} har ændringer i {fields}",
         accountChanged: "Konto {id} er ændret på serveren. Din kladde er bevaret.",
     },
+    commercial: commercialDanish,
     brand: {
         about: 'Om LigaCup',
         contact: 'Kontakt',
@@ -1295,6 +1299,7 @@ export const danish: Strings = {
 export const english: Strings = {
     workspace: workspaceEnglish,
     editing: editingEnglish,
+    commercial: commercialEnglish,
     brand: brandEnglish,
     organization: organizationEnglish,
     nav: {

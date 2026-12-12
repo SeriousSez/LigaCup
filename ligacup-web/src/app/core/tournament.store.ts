@@ -49,6 +49,7 @@ export class TournamentStore {
                 slug,
                 (update) => this.apply(update),
                 async () => this.reload(),
+                admin,
             );
         } catch {
             if (generation !== this.generation || this.lifecycle.destroyed) return;

@@ -1,3 +1,6 @@
+import { PublicPage } from './core/public-page';
+import { environment } from '../environments/environment';
+import { Meta } from '@angular/platform-browser';
 import { LanguageButton } from './shared/language-button';
 import { Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -61,12 +64,29 @@ export class App {
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
 
+  private readonly routePath = signal(window.location.pathname);
   private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
 
   constructor() {
+    const metadata = inject(Meta);
+    const publicPage = inject(PublicPage);
     effect(() => {
-      const label = this.routeLabel()?.(this.t());
+      const path = this.routePath();
+      const listing = publicPage.listing();
+      const current = listing && path === '/' + encodeURIComponent(listing.slug) ? listing : null;
+      const label = current?.title ?? this.routeLabel()?.(this.t());
+      const description = current?.summary || this.t().commercial.choose;
       document.title = label ? label + ' | LigaCup' : 'LigaCup';
+      metadata.updateTag({name:'description', content:description});
+      document.head.querySelector('link[rel="canonical"]')?.remove();
+      for(const field of ['title','description','image','url','type','locale']) metadata.removeTag("property='og:"+field+"'");
+      if(path !== '/' && path !== '/staevner/oversigt' && !current) return;
+      const url = window.location.origin + path;
+      const canonical = document.createElement('link');
+      canonical.rel='canonical';canonical.href=url;document.head.append(canonical);
+      for(const [key,value] of Object.entries({title:document.title, description, url, type:'website',
+        locale:this.i18n.language()==='da'?'da_DK':'en_GB',image:current?.coverUrl ? environment.apiBaseUrl+current.coverUrl : window.location.origin+'/assets/liga-cup-logo.png'}))
+        metadata.updateTag({property:'og:'+key,content:value});
     });
     const router = inject(Router);
     router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed())
@@ -76,6 +96,7 @@ export class App {
         this.routeLabel.set(leaf.data['titleLabel']);
         this.open.set(false);
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
+        this.routePath.set(path);
         this.workspace.set(path === '/admin' || path.startsWith('/admin/'));
         this.showGuide.set(!['/', '/staevner/oversigt', '/login'].includes(path));
       });

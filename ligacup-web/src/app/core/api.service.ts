@@ -67,10 +67,10 @@ export class ApiService {
         return this.http.delete<void>(`${this.base}/api/admin/tournaments/${id}`);
     }
 
-    uploadRulesImage(file: File) {
+    uploadRulesImage(file: File, id: number) {
         const formData = new FormData();
         formData.append('file', file);
-        return this.http.post<{ url: string }>(`${this.base}/api/admin/tournaments/rules/images`, formData);
+        return this.http.post<{ url: string }>(`${this.base}/api/admin/tournaments/${id}/rules/images`, formData);
     }
 
     createGroup(tournamentId: number, name: string, sortOrder: number) {

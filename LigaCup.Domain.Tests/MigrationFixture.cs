@@ -84,6 +84,7 @@ internal sealed class MigrationFixture : IDisposable
                     Season = 2024, TrackPlayers = true, ShowMatchTimesOnly = false, TournamentDateUtc = date, Status = TournamentStatus.InProgress,
                     Rules = "<p>Regler <img src='https://old.example.test/uploads/rules/2024/kort.png'></p>",
                     Parking = "<img src='/uploads/rules/2024/kort.png'><a href='https://external.example.test/uploads/rules/x'>P</a>" });
+                db.Listings.Add(new CommercialListing { TournamentId = id, ResultsOnly = true, Publication = PublicationState.Published });
                 if (group.HasValue) db.Groups.Add(new TournamentGroup { Id = id, TournamentId = id, Name = "Pulje Å", SortOrder = 2 });
                 db.Teams.AddRange(new Team { Id = id, TournamentId = id, GroupId = group, Name = "Rød", PointsAdjustment = -1 },
                     new Team { Id = id+1, TournamentId = id, GroupId = group, Name = "Blå", SortOrder = 4 });
@@ -99,6 +100,12 @@ internal sealed class MigrationFixture : IDisposable
                 db.MatchEvents.Add(new MatchEvent { TournamentId = id, Id = id, MatchId = id, TeamId = id, PlayerId = id, Minute = 6, Type = MatchEventType.Goal });
             }
             await db.SaveChangesAsync();
+            var commercial = db.Listings.Local.First(l => l.TournamentId == 100);
+            commercial.Offerings.Add(new ParticipationOffering { Name = "U9", CompetitionId = 100, Currency = "DKK", FeeMinor = 32000, Capacity = 8 });
+            var contact = new OrganizationContact { OrganizationId = 1, Email = "review@example.test", IsPublic = true, Verified = true, Purpose = ContactPurpose.Tournament };
+            db.Contacts.Add(contact);
+            await db.SaveChangesAsync();
+            commercial.Contacts.Add(new ListingContact { ContactId = contact.Id });
             foreach (var cup in db.Tournaments.Local) cup.FirstHomeTeamId = cup.Id;
             await db.SaveChangesAsync();
         }

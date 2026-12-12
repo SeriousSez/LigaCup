@@ -130,7 +130,7 @@ public class DatabaseFoundationTests
             var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             if (LocalMySqlDatabase.Enabled)
             {
-                Assert.Equal(new[] { "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation" }, history);
+                Assert.Equal(new[] { "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation", "20261212064836_CommercialFoundation" }, history);
                 var collations = await db.Database.SqlQueryRaw<string>(
                     "SELECT DISTINCT COLLATION_NAME AS Value FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Teams' AND DATA_TYPE = 'varchar'").ToListAsync();
                 Assert.Equal("utf8mb4_0900_bin", Assert.Single(collations));
@@ -197,7 +197,7 @@ public class DatabaseFoundationTests
         var create = JsonSerializer.Deserialize<SaveTournamentRequest>(JsonSerializer.Serialize(template.Tournament, Phase1ApiFactory.Json), Phase1ApiFactory.Json)!;
         var response = await admin.PostAsJsonAsync("/api/admin/tournaments", create with { Name = "Øresund", Slug = "oresund" });
         response.EnsureSuccessStatusCode();
-        var stored = (await admin.GetFromJsonAsync<TournamentDetailDto>("/api/tournaments/oresund", Phase1ApiFactory.Json))!;
+        var stored = (await admin.GetFromJsonAsync<TournamentDetailDto>("/api/admin/tournaments/oresund", Phase1ApiFactory.Json))!;
         Assert.Equal("Øresund", stored.Tournament.Name);
         Assert.True(stored.Tournament.Id > 0);
         foreach (var role in new[] { UserRole.Viewer, UserRole.Editor })

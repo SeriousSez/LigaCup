@@ -53,7 +53,7 @@ class LocalFiles:
 class ProtectionTests(unittest.TestCase):
     def test_internal_review_media_is_excluded_from_all_archives(self):
         for part in bundle.PARTS:
-            for path in ("assets/June.MP4", "assets/August.m4v", "assets/private-media/poster.png"):
+            for path in ("assets/June.MP4", "assets/August.m4v", "assets/private-media/poster.png", "media/renamed-thumbnail.webp", "assets/hero.jpg", "assets/review.webm"):
                 with self.subTest(part=part, path=path), self.assertRaises(bundle.ReleaseError):
                     bundle.artifact_name(part, path)
 

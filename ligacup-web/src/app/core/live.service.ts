@@ -29,6 +29,7 @@ export class LiveService {
         slug: string,
         onUpdate: (update: LiveUpdate) => void,
         onReconnect: () => Promise<void>,
+        privateWorkspace = false,
     ): Promise<void> {
         this.handler = onUpdate;
         this.reconnectHandler = onReconnect;
@@ -49,12 +50,16 @@ export class LiveService {
             .configureLogging(environment.production ? LogLevel.Warning : LogLevel.Information)
             .build();
 
+        const join = () => privateWorkspace
+            ? this.connection!.invoke('JoinWorkspace', slug, this.auth.organization()?.id)
+            : this.connection!.invoke('JoinTournament', slug);
+        this.connection.on('workspaceChanged', () => this.reconnectHandler?.());
         this.connection.on('liveUpdate', (update: LiveUpdate) => this.handler?.(update));
 
         this.connection.onreconnecting(() => this.state.set('connecting'));
         this.connection.onreconnected(async () => {
             // Group membership is per connection, so rejoin after a reconnect.
-            await this.connection?.invoke('JoinTournament', slug);
+            await join();
             await this.reconnectHandler?.();
             this.state.set('connected');
         });
@@ -62,7 +67,7 @@ export class LiveService {
 
         try {
             await this.connection.start();
-            await this.connection.invoke('JoinTournament', slug);
+            await join();
             this.state.set('connected');
         } catch {
             this.state.set('disconnected');

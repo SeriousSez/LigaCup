@@ -1,0 +1,252 @@
+using System.Net.Mail;
+using LigaCup.ApplicationService.Services;
+using LigaCup.Domain.Entities;
+using LigaCup.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace LigaCup.API.Endpoints;
+
+public record OfferingInput(int Id, string Name, string? Age, string? Level, string? PlayingFormat, int? CompetitionId,
+    int FeeMinor, string Currency, int? Capacity, DateTime? OpensUtc, DateTime? ClosesUtc, bool Active, bool ManuallyClosed, int SortOrder);
+public record ListingInput(int Version, PublicationState Publication, bool ResultsOnly, string? PublicTitle, string? Summary,
+    string? Details, string? Venue, string? Address, string? LocationUrl, string? CoverUrl, DateTime? EndsUtc,
+    DateTime? OpensUtc, DateTime? ClosesUtc, OfferingInput[] Offerings, int[] ContactIds);
+public record ContactInput(int Id, string? Revision, string Email, string? Label, ContactPurpose Purpose,
+    bool Active, bool IsPublic, bool PrimaryPublic, bool Verified);
+
+public static class CommercialEndpoints
+{
+    private static IQueryable<CommercialListing> Listings(LigaCupContext db) => db.Listings
+        .Include(l => l.Tournament).Include(l => l.Offerings).Include(l => l.Contacts).AsSplitQuery();
+
+    private static IQueryable<OrganizationContact> PublicContacts(LigaCupContext db) => db.Contacts.AsNoTracking().Where(c =>
+        c.Active && c.IsPublic && c.Verified && (c.Purpose == ContactPurpose.General || c.Purpose == ContactPurpose.Tournament)
+        && db.Organizations.Any(o => o.IsActive && o.Id == c.OrganizationId)).OrderByDescending(c => c.PrimaryPublic).ThenBy(c => c.Id);
+
+    private static object PublicContact(OrganizationContact c) => new { c.Email, c.Label, c.PrimaryPublic };
+    private static IEnumerable<OrganizationContact> Assigned(CommercialListing l, IEnumerable<OrganizationContact> contacts) =>
+        contacts.Where(c => c.OrganizationId == l.Tournament.OrganizationId &&
+            (l.Contacts.Count == 0 || l.Contacts.Any(a => a.ContactId == c.Id)));
+
+    private static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks)
+    {
+        var t = l.Tournament;
+        var now = DateTime.UtcNow;
+        return new
+        {
+            t.Id,
+            t.Slug,
+            title = l.PublicTitle ?? t.Name,
+            l.Summary,
+            l.Details,
+            l.ResultsOnly,
+            t.Status,
+            t.TournamentDateUtc,
+            l.EndsUtc,
+            l.Venue,
+            l.Address,
+            l.LocationUrl,
+            l.CoverUrl,
+            l.OpensUtc,
+            l.ClosesUtc,
+            contacts = Assigned(l, contacts).DistinctBy(c => c.Email, StringComparer.OrdinalIgnoreCase).Select(PublicContact),
+            offerings = l.Offerings.Where(o => !l.ResultsOnly && o.Active).OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new
+            {
+                o.Id,
+                o.Name,
+                o.Age,
+                o.Level,
+                o.PlayingFormat,
+                o.FeeMinor,
+                o.Currency,
+                o.Capacity,
+                opensUtc = o.OpensUtc ?? l.OpensUtc,
+                closesUtc = o.ClosesUtc ?? l.ClosesUtc,
+                availability = o.Availability(l, true, now),
+                competitionSlug = o.CompetitionId is int id ? competitionLinks.GetValueOrDefault(id) : null
+            })
+        };
+    }
+
+    private static object Editor(CommercialListing l, OrganizationContact[] contacts, Dictionary<int, string> links) => new
+    {
+        l.Version,
+        l.Publication,
+        l.ResultsOnly,
+        l.PublicTitle,
+        l.Summary,
+        l.Details,
+        l.Venue,
+        l.Address,
+        l.LocationUrl,
+        l.CoverUrl,
+        l.EndsUtc,
+        l.OpensUtc,
+        l.ClosesUtc,
+        contactIds = l.Contacts.Select(c => c.ContactId),
+        offerings = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new OfferingInput(o.Id, o.Name, o.Age, o.Level,
+            o.PlayingFormat, o.CompetitionId, o.FeeMinor, o.Currency, o.Capacity, o.OpensUtc, o.ClosesUtc, o.Active, o.ManuallyClosed, o.SortOrder)),
+        contactOptions = contacts.Select(c => new { c.Id, c.Email, c.Label }),
+        required = Required(l, contacts),
+        preview = View(l, contacts, links)
+    };
+
+    private static List<string> Required(CommercialListing l, OrganizationContact[] contacts)
+    {
+        var required = new List<string>();
+        if (string.IsNullOrWhiteSpace(l.PublicTitle ?? l.Tournament.Name)) required.Add("publicTitle");
+        if (!l.ResultsOnly)
+        {
+            if (l.Tournament.TournamentDateUtc == null || l.EndsUtc < l.Tournament.TournamentDateUtc) required.Add("dates");
+            if (string.IsNullOrWhiteSpace(l.Venue)) required.Add("venue");
+            if (!l.Offerings.Any(o => o.Active)) required.Add("offerings");
+            if (!Assigned(l, contacts).Any()) required.Add("contacts");
+        }
+        return required;
+    }
+
+    public static void MapCommercialEndpoints(this WebApplication app)
+    {
+        app.MapGet("/api/listings", async (LigaCupContext db, CancellationToken ct) =>
+        {
+            var listings = await Listings(db).AsNoTracking().Where(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId)).ToListAsync(ct);
+            var contacts = await PublicContacts(db).ToArrayAsync(ct);
+            var links = await db.PublishedTournaments.ToDictionaryAsync(t => t.Id, t => t.Slug, ct);
+            return Results.Ok(listings.Select(l => View(l, contacts, links)));
+        });
+        app.MapGet("/api/listings/{slug}", async (string slug, LigaCupContext db, CancellationToken ct) =>
+        {
+            var l = await Listings(db).AsNoTracking().SingleOrDefaultAsync(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct);
+            return l == null ? Results.NotFound() : Results.Ok(View(l, await PublicContacts(db).Where(c => c.OrganizationId == l.Tournament.OrganizationId).ToArrayAsync(ct),
+                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct)));
+        });
+        app.MapGet("/api/contact", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
+            (await PublicContacts(db).Where(c => c.OrganizationId == 1 && c.Purpose == ContactPurpose.General).ToListAsync(ct)).Select(PublicContact)));
+
+        var admin = app.MapGroup("/api/admin/commercial").RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Edit, true));
+        admin.MapGet("/{id:int}", async (int id, LigaCupContext db, CancellationToken ct) =>
+        {
+            var l = await Load(db, id, ct);
+            return Results.Ok(Editor(l, await ContactsFor(db, ct), await Links(db, ct)));
+        }).WithMetadata(new OrganizationPolicy(Permission.Read));
+        admin.MapPost("/{id:int}", SaveListing);
+        var addresses = app.MapGroup("/api/admin/organization/contacts").RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Settings, true));
+        addresses.MapGet("/", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
+            (await db.Contacts.Where(c => c.OrganizationId == db.OrganizationScope).OrderBy(c => c.Id).ToArrayAsync(ct)).Select(ContactDto)));
+        addresses.MapPost("/", SaveContact);
+    }
+
+    private static Task<OrganizationContact[]> ContactsFor(LigaCupContext db, CancellationToken ct) =>
+        PublicContacts(db).Where(c => c.OrganizationId == db.OrganizationScope).ToArrayAsync(ct);
+    private static Task<Dictionary<int, string>> Links(LigaCupContext db, CancellationToken ct) =>
+        db.PublishedTournaments.ToDictionaryAsync(t => t.Id, t => t.Slug, ct);
+    private static async Task<CommercialListing> Load(LigaCupContext db, int id, CancellationToken ct)
+    {
+        var tournament = await db.Tournaments.SingleOrDefaultAsync(t => t.Id == id && t.OrganizationId == db.OrganizationScope, ct)
+            ?? throw new KeyNotFoundException();
+        return await Listings(db).SingleOrDefaultAsync(l => l.TournamentId == id, ct)
+            ?? new CommercialListing { Tournament = tournament, TournamentId = id };
+    }
+
+    private static string? Limited(string? s, int max, string field)
+    {
+        s = s?.Trim();
+        if (s?.Length > max) throw new RequestValidationException(field, "tooLong");
+        return string.IsNullOrEmpty(s) ? null : s;
+    }
+
+    private static async Task<IResult> SaveListing(int id, ListingInput input, LigaCupContext db, CancellationToken ct)
+    {
+        var l = await Load(db, id, ct);
+        if (input.Version != l.Version) throw new RequestConflictException("revision");
+        if (!Enum.IsDefined(input.Publication) || input.Offerings == null || input.Offerings.Length > 100 || input.ContactIds == null || input.ContactIds.Length > 100)
+            throw new RequestValidationException("listing", "invalid");
+        var contacts = await ContactsFor(db, ct);
+        if (input.ContactIds.Except(l.Contacts.Select(c => c.ContactId)).Except(contacts.Select(c => c.Id)).Any()) throw new RequestValidationException("contacts", "invalid");
+        l.PublicTitle = Limited(input.PublicTitle, 120, "publicTitle");
+        l.Summary = Limited(input.Summary, 320, "summary");
+        l.Details = Limited(input.Details, 4000, "details");
+        l.Venue = Limited(input.Venue, 160, "venue");
+        l.Address = Limited(input.Address, 240, "address");
+        l.LocationUrl = Limited(input.LocationUrl, 500, "locationUrl");
+        if (l.LocationUrl != null && (!Uri.TryCreate(l.LocationUrl, UriKind.Absolute, out var link) || link.Scheme != "https" || link.UserInfo.Length > 0))
+            throw new RequestValidationException("locationUrl", "invalid");
+        l.CoverUrl = Limited(input.CoverUrl, 500, "coverUrl");
+        if (l.CoverUrl != null && !TournamentMedia.OwnedPath(l.CoverUrl, l.Tournament.OrganizationId, id))
+            throw new RequestValidationException("coverUrl", "invalid");
+        l.EndsUtc = input.EndsUtc;
+        l.OpensUtc = input.OpensUtc;
+        l.ClosesUtc = input.ClosesUtc;
+        l.Publication = input.Publication;
+        l.ResultsOnly = input.ResultsOnly;
+        if (l.EndsUtc < l.Tournament.TournamentDateUtc || l.ClosesUtc <= l.OpensUtc) throw new RequestValidationException("dates", "invalid");
+        if (l.Id == 0) db.Listings.Add(l);
+        foreach (var existing in l.Contacts.Where(c => !input.ContactIds.Contains(c.ContactId)).ToArray()) l.Contacts.Remove(existing);
+        foreach (var contactId in input.ContactIds.Distinct().Except(l.Contacts.Select(c => c.ContactId)).ToArray())
+            l.Contacts.Add(new ListingContact { ContactId = contactId });
+
+        var competitions = await db.Tournaments.Select(t => t.Id).ToListAsync(ct);
+        var seen = new HashSet<int>();
+        foreach (var item in input.Offerings)
+        {
+            var o = item.Id == 0 ? new ParticipationOffering() : l.Offerings.SingleOrDefault(o => o.Id == item.Id);
+            if (o == null || item.Id != 0 && !seen.Add(item.Id) || item.CompetitionId.HasValue && !competitions.Contains(item.CompetitionId.Value))
+                throw new RequestValidationException("offerings", "invalid");
+            o.Name = Limited(item.Name, 120, "offerings") ?? throw new RequestValidationException("offerings", "name");
+            o.Age = Limited(item.Age, 40, "age");
+            o.Level = Limited(item.Level, 60, "level");
+            o.PlayingFormat = Limited(item.PlayingFormat, 40, "playingFormat");
+            if (item.FeeMinor < 0 || item.Currency is not ("DKK" or "EUR" or "SEK") || item.Capacity < 0)
+                throw new RequestValidationException("priceCapacity", "invalid");
+            o.Currency = item.Currency;
+            o.FeeMinor = item.FeeMinor;
+            o.Capacity = item.Capacity;
+            o.OpensUtc = item.OpensUtc;
+            o.ClosesUtc = item.ClosesUtc;
+            if ((o.ClosesUtc ?? l.ClosesUtc) <= (o.OpensUtc ?? l.OpensUtc)) throw new RequestValidationException("dates", "invalid");
+            o.Active = item.Active;
+            o.ManuallyClosed = item.ManuallyClosed;
+            o.CompetitionId = item.CompetitionId;
+            o.SortOrder = item.SortOrder;
+            if (item.Id == 0) l.Offerings.Add(o);
+        }
+        foreach (var removed in l.Offerings.Where(o => o.Id != 0 && !seen.Contains(o.Id)).ToList()) l.Offerings.Remove(removed);
+        var missing = Required(l, contacts);
+        if (l.Publication == PublicationState.Published && missing.Count > 0)
+            throw new RequestValidationException(missing[0], "required");
+        l.Version++;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(Editor(l, contacts, await Links(db, ct)));
+    }
+
+    private static ContactInput ContactDto(OrganizationContact c) => new(c.Id, EditRevision.For(c), c.Email, c.Label, c.Purpose,
+        c.Active, c.IsPublic, c.PrimaryPublic, c.Verified);
+
+    private static async Task<IResult> SaveContact(ContactInput input, LigaCupContext db, CancellationToken ct)
+    {
+        var org = db.OrganizationScope!.Value;
+        var c = input.Id == 0 ? new OrganizationContact { OrganizationId = org }
+            : await db.Contacts.SingleOrDefaultAsync(c => c.OrganizationId == org && c.Id == input.Id, ct) ?? throw new KeyNotFoundException();
+        if (c.Id != 0) EditingCommands.RequireRevision(input.Revision, EditRevision.For(c));
+        var email = Limited(input.Email, 200, "email");
+        if (!MailAddress.TryCreate(email, out var address) || email != address.Address || !Enum.IsDefined(input.Purpose))
+            throw new RequestValidationException("email", "invalid");
+        if (input.IsPublic && input.Purpose is not (ContactPurpose.General or ContactPurpose.Tournament)
+            || input.PrimaryPublic && !(input.IsPublic && input.Active && input.Verified)) throw new RequestValidationException("visibility", "invalid");
+        if (await db.Contacts.AnyAsync(other => other.OrganizationId == org && other.Id != c.Id && other.Email.ToLower() == email.ToLower() && other.Purpose == input.Purpose, ct))
+            throw new RequestConflictException("duplicateContact");
+        c.Email = email;
+        c.Label = Limited(input.Label, 80, "label");
+        c.Active = input.Active;
+        c.Purpose = input.Purpose;
+        c.IsPublic = input.IsPublic;
+        c.PrimaryPublic = input.PrimaryPublic;
+        c.Verified = input.Verified;
+        if (input.PrimaryPublic)
+            await db.Contacts.Where(other => other.OrganizationId == org && other.Id != c.Id && other.Purpose == input.Purpose && other.PrimaryPublic)
+                .ExecuteUpdateAsync(set => set.SetProperty(other => other.PrimaryPublic, false), ct);
+        if (c.Id == 0) db.Contacts.Add(c);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(ContactDto(c));
+    }
+}

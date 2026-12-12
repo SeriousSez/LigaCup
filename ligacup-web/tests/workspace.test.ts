@@ -72,7 +72,7 @@ test('legacy destinations retain the slug and nested routes load each real manag
   assert.equal(pages.find(r => r.path === 'users')?.redirectTo,'platform/accounts');
   const cup = pages.find(r => r.path === 'tournaments/:slug')!;
   assert.ok(cup.canActivate?.length && cup.canActivateChild?.length && cup.canDeactivate?.length);
-  assert.deepEqual(cup.children!.filter(r => r.loadComponent).map(r => r.path),['','settings','teams','groups','schedule','rules','parking','live']);
+  assert.deepEqual(cup.children!.filter(r => r.loadComponent).map(r => r.path),['','commercial','settings','teams','groups','schedule','rules','parking','live']);
   assert.deepEqual(Object.keys(danish.workspace).sort(),Object.keys(english.workspace).sort());
 });
 

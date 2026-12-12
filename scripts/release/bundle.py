@@ -42,10 +42,14 @@ def artifact_name(part, name):
     require(safe_name(name), "Invalid artifact member")
     pieces = name.lower().split("/")
     require(not set(pieces).intersection({"uploads", "logs", "app_data", "node_modules", "private-media", "staging", "staging.api"})
-            and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v"))
+            and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v", ".webm", ".mov", ".ogv"))
             and not (pieces[-1].startswith("appsettings.") and pieces[-1] != "appsettings.json")
+            and pieces[-1] not in {"hero.jpg", "june.jpg", "august.jpg"}
             and pieces[-1] not in {"runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json"},
             "Private or environment-specific file in artifact")
+    if pieces[-1].endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".heic", ".bmp")):
+        require(part == "web" and name in {"assets/liga-cup-logo.png", "assets/parking.png"},
+                "Unreviewed raster asset in release")
     if part == "web":
         allowed_root = pieces[0] in {"index.html", "web.config", "favicon.ico", "release-id.txt"} or re.fullmatch(
             r"(?:chunk|main|styles|polyfills|scripts)-[a-z0-9]+\.(?:js|css)", pieces[0])

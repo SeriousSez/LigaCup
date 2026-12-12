@@ -1,0 +1,29 @@
+using LigaCup.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace LigaCup.Infrastructure;
+
+internal static class CommercialModel
+{
+    internal static void Configure(ModelBuilder model)
+    {
+        var listing = model.Entity<CommercialListing>();
+        listing.HasOne(l => l.Tournament).WithOne().HasForeignKey<CommercialListing>(l => l.TournamentId);
+        listing.HasMany(l => l.Offerings).WithOne().HasForeignKey(o => o.ListingId);
+        listing.HasMany(l => l.Contacts).WithOne().HasForeignKey(c => c.ListingId);
+        var offering = model.Entity<ParticipationOffering>();
+        offering.HasOne(o => o.Competition).WithMany().HasForeignKey(o => o.CompetitionId).OnDelete(DeleteBehavior.Restrict);
+        offering.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_Offering_Price", "FeeMinor >= 0 AND length(Currency) = 3");
+            t.HasCheckConstraint("CK_Offering_Capacity", "Capacity IS NULL OR Capacity >= 0");
+            t.HasCheckConstraint("CK_Offering_Window", "ClosesUtc IS NULL OR OpensUtc IS NULL OR ClosesUtc > OpensUtc");
+        });
+        var contact = model.Entity<OrganizationContact>();
+        contact.HasOne<Organization>().WithMany().HasForeignKey(c => c.OrganizationId);
+        contact.HasIndex(c => new { c.OrganizationId, c.Email, c.Purpose }).IsUnique();
+        var assignment = model.Entity<ListingContact>();
+        assignment.HasOne<OrganizationContact>().WithMany().HasForeignKey(c => c.ContactId);
+        assignment.HasIndex(c => new { c.ListingId, c.ContactId }).IsUnique();
+    }
+}

@@ -27,7 +27,7 @@ public class StagingAccessTests
         builder.AddStagingAccess();
         await using var app = builder.Build();
         app.UseCors();
-        app.UseStagingAccess();
+        app.UseStagingAccess(app.Configuration);
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapGet("/private", () => Results.Ok());

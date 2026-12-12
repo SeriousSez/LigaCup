@@ -32,7 +32,7 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
     public bool FailNotifications { get; init; }
     public Func<LiveUpdateDto, Task>? ObserveNotification { get; init; }
 
-    private sealed class ObservingBroadcaster(Func<LiveUpdateDto, Task> observe) : SignalRLiveUpdateBroadcaster(null!)
+    private sealed class ObservingBroadcaster(Func<LiveUpdateDto, Task> observe) : SignalRLiveUpdateBroadcaster(null!, null!)
     {
         public override Task BroadcastAsync(LiveUpdateDto update, CancellationToken ct = default) => observe(update);
     }
@@ -45,7 +45,7 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
             connection.Open();
         }
     }
-    private sealed class FailingBroadcaster() : LigaCup.API.Hubs.SignalRLiveUpdateBroadcaster(null!)
+    private sealed class FailingBroadcaster() : LigaCup.API.Hubs.SignalRLiveUpdateBroadcaster(null!, null!)
     {
         public override Task BroadcastAsync(LiveUpdateDto update, CancellationToken ct = default) => throw new IOException("Injected notification failure");
     }
@@ -122,6 +122,8 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
                 new Tournament { OrganizationId = 1, Id = 10, Name = "Local cup", Slug = "phase-one", Format = TournamentFormat.GroupsOnly },
                 new Tournament { OrganizationId = 1, Id = 20, Name = "Other cup", Slug = "phase-one-other" });
             await db.SaveChangesAsync();
+            db.Listings.AddRange(new CommercialListing { TournamentId = 10, ResultsOnly = true, Publication = PublicationState.Published },
+                new CommercialListing { TournamentId = 20, ResultsOnly = true, Publication = PublicationState.Published });
             db.Groups.AddRange(new TournamentGroup { Id = 10, TournamentId = 10, Name = "A" },
                 new TournamentGroup { Id = 11, TournamentId = 10, Name = "B" },
                 new TournamentGroup { Id = 20, TournamentId = 20, Name = "Foreign" });

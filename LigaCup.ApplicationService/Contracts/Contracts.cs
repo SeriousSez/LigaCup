@@ -63,7 +63,10 @@ public record TournamentSummaryDto(
     bool HasThirdPlacePlayOff,
     IReadOnlyList<TiebreakerRule> Tiebreakers,
     int TeamCount,
-    int MatchCount) { public string Revision { get; init; } = ""; }
+    int MatchCount) {
+    public string Revision { get; init; } = "";
+    public LigaCup.Domain.Entities.PublicationState Publication { get; init; }
+}
 
 public record SaveTournamentRequest(
     string Name,

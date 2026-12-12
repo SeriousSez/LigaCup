@@ -1,5 +1,12 @@
+import { PublicPage } from '../../core/public-page';
+import { ListingDetail } from './listing-detail';
+import { Listing } from '../../core/commercial';
+import { environment } from '../../../environments/environment';
+import { HttpClient } from '@angular/common/http';
+import { toSignal, toObservable } from '@angular/core/rxjs-interop';
+import { switchMap, catchError, of, startWith } from 'rxjs';
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, effect, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
@@ -16,7 +23,7 @@ type FixtureView = 'rounds' | 'all';
 
 @Component({
   selector: 'app-tournament',
-  imports: [DatePipe, RouterLink, FontAwesomeModule, StandingsTable, MatchCard, HeadingSkeleton, StandingsSkeleton],
+  imports: [ListingDetail, DatePipe, RouterLink, FontAwesomeModule, StandingsTable, MatchCard, HeadingSkeleton, StandingsSkeleton],
   template: `
     @if (store.loading()) {
       <p class="sr-only" role="status">{{ t().common.loading }}</p>
@@ -26,9 +33,14 @@ type FixtureView = 'rounds' | 'all';
       <p class="error">{{ t().tournament.notFound }}</p>
     } @else if (detail(); as data) {
       <a class="back-directory" routerLink="/staevner/oversigt">← {{ t().brand.all }}</a>
+      @if (listing(); as event) { @if (!event.resultsOnly) { <app-listing-detail [listing]="event" /> } }
+      @if (listing() && !listing()!.resultsOnly && !data.matches.length) {
+        @if (data.rules) { <section class="card rules-page"><h2>{{ t().setup.rulesContent }}</h2><div class="rules-content" [innerHTML]="data.rules"></div></section> }
+        @if (data.tournament.parking) { <section class="card rules-page"><h2>{{ t().setup.parkingContent }}</h2><div class="rules-content" [innerHTML]="data.tournament.parking"></div></section> }
+      } @else {
       <section class="spread heading" data-guide-target="tournament-header">
         <div>
-          <h1>{{ data.tournament.name }}</h1>
+          @if (listing() && !listing()!.resultsOnly) { <h2>{{ t().commercial.sports }}</h2> } @else { <h1>{{ listing()?.title || data.tournament.name }}</h1> }
           <p class="muted">
             {{ data.teams.length }} {{ t().common.teams }} &middot;
             {{ t().format[data.tournament.format] }}
@@ -234,6 +246,7 @@ type FixtureView = 'rounds' | 'all';
           </article>
         }
       }
+      }
     }
   `,
   styles: `
@@ -384,8 +397,11 @@ type FixtureView = 'rounds' | 'all';
     }
   `,
 })
-export class Tournament implements OnInit {
+export class Tournament {
   readonly slug = input.required<string>();
+  private readonly http = inject(HttpClient);
+  readonly listing = toSignal(toObservable(this.slug).pipe(switchMap(slug => this.http.get<Listing>(environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(slug))
+    .pipe(startWith(null), catchError(() => of(null))))));
   protected readonly faLocationDot = faLocationDot;
   protected readonly mapsUrl = mapsUrl;
 
@@ -510,7 +526,10 @@ export class Tournament implements OnInit {
     return [...buckets.entries()].map(([key, matches]) => ({ key, matches }));
   });
 
-  ngOnInit(): void {
-    void this.store.load(this.slug());
+  private readonly publicPage = inject(PublicPage);
+  constructor() {
+    effect(() => this.publicPage.listing.set(this.listing() ?? null));
+    inject(DestroyRef).onDestroy(() => this.publicPage.listing.set(null));
+    effect(() => { const slug = this.slug(); void this.store.load(slug); });
   }
 }

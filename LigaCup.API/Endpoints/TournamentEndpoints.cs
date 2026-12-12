@@ -2,6 +2,7 @@ using LigaCup.ApplicationService.Contracts;
 using LigaCup.ApplicationService.Services;
 using LigaCup.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LigaCup.API.Endpoints;
 
@@ -14,12 +15,15 @@ public static class TournamentEndpoints
         var publicApi = app.MapGroup("/api/tournaments").WithTags("Tournaments");
 
         publicApi.MapGet("/", async (TournamentService service, CancellationToken cancellationToken) =>
-            Results.Ok(await service.GetAllAsync(cancellationToken)));
+            Results.Ok(await service.GetAllAsync(cancellationToken, publishedOnly: true)));
 
         publicApi.MapGet("/{slug}", async (string slug, TournamentService service, CancellationToken cancellationToken) =>
         {
-            var tournament = await service.LoadGraphAsync(slug, cancellationToken);
-            return tournament is null ? Results.NotFound() : Results.Ok(service.BuildDetail(tournament));
+            var tournament = await service.LoadPublishedGraphAsync(slug, cancellationToken);
+            if (tournament == null) return Results.NotFound();
+            var detail = service.BuildDetail(tournament);
+            return Results.Ok(detail with { Tournament = detail.Tournament with { Publication = LigaCup.Domain.Entities.PublicationState.Published },
+                Teams = detail.Teams.Select(team => team with { Manager = null }).ToList() });
         });
 
         var adminApi = app.MapGroup("/api/admin/tournaments")
@@ -28,16 +32,19 @@ public static class TournamentEndpoints
 
         adminApi.MapGet("/", async (TournamentService service, CancellationToken ct) =>
             Results.Ok(await service.GetAllAsync(ct))).WithMetadata(new OrganizationPolicy(Permission.Read));
-        adminApi.MapGet("/{slug}", async (string slug, TournamentService service, CancellationToken ct) =>
+        adminApi.MapGet("/{slug}", async (string slug, TournamentService service, LigaCup.Infrastructure.LigaCupContext db, CancellationToken ct) =>
         {
             var tournament = await service.LoadGraphAsync(slug, ct);
-            return tournament == null ? Results.NotFound() : Results.Ok(service.BuildDetail(tournament));
+            if (tournament == null) return Results.NotFound();
+            var detail = service.BuildDetail(tournament);
+            var publication = await db.Listings.Where(l => l.TournamentId == tournament.Id).Select(l => l.Publication).FirstOrDefaultAsync(ct);
+            return Results.Ok(detail with { Tournament = detail.Tournament with { Publication = publication } });
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
 
         adminApi.MapPost("/", async (SaveTournamentRequest request, TournamentService service, CancellationToken cancellationToken) =>
         {
             var tournament = await service.SaveTournamentAsync(null, request, cancellationToken);
-            return Results.Created($"/api/tournaments/{Uri.EscapeDataString(tournament.Slug)}", tournament.Slug);
+            return Results.Created($"/api/admin/tournaments/{Uri.EscapeDataString(tournament.Slug)}", tournament.Slug);
         });
 
         adminApi.MapPut("/{id:int}", async (int id, SaveTournamentRequest request, TournamentService service, CancellationToken cancellationToken) =>
@@ -49,13 +56,14 @@ public static class TournamentEndpoints
         adminApi.MapDelete("/{id:int}", async (int id, TournamentService service, CancellationToken cancellationToken) =>
             await service.DeleteTournamentAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
 
-        adminApi.MapPost("/rules/images", async (
-            IFormFile file,
+        adminApi.MapPost("/{id:int}/rules/images", async (
+            int id, IFormFile file,
             LigaCup.Infrastructure.LigaCupContext db,
             HttpRequest request,
             IWebHostEnvironment environment,
             CancellationToken cancellationToken) =>
         {
+            if (!await db.Tournaments.AnyAsync(t => t.Id == id, cancellationToken)) return Results.NotFound();
             if (file.Length is 0 or > MaximumRuleImageSize)
             {
                 return Results.BadRequest(new { message = "Images must be between 1 byte and 5 MB." });
@@ -78,7 +86,7 @@ public static class TournamentEndpoints
             }
 
             var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
-            var uploadDirectory = Path.Combine(webRoot, "uploads", "rules", db.OrganizationScope!.Value.ToString());
+            var uploadDirectory = Path.Combine(webRoot, "uploads", "rules", db.OrganizationScope!.Value.ToString(), id.ToString());
             Directory.CreateDirectory(uploadDirectory);
 
             var fileName = $"{Guid.NewGuid():N}{extension}";
@@ -88,7 +96,7 @@ public static class TournamentEndpoints
                 await file.CopyToAsync(target, cancellationToken);
             }
 
-            var url = $"{request.Scheme}://{request.Host}{request.PathBase}/uploads/rules/{db.OrganizationScope}/{fileName}";
+            var url = $"{request.Scheme}://{request.Host}{request.PathBase}/uploads/rules/{db.OrganizationScope}/{id}/{fileName}";
             return Results.Ok(new { url });
         })
             .DisableAntiforgery()

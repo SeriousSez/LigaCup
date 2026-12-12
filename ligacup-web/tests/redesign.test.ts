@@ -2,6 +2,7 @@ import '@angular/compiler';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { danish, english } from '../src/app/core/i18n/strings';
+import { price, type Offering } from '../src/app/core/commercial';
 import type { TournamentSummary } from '../src/app/core/models';
 
 globalThis.window = { location: { hostname: 'localhost' } } as Window;
@@ -17,8 +18,17 @@ test('upcoming calendar uses actual tournament dates and preserves the full dire
   assert.deepEqual(list.map(item => item.id), [1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
+test('category prices preserve minor units in each supported currency and language', () => {
+  for (const currency of ['DKK', 'SEK', 'EUR']) {
+    const offer = { feeMinor: 12345, currency } as Offering;
+    for (const locale of ['da', 'en-GB']) {
+      assert.equal(price(offer, locale), new Intl.NumberFormat(locale, { style:'currency', currency }).format(123.45));
+    }
+  }
+});
+
 test('both languages cover public navigation and editing messages, directory leaves single-segment slugs free', () => {
-  for (const section of ['brand', 'editing'] as const) {
+  for (const section of ['brand', 'editing', 'commercial'] as const) {
     assert.deepEqual(Object.keys(danish[section]).sort(), Object.keys(english[section]).sort());
     assert.ok(Object.values(danish[section]).every(value => value.trim().length));
   }

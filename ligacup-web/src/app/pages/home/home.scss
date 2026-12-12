@@ -1,4 +1,11 @@
 :host { display: block; }
+.hero-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.play-toggle { position:absolute; right:1rem; bottom:1rem; background:white; color:var(--forest); }
+.recordings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.2rem; margin-block:2rem; }
+figure { margin:0; } figcaption { font-weight:700; padding-block:.7rem; }
+figure video,figure button,figure img { width:100%; aspect-ratio:16/9; object-fit:cover; }
+figure button { position:relative; padding:0; overflow:hidden; background:var(--forest); } figure span { position:absolute; bottom:.8rem; left:.8rem; padding:.45rem .8rem; color:white;background:var(--forest); }
+.contact a { display:block; min-height:44px; }
 .hero { display: grid; grid-template-columns: 1.08fr 1fr; align-items: stretch; background: white; border-block: 1px solid var(--surface-line); }
 .copy { padding: clamp(1.4rem,4vw,4.2rem) clamp(1.4rem,3.8vw,3.8rem); align-self: center; }
 h1 { font-family: var(--display); font-size: clamp(3.1rem,5.2vw,5.5rem); line-height: .96; letter-spacing: -.065em; margin: 0; }

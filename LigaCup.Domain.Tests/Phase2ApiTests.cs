@@ -82,7 +82,7 @@ public class Phase2ApiTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var slug = await response.Content.ReadFromJsonAsync<string>();
         Assert.Contains("æ", slug);
-        Assert.Equal("/api/tournaments/" + Uri.EscapeDataString(slug!), response.Headers.Location?.OriginalString);
+        Assert.Equal("/api/admin/tournaments/" + Uri.EscapeDataString(slug!), response.Headers.Location?.OriginalString);
         (await client.GetAsync(response.Headers.Location)).EnsureSuccessStatusCode();
         var replay = await Command(client, HttpMethod.Post, "/api/admin/tournaments", tournament, "danish-create");
         Assert.Equal(slug, await replay.Content.ReadFromJsonAsync<string>());

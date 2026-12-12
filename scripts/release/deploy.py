@@ -106,6 +106,8 @@ def overlays(tree, target, env, release):
                 # The staging binary attests its own release. Keep the IIS access policy stable across releases.
                 del config["Release__Id"]
                 config["StagingAccess__PasswordHash"] = password_hash
+                if env.get("STAGING_REVIEW_MEDIA_ROOT"):
+                    config["ReviewMedia__Root"] = env["STAGING_REVIEW_MEDIA_ROOT"]
             for key, value in config.items():
                 ET.SubElement(values, "environmentVariable", name=key, value=value)
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)

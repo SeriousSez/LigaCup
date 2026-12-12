@@ -24,7 +24,7 @@ import { OrganizationTournaments } from './organization-tournaments';
         @for (section of [{title:t().workspace.active, cups:active(), empty:t().workspace.noActive}, {title:t().workspace.upcoming,cups:upcoming(),empty:t().brand.noUpcoming}]; track $index) {
           <section class="panel"><h2>{{ section.title }}</h2>
             @for (cup of section.cups.slice(0,5); track cup.id) {
-              <div class="work-row"><a [routerLink]="auth.canEdit() ? ['/admin/tournaments',cup.slug] : ['/',cup.slug]"><strong>{{ cup.name }}</strong></a>
+              <div class="work-row"><a [routerLink]="auth.canEdit() ? ['/admin/tournaments',cup.slug] : ['/admin/org/preview',cup.slug]"><strong>{{ cup.name }}</strong></a>
                 <span>{{ cup.location }}</span><time>{{ cup.tournamentDateUtc | date:'d MMM y':undefined:i18n.locale() }}</time><span class="badge">{{ t().tournamentStatus[cup.status] }}</span></div>
             } @empty { <p class="muted">{{ section.empty }}</p> }
           </section>
