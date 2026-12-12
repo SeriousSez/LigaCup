@@ -10,7 +10,7 @@ public record OfferingInput(int Id, string Name, string? Age, string? Level, str
     int FeeMinor, string Currency, int? Capacity, DateTime? OpensUtc, DateTime? ClosesUtc, bool Active, bool ManuallyClosed, int SortOrder, bool InheritFee = false, bool InheritCapacity = false);
 public record ListingInput(int Version, PublicationState Publication, bool ResultsOnly, string? PublicTitle, string? Summary,
     string? Details, string? Venue, string? Address, string? LocationUrl, string? CoverUrl, DateTime? EndsUtc,
-    DateTime? OpensUtc, DateTime? ClosesUtc, OfferingInput[] Offerings, int[] ContactIds);
+    DateTime? OpensUtc, DateTime? ClosesUtc, OfferingInput[] Offerings, int[] ContactIds, bool? ShowVenueMap = null);
 public record ContactInput(int Id, string? Revision, string Email, string? Label, ContactPurpose Purpose,
     bool Active, bool IsPublic, bool PrimaryPublic, bool Verified);
 
@@ -33,6 +33,14 @@ public static class CommercialEndpoints
         var t = l.Tournament;
         var savedVenue = l.VenueVersion?.Read();
         var now = DateTime.UtcNow;
+        var venue = l.Venue ?? savedVenue?.Name ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null);
+        var address = l.Address ?? savedVenue?.Address();
+        var query = string.Join(", ", new[] { venue, address }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        // A public address override may describe a different site from the pinned venue.
+        var pinned = l.Address == null ? savedVenue : null;
+        var venueDirections = string.IsNullOrWhiteSpace(savedVenue?.Directions) ? null : savedVenue.Directions;
+        var directions = l.LocationUrl ?? venueDirections ?? pinned?.DirectionsLink()
+            ?? (query.Length > 0 ? "https://www.google.com/maps/dir/?api=1&destination=" + Uri.EscapeDataString(query) : null);
         return new
         {
             t.Id,
@@ -46,9 +54,11 @@ public static class CommercialEndpoints
             teamCount,
             t.TournamentDateUtc,
             l.EndsUtc,
-            venue = l.Venue ?? savedVenue?.Name ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null),
-            address = l.Address ?? savedVenue?.Address(),
-            locationUrl = l.LocationUrl ?? savedVenue?.DirectionsLink(),
+            venue, address, locationUrl = directions, l.ShowVenueMap,
+            mapLocation = !l.ShowVenueMap || query.Length == 0 ? null : new
+            {
+                latitude = pinned?.Latitude, longitude = pinned?.Longitude, placeId = pinned?.PlaceId, query
+            },
             parking = savedVenue == null ? null : t.Parking ?? System.Net.WebUtility.HtmlEncode(savedVenue.Parking),
             parkingMap = savedVenue?.ParkingMap,
             practical = savedVenue?.Practical,
@@ -88,6 +98,7 @@ public static class CommercialEndpoints
         l.Venue,
         l.Address,
         l.LocationUrl,
+        l.ShowVenueMap,
         l.CoverUrl,
         l.EndsUtc,
         l.OpensUtc,
@@ -194,6 +205,7 @@ public static class CommercialEndpoints
         l.Details = Limited(input.Details, 4000, "details");
         l.Venue = Limited(input.Venue, 160, "venue");
         l.Address = Limited(input.Address, 240, "address");
+        if (input.ShowVenueMap.HasValue) l.ShowVenueMap = input.ShowVenueMap.Value;
         l.LocationUrl = Limited(input.LocationUrl, 500, "locationUrl");
         if (l.LocationUrl != null && (!Uri.TryCreate(l.LocationUrl, UriKind.Absolute, out var link) || link.Scheme != "https" || link.UserInfo.Length > 0))
             throw new RequestValidationException("locationUrl", "invalid");

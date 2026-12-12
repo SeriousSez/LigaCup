@@ -1,5 +1,6 @@
 import type { Editor } from './commercial';
 
+export const playingFormats = ['3v3','5v5','8v8','11v11'];
 export interface Pitch { identifier: string; name: string; description: string; format: string; active: boolean }
 export interface VenueDetails {
   name: string; street: string; postalCode: string; city: string; country: string; placeId: string;
@@ -28,7 +29,7 @@ export function emptyCategory(): Editor['offerings'][number] {
 }
 export function emptyPlan(): PlanEditor {
   return {version:0,publication:'Draft',resultsOnly:false,publicTitle:null,summary:null,details:null,venue:null,address:null,
-    locationUrl:null,coverUrl:null,endsUtc:null,opensUtc:null,closesUtc:null,contactIds:[],contactOptions:[],required:[],
+    showVenueMap:false,locationUrl:null,coverUrl:null,endsUtc:null,opensUtc:null,closesUtc:null,contactIds:[],contactOptions:[],required:[],
     preview:null!,offerings:[],defaultFeeMinor:0,defaultCurrency:'DKK',defaultCapacity:null,
     planning:{name:'',tournamentDateUtc:null,revision:null,location:null,rules:null,parking:null,wizardStep:1,
       venueVersionId:null,venueId:null,venueSnapshot:null,pitches:[]}};

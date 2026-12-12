@@ -26,6 +26,7 @@ public sealed class CommercialListing
     [MaxLength(4000)] public string? Details { get; set; }
     [MaxLength(160)] public string? Venue { get; set; }
     [MaxLength(240)] public string? Address { get; set; }
+    public bool ShowVenueMap { get; set; }
     [MaxLength(500)] public string? LocationUrl { get; set; }
     [MaxLength(500)] public string? CoverUrl { get; set; }
     public DateTime? EndsUtc { get; set; }

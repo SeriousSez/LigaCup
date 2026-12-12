@@ -21,6 +21,7 @@
         @if(editableVenue()){<button #editVenue (click)="editSelectedVenue(editVenue)">{{ tr('Rediger spillested','Edit venue') }}</button>}</div>
         @if(v.pitches.length){<fieldset><legend>{{ tr('Baner til stævnet','Tournament pitches') }}</legend>
           @for(p of v.pitches;track p.identifier){@if(p.active){<label class="checkbox"><input type="checkbox" [checked]="d.planning.pitches.includes(p.identifier)" (change)="togglePitch(p.identifier)">{{ p.name }} · {{ p.identifier }}</label>}}</fieldset>}}
+      <label class="checkbox"><input type="checkbox" [(ngModel)]="d.showVenueMap">{{ tr('Vis kort på stævnesiden','Show map on tournament page') }}</label>
       <label>{{ t().commercial.summary }}<textarea maxlength="320" [(ngModel)]="d.summary"></textarea></label>
       <details><summary>{{ tr('Offentlige tilpasninger','Public page overrides') }}</summary>
         @if(d.planning.location && !d.planning.venueVersionId){<p>{{ tr('Sportsligt spillested','Competition venue') }} · {{ d.planning.location }}</p>@if(!d.venue){<button (click)="d.venue=d.planning.location">{{ tr('Brug som offentligt spillested','Use as public venue') }}</button>}}
@@ -67,14 +68,23 @@
       </details>}
     }
     @case(4){
-      <fieldset><legend>{{ t().commercial.contacts }}</legend><div class="inherited"><strong>{{ d.contactIds.length?tr('Stævnets valgte adresser','Selected tournament addresses'):tr('Organisationens standardadresser','Organization default addresses') }}</strong>
-        @for(c of selectedContacts();track c.id){<span>{{ c.label }} {{ c.email }}</span>} @empty{<span>{{ tr('Ingen offentlige kontaktadresser endnu.','No eligible public addresses yet.') }}</span>}</div>
-        @if(d.contactOptions.length){<details><summary>{{ tr('Vælg kontaktadresser til stævnet','Choose tournament-specific addresses') }}</summary>
-          @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox" [checked]="d.contactIds.includes(c.id)" (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
-          @if(d.contactIds.length){<button (click)="d.contactIds=[]">{{ tr('Brug organisationens standardadresser','Restore organization defaults') }}</button>}</details>}
-        @if(!d.contactOptions.length && auth.organization()?.role!=='Owner'){<p>{{ tr('Bed en organisationsejer om at tilføje en offentlig mailadresse.','Ask an organization owner to add a public email address.') }}</p>}
-        @if(auth.organization()?.role==='Owner' && !addingContact){<button (click)="addingContact=true">{{ t().commercial.newContact }}</button>}
-        @if(addingContact){<app-contact-emails [embedded]="true" (changed)="contactSaved()" /><button (click)="closeContact()">{{ t().common.cancel }}</button>}
+      <fieldset class="contact-choice"><legend>{{ t().commercial.contacts }}</legend>
+        <strong>{{ d.contactIds.length?tr('Stævnets valgte adresser','Selected tournament addresses'):tr('Organisationens standardadresser','Organization default addresses') }}</strong>
+        @if(d.contactOptions.length){
+          <p>{{ tr('Vælg de offentlige adresser, som deltagere kan skrive til.','Choose the public addresses participants can write to.') }}</p>
+          @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox"
+            [checked]="!d.contactIds.length || d.contactIds.includes(c.id)"
+            [disabled]="selectedContacts().length===1 && selectedContacts()[0].id===c.id"
+            (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
+          @if(d.contactIds.length){<button (click)="d.contactIds=[]">{{ tr('Brug organisationens standardadresser','Restore organization defaults') }}</button>}
+        }@else{<p>{{ tr('Ingen adresser kan bruges til offentlige henvendelser endnu.','No addresses qualify for public enquiries yet.') }}</p>}
+        <p>{{ tr('Kun aktive, bekræftede og offentlige adresser til generelle henvendelser eller stævner kan vælges.',
+          'Eligible addresses must be active, verified, public and intended for general or tournament enquiries.') }}</p>
+        @if(auth.organization()?.role==='Owner' && !addingContact){
+          <button (click)="manageContacts=true;addingContact=true">{{ tr('Konfigurer eksisterende adresser','Configure existing addresses') }}</button>
+          <button (click)="manageContacts=false;addingContact=true">{{ t().commercial.newContact }}</button>
+        } @else if(auth.organization()?.role!=='Owner' && !d.contactOptions.length){<p>{{ tr('Bed en organisationsejer om at konfigurere en adresse.','Ask an organization owner to configure an address.') }}</p>}
+        @if(addingContact){<app-contact-emails [embedded]="true" [manage]="manageContacts" (changed)="contactSaved()" /><button (click)="closeContact()">{{ t().common.cancel }}</button>}
       </fieldset>
       <p class="hint">{{ tr('De øvrige oplysninger er valgfrie.','The remaining information is optional.') }}</p>
       <details class="practical-extra"><summary>{{ tr('Beskrivelse og regler','Description and rules') }}</summary><label>{{ t().commercial.details }}<textarea [(ngModel)]="d.details"></textarea></label>

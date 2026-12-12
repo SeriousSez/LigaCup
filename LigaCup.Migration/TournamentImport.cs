@@ -73,8 +73,9 @@ public static class TournamentImport
         var legacy = history.LastOrDefault() == "20261113000000_CommandReceipts" && history.SequenceEqual(known.Take(history.Length));
         var organizationSchema = history.LastOrDefault() == "20261212025446_OrganizationFoundation" && history.SequenceEqual(known.Take(history.Length));
         var commercialSchema = history.LastOrDefault() == "20261212064814_CommercialFoundation" && history.SequenceEqual(known.Take(history.Length));
-        var upgrade = legacy || organizationSchema || commercialSchema;
-        if (upgrade) expectedSource.ExceptWith(["Venues", "VenueVersions"]);
+        var organizerSchema = history.LastOrDefault() == "20261212184720_OrganizerPlanning" && history.SequenceEqual(known.Take(history.Length));
+        var upgrade = legacy || organizationSchema || commercialSchema || organizerSchema;
+        if (upgrade && !organizerSchema) expectedSource.ExceptWith(["Venues", "VenueVersions"]);
         if (legacy || organizationSchema)
             expectedSource.ExceptWith(["Listings", "ParticipationOffering", "Contacts", "ListingContact"]);
         if (legacy) expectedSource.ExceptWith(["Organizations", "OrganizationMemberships"]);
@@ -98,9 +99,10 @@ public static class TournamentImport
                 var entity = source.Model.FindEntityType(type)!;
                 var columns = await Strings(source, $"SELECT name FROM pragma_table_info('{entity.GetTableName()}')");
                 var expectedColumns = entity.GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-                if (type == typeof(Match)) expectedColumns.Remove("PitchLabel");
-                if (type == typeof(CommercialListing)) expectedColumns.ExceptWith(["VenueVersionId", "SelectedPitches", "DefaultFeeMinor", "DefaultCurrency", "DefaultCapacity", "WizardStep"]);
-                if (type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["InheritFee", "InheritCapacity", "PreparedCompetition"]);
+                if (type == typeof(CommercialListing)) expectedColumns.Remove("ShowVenueMap");
+                if (!organizerSchema && type == typeof(Match)) expectedColumns.Remove("PitchLabel");
+                if (!organizerSchema && type == typeof(CommercialListing)) expectedColumns.ExceptWith(["VenueVersionId", "SelectedPitches", "DefaultFeeMinor", "DefaultCurrency", "DefaultCapacity", "WizardStep"]);
+                if (!organizerSchema && type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["InheritFee", "InheritCapacity", "PreparedCompetition"]);
                 if (legacy && (type == typeof(Tournament) || type == typeof(CommandReceipt))) expectedColumns.Remove("OrganizationId");
                 if (legacy && type == typeof(MatchEvent)) expectedColumns.Remove("TournamentId");
                 if (!expectedColumns.SetEquals(columns)) report.Block("unexpected-legacy-columns", entity.GetTableName()!);

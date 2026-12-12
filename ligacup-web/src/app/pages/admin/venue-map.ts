@@ -1,66 +1,68 @@
-import { Component, ElementRef, OnDestroy, ViewChild, inject, output, signal } from '@angular/core';
-import { environment } from '../../../environments/environment';
+import { Component, ElementRef, OnDestroy, ViewChild, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { VenueDetails } from '../../core/organizer';
+import { addressFields, displayMarker, googleMaps, GooglePlace, Point } from '../../shared/google-location';
 
-type Point = {lat:number;lng:number};
-interface Place {id:string; location?:Point; fetchFields(options:{fields:string[]}):Promise<unknown>}
-interface Maps {
-  importLibrary(name:'places'):Promise<{PlaceAutocompleteElement:new (options:object)=>HTMLElement}>;
-  importLibrary(name:'maps'):Promise<{Map:new (host:HTMLElement,options:object)=>{setCenter(point:Point):void}}>;
-}
-declare global { interface Window { google?:{maps:Maps}; ligaCupMapsReady?:()=>void } }
-let loading:Promise<Maps>|undefined;
-function loadMaps(key:string, language:string):Promise<Maps> {
-  if(window.google?.maps)return Promise.resolve(window.google.maps);
-  if(loading)return loading;
-  loading=new Promise<Maps>((resolve,reject)=>{
-    const script=document.createElement('script');
-    const finish=(ok:boolean)=>{clearTimeout(timer);delete window.ligaCupMapsReady;
-      if(ok && window.google?.maps)resolve(window.google.maps);else{script.remove();reject(new Error('unavailable'));}};
-    const timer=setTimeout(()=>finish(false),12000);
-    window.ligaCupMapsReady=()=>finish(true);script.onerror=()=>finish(false);
-    script.async=true;script.referrerPolicy='strict-origin-when-cross-origin';
-    script.src='https://maps.googleapis.com/maps/api/js?'+new URLSearchParams({key,v:'weekly',language,region:'DK',loading:'async',callback:'ligaCupMapsReady'});
-    document.head.appendChild(script);
-  }).catch(e=>{loading=undefined;throw e;});
-  return loading;
-}
 @Component({selector:'app-venue-map',template:`
-  <button type="button" [disabled]="pending()" (click)="open()" [hidden]="ready()">{{ da()?'Søg med Google Maps':'Search with Google Maps' }}</button>
-  @if(ready()){<small><a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">{{ da()?'Google Maps-vilkår':'Google Maps terms' }}</a> ·
-    <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">{{ da()?'Privatliv hos Google':'Google privacy policy' }}</a></small>}
-  <div #search></div><div #map [hidden]="!selected()" class="map" [attr.aria-label]="da()?'Kortvisning':'Map preview'"></div>
+  <div class="actions">
+    <button type="button" [disabled]="pending()" (click)="searchPlaces()">{{ da()?'Søg med Google Maps':'Search with Google Maps' }}</button>
+    @if(!confirmAddress() && (details().placeId || details().street || details().latitude != null)){
+      <button type="button" [disabled]="pending()" (click)="showMarker()">{{ da()?'Placér markør':'Position marker' }}</button>}
+  </div>
+  <div #search [hidden]="mode()!=='search'"></div>
+  @if(mode()==='map'){<p>{{ da()?'Træk markøren til spillestedets indgang.':'Drag the marker to the venue entrance.' }}</p>}
+  <div #map [hidden]="mode()!=='map'" class="map" [attr.aria-label]="da()?'Spillested':'Venue location'"></div>
+  @if(mode()!=='idle' || confirmAddress()){<small>Google Maps · <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">{{ da()?'Vilkår':'Terms' }}</a> ·
+    <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">{{ da()?'Privatliv':'Privacy' }}</a></small>}
   @if(failed()){<p role="status">{{ da()?'Kortet er utilgængeligt. Indtast spillestedet nedenfor.':'Map unavailable. Enter the venue details below.' }}</p>}
-  `,styles:'.map{height:15rem;margin-block:.6rem;position:relative}.map:not([hidden])::after{content:"+";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:bold 2rem system-ui;color:#245639;text-shadow:0 0 2px white;pointer-events:none}'})
+  `,styles:'.actions{display:flex;flex-wrap:wrap;gap:.5rem}.map{height:clamp(15rem,38vh,24rem);margin-block:.6rem} [hidden]{display:none}'})
 export class VenueMap implements OnDestroy {
   readonly i=inject(I18nService);da(){return this.i.language()==='da';}
-  readonly placeId=output<string>();readonly pending=signal(false);readonly failed=signal(false);
-  readonly selected=signal(false);readonly ready=signal(false);private lifetime=new AbortController();
+  readonly details=input.required<VenueDetails>();readonly confirmAddress=input(false);
+  readonly selected=output<{id:string;fields:ReturnType<typeof addressFields>}>();
+  readonly searching=output<void>();readonly moved=output<Point>();readonly pending=signal(false);readonly failed=signal(false);
+  readonly mode=signal<'idle'|'map'|'search'>('idle');private session=new AbortController();
   @ViewChild('search',{static:true}) search!:ElementRef<HTMLElement>;
   @ViewChild('map',{static:true}) map!:ElementRef<HTMLElement>;
-  ngOnDestroy(){this.lifetime.abort();}
-  async open(){
-    if(this.pending() || this.ready())return;
-    this.pending.set(true);this.failed.set(false);
-    try {
-      const key=await environment.mapsKey();
-      if(!key)throw new Error('unavailable');
-      const maps=await loadMaps(key,this.i.language());
+  ngOnDestroy(){this.session.abort();}
+  reset(){
+    this.session.abort();this.search.nativeElement.replaceChildren();this.mode.set('idle');
+    this.pending.set(false);this.failed.set(false);
+  }
+  private begin(mode:'search'|'map'){
+    this.session.abort();this.session=new AbortController();this.search.nativeElement.replaceChildren();
+    this.pending.set(true);this.failed.set(false);this.mode.set(mode);
+    window.addEventListener('ligacup-maps-error',()=>this.failed.set(true),{signal:this.session.signal});
+    return this.session.signal;
+  }
+  async searchPlaces(){
+    this.searching.emit();
+    const signal=this.begin('search');
+    try{
+      const maps=await googleMaps(this.i.language());
       const {PlaceAutocompleteElement}=await maps.importLibrary('places');
-      if(this.lifetime.signal.aborted)return;
+      if(signal.aborted)return;
       const widget=new PlaceAutocompleteElement({requestedRegion:'dk',locationBias:{north:57.76,south:54.55,east:15.2,west:8.0}});
-      this.search.nativeElement.replaceChildren(widget);this.ready.set(true);
-      widget.addEventListener('gmp-error',()=>this.failed.set(true),{signal:this.lifetime.signal});
+      widget.setAttribute('placeholder',this.da()?'Søg efter spillested eller vejadresse':'Search by venue name or street address');
+      this.search.nativeElement.replaceChildren(widget);widget.focus();
+      widget.addEventListener('gmp-error',()=>this.failed.set(true),{signal});
       widget.addEventListener('gmp-select',async event=>{
-        const place=(event as Event & {placePrediction:{toPlace():Place}}).placePrediction.toPlace();
-        try {
-          await place.fetchFields({fields:['id','location']});
-          const {Map}=await maps.importLibrary('maps');
-          if(this.lifetime.signal.aborted || !place.location)return;
-          this.placeId.emit(place.id);this.selected.set(true);this.failed.set(false);
-          new Map(this.map.nativeElement,{center:place.location,zoom:17,streetViewControl:false});
-        }catch{this.failed.set(true);}
-      },{signal:this.lifetime.signal});
-    }catch{this.failed.set(true);}finally{this.pending.set(false);}
+        const place=(event as Event & {placePrediction:{toPlace():GooglePlace}}).placePrediction.toPlace();
+        this.pending.set(true);
+        try{
+          await place.fetchFields({fields:['id','displayName','types','addressComponents']});
+          if(signal.aborted)return;
+          this.selected.emit({id:place.id,fields:addressFields(place)});
+          this.mode.set('idle');this.search.nativeElement.replaceChildren();this.failed.set(false);
+        }catch{this.failed.set(true);}finally{this.pending.set(false);}
+      },{signal});
+    }catch{this.failed.set(true);this.mode.set('idle');}finally{this.pending.set(false);}
+  }
+  async showMarker(){
+    const signal=this.begin('map'), d=this.details();
+    try{
+      await displayMarker(this.map.nativeElement,{...d,query:[d.street,d.postalCode,d.city,d.country].filter(Boolean).join(' ')},
+        this.i.language(),this.da()?'Spillestedets indgang':'Venue entrance',signal,p=>this.moved.emit(p));
+    }catch{this.failed.set(true);this.mode.set('idle');}finally{this.pending.set(false);}
   }
 }

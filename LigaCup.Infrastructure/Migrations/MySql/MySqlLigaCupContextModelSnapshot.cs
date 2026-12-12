@@ -117,6 +117,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("longtext")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<bool>("ShowVenueMap")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Summary")
                         .HasMaxLength(320)
                         .HasColumnType("varchar(320)")

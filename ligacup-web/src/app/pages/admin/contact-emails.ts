@@ -11,9 +11,9 @@ import { StatusToast } from '../../shared/status-toast';
 
 @Component({
  selector:'app-contact-emails', imports:[FormsModule,SelectField,StatusToast],
- template:`@if(!embedded()){<header class="page-head"><h1>{{ c().contactOrg }}</h1><button (click)="edit(blank())">{{ c().newContact }}</button></header>
- <section class="panel stack">@for(row of rows();track row.id){<div class="contact"><div><strong>{{ row.email }}</strong><p>{{ row.label }} · {{ c()[row.purpose] }}</p></div>
- <button (click)="edit(row)">{{ t().workspace.settings }}</button></div>}</section>}
+ template:`@if(!embedded()){<header class="page-head"><h1>{{ c().contactOrg }}</h1><button (click)="edit(blank())">{{ c().newContact }}</button></header>}
+ @if(!embedded() || manage()){<section class="panel stack">@for(row of rows();track row.id){<div class="contact"><div><strong>{{ row.email }}</strong><p>{{ row.label }} · {{ c()[row.purpose] }}</p></div>
+ <button (click)="edit(row)">{{ t().common.edit }}</button></div>}</section>}
  @if(draft();as d){<fieldset class="panel stack" [disabled]="busy()">
  <label>{{ c().email }}<input type="email" required maxlength="200" [(ngModel)]="d.email" (ngModelChange)="d.verified=false;d.primaryPublic=false"></label>
  <label>{{ c().label }}<input maxlength="80" [(ngModel)]="d.label"></label>
@@ -25,14 +25,14 @@ import { StatusToast } from '../../shared/status-toast';
  styles:`.contact{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--surface-line);overflow-wrap:anywhere}.row input{width:auto}.panel{margin-block:1rem}`
 })
 export class ContactEmails {
- readonly embedded=input(false);readonly changed=output<void>();
+ readonly embedded=input(false);readonly manage=input(false);readonly changed=output<void>();
  readonly t=inject(I18nService).t;readonly c=computed(()=>this.t().commercial);
  readonly rows=signal<OrganizationContact[]>([]);readonly draft=signal<OrganizationContact|null>(null);
  readonly busy=signal(false);readonly error=signal('');readonly saved=signal(false);
  readonly flags=[{key:'active',text:'active'},{key:'verified',text:'verified'},{key:'isPublic',text:'publicEmail'},{key:'primaryPublic',text:'primary'}] as const;
  readonly options=computed(()=>(['General','Tournament','Registration','Payment','Operational'] as Purpose[]).map(value=>({value,label:this.c()[value]})));
  private readonly url=environment.apiBaseUrl+'/api/admin/organization/contacts';private readonly http=inject(HttpClient);private readonly confirm=inject(Confirmation);private baseline='';
- ngOnInit(){if(this.embedded()){const row=this.blank();this.baseline=JSON.stringify(row);this.draft.set(row);}else void this.load();}
+ ngOnInit(){if(this.embedded() && !this.manage()){const row=this.blank();this.baseline=JSON.stringify(row);this.draft.set(row);}else void this.load();}
  blank():OrganizationContact{return {id:0,email:'',label:'',active:true,verified:false,isPublic:false,primaryPublic:false,purpose:'General'};}
  async edit(row:OrganizationContact){if(!await this.canDeactivate())return;this.baseline=JSON.stringify(row);this.draft.set(structuredClone(row));this.error.set('');}
  dirty(){return !!this.draft()&&JSON.stringify(this.draft())!==this.baseline;}

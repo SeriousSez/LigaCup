@@ -101,6 +101,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<string>("SelectedPitches")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ShowVenueMap")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Summary")
                         .HasMaxLength(320)
                         .HasColumnType("TEXT");

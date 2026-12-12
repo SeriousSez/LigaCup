@@ -3,21 +3,30 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Listing, Offering, price, dateRange } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LocationMap } from '../../shared/location-map';
 import { environment } from '../../../environments/environment';
 
 @Component({
- selector:'app-listing-detail', imports:[DatePipe,RouterLink],
+ selector:'app-listing-detail', imports:[DatePipe,RouterLink,LocationMap],
  template:`
   @let l = listing();
   <section class="event">
     @if (l.coverUrl) { <img [src]="base + l.coverUrl" alt=""> }
     <div><p class="date">{{ dates(l,i.locale()) }}</p>
     <h1>{{ l.title }}</h1>@if(l.summary){<p class="lead">{{ l.summary }}</p>}
-    @if(l.venue || l.address){<p><b>{{ l.venue }}</b> {{ l.address }} @if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener">{{ c().locationUrl }} ↗</a>}</p>}
+
     @if(l.practical){<p class="prose">{{ l.practical }}</p>}
-    @if(l.parkingMap){<a [href]="l.parkingMap.startsWith('/uploads/') ? base+l.parkingMap : l.parkingMap" target="_blank" rel="noopener">{{ i.t().setup.parking }}</a>}
+    @if(l.parkingMap){<a [href]="l.parkingMap.startsWith('/uploads/') ? base+l.parkingMap : l.parkingMap" target="_blank" rel="noopener">{{ i.language()==='da'?'Åbn parkeringskort':'Open parking map' }}</a>}
     @if(l.details){<p class="prose">{{ l.details }}</p>}</div>
   </section>
+  @if(l.venue || l.address || l.locationUrl){<section class="location">
+    <h2>{{ i.language()==='da'?'Spillested':'Venue location' }}</h2>
+    @if(l.address && l.venue){<strong>{{ l.venue }}</strong>}
+    <p>@if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener noreferrer">{{ l.address || l.venue || directions() }} ↗</a>}
+      @else{ {{ l.address || l.venue }} }</p>
+    @if(l.showVenueMap && l.mapLocation){<app-location-map [location]="l.mapLocation" />
+      <a [href]="l.locationUrl" target="_blank" rel="noopener noreferrer">{{ directions() }} ↗</a>}
+  </section>}
   @if(l.offerings.length){
     <section class="entries"><h2>{{ c().offerings }}</h2>
       <div class="options">@for(o of l.offerings; track o.id){
@@ -38,11 +47,13 @@ import { environment } from '../../../environments/environment';
  .fee{display:grid;gap:.2rem;margin:.75rem 0}.fee small{color:var(--text-muted)}.entries{margin-block:2rem}.options article{border-top:3px solid var(--forest)}
 
  .date{font-weight:700;color:var(--forest)}h1{font-size:clamp(1.7rem,10cqi,3.8rem);overflow-wrap:break-word;text-wrap:balance;line-height:1.02;letter-spacing:-.05em;margin:.4rem 0}.lead{font-size:1.2rem}.prose{white-space:pre-line;max-width:70ch}
- .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.9rem}.options h3{font-size:1.35rem;margin:.9rem 0 .4rem}.price{font-size:1.45rem}
+ .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:.9rem}.options h3{font-size:1.35rem;margin:.9rem 0 .4rem}.price{font-size:1.45rem}
+ .location{margin-block:1.5rem;padding-block:1rem;border-block:1px solid var(--surface-line)}.location h2,.location p{margin:0 0 .65rem}.options article{max-width:22rem;width:100%;box-sizing:border-box}
  dl{font-size:.89rem}dt,.note{color:var(--text-muted)}dd{margin:0 0 .5rem}.note{max-width:75ch}.contact{padding-block:1rem;border-block:1px solid var(--surface-line);margin-bottom:2rem}.contact a{display:block;min-height:44px}`
 })
 export class ListingDetail {
  readonly listing=input.required<Listing>(); readonly i=inject(I18nService); readonly c=computed(()=>this.i.t().commercial);
  readonly price=price; readonly base=environment.apiBaseUrl; readonly dates = dateRange;
+ directions(){return this.i.language()==='da'?'Få rutevejledning':'Get directions';}
  categoryDetails(o:Offering){const words=o.name.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u); return [...new Set([o.age,o.playingFormat,o.level])].filter(v=>v && !words.includes(v.toLocaleLowerCase())).join(' · ');}
 }

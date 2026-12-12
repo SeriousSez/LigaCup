@@ -123,6 +123,37 @@ public class OrganizationMigrationTests
     }
 
     [LocalMigrationFact, Trait("Category", "Migration")]
+    public async Task PreviousOrganizerBackupRetainsPinnedVenueWhenImported()
+    {
+        using var fixture = new MigrationFixture();
+        await fixture.Seed();
+        await using (var source = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>()
+            .UseSqlite(MigrationFixture.Sqlite(fixture.Backup)).Options))
+        {
+            var listing = await source.Listings.Include(l => l.Tournament).FirstAsync();
+            var venue = new OrganizationVenue { Version = 1, OrganizationId = listing.Tournament.OrganizationId };
+            listing.VenueVersion = new VenueVersion { Venue = venue, Version = 1, Content = """{"Name":"Club Park","Pitches":[]}""" };
+            await source.SaveChangesAsync();
+            await source.GetService<IMigrator>().MigrateAsync("20261212184720_OrganizerPlanning");
+            await source.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE");
+        }
+        var original = SHA256.HashData(File.ReadAllBytes(fixture.Backup));
+        using var mysql = new LocalMySqlDatabase();
+        foreach (var mode in new[] { ImportMode.DryRun, ImportMode.Import, ImportMode.Verify })
+        {
+            var result = await fixture.Run(mysql, mode);
+            MigrationFixture.Success(result);
+            Assert.Contains(result.Findings, f => f.Code == "upgraded-in-memory-backup");
+        }
+        Assert.Equal(original, SHA256.HashData(File.ReadAllBytes(fixture.Backup)));
+        await using var target = new MySqlLigaCupContext(new DbContextOptionsBuilder<MySqlLigaCupContext>()
+            .UseMySQL(mysql.ConnectionString).Options);
+        var saved = await target.Listings.Include(l => l.VenueVersion).SingleAsync(l => l.VenueVersionId != null);
+        Assert.Equal("Club Park", saved.VenueVersion!.Read().Name);
+        Assert.False(saved.ShowVenueMap);
+    }
+
+    [LocalMigrationFact, Trait("Category", "Migration")]
     public async Task LegacyBackupIsUpgradedInMemoryAndStillReconcilesOnVerify()
     {
         using var fixture = new MigrationFixture();

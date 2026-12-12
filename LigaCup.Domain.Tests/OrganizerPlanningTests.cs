@@ -43,6 +43,32 @@ public class OrganizerPlanningTests
     }
 
     [Fact]
+    public async Task MapPreferenceDowngradePreservesOrganizerDataAndRestoresPrivateDefault()
+    {
+        using var factory = new Phase1ApiFactory();
+        await factory.SeedTournament();
+        await factory.InDb(async db =>
+        {
+            var listing = await db.Listings.Include(l => l.Tournament).FirstAsync();
+            var venue = new OrganizationVenue { OrganizationId = listing.Tournament.OrganizationId, Version = 1 };
+            var version = new VenueVersion { Venue = venue, Version = 1, Content = """{"Name":"Club Park","Street":"Old Road 9","Pitches":[]}""" };
+            listing.VenueVersion = version;
+            listing.WizardStep = 3;
+            listing.ShowVenueMap = true;
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var previous = db is MySqlLigaCupContext ? "20261212184734_OrganizerPlanning" : "20261212184720_OrganizerPlanning";
+            await db.GetService<IMigrator>().MigrateAsync(previous);
+            await db.Database.MigrateAsync();
+            var restored = await db.Listings.Include(l => l.VenueVersion).SingleAsync(l => l.Id == listing.Id);
+            Assert.False(restored.ShowVenueMap);
+            Assert.Equal(3, restored.WizardStep);
+            Assert.Equal(version.Id, restored.VenueVersionId);
+            Assert.Equal("Old Road 9", restored.VenueVersion!.Read().Street);
+        });
+    }
+
+    [Fact]
     public void RoundsWithSeveralSlotsAndReservedFixturesNeverDoubleBookPitchOrTeam()
     {
         var start = new DateTime(2027, 5, 1, 8, 0, 0, DateTimeKind.Utc);
@@ -79,7 +105,7 @@ public class OrganizerPlanningTests
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<JsonObject>())!;
         }
-        var details = new VenueDetails("Fjord Park","Club Road","8000","Aarhus","DK",null,null,null,null,"North gate",
+        var details = new VenueDetails("Fjord Park","Club Road","8000","Aarhus","DK",null,null,null,"https://club.example.test/arrival","North gate",
             null,null,[new VenuePitch("6A","Grass",null,null,true)]);
         var venue = await Post(root+"/venues/0",new {version=0,archived=false,details});
         var versionId=(int)venue["versionId"]!;
@@ -101,9 +127,13 @@ public class OrganizerPlanningTests
         plan["tournamentDateUtc"]="2027-05-01T08:00:00Z";
         plan["revision"]=draft["planning"]!["revision"]!.DeepClone(); listing["version"]=1;
         listing["offerings"]=new JsonArray(Category("U9",true),Category("U10",false));
+        listing["showVenueMap"]=true;
         listing["publication"]="Published";listing["opensUtc"]="2027-01-01T08:00:00Z";
         var saved=await Post(root+"/events/"+id,plan);
         var publicEvent=(await guest.GetFromJsonAsync<JsonObject>("/api/listings/review-event"))!;
+        Assert.True((bool?)publicEvent["showVenueMap"]);
+        Assert.True(JsonNode.DeepEquals(saved["preview"]!["mapLocation"],publicEvent["mapLocation"]));
+        Assert.Contains("Club Road",(string?)publicEvent["mapLocation"]!["query"]);
         Assert.Equal(15000,(int?)publicEvent["offerings"]![0]!["feeMinor"]);
         Assert.Equal(12,(int?)publicEvent["offerings"]![0]!["capacity"]);
         Assert.Equal(21000,(int?)publicEvent["offerings"]![1]!["feeMinor"]);
@@ -113,7 +143,12 @@ public class OrganizerPlanningTests
         Assert.Equal("Fjord Park",(string?)publicEvent["venue"]);
         plan["revision"]=saved["planning"]!["revision"]!.DeepClone();listing["version"]=saved["version"]!.DeepClone();
         listing["offerings"]=saved["offerings"]!.DeepClone();plan["defaultFeeMinor"]=18000;
+        listing["showVenueMap"]=false;
+        listing["address"]="Club Road, north gate";
         var updated=await Post(root+"/events/"+id,plan);
+        Assert.Null(updated["preview"]!["mapLocation"]);
+        Assert.Equal("https://club.example.test/arrival",(string?)updated["preview"]!["locationUrl"]);
+        Assert.False((bool?)updated["preview"]!["showVenueMap"]);
         Assert.Equal(18000,(int?)updated["preview"]!["offerings"]![0]!["feeMinor"]);
         Assert.Equal(21000,(int?)updated["preview"]!["offerings"]![1]!["feeMinor"]);
         var category=(int)updated["offerings"]![0]!["id"]!;

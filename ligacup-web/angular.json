@@ -48,7 +48,8 @@
             "assets": [
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "public",
+                "ignore": ["maps.local.json", "runtime-config.json"]
               },
               {
                 "glob": "**/*",
@@ -63,7 +64,7 @@
           "configurations": {
             "production": {
               "assets": [
-                {"glob":"**/*","input":"public","ignore":["maps.local.json"]},
+                {"glob":"**/*","input":"public","ignore":["maps.local.json","runtime-config.json"]},
                 {"glob":"**/*","input":"src/app/assets","output":"assets"}
               ],
               "budgets": [
@@ -86,6 +87,12 @@
                 }
               ]
             },
+            "localServe": {
+              "assets": [
+                {"glob":"**/*","input":"public","ignore":["runtime-config.json"]},
+                {"glob":"**/*","input":"src/app/assets","output":"assets"}
+              ]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -104,7 +111,7 @@
               "buildTarget": "ligacup-web:build:production"
             },
             "development": {
-              "buildTarget": "ligacup-web:build:development"
+              "buildTarget": "ligacup-web:build:development,localServe"
             }
           },
           "defaultConfiguration": "development"

@@ -9,7 +9,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Editor, Publication, price } from '../../core/commercial';
-import { PlanEditor, Venue, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
+import { PlanEditor, Venue, playingFormats, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
 import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
 import { SelectField } from '../../shared/select-field';
@@ -37,12 +37,12 @@ export class CreateTournament {
  private remember(value:typeof this.pendingCreate){this.pendingCreate=value;
    try{if(value)sessionStorage.setItem(this.pendingKey(),JSON.stringify(value));else sessionStorage.removeItem(this.pendingKey());}catch{/* In-memory retry remains available. */}}
  get recoveryNeeded(){return !!this.pendingCreate;}
-  readonly venues=signal<Venue[]>([]);creatingVenue:Venue|null=null;addingContact=false;
+  readonly venues=signal<Venue[]>([]);creatingVenue:Venue|null=null;addingContact=false;manageContacts=false;
  @ViewChild(ContactEmails) contactForm?:ContactEmails;
  @ViewChild(VenueDialog) venueForm?:VenueDialog;
  readonly currencies=['DKK','EUR','SEK'].map(value=>({value,label:value}));
  readonly props:Property[]=['age','playingFormat','level'];
- readonly standards:Record<Property,string[]>={age:Array.from({length:15},(_,i)=>'U'+(i+5)),playingFormat:['3v3','5v5','8v8','11v11'],level:['A','B','C','D']};
+ readonly standards:Record<Property,string[]>={age:Array.from({length:15},(_,i)=>'U'+(i+5)),playingFormat:[...playingFormats],level:['A','B','C','D']};
  private presetKey(){return 'ligacup.categoryPresets.'+this.auth.user()?.username+'.'+this.auth.organization()?.id;}
  private loadPresets(){
    try{
@@ -164,7 +164,10 @@ export class CreateTournament {
  amount(o:Category|'default',value:string){this.feeInputs.set(o,value);const minor=minorUnits(value,o==='default'?this.d.defaultCurrency:o.currency)??-1;
    if(o==='default')this.d.defaultFeeMinor=minor;else o.feeMinor=minor;}
  fee(o:Category){return price({...o,feeMinor:o.inheritFee?this.d.defaultFeeMinor:o.feeMinor,currency:o.inheritFee?this.d.defaultCurrency:o.currency},this.i.locale());}
- toggleContact(id:number){this.d.contactIds=this.d.contactIds.includes(id)?this.d.contactIds.filter(v=>v!==id):[...this.d.contactIds,id];}
+ toggleContact(id:number){
+   const selected=this.selectedContacts().map(c=>c.id);
+   this.d.contactIds=selected.includes(id)?selected.filter(v=>v!==id):[...selected,id];
+ }
  async contactSaved(){try{this.d.contactOptions=await this.contacts();this.addingContact=false;this.changes.markForCheck();}
    catch{this.error.set(this.t().organization.listFailed);}}
  selectedContacts(){return this.d.contactOptions.filter(c=>!this.d.contactIds.length || this.d.contactIds.includes(c.id));}
