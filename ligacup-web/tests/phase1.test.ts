@@ -137,15 +137,9 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
   TestBed.resetTestingModule();
 });
 
-test('deployment FTP paths require TLS without plaintext fallback', async () => {
-  const workflow = await readFile('../.github/workflows/deploy-to-simply.yml', 'utf8');
-  const protocols = [...workflow.matchAll(/^\s+protocol:\s*(.+)$/gm)].map((m) => m[1]);
-  assert.ok(protocols.length >= 5);
-  assert.ok(protocols.every((p) => p.trim() === 'ftps'));
-  assert.equal([...workflow.matchAll(/^\s+security: strict$/gm)].length, protocols.length);
-  assert.match(workflow, /\$request\.EnableSsl = \$true/);
-  assert.doesNotMatch(workflow, /--ftp-ssl(?:\s|$)|--ssl(?:\s|$)|--insecure|FTP_PROTOCOL/);
-  const curlFtp = [...workflow.matchAll(/curl[^\n]+--user[^\n]+/g)];
-  assert.ok(curlFtp.length >= 4);
-  assert.ok(curlFtp.every((m) => m[0].includes('--ssl-reqd')));
-});
+test('the stable branch dispatch entry has no deployment credentials', async () => {
+    const workflow = await readFile('../.github/workflows/release.yml', 'utf8');
+    assert.match(workflow, /workflow_dispatch/);
+    assert.match(workflow, /permissions: \{\}/);
+    assert.doesNotMatch(workflow, /secrets\.|environment:|uses:|push:/);
+  });
