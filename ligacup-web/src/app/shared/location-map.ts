@@ -69,7 +69,7 @@ export class LocationMap {
           }catch{failed();}
         },{once:true,signal:session.signal});
         frame.onerror=failed;
-        frame.src='venue-map.html';
+        frame.src='assets/venue-map.html';
         host.appendChild(frame);
       },{rootMargin:'200px 0px'});
       observer.observe(host);
