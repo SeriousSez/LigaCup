@@ -1,4 +1,3 @@
-import { PlatformOrganizations } from './platform-organizations';
 import { EditDrafts } from '../../core/edit-drafts';
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
@@ -17,7 +16,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 @Component({
   selector: 'app-admin-users',
-  imports: [PlatformOrganizations, FormsModule, StatusToast, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
+  imports: [ FormsModule, StatusToast, DatePipe, FontAwesomeModule, CardListSkeleton, SelectField, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
     <div class="users-page">
@@ -36,7 +35,6 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
       <button (click)="refresh()">{{ t().editing.reloadUsers }}</button>
     </section>
 
-    <app-platform-organizations [accounts]="users()" />
     <section class="card stack create-card" data-guide-target="admin-user-create">
       <div class="section-heading">
         <div>

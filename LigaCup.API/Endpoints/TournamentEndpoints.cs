@@ -37,7 +37,7 @@ public static class TournamentEndpoints
         adminApi.MapPost("/", async (SaveTournamentRequest request, TournamentService service, CancellationToken cancellationToken) =>
         {
             var tournament = await service.SaveTournamentAsync(null, request, cancellationToken);
-            return Results.Created($"/api/tournaments/{tournament.Slug}", tournament.Slug);
+            return Results.Created($"/api/tournaments/{Uri.EscapeDataString(tournament.Slug)}", tournament.Slug);
         });
 
         adminApi.MapPut("/{id:int}", async (int id, SaveTournamentRequest request, TournamentService service, CancellationToken cancellationToken) =>

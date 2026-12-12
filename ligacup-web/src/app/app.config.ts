@@ -1,13 +1,21 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, withInMemoryScrolling, withComponentInputBinding } from '@angular/router';
+import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, RouteReuseStrategy, provideRouter, withInMemoryScrolling, withComponentInputBinding } from '@angular/router';
 import { authInterceptor } from './core/auth.service';
 import { commandRetryInterceptor } from './core/command-retry';
 import { routes } from './app.routes';
 
+class WorkspaceReuseStrategy extends BaseRouteReuseStrategy {
+  override shouldReuseRoute(next: ActivatedRouteSnapshot, current: ActivatedRouteSnapshot): boolean {
+    if (next.routeConfig?.data?.['tournamentWorkspace'] && next.params['slug'] !== current.params['slug']) return false;
+    return super.shouldReuseRoute(next, current);
+  }
+}
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: RouteReuseStrategy, useClass: WorkspaceReuseStrategy },
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
     provideHttpClient(withInterceptors([authInterceptor, commandRetryInterceptor])),
   ],

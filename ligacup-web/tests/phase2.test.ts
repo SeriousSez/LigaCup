@@ -5,7 +5,7 @@ import { ElementRef, Injector, runInInjectionContext, signal } from '@angular/co
 import { of, throwError, Subject, firstValueFrom } from 'rxjs';
 import { EditDrafts, scheduleFields, teamFields } from '../src/app/core/edit-drafts';
 import { HttpRequest, HttpResponse, HttpErrorResponse } from '@angular/common/http';
-import { CommandRetries, commandRetryInterceptor } from '../src/app/core/command-retry';
+import { CommandRetries, commandAccount, commandRetryInterceptor } from '../src/app/core/command-retry';
 
 globalThis.window = { location: { hostname: 'localhost' }, confirm: () => false } as any;
 const { AdminSetup } = await import('../src/app/pages/admin/admin-setup');
@@ -16,7 +16,7 @@ const { TournamentStore } = await import('../src/app/core/tournament.store');
 const { LiveService } = await import('../src/app/core/live.service');
 const { I18nService } = await import('../src/app/core/i18n/i18n.service');
 const { english } = await import('../src/app/core/i18n/strings');
-const { routes } = await import('../src/app/app.routes');
+const { workspaceRoutes } = await import('../src/app/pages/admin/workspace.routes');
 const original = { id: 1, revision: 'r1', stage: 'Group', round: 1, groupId: null, homeTeamId: 1, awayTeamId: 2,
   kickoffUtc: '2026-11-13T12:00:00Z', pitchNumber: 1, venue: 'Field', sortOrder: 0, homeScore: 0, awayScore: 0 };
 
@@ -52,7 +52,7 @@ test('actual setup drafts survive live scores, reconnect, membership reload and 
   x.push({ ...original, homeScore: 3 });
   assert.equal(x.component.detail().matches[0].pitchNumber, 7);
   assert.equal(x.component.detail().matches[0].homeScore, 3);
-  await x.reconnect(); await x.component.assignGroup(1, null); await x.component.copyRound(1);
+  await x.reconnect(); await x.component.roster.assignGroup(1, null); await x.component.schedule.copyRound(1);
   assert.equal(x.component.detail().matches[0].pitchNumber, 7);
   assert.equal(x.component.detail().teams[0].name, 'My team draft');
   assert.equal(x.component.hasUnsavedChanges(), true);
@@ -84,34 +84,36 @@ test('bulk save is one request; failure and HTTP 409 preserve all match drafts',
   x.component.detail().matches[0].pitchNumber = 7;
   x.api.saveMatches = () => throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'stale match' } }));
   x.server.matches[0].pitchNumber = 4; x.server.matches[0].revision = 'r2';
-  assert.equal(await x.component.saveAllSchedules(), false);
+  assert.equal(await x.component.schedule.saveAllSchedules(), false);
   assert.equal(x.component.detail().matches[0].pitchNumber, 7);
   assert.equal(x.component.matchDrafts.conflicts().length, 1);
   x.component.resolveDraft('matches', 1, true);
   const requests: any[] = [];
   x.api.saveMatches = (_id: number, rows: any[]) => { requests.push(rows); return of(rows.map(r => ({ ...r, revision: 'r3' }))); };
-  assert.equal(await x.component.saveAllSchedules(), true);
+  assert.equal(await x.component.schedule.saveAllSchedules(), true);
   assert.equal(requests.length, 1); assert.equal(requests[0][0].revision, 'r2');
-  assert.equal(x.component.hasUnsavedScheduleChanges(), false);
+  assert.equal(x.component.schedule.hasUnsavedScheduleChanges(), false);
 });
 
 test('edits made during a pending save remain unsaved after its acknowledgement', async () => {
   const x = setup(); await x.component.ngOnInit(); const draft = x.component.detail().matches[0];
   draft.pitchNumber = 7; const response = new Subject<any>();
   let sent: any; x.api.saveMatches = (_id: number, rows: any[]) => { sent = rows; return response; };
-  const save = x.component.saveAllSchedules(); draft.pitchNumber = 9;
+  const save = x.component.schedule.saveAllSchedules(); draft.pitchNumber = 9;
   response.next([{ ...sent[0], revision: 'r2' }]); response.complete(); await save;
   assert.equal(x.component.detail().matches[0].pitchNumber, 9);
-  assert.equal(x.component.hasUnsavedScheduleChanges(), true);
+  assert.equal(x.component.schedule.hasUnsavedScheduleChanges(), true);
 });
 
 test('navigation cancel and unload protect new roster/team inputs as well as schedule drafts', async () => {
-  const x = setup(); await x.component.ngOnInit(); x.component.playerDrafts[1] = 'Unsaved player';
+  const x = setup(); await x.component.ngOnInit(); x.component.roster.playerDrafts[1] = 'Unsaved player';
   const leave = x.component.canDeactivate(); x.component.resolveLeave(false); assert.equal(await leave, false);
   let prevented = false; const event = { preventDefault: () => prevented = true, returnValue: undefined };
   x.component.warnAboutUnsavedChanges(event); assert.equal(prevented, true);
-  for (const path of ['admin', 'admin/users', 'admin/:slug', 'admin/:slug/live'])
-    assert.ok(routes.find(route => route.path === path)?.canDeactivate?.length);
+  const pages = workspaceRoutes[0].children!;
+  for (const path of ['org/create', 'platform/accounts', 'tournaments/:slug', 'org/members', 'org/settings'])
+    assert.ok(pages.find(route => route.path === path)?.canDeactivate?.length, path);
+  assert.ok(pages.find(r => r.path === 'tournaments/:slug')?.children?.find(r => r.path === 'live')?.canDeactivate?.length);
 });
 
 test('account refresh and another successful row save preserve failed and unsaved row edits', async () => {
@@ -141,6 +143,25 @@ test('ambiguous command failure retains operation ID, success permits a new inte
   assert.equal(keys[0], keys[1]); assert.notEqual(keys[1], keys[2]);
 });
 
+test('ambiguous writes keep separate operation IDs for each account and organization', async () => {
+  const injector = Injector.create({ providers: [CommandRetries] });
+  const keys: string[] = [];
+  const send = async (account: string, organization: string) => {
+    const request = new HttpRequest('POST', '/api/admin/tournaments', {}).clone({ setHeaders: { 'X-Organization-Id': organization } });
+    request.context.set(commandAccount, account);
+    await assert.rejects(runInInjectionContext(injector, () => firstValueFrom(commandRetryInterceptor(request, sent => {
+      keys.push(sent.headers.get('Idempotency-Key')!);
+      return throwError(() => new HttpErrorResponse({ status: 0 }));
+    }))));
+  };
+  await send('review-a', '1');
+  await send('review-b', '1');
+  await send('review-a', '2');
+  await send('review-a', '1');
+  assert.equal(new Set(keys.slice(0, 3)).size, 3);
+  assert.equal(keys[0], keys[3]);
+});
+
 test('settings save acknowledges its own revision and detects a second administrator changing it before reload', async () => {
   const x = setup(); await x.component.ngOnInit();
   x.component.settings.rules = '<p>My rules</p>';
@@ -158,10 +179,10 @@ test('settings save acknowledges its own revision and detects a second administr
 });
 
 test('failed structure commands keep creation inputs and display a reason', async () => {
-  const x = setup(); await x.component.ngOnInit(); x.component.newGroupName = 'New group';
+  const x = setup(); await x.component.ngOnInit(); x.component.roster.newGroupName = 'New group';
   x.api.createGroup = () => throwError(() => new HttpErrorResponse({ status: 503, error: { message: 'Temporarily unavailable' } }));
-  await x.component.addGroup();
-  assert.equal(x.component.newGroupName, 'New group'); assert.equal(x.component.message(), 'Temporarily unavailable');
+  await x.component.roster.addGroup();
+  assert.equal(x.component.roster.newGroupName, 'New group'); assert.equal(x.component.message(), 'Temporarily unavailable');
   assert.equal(x.component.busy(), false); assert.equal(x.component.hasUnsavedChanges(), true);
 });
 
@@ -182,9 +203,9 @@ test('copy retry retains its target even when reconnect discovers the committed 
     if (attempts.length === 1) return throwError(() => new HttpErrorResponse({ status: 0 }));
     return of([]);
   };
-  await x.component.copyRound(1);
+  await x.component.schedule.copyRound(1);
   x.server.matches.push({ ...original, id: 2, round: 2 }); await x.reconnect();
-  await x.component.copyRound(1);
+  await x.component.schedule.copyRound(1);
   assert.deepEqual(attempts, [2, 2]);
 });
 

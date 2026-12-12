@@ -14,8 +14,8 @@ nav .login-link { color: white; background: var(--forest); border-radius: var(--
 .lang { background: white; color: var(--text-muted); font: 600 .77rem/1 system-ui,sans-serif; border-color: transparent; padding-inline: .25rem; }
 .lang .current { color: var(--text); text-decoration: underline; text-underline-offset: .28rem; }
 .menu { display: none; }
-main { flex: 1; padding-block: var(--space-page); }
-main:focus { outline: none; }
+.public-main { flex: 1; padding-block: var(--space-page); }
+.public-main:focus { outline: none; }
 footer { background: var(--forest); color: white; }
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; padding-block: 1.4rem; }
 footer a, footer .wordmark { color: white; }
@@ -31,6 +31,3 @@ footer span { margin-right: auto; font-size: .9rem; }
   .footer-inner { gap: .2rem 1rem; }
   footer span { flex-basis: calc(100% - 8rem); }
 }
-.workspace { border-bottom: 1px solid var(--surface-line); background: white; }
-.workspace .container { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; font-size: .85rem; }
-.workspace a { align-content: center; min-height: var(--tap); }

@@ -10,6 +10,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, catchError, from, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { commandAccount } from './command-retry';
 import { AuthResponse } from './models';
 
 export type OrganizationRole = 'Owner' | 'Administrator' | 'TournamentManager' | 'Viewer';
@@ -49,16 +50,21 @@ export class AuthService {
     readonly canEdit = computed(() => !!this.organization() && this.organization()?.role !== 'Viewer');
     readonly canManageMembers = computed(() => ['Owner', 'Administrator'].includes(this.organization()?.role ?? ''));
 
-    async loadOrganizations(): Promise<boolean> {
+    private contextRequest = 0;
+
+    async loadOrganizations(keepContextOnNetworkFailure = false): Promise<boolean> {
+        const request = ++this.contextRequest;
         const account = this.user()?.username;
         if (!account) return false;
         try {
             const choices = await firstValueFrom(this.http.get<OrganizationContext[]>(`${environment.apiBaseUrl}/api/admin/organization/context`));
-            if (account !== this.user()?.username) return false;
+            if (request !== this.contextRequest || account !== this.user()?.username) return false;
             this.organizations.set(choices);
             this.organization.set(selectOrganization(choices, Number(sessionStorage.getItem('ligacup.org.' + account))));
             return true;
-        } catch {
+        } catch (error) {
+            if (request !== this.contextRequest || account !== this.user()?.username) return false;
+            if (keepContextOnNetworkFailure && error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500)) return false;
             this.organizations.set([]);
             this.organization.set(null);
             return false;
@@ -131,6 +137,7 @@ export class AuthService {
                 .post<AuthResponse>(`${environment.apiBaseUrl}/api/auth/refresh`, { refreshToken })
                 .toPromise();
 
+            if (this.session()?.refreshToken !== refreshToken) return null;
             if (!response) {
                 this.clear();
                 return null;
@@ -139,7 +146,7 @@ export class AuthService {
             this.store(response);
             return response;
         } catch {
-            this.clear();
+            if (this.session()?.refreshToken === refreshToken) this.clear();
             return null;
         }
     }
@@ -192,6 +199,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return next(request);
     }
 
+    const account = auth.user()?.username ?? null;
+    request.context.set(commandAccount, account);
     const selected = auth.organization()?.id;
     const path = new URL(request.url, window.location.origin).pathname;
     if (selected && (path.startsWith('/api/admin/') || path.startsWith('/api/live/'))) {
@@ -199,6 +208,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     }
     return from(auth.validToken()).pipe(
         switchMap((token) => {
+            if (account !== (auth.user()?.username ?? null)) return throwError(() => new HttpErrorResponse({ status: 401 }));
             const authorised = token
                 ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
                 : request;
@@ -217,13 +227,13 @@ function retryOnce(
     request: HttpRequest<unknown>,
     next: HttpHandlerFn,
 ): Observable<HttpEvent<unknown>> {
-    if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 401 || request.context.get(commandAccount) !== (auth.user()?.username ?? null)) {
         return throwError(() => error);
     }
 
     return from(auth.refresh()).pipe(
         switchMap((session) => {
-            if (!session) {
+            if (!session || session.username !== request.context.get(commandAccount)) {
                 return throwError(() => error);
             }
 

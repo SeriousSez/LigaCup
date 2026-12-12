@@ -1,3 +1,53 @@
+const workspaceEnglish = {
+    upcoming: "Upcoming tournaments",
+    discard: 'Discard your unsaved changes?',
+    overview: "Overview",
+    workspace: "Administration",
+    publicSite: "Public website",
+    platform: "Platform administration",
+    accounts: "Accounts",
+    organizations: "Organizations",
+    tournaments: "Tournaments",
+    all: "All tournaments",
+    active: "Active tournaments",
+    noActive: "No tournaments are in progress.",
+    create: "Create tournament",
+    teams: "Teams and players",
+    groups: "Groups",
+    schedule: "Match schedule",
+    settings: "Tournament settings",
+    live: "Live console",
+    search: "Search tournament names",
+    sort: "Sort by",
+    dateAsc: "Date, earliest first",
+    dateDesc: "Date, latest first",
+    nameAsc: "Name, A to Z",
+    nameDesc: "Name, Z to A",
+    allStates: "All statuses",
+    noResults: "No tournaments match your search.",
+    privateEmail: "The contact email is private to the administration workspace.",
+    savedMember: "Membership updated.",
+    confirmMember: "Save this membership change?",
+    preparation: "Preparation",
+    teamsAdded: "Teams added",
+    groupsAdded: "Groups created",
+    fixturesAdded: "Fixtures created",
+    nextMatches: "Upcoming fixtures",
+    activeMatches: "Active fixtures",
+    noMatches: "No fixtures to show.",
+    finished: "Completed matches",
+    done: "Ready",
+    pending: "Pending",
+    actions: "Actions",
+    dateRequired: "Choose a valid date.",
+    saving: "Saving…",
+    close: "Close menu",
+    account: "Account",
+    date: "Date",
+    viewAll: "View all tournaments",
+    loadFailed: "Could not load the tournament.",
+};
+
 type AdminGuideKey =
     | 'open' | 'close' | 'kicker' | 'title' | 'libraryTitle' | 'libraryText' | 'start' | 'restart' | 'completed' | 'allGuides'
     | 'hintTitle' | 'hintText' | 'show' | 'dismiss' | 'back' | 'next' | 'done' | 'visitorGuides' | 'organizerGuides' | 'createTitle' | 'createText' | 'createNameTitle' | 'createNameText'
@@ -136,6 +186,7 @@ const editingEnglish = {
 };
 
 export interface Strings {
+    workspace: typeof workspaceEnglish;
     editing: typeof editingEnglish;
     brand: typeof brandEnglish;
     organization: typeof organizationEnglish;
@@ -552,6 +603,53 @@ export interface Strings {
 }
 
 export const danish: Strings = {
+    workspace: {
+    upcoming: "Kommende stævner",    discard: 'Kassér dine ændringer?',    overview: "Overblik",
+    workspace: "Administration",
+    publicSite: "Offentlig hjemmeside",
+    platform: "Platformadministration",
+    accounts: "Brugerkonti",
+    organizations: "Organisationer",
+    tournaments: "Stævner",
+    all: "Alle stævner",
+    active: "Igangværende stævner",
+    noActive: "Ingen stævner er i gang.",
+    create: "Opret stævne",
+    teams: "Hold og spillere",
+    groups: "Puljer",
+    schedule: "Kampprogram",
+    settings: "Stævneindstillinger",
+    live: "Livekonsol",
+    search: "Søg efter stævnenavn",
+    sort: "Sortering",
+    dateAsc: "Dato, ældste først",
+    dateDesc: "Dato, nyeste først",
+    nameAsc: "Navn, A til Z",
+    nameDesc: "Navn, Z til A",
+    allStates: "Alle statusser",
+    noResults: "Ingen stævner matcher søgningen.",
+    privateEmail: "Kontaktmailen er kun synlig i administrationen.",
+    savedMember: "Medlemskabet er opdateret.",
+    confirmMember: "Gem denne ændring af medlemskabet?",
+    preparation: "Forberedelse",
+    teamsAdded: "Hold tilføjet",
+    groupsAdded: "Puljer oprettet",
+    fixturesAdded: "Kampprogram oprettet",
+    nextMatches: "Kommende kampe",
+    activeMatches: "Igangværende kampe",
+    noMatches: "Ingen kampe at vise.",
+    finished: "Afsluttede kampe",
+    done: "Klar",
+    pending: "Afventer",
+    actions: "Handlinger",
+    dateRequired: "Vælg en gyldig dato.",
+    saving: "Gemmer…",
+    close: "Luk menu",
+    account: "Konto",
+    date: "Dato",
+    viewAll: "Se alle stævner",
+    loadFailed: "Stævnet kunne ikke hentes.",
+},
     editing: {
         saveSettings: 'Gem alle stævneindstillinger',
         dismissNotice: 'Luk beskeden',
@@ -1159,6 +1257,7 @@ export const danish: Strings = {
 };
 
 export const english: Strings = {
+    workspace: workspaceEnglish,
     editing: editingEnglish,
     brand: brandEnglish,
     organization: organizationEnglish,

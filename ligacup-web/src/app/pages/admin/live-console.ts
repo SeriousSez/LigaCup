@@ -23,7 +23,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
     @if (detail(); as data) {
       <section class="heading">
         <div class="spread">
-          <h1>{{ t().live.title }}</h1>
+          <h2>{{ t().workspace.live }}</h2>
           <span class="badge" [class.connected]="store.connectionState() === 'connected'">
             @if (store.connectionState() === 'connected') {
               <span class="pulse"></span> {{ t().connection.live }}
@@ -36,14 +36,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
             }
           </span>
         </div>
-        <p class="muted">{{ data.tournament.name }}</p>
         <div class="links">
-          <a [routerLink]="['/admin', data.tournament.slug]">
-            <button type="button">{{ t().live.setup }}</button>
-          </a>
-          <a [routerLink]="['/', data.tournament.slug]">
-            <button class="ghost" type="button">{{ t().live.publicPage }}</button>
-          </a>
           @if (selectedId(); as matchId) {
             <a [routerLink]="['/', data.tournament.slug, 'matches', matchId]">
               <button class="primary" type="button">{{ t().live.matchPage }}</button>
@@ -55,7 +48,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
       <section class="card picker" data-guide-target="admin-match-picker">
         <label>
           {{ t().live.match }}
-          <app-select
+          <app-select [label]="t().live.match"
             [options]="matchOptions(data.matches)"
             [ngModel]="selectedId()"
             (ngModelChange)="selectMatch($event)"
@@ -480,7 +473,7 @@ export class LiveConsole implements OnInit {
   }
   reviewPenalties(): void { this.penaltiesRevision = this.selected()?.liveRevision; this.commandError.set(null); }
   protected dirty(): boolean { return !!this.formBaseline && this.formBaseline !== this.formState(); }
-  canDeactivate(): boolean { return !this.dirty() || window.confirm(this.t().editing.discardEvent); }
+  canDeactivate(): boolean { return !this.commandBusy() && (!this.dirty() || window.confirm(this.t().editing.discardEvent)); }
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void { if (this.dirty()) { event.preventDefault(); event.returnValue = ''; } }
   protected readonly commandBusy = signal(false);
@@ -579,7 +572,7 @@ export class LiveConsole implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
-    await this.store.load(this.slug(), true);
+    if (!this.store.detail()) await this.store.load(this.slug(), true);
 
     const matches = this.detail()?.matches ?? [];
     const requestedId = Number(this.route.snapshot.queryParamMap.get('match'));

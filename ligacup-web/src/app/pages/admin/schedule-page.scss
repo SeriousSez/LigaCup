@@ -1,0 +1,195 @@
+:host { display:block; container-type:inline-size; }
+    .schedule-list {
+      display: grid;
+      gap: 0.6rem;
+    }
+
+    .schedule-toolbar {
+      position: sticky;
+      top: var(--header-h);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      border: 1px solid var(--surface-line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+    }
+
+    .save-all-schedules {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+    }
+
+    .fixture-view {
+      display: inline-flex;
+      width: fit-content;
+      padding: 0.2rem;
+      border: 1px solid var(--surface-line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .fixture-view button {
+      min-height: 44px;
+      padding: 0.4rem 0.75rem;
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .fixture-view button.active {
+      background: var(--surface-raised);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .round-schedule {
+      display: grid;
+      gap: 0.6rem;
+    }
+
+    .first-home-control {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .first-home-control app-select {
+      width: auto;
+      min-width: 9rem;
+    }
+
+    .first-home-control input[type='number'] {
+      width: 5rem;
+    }
+
+    .fixture-bye-help {
+      min-height: 2.5rem;
+      margin: 0;
+      font-size: 0.8rem;
+    }
+
+    .schedule-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .schedule-heading h4 { margin: 0; }
+
+    .schedule-heading-actions {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .schedule-heading button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .schedule-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.65rem;
+      align-items: center;
+      padding: 0.75rem;
+      border: 1px solid var(--surface-line);
+      border-radius: 10px;
+      background: var(--surface-raised);
+    }
+
+    .schedule-row input {
+      width: 100%;
+    }
+
+    .schedule-row label {
+      font-size: 0.75rem;
+    }
+
+    .schedule-order-controls,
+    .schedule-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .schedule-order-controls {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+      padding: 0.2rem;
+      border: 1px solid var(--surface-line);
+      border-radius: 10px;
+      background: var(--surface);
+      width: fit-content;
+      margin-left: auto;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+
+    .schedule-order-controls .icon-button,
+    .schedule-actions .icon-button {
+      width: 44px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .schedule-order-controls .icon-button {
+      color: var(--text);
+      border: 1px solid transparent;
+      background: rgba(255,255,255,0.015);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .schedule-order-controls .icon-button:hover,
+    .schedule-actions .icon-button:hover {
+      border-color: var(--surface-line);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .schedule-actions {
+      margin-left: 0.15rem;
+    }
+
+    .schedule-actions button {
+      white-space: nowrap;
+    }
+
+    @container (min-width: 72rem) {
+      .schedule-row {
+        grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) 13rem 6rem minmax(12rem, 1fr) auto auto;
+      }
+
+      .schedule-row.no-venue {
+        grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) 13rem 6rem auto auto;
+      }
+
+      .schedule-row > strong {
+        grid-column: 1 / -1;
+      }
+
+      .schedule-row.no-venue.knockout > strong {
+        grid-column: 1 / span 2;
+      }
+
+      .schedule-order-controls {
+        margin-left: 0;
+      }
+    }

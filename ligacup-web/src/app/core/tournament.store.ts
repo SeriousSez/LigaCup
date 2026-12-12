@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { LiveService } from './live.service';
@@ -31,31 +31,41 @@ export class TournamentStore {
     );
 
     private admin = false;
+    private generation = 0;
+    private readonly lifecycle = inject(DestroyRef);
+
 
     async load(slug: string, admin = false): Promise<void> {
+        const generation = ++this.generation;
         this.admin = admin;
         this.loading.set(true);
         this.error.set(null);
 
         try {
-            this.detail.set(await firstValueFrom(this.api.getTournament(slug, this.admin)));
+            const detail = await firstValueFrom(this.api.getTournament(slug, this.admin));
+            if (generation !== this.generation || this.lifecycle.destroyed) return;
+            this.detail.set(detail);
             await this.live.watch(
                 slug,
                 (update) => this.apply(update),
                 async () => this.reload(),
             );
         } catch {
+            if (generation !== this.generation || this.lifecycle.destroyed) return;
             this.detail.set(null);
             this.error.set('That tournament could not be loaded.');
         } finally {
-            this.loading.set(false);
+            if (generation === this.generation) this.loading.set(false);
         }
     }
 
     async reload(): Promise<void> {
+        if (this.lifecycle.destroyed) return;
+        const generation = this.generation;
         const slug = this.detail()?.tournament.slug;
         if (slug) {
-            this.detail.set(await firstValueFrom(this.api.getTournament(slug, this.admin)));
+            const result = await firstValueFrom(this.api.getTournament(slug, this.admin));
+            if (generation === this.generation && !this.lifecycle.destroyed) this.detail.set(result);
         }
     }
 

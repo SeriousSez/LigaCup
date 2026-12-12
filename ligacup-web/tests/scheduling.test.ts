@@ -37,13 +37,13 @@ function setup() {
 
 test('admin match times use the same local time as public cards', () => {
   const { component, match } = setup();
-  assert.equal(component.matchTime(match), '13:00');
+  assert.equal(component.schedule.matchTime(match), '13:00');
 });
 
 test('editing a kickoff preserves the local date and sends UTC', () => {
   const { component, match } = setup();
   match.kickoffUtc = '2026-07-01T22:30:00Z'; // July 2 in Copenhagen
-  component.setMatchTime(match, '01:15');
+  component.schedule.setMatchTime(match, '01:15');
   assert.equal(match.kickoffUtc, '2026-07-01T23:15:00.000Z');
 });
 
@@ -63,52 +63,52 @@ test('saving address visibility preserves the timestamp and unsaved schedule edi
   let savedDate: string;
   api.updateTournament = (_id, request) => { savedDate = request.tournamentDateUtc; calls.push('settings'); return of({ ...request }); };
   await component.ngOnInit();
-  component.hasScheduleChanges(match);
+  component.schedule.hasScheduleChanges(match);
   match.pitchNumber = 7;
   component.settings.hideMatchAddresses = true;
   await component.saveSettings();
   assert.equal(savedDate!, '2026-10-25T12:00:00Z');
   assert.deepEqual(calls, ['settings', 'reload']);
   assert.equal(match.pitchNumber, 7);
-  assert.equal(component.hasScheduleChanges(match), true);
+  assert.equal(component.schedule.hasScheduleChanges(match), true);
 });
 
 test('generation does not discard unsaved schedule edits', async () => {
   const { component, match, calls } = setup();
   await component.ngOnInit();
-  component.hasScheduleChanges(match);
+  component.schedule.hasScheduleChanges(match);
   match.pitchNumber = 7;
-  await component.generate();
+  await component.schedule.generate();
   assert.deepEqual(calls, []);
-  assert.ok(component.fixtureMessage());
+  assert.ok(component.schedule.fixtureMessage());
 });
 
 test('generation saves changed rules before using the saved start time', async () => {
   const { component, calls } = setup();
   await component.ngOnInit();
   component.settings.tournamentDateUtc = '2026-10-25T13:00:00Z';
-  await component.generate();
+  await component.schedule.generate();
   assert.deepEqual(calls, ['settings', 'generate', 'reload']);
 });
 
 test('replacing saved fixtures requires confirmation and resets the replace option', async () => {
   const { component, calls } = setup();
   await component.ngOnInit();
-  component.replaceExisting = true;
-  await component.generate();
+  component.schedule.replaceExisting = true;
+  await component.schedule.generate();
   assert.deepEqual(calls, []);
-  assert.equal(component.replaceFixturesConfirmation(), true);
-  await component.generate(true);
+  assert.equal(component.schedule.replaceFixturesConfirmation(), true);
+  await component.schedule.generate(true);
   assert.deepEqual(calls, ['generate', 'reload']);
-  assert.equal(component.replaceExisting, false);
-  assert.equal(component.replaceFixturesConfirmation(), false);
+  assert.equal(component.schedule.replaceExisting, false);
+  assert.equal(component.schedule.replaceFixturesConfirmation(), false);
 });
 
 test('visibility settings can be saved even if the generator has an invalid bye count', async () => {
   const { component, calls } = setup();
   await component.ngOnInit();
   component.settings.hideMatchAddresses = true;
-  component.teamsSittingOut = 99;
+  component.schedule.teamsSittingOut = 99;
   await component.saveSettings();
   assert.deepEqual(calls, ['settings', 'reload']);
 });

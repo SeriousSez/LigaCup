@@ -56,7 +56,7 @@ interface AdminGuideStep {
   selector: 'app-admin-guide',
   imports: [FontAwesomeModule],
   template: `
-    @if (showHint() && !isOpen()) {
+    @if (!workspace() && showHint() && !isOpen()) {
       <aside class="guide-hint" aria-live="polite">
         <div>
           <strong>{{ t().adminGuide.hintTitle }}</strong>
@@ -216,6 +216,7 @@ interface AdminGuideStep {
   `,
 })
 export class AdminGuide {
+  readonly workspace = input(false);
   protected readonly faBullhorn = faBullhorn;
   protected readonly faEye = faEye;
   readonly slug = input<string | null>(null);
@@ -271,7 +272,7 @@ export class AdminGuide {
       { target: '[data-guide-target="admin-create-submit"]', title: () => this.t().adminGuide.createSubmitTitle, text: () => this.t().adminGuide.createSubmitText },
     ],
     setup: [
-      { target: '[data-guide-target="admin-rules"]', title: () => this.t().adminGuide.setupRulesTitle, text: () => this.t().adminGuide.setupRulesText, activate: '[data-guide-tab="rules"]', noScroll: 'both' },
+      { target: '[data-guide-target="admin-rule-settings"]', title: () => this.t().adminGuide.setupRulesTitle, text: () => this.t().adminGuide.setupRulesText, activate: '[data-guide-tab="rules"]', noScroll: 'both' },
       { target: '[data-guide-target="admin-structure"]', title: () => this.t().adminGuide.setupTeamsTitle, text: () => this.t().adminGuide.setupTeamsText, activate: '[data-guide-tab="structure"]' },
       { target: '[data-guide-target="admin-fixtures"]', title: () => this.t().adminGuide.setupFixturesTitle, text: () => this.t().adminGuide.setupFixturesText, activate: '[data-guide-tab="fixtures"]', noScroll: 'both' },
     ],
@@ -312,12 +313,17 @@ export class AdminGuide {
     const guide = this.activeGuide();
     if (!guide) return [];
     const slug = this.slug() ?? this.guideSlug() ?? this.currentSlug();
-    const route = guide === 'create' ? '/admin'
-      : guide === 'users' ? '/admin/users'
-        : guide === 'match' ? this.matchRoute() ?? ''
-          : ['overview', 'fixtures', 'knockout', 'connectivity'].includes(guide) ? `/${slug ?? ''}`
-            : `/admin/${slug ?? ''}${['live', 'events'].includes(guide) ? '/live' : ''}`;
-    return this.guideSteps[guide].map((step) => ({ ...step, route }));
+    const root = '/admin/tournaments/' + slug;
+    const sections = { setup: ['settings','groups','schedule'], squads: ['teams'], schedule: ['schedule'], rules: ['settings'], live: ['live'], events: ['live'] };
+    return this.guideSteps[guide].map((step, index) => {
+      if (guide in sections) {
+        const pages = sections[guide as keyof typeof sections];
+        return { ...step, activate: undefined, route: root + '/' + (pages[index] ?? pages[0]) };
+      }
+      const route = guide === 'create' ? '/admin/org/create' : guide === 'users' ? '/admin/platform/accounts'
+        : guide === 'match' ? this.matchRoute() ?? '' : '/' + (slug ?? '');
+      return { ...step, route };
+    });
   }
 
   protected currentStep(): AdminGuideStep | undefined { return this.currentSteps()[this.step()]; }
@@ -384,12 +390,12 @@ export class AdminGuide {
   }
   protected visibleGuideIds(): GuideId[] {
     return this.guideCategory() === 'organizer' && this.canSeeOrganizerGuides()
-      ? this.organizerGuideIds
+      ? this.organizerGuideIds.filter(id => id !== 'users' || this.auth.isAdmin())
       : this.visitorGuideIds;
   }
   private currentSlug(): string | null {
     const segments = this.router.url.split(/[/?]/).filter(Boolean);
-    if (segments[0] === 'admin') return segments[1] && segments[1] !== 'users' ? segments[1] : null;
+    if (segments[0] === 'admin') return segments[1] === 'tournaments' ? segments[2] ?? null : null;
     return segments[0] && segments[0] !== 'login' ? segments[0] : null;
   }
 
@@ -494,13 +500,19 @@ export class AdminGuide {
     }
 
     if (this.router.url !== route) {
-      await this.router.navigateByUrl(route);
+      if (!await this.router.navigateByUrl(route)) { this.close(); return; }
     }
     this.measureTarget();
   }
   close(): void { this.isOpen.set(false); this.activeGuide.set(null); this.targetRect.set(null); this.mobileDialogAtTop.set(false); }
-  previous(): void { this.step.update((value) => Math.max(0, value - 1)); this.measureTarget(); }
-  next(): void { if (this.step() < this.currentSteps().length - 1) { const current = this.currentStep(); if (current?.action === 'click') document.querySelector<HTMLElement>(current.target)?.click(); this.step.update((value) => value + 1); this.measureTarget(); } else { const guide = this.activeGuide(); if (guide) this.markGuideCompleted(guide); this.close(); } }
+  previous(): void { void this.goToStep(Math.max(0, this.step() - 1)); }
+  private async goToStep(index: number): Promise<void> {
+    const route = this.currentSteps()[index]?.route;
+    if (route && this.router.url !== route && !await this.router.navigateByUrl(route)) return;
+    this.step.set(index);
+    this.measureTarget();
+  }
+  next(): void { if (this.step() < this.currentSteps().length - 1) { const current = this.currentStep(); if (current?.action === 'click') document.querySelector<HTMLElement>(current.target)?.click(); void this.goToStep(this.step() + 1); } else { const guide = this.activeGuide(); if (guide) this.markGuideCompleted(guide); this.close(); } }
   private markGuideCompleted(id: GuideId): void {
     const completed = this.completedGuides().includes(id) ? this.completedGuides() : [...this.completedGuides(), id];
     this.completedGuides.set(completed);

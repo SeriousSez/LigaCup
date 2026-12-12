@@ -1,7 +1,5 @@
 import type { Strings } from './core/i18n/strings';
 import { Routes } from '@angular/router';
-import { adminGuard, administratorGuard, tournamentAdminGuard } from './core/admin.guard';
-import { unsavedChangesGuard } from './core/unsaved-changes.guard';
 
 export const routes: Routes = [
     {
@@ -20,31 +18,7 @@ export const routes: Routes = [
     },
     {
         path: 'admin',
-        canDeactivate: [unsavedChangesGuard],
-        canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/admin-home').then((module) => module.AdminHome),
-        data: { titleLabel: (s: Strings) => s.adminHome.title },
-    },
-    {
-        path: 'admin/users',
-        canDeactivate: [unsavedChangesGuard],
-        canActivate: [administratorGuard],
-        loadComponent: () => import('./pages/admin/admin-users').then((module) => module.AdminUsers),
-        data: { titleLabel: (s: Strings) => s.users.title },
-    },
-    {
-        path: 'admin/:slug',
-        canActivate: [tournamentAdminGuard],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () => import('./pages/admin/admin-setup').then((module) => module.AdminSetup),
-        data: { titleLabel: (s: Strings) => s.tournament.setup },
-    },
-    {
-        path: 'admin/:slug/live',
-        canDeactivate: [unsavedChangesGuard],
-        canActivate: [tournamentAdminGuard],
-        loadComponent: () => import('./pages/admin/live-console').then((module) => module.LiveConsole),
-        data: { titleLabel: (s: Strings) => s.live.title },
+        loadChildren: () => import('./pages/admin/workspace.routes').then(m => m.workspaceRoutes),
     },
     {
         path: ':slug/matches/:matchId',
