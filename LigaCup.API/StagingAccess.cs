@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 
 namespace LigaCup.API;
 
-internal static class StagingAccess
+public static class StagingAccess
 {
     private const string Scheme = "StagingTester";
     private const string WebOrigin = "https://staging.ligacupfodbold.dk";
