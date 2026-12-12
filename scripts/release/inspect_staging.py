@@ -18,6 +18,12 @@ def inspect():
             else:
                 state = "unmarked, empty" if not entries else "unmarked, contains existing entries"
             print(f"Verified staging {part} directory: {state}")
+            known = {"default.asp", "default.aspx", "default.htm", "default.html", "index.asp", "index.aspx",
+                     "index.htm", "index.html", "iisstart.htm", "web.config", "default.php", "index.php",
+                     ".well-known", "logs", "wwwroot", "robots.txt", "favicon.ico", "ligacup-target.txt",
+                     "ligacup-files.json", "app_offline.htm", "release-readonly.flag"}
+            recognized = {name: kind for name, kind in entries.items() if name.lower() in known}
+            print(f"Staging {part} recognized entries: {recognized}; other entries: {len(entries) - len(recognized)}")
     finally:
         remote.close()
 
