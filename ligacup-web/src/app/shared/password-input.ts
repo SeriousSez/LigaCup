@@ -29,7 +29,7 @@ export class PasswordControl {
       z-index: 1; display: grid; place-items: center; padding: 0; border: 0;
       border-radius: 0 var(--control-radius) var(--control-radius) 0;
       background: transparent; color: var(--text); line-height: 1; }
-    .reveal:active:not(:disabled) { transform: none; }
+    .reveal:hover, .reveal:active { background: var(--surface-raised); }
     fa-icon { display: grid; place-items: center; }
   `,
 })

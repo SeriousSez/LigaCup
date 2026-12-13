@@ -10,7 +10,7 @@ nav { display: flex; align-items: center; gap: clamp(.4rem, 1.3vw, 1.5rem); }
 nav a, footer a { display: inline-flex; min-height: var(--tap); align-items: center; }
 nav a { font-size: .94rem; font-weight: 650; color: var(--text); padding-inline: .35rem; }
 nav .active { text-decoration: underline; text-underline-offset: .35em; }
-nav .login-link { color: white; background: var(--forest); border-radius: var(--control-radius); gap: .6rem; padding-inline: 1rem; }
+nav a.action { color: var(--action-ink); padding-inline: 1rem; }
 .lang { background: white; color: var(--text-muted); font: 600 .77rem/1 system-ui,sans-serif; border-color: transparent; padding-inline: .25rem; }
 .lang .current { color: var(--text); text-decoration: underline; text-underline-offset: .28rem; }
 .menu { display: none; }

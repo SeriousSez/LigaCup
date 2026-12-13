@@ -33,40 +33,40 @@ import { ScheduleEditing } from './schedule-editing';
       <header class="page-head"><div><h1>{{ data.tournament.name }}</h1><div class="cup-meta">
         <time>{{ data.tournament.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time>
         <span>{{ auth?.organization()?.name }}</span><span>{{ data.tournament.location }}</span><span class="badge">{{ t().commercial.progress }} · {{ t().tournamentStatus[data.tournament.status] }}</span></div></div>
-        <div class="row">@if(data.tournament.publication === 'Published'){<a class="work-action" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>}
-        @else{<a class="work-action" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
+        <div class="row">@if(data.tournament.publication === 'Published'){<a class="action secondary" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>}
+        @else{<a class="action secondary" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
         @if(eventContext?.current()?.event?.hasParticipationCategories && !eventContext?.current()?.parent && !data.teams.length && !data.matches.length){
-          <a class="work-action" [routerLink]="['/admin/org/plan',slug()]" [queryParams]="{step:2,workspace:'event'}">{{ t().commercial.offerings }}</a>
-        } @else{<a class="work-action primary" routerLink="live">{{ t().workspace.live }}</a>}</div>
+          <a class="action outlined" [routerLink]="['/admin/org/plan',slug()]" [queryParams]="{step:2,workspace:'event'}">{{ t().commercial.offerings }}</a>
+        } @else{<a class="action secondary" routerLink="live">{{ t().workspace.live }}</a>}</div>
       </header>
     @if (currentSection() !== '' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
     <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
       <span class="edit-status" role="status">{{ statusText() }}</span>
       @if (schedule.hasUnsavedScheduleChanges() && currentSection() !== 'schedule') {
-        <button (click)="schedule.saveAllSchedules()">{{ t().setup.saveAllSchedule }}</button>
+        <button class="outlined" (click)="schedule.saveAllSchedules()">{{ t().setup.saveAllSchedule }}</button>
       }
-      @if (hasUnsavedSettingsChanges()) { <button (click)="saveSettings()">{{ t().editing.saveSettings }}</button> }
+      @if (hasUnsavedSettingsChanges()) { <button class="primary" (click)="saveSettings()">{{ t().editing.saveSettings }}</button> }
       <details><summary>{{ t().editing.saveHelp }}</summary>
       <p>{{ t().editing.scope }}</p>
 
-      <button type="button" [disabled]="busy()" (click)="reload()">{{ t().editing.reload }}</button></details>
+      <button class="outlined" type="button" [disabled]="busy()" (click)="reload()">{{ t().editing.reload }}</button></details>
       @if (settingsConflict()) {
         <p>{{ t().editing.settingsChanged }}</p>
         <details><summary>{{ t().editing.compare }}</summary><strong>{{ t().workspace.draft }}</strong><pre>{{ conflictValues(settings) }}</pre><strong>{{ t().editing.settings }}</strong><pre>{{ conflictValues(store.detail()?.tournament) }}</pre></details>
-        <button (click)="resolveSettings(true)">{{ t().editing.keepSettings }}</button>
-        <button (click)="resolveSettings(false)">{{ t().editing.discardSettings }}</button>
+        <button class="outlined" (click)="resolveSettings(true)">{{ t().editing.keepSettings }}</button>
+        <button class="danger" (click)="resolveSettings(false)">{{ t().editing.discardSettings }}</button>
       }
       @for (conflict of matchDrafts.conflicts(); track conflict.id) {
         <p>{{ i18n.format(t().editing.matchChanged, { id: conflict.id, fields: conflict.fields.join(', ') }) }}</p>
         <details><summary>{{ t().editing.compare }}</summary><pre>{{ conflictValues(conflict.local) }}</pre><pre>{{ conflictValues(conflict.server) }}</pre></details>
-        @if (conflict.server) { <button (click)="resolveDraft('matches', conflict.id, true)">{{ t().editing.keepMatch }}</button> }
-        <button (click)="resolveDraft('matches', conflict.id, false)">{{ t().editing.discardMatch }}</button>
+        @if (conflict.server) { <button class="outlined" (click)="resolveDraft('matches', conflict.id, true)">{{ t().editing.keepMatch }}</button> }
+        <button class="danger" (click)="resolveDraft('matches', conflict.id, false)">{{ t().editing.discardMatch }}</button>
       }
       @for (conflict of teamDrafts.conflicts(); track conflict.id) {
         <p>{{ i18n.format(t().editing.teamChanged, { id: conflict.id, fields: conflict.fields.join(', ') }) }}</p>
         <details><summary>{{ t().editing.compare }}</summary><pre>{{ conflictValues(conflict.local) }}</pre><pre>{{ conflictValues(conflict.server) }}</pre></details>
-        @if (conflict.server) { <button (click)="resolveDraft('teams', conflict.id, true)">{{ t().editing.keepTeam }}</button> }
-        <button (click)="resolveDraft('teams', conflict.id, false)">{{ t().editing.discardTeam }}</button>
+        @if (conflict.server) { <button class="outlined" (click)="resolveDraft('teams', conflict.id, true)">{{ t().editing.keepTeam }}</button> }
+        <button class="danger" (click)="resolveDraft('teams', conflict.id, false)">{{ t().editing.discardTeam }}</button>
       }
     </section>
     }
@@ -77,7 +77,7 @@ import { ScheduleEditing } from './schedule-editing';
             <strong>{{ t().setup.fixturesNeedReviewTitle }}</strong>
             <p>{{ t().setup.fixturesNeedReviewMessage }}</p>
           </div>
-          <a class="work-action" routerLink="schedule">{{ t().setup.reviewFixtures }}</a>
+          <a class="action secondary" routerLink="schedule">{{ t().setup.reviewFixtures }}</a>
         </aside>
       }
 
@@ -122,7 +122,7 @@ import { ScheduleEditing } from './schedule-editing';
         (confirmed)="resolveFixtureReview(true)"
         (cancelled)="reviewFixturesBeforeLeaving()"
       />
-    } @else if (store.error()) { <p role="alert">{{ t().workspace.loadFailed }} <button (click)="ngOnInit()">{{ t().brand.retry }}</button></p>
+    } @else if (store.error()) { <p role="alert">{{ t().workspace.loadFailed }} <button class="outlined" (click)="ngOnInit()">{{ t().brand.retry }}</button></p>
     } @else {
       <p class="sr-only" role="status">{{ t().common.loading }}</p>
       <app-heading-skeleton />

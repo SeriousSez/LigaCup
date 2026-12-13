@@ -1,0 +1,15 @@
+@mixin hover {
+    background-color: color-mix(in srgb, var(--action-fill, white) 93%, var(--action-ink, var(--forest)));
+    border-color: color-mix(in srgb, var(--action-line, var(--outlined-line)) 65%, var(--action-ink, var(--forest)));
+    text-decoration: none;
+}
+
+@mixin pressed {
+    background-color: color-mix(in srgb, var(--action-fill, white) 84%, var(--action-ink, var(--forest)));
+    box-shadow: inset 0 0 0 1px var(--action-ink, var(--forest));
+}
+
+@mixin focus {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+}

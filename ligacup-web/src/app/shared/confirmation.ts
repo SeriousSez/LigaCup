@@ -2,11 +2,11 @@ import { Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class Confirmation {
-  readonly pending = signal<{ message: string; resolve: (accepted: boolean) => void } | null>(null);
+  readonly pending = signal<{ message: string; destructive: boolean; resolve: (accepted: boolean) => void } | null>(null);
 
-  ask(message: string): Promise<boolean> {
+  ask(message: string, destructive = true): Promise<boolean> {
     if (this.pending()) return Promise.resolve(false);
-    return new Promise(resolve => this.pending.set({ message, resolve }));
+    return new Promise(resolve => this.pending.set({ message, destructive, resolve }));
   }
 
   finish(accepted: boolean): void {

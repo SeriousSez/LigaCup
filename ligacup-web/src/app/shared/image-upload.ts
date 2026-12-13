@@ -5,8 +5,8 @@ import { I18nService } from '../core/i18n/i18n.service';
   <div class="stack"><strong>{{ label() }}</strong>
     @if (src()) { <img [src]="src()" [alt]="label()"> }
     <input hidden #picker type="file" accept="image/png,image/jpeg,image/gif,image/webp" (change)="choose(picker)">
-    <div class="row"><button type="button" [disabled]="busy()" (click)="picker.click()">{{ src() ? tr('Udskift billede','Replace image') : tr('Vælg billede','Choose image') }}</button>
-    @if(src()){<button type="button" [disabled]="busy()" (click)="remove.emit()">{{ t().commercial.remove }}</button>}</div>
+    <div class="row"><button class="outlined" type="button" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="picker.click()">{{ src() ? tr('Udskift billede','Replace image') : tr('Vælg billede','Choose image') }}</button>
+    @if(src()){<button class="danger" type="button" [disabled]="busy()" (click)="remove.emit()">{{ t().commercial.remove }}</button>}</div>
     @if(busy()){<progress [attr.aria-label]="label()"></progress>}
     @if(error()){<p role="alert">{{ error() }}</p>}
   </div>`,styles:'img{max-width:100%;max-height:12rem;object-fit:contain;justify-self:start}'})

@@ -17,8 +17,9 @@ import { environment } from '../../../environments/environment';
         <label>{{ t().organization.description }}<textarea name="description" rows="4" maxlength="2000" [(ngModel)]="draft.description"></textarea></label>
         <label>{{ t().organization.email }}<input type="email" name="email" maxlength="200" [(ngModel)]="draft.contactEmail" aria-describedby="private-contact"></label>
         <small id="private-contact">{{ t().workspace.privateEmail }}</small>
-        <div><button class="primary" [disabled]="!dirty() || !draft.name.trim()">{{ busy() ? t().workspace.saving : t().organization.saveSettings }}</button></div>
-        @if (error()) { <p role="alert">{{ error() }} <button type="button" (click)="reload()">{{ t().editing.reload }}</button></p> }
+        <div><button class="primary" [attr.aria-busy]="busy()" [disabled]="!dirty() || !draft.name.trim()">{{ t().organization.saveSettings }}</button></div>
+        @if (busy()) { <span class="sr-only" role="status">{{ t().workspace.saving }}</span> }
+        @if (error()) { <p role="alert">{{ error() }} <button class="outlined" type="button" (click)="reload()">{{ t().editing.reload }}</button></p> }
         @if (saved()) { <p role="status">{{ t().common.saved }}</p> }
       </fieldset></form>
     }`,

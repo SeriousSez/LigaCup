@@ -20,7 +20,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
     <fieldset [disabled]="commandBusy()" style="border:0;padding:0;margin:0;min-width:0">
     @if (dirty()) { <p role="status">{{ t().editing.dirtyLive }}</p> }
     @if (commandBusy()) { <p role="status">{{ t().editing.saving }}</p> }
-    @if (commandError()) { <p role="alert">{{ commandError() }}</p><button (click)="store.reload()">{{ t().editing.reloadLive }}</button><button (click)="reviewPenalties()">{{ t().editing.penaltyBaseline }}</button> }
+    @if (commandError()) { <p role="alert">{{ commandError() }}</p><button class="outlined" (click)="store.reload()">{{ t().editing.reloadLive }}</button><button class="outlined" (click)="reviewPenalties()">{{ t().editing.penaltyBaseline }}</button> }
 
     @if (detail(); as data) {
       <section class="heading">
@@ -40,9 +40,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
         </div>
         <div class="links">
           @if (selectedId(); as matchId) {
-            <a [routerLink]="['/', data.tournament.slug, 'matches', matchId]">
-              <button class="primary" type="button">{{ t().live.matchPage }}</button>
-            </a>
+            <a class="action secondary" [routerLink]="['/', data.tournament.slug, 'matches', matchId]">{{ t().live.matchPage }}</a>
           }
         </div>
       </section>
@@ -83,7 +81,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
             <div class="team">
               <span class="name">{{ i18n.teamName(match.homeTeamName, match.homeTeamId) }}</span>
               <div class="counter">
-                <button
+                <button class="outlined"
                   type="button"
                   [attr.aria-label]="t().live.homeGoalRemove"
                   (click)="adjust(match.id, 'home', -1)"
@@ -105,7 +103,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
             <div class="team">
               <span class="name">{{ i18n.teamName(match.awayTeamName, match.awayTeamId) }}</span>
               <div class="counter">
-                <button
+                <button class="outlined"
                   type="button"
                   [attr.aria-label]="t().live.awayGoalRemove"
                   (click)="adjust(match.id, 'away', -1)"
@@ -130,7 +128,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
             @for (status of statuses(data.tournament); track status) {
               <button
                 type="button"
-                [class.primary]="match.status === status"
+                class="outlined" [attr.aria-pressed]="match.status === status"
                 [disabled]="match.status === status"
                 (click)="setStatus(match.id, status)"
               >
@@ -146,7 +144,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
                 <input type="number" inputmode="numeric" min="0" max="30" [(ngModel)]="stoppage" />
               </label>
               <div class="align-end">
-                <button type="button" (click)="saveStoppage(match.id)">{{ t().live.setStoppage }}</button>
+                <button class="secondary" type="button" (click)="saveStoppage(match.id)">{{ t().live.setStoppage }}</button>
               </div>
             </div>
           }
@@ -162,7 +160,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
                 <input type="number" inputmode="numeric" min="0" [(ngModel)]="awayPenalties" />
               </label>
               <div class="align-end">
-                <button type="button" (click)="savePenalties(match)">
+                <button class="secondary" type="button" (click)="savePenalties(match)">
                   {{ t().live.saveShootout }}
                 </button>
               </div>
@@ -307,10 +305,6 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
       flex: 1 1 6rem;
     }
 
-    .links button {
-      width: 100%;
-    }
-
     section.card {
       margin-bottom: 1rem;
     }
@@ -385,7 +379,6 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
       font-size: 0.8rem;
     }
 
-    .statuses .primary:disabled { opacity: 1; border-color: var(--forest); }
 
     .stoppage {
       display: grid;

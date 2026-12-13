@@ -9,12 +9,12 @@ import { OrganizationTournaments } from './organization-tournaments';
   selector: 'app-admin-home', providers: [OrganizationTournaments], imports: [RouterLink, DatePipe],
   template: `
     <header class="page-head"><div><small>{{ auth.organization()?.name }}</small><h1>{{ t().workspace.overview }}</h1></div>
-      @if (auth.canEdit()) { <a class="work-action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }
+      @if (auth.canEdit()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }
     </header>
     @if (!auth.organization()) {
       <p class="panel">{{ auth.organizations().length ? t().organization.select : t().organization.noMembership }}</p>
     } @else if (source.result(); as result) {
-      @if (result.failed) { <p role="alert">{{ t().organization.listFailed }} <button (click)="source.refresh.next()">{{ t().brand.retry }}</button></p> }
+      @if (result.failed) { <p role="alert">{{ t().organization.listFailed }} <button class="outlined" (click)="source.refresh.next()">{{ t().brand.retry }}</button></p> }
       @else {
         <dl class="metric-strip">
           <div><dt>{{ t().workspace.all }}</dt><dd>{{ result.cups.length }}</dd></div>
@@ -29,7 +29,7 @@ import { OrganizationTournaments } from './organization-tournaments';
             } @empty { <p class="muted">{{ section.empty }}</p> }
           </section>
         }
-        <a class="work-action" routerLink="/admin/org/tournaments">{{ t().workspace.viewAll }} →</a>
+        <a class="action secondary" routerLink="/admin/org/tournaments">{{ t().workspace.viewAll }} →</a>
       }
     } @else { <p role="status">{{ t().common.loading }}</p> }
   `,

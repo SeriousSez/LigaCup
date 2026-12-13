@@ -96,15 +96,6 @@ app-admin-setup {
       gap: 0.5rem;
     }
 
-    .icon-button {
-      width: var(--tap);
-      padding-inline: 0;
-      display: grid;
-      place-items: center;
-      font-size: 1.1rem;
-      line-height: 1;
-    }
-
     .tiny-input {
       max-width: 100%;
     }
@@ -217,15 +208,6 @@ app-admin-setup {
     .interval-help {
       margin: -0.45rem 0 0;
       font-size: 0.8rem;
-    }
-
-    .tiny {
-      padding: 0 0.35rem;
-      min-height: 44px;
-      min-width: 44px;
-      border: none;
-      background: transparent;
-      line-height: 1;
     }
 
     .tiebreakers {

@@ -11,16 +11,16 @@ import { StatusToast } from '../../shared/status-toast';
 
 @Component({
  selector:'app-contact-emails', imports:[FormsModule,SelectField,StatusToast],
- template:`@if(!embedded()){<header class="page-head"><h1>{{ c().contactOrg }}</h1><button (click)="edit(blank())">{{ c().newContact }}</button></header>}
+ template:`@if(!embedded()){<header class="page-head"><h1>{{ c().contactOrg }}</h1><button class="outlined" (click)="edit(blank())">{{ c().newContact }}</button></header>}
  @if(!embedded() || manage()){<section class="panel stack">@for(row of rows();track row.id){<div class="contact"><div><strong>{{ row.email }}</strong><p>{{ row.label }} · {{ c()[row.purpose] }}</p></div>
- <button (click)="edit(row)">{{ t().common.edit }}</button></div>}</section>}
+ <button class="outlined" (click)="edit(row)">{{ t().common.edit }}</button></div>}</section>}
  @if(draft();as d){<fieldset class="panel stack" [disabled]="busy()">
  <label>{{ c().email }}<input type="email" required maxlength="200" [(ngModel)]="d.email" (ngModelChange)="d.verified=false;d.primaryPublic=false"></label>
  <label>{{ c().label }}<input maxlength="80" [(ngModel)]="d.label"></label>
  <label>{{ c().purpose }}<app-select [label]="c().purpose" [options]="options()" [(ngModel)]="d.purpose" /></label>
  @for(flag of flags;track flag.key){<label class="row"><input type="checkbox" [(ngModel)]="d[flag.key]">{{ c()[flag.text] }}</label>}
- <div><button class="primary" [disabled]="!dirty()" (click)="save()">{{ c().save }}</button></div></fieldset>}
- @if(error()){<p role="alert">{{ error() }} <button (click)="reload()">{{ t().editing.reload }}</button></p>}
+ <div><button class="primary" [attr.aria-busy]="busy()" [disabled]="!dirty()" (click)="save()">{{ c().save }}</button></div></fieldset>}
+ @if(error()){<p role="alert">{{ error() }} <button class="outlined" (click)="reload()">{{ t().editing.reload }}</button></p>}
  @if(saved()){<app-status-toast [message]="t().common.saved" (dismissed)="saved.set(false)" />}`,
  styles:`.contact{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--surface-line);overflow-wrap:anywhere}.row input{width:auto}.panel{margin-block:1rem}`
 })

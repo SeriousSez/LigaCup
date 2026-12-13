@@ -29,9 +29,10 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <p class="error" role="alert">{{ t().login.failed }}</p>
         }
 
-        <button class="primary" type="submit" [disabled]="busy()">
-          {{ busy() ? t().login.submitting : t().login.submit }}
+        <button class="primary" type="submit" [disabled]="busy()" [attr.aria-busy]="busy()">
+          {{ t().login.submit }}
         </button>
+        @if (busy()) { <span role="status" class="sr-only">{{ t().login.submitting }}</span> }
       </form></div>
     </section>
   `,
@@ -78,7 +79,7 @@ export class Login {
     protected readonly failed = signal(false);
 
     submit(): void {
-        if (!this.username || !this.password) {
+        if (this.busy() || !this.username || !this.password) {
             return;
         }
 

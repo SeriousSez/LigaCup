@@ -19,8 +19,8 @@ import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
       <div class="venue-main"><span class="pin"><fa-icon [icon]="pin" /></span><div><h2>{{ v.details.name }}</h2><p>{{ address(v) }}</p>
         <small>{{ v.details.pitches.length }} {{ tr('baner','pitches') }} · {{ v.tournaments?.length || 0 }} {{ tr('stævner','tournaments') }}
           @if(v.archived){ · {{ tr('Arkiveret','Archived') }}}</small></div></div>
-      <div class="row"><button [attr.aria-expanded]="shown===v.id" (click)="shown=shown===v.id?0:v.id">{{ shown===v.id?tr('Skjul','Hide'):tr('Vis','View') }}</button>
-        <button (click)="edit(v)">{{ tr('Rediger','Edit') }}</button><button [disabled]="saving()" (click)="archive(v)">{{ v.archived?tr('Genaktivér','Restore'):tr('Arkivér','Archive') }}</button></div>
+      <div class="row"><button class="outlined" [attr.aria-expanded]="shown===v.id" (click)="shown=shown===v.id?0:v.id">{{ shown===v.id?tr('Skjul','Hide'):tr('Vis','View') }}</button>
+        <button class="outlined compact" (click)="edit(v)">{{ tr('Rediger','Edit') }}</button><button class="outlined" [class.danger]="!v.archived" [disabled]="saving()" (click)="archive(v)">{{ v.archived?tr('Genaktivér','Restore'):tr('Arkivér','Archive') }}</button></div>
       @if(shown===v.id){<div class="venue-details"><div><h3>{{ tr('Baner','Pitches') }}</h3>
         @for(p of v.details.pitches;track p.identifier){<p>{{ p.name }} · {{ p.identifier }}</p>} @empty{—}</div>
         <div><h3>{{ tr('Tilknyttede stævner','Associated tournaments') }}</h3>
@@ -43,7 +43,7 @@ export class Venues {
  readonly pin=faLocationDot;readonly saving=signal(false);shown=0;
  address(v:Venue){return [v.details.street,[v.details.postalCode,v.details.city].filter(Boolean).join(' '),v.details.country].filter(Boolean).join(', ');}
  async archive(v:Venue){
-   if(this.saving() || !await this.confirm.ask(v.archived?this.tr('Genaktivér spillestedet?','Restore this venue?'):this.tr('Arkivér spillestedet? Tilknyttede stævner beholder deres oplysninger.','Archive this venue? Associated tournaments keep their saved details.')))return;
+   if(this.saving() || !await this.confirm.ask(v.archived?this.tr('Genaktivér spillestedet?','Restore this venue?'):this.tr('Arkivér spillestedet? Tilknyttede stævner beholder deres oplysninger.','Archive this venue? Associated tournaments keep their saved details.'), !v.archived))return;
    this.saving.set(true);
    try{await firstValueFrom(this.http.post(environment.apiBaseUrl+'/api/admin/organizer/venues/'+v.id,{version:v.version,archived:!v.archived,details:v.details}));this.done();}
    catch{this.message.set(this.i.t().organization.changeFailed);}finally{this.saving.set(false);}

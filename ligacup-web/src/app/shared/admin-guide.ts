@@ -63,7 +63,7 @@ interface AdminGuideStep {
           <p>{{ t().adminGuide.hintText }}</p>
         </div>
         <div class="guide-hint-actions">
-          <button class="guide-primary" type="button" (click)="openLibrary()">{{ t().adminGuide.show }}</button>
+          <button class="primary compact guide-primary" type="button" (click)="openLibrary()">{{ t().adminGuide.show }}</button>
           <button class="guide-dismiss" type="button" [attr.aria-label]="t().adminGuide.dismiss" [title]="t().adminGuide.dismiss" (click)="dismissHint()">&times;</button>
         </div>
       </aside>
@@ -123,7 +123,7 @@ interface AdminGuideStep {
                     <span class="guide-complete">{{ reason }}</span>
                   }
                 </div>
-                <button class="guide-primary" type="button" [disabled]="!canStart(guide)" (click)="startGuide(guide)">{{ isGuideCompleted(guide) ? t().adminGuide.restart : t().adminGuide.start }}</button>
+                <button class="primary compact guide-primary" type="button" [disabled]="!canStart(guide)" (click)="startGuide(guide)">{{ isGuideCompleted(guide) ? t().adminGuide.restart : t().adminGuide.start }}</button>
               </article>
             }
           </div>
@@ -150,10 +150,10 @@ interface AdminGuideStep {
             </div>
           }
           <footer>
-            <button class="guide-secondary" type="button" (click)="openLibrary()">{{ t().adminGuide.allGuides }}</button>
+            <button class="neutral compact" type="button" (click)="openLibrary()">{{ t().adminGuide.allGuides }}</button>
             <div>
-              @if (step() > 0) { <button class="guide-secondary" type="button" (click)="previous()">{{ t().adminGuide.back }}</button> }
-              <button class="guide-primary" type="button" (click)="next()">{{ step() === currentSteps().length - 1 ? t().adminGuide.done : t().adminGuide.next }}</button>
+              @if (step() > 0) { <button class="neutral compact" type="button" (click)="previous()">{{ t().adminGuide.back }}</button> }
+              <button class="primary compact guide-primary" type="button" (click)="next()">{{ step() === currentSteps().length - 1 ? t().adminGuide.done : t().adminGuide.next }}</button>
             </div>
           </footer>
         </section>
@@ -167,7 +167,7 @@ interface AdminGuideStep {
     .guide-hint strong { font-size: 0.9rem; }
     .guide-hint p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.78rem; line-height: 1.35; }
     .guide-hint-actions { display: flex; align-items: center; gap: 0.4rem; flex: 0 0 auto; }
-    .guide-dismiss { position: static; width: 2rem; min-height: 2rem; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: 1.2rem; }
+    .guide-dismiss { position: static; width: var(--tap); min-height: var(--tap); padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: 1.2rem; }
     .guide-backdrop { position: fixed; inset: 0; background: rgb(0 8 4 / 62%); backdrop-filter: blur(3px); z-index: 30; }
     .guide-backdrop.has-target { background: transparent; backdrop-filter: none; }
     .guide-spotlight { position: fixed; border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 9999px rgb(0 8 4 / 62%), 0 0 0 5px rgb(53 208 127 / 20%); pointer-events: none; z-index: 31; }
@@ -178,7 +178,7 @@ interface AdminGuideStep {
     .guide-step-mobile { display: none; }
     h2, h3, p { margin: 0; } h2 { margin-top: 0.15rem; font-size: 1.3rem; } h3 { margin-top: 0.9rem; font-size: 1.05rem; }
     .guide-dialog > header p, .guide-card p, .guide-body p { margin-top: 0.4rem; color: var(--text-muted); line-height: 1.5; font-size: 0.85rem; }
-    .guide-close { width: 2.25rem; min-height: 2.25rem; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: 1.35rem; }
+    .guide-close { width: var(--tap); min-height: var(--tap); padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: 1.35rem; }
     .guide-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem; margin-top: 1rem; padding: 0.25rem; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface); }
     .guide-tabs button { display: inline-flex; justify-content: center; align-items: center; gap: 0.45rem; min-height: 40px; padding: 0.45rem 0.7rem; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 0.85rem; font-weight: 700; }
     .guide-tabs button.active { background: var(--surface-raised); color: var(--text); }
@@ -186,7 +186,7 @@ interface AdminGuideStep {
     .guide-card h3 { grid-column: 2; margin: 0; align-self: start; font-size: 1rem; } .guide-icon { grid-column: 1; grid-row: 1 / span 3; align-self: center; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-top: 0.05rem; border-radius: 7px; background: rgb(53 208 127 / 16%); color: var(--accent); font-size: 1.05rem; }
     .guide-card > div { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); column-gap: 0.7rem; row-gap: 0.1rem; align-items: start; min-width: 0; } .guide-card p { grid-column: 2; margin: 0; } .guide-progress { display: flex; gap: 0.35rem; margin-top: 1rem; } .guide-progress span { height: 0.25rem; flex: 1; border-radius: 999px; background: var(--surface-line); } .guide-progress span.active, .guide-progress span.complete { background: var(--accent-strong); }
     .guide-complete { grid-column: 2; display: block; margin-top: 0.35rem; color: var(--accent); font-size: 0.72rem; font-weight: 700; }
-    footer { margin-top: 1.4rem; } .guide-primary, .guide-secondary { min-height: 38px; padding: 0.45rem 0.7rem; border-radius: 8px; font-size: 0.85rem; } .guide-primary { border: 1px solid var(--accent-strong); background: var(--accent-strong); color: var(--forest); font-weight: 700; } .guide-secondary { border: 1px solid var(--surface-line); background: transparent; color: var(--text-muted); }
+    footer { margin-top: 1.4rem; }
     @media (max-width: 560px) {
       .guide-hint { right: 1rem; bottom: calc(4.5rem + var(--safe-bottom)); width: auto; max-width: calc(100vw - 2rem); flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 0.75rem 0.9rem; }
       .guide-hint-actions { width: 100%; justify-content: space-between; gap: 0.5rem; }
@@ -202,7 +202,7 @@ interface AdminGuideStep {
       .guide-dialog header p { font-size: 0.8rem; margin-top: 0.2rem; }
       .guide-list { margin-top: 0.85rem; gap: 0.6rem; overflow-y: auto; flex: 1; min-height: 0; padding-right: 0.15rem; }
       .guide-card { grid-template-columns: 1fr; gap: 0.65rem; padding: 0.75rem; }
-      .guide-card .guide-primary { width: 100%; min-height: 36px; font-size: 0.82rem; }
+      .guide-card .guide-primary { width: 100%; }
       .guide-card h3 { font-size: 0.95rem; }
       .guide-card p { font-size: 0.8rem; line-height: 1.4; }
       .guide-icon { width: 2rem; height: 2rem; font-size: 0.95rem; }
@@ -211,7 +211,6 @@ interface AdminGuideStep {
       .guide-body h3 { font-size: 0.95rem; margin-top: 0.35rem; }
       .guide-body p { font-size: 0.82rem; line-height: 1.4; margin-top: 0.3rem; }
       footer { margin-top: 0.85rem; gap: 0.5rem; flex: 0 0 auto; }
-      footer .guide-primary, footer .guide-secondary { min-height: 36px; padding: 0.35rem 0.6rem; font-size: 0.8rem; }
     }
   `,
 })

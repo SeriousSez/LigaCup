@@ -140,30 +140,6 @@
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
     }
 
-    .schedule-order-controls .icon-button,
-    .schedule-actions .icon-button {
-      width: 44px;
-      min-height: 44px;
-      min-width: 44px;
-      padding: 0;
-      border-radius: 8px;
-      background: rgba(255,255,255,0.02);
-    }
-
-    .schedule-order-controls .icon-button {
-      color: var(--text);
-      border: 1px solid transparent;
-      background: rgba(255,255,255,0.015);
-      font-size: 1rem;
-      font-weight: 700;
-    }
-
-    .schedule-order-controls .icon-button:hover,
-    .schedule-actions .icon-button:hover {
-      border-color: var(--surface-line);
-      background: rgba(255,255,255,0.04);
-    }
-
     .schedule-actions {
       margin-left: 0.15rem;
     }

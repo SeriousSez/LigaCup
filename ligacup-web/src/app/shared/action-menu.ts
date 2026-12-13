@@ -4,13 +4,13 @@ import { Component, ElementRef, HostListener, inject, input, viewChild } from '@
   selector: 'app-action-menu',
   template: `
     <details #menu (toggle)="position()" (keydown)="navigate($event)">
-      <summary [attr.aria-label]="label()"><ng-content select="[menuTrigger]">{{ label() }}</ng-content></summary>
+      <summary class="action outlined" [title]="label()" [attr.aria-label]="label()"><ng-content select="[menuTrigger]">{{ label() }}</ng-content></summary>
       <div class="items" (click)="close(true)"><ng-content /></div>
     </details>
   `,
   styles: `
     :host { position:relative; display:inline-block; }
-    summary { padding-inline:.65rem; border:1px solid var(--surface-line); border-radius:var(--control-radius); }
+    summary::after { content: "▾"; font-size: .75em; }
     .items { position:absolute; left:var(--menu-left,0); top:var(--menu-top,100%); bottom:var(--menu-bottom,auto); z-index:12; display:grid; gap:.3rem; padding:.5rem;
       width:max-content; min-width:min(12rem,90vw); max-width:calc(100vw - 1rem); max-height:var(--menu-height,50vh); overflow-y:auto; background:var(--surface-raised);
       border:1px solid var(--surface-line); border-radius:var(--control-radius); box-shadow:var(--shadow); }
@@ -43,6 +43,7 @@ export class ActionMenu {
     if (!items.length) return;
     event.preventDefault();
     menu.open = true;
+    this.position();
     const index = items.indexOf(document.activeElement as HTMLElement);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
       event.key === 'ArrowDown' ? (index + 1) % items.length : (index <= 0 ? items.length - 1 : index - 1);

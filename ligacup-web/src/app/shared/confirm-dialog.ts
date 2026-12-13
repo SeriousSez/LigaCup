@@ -8,8 +8,8 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
           <h2 [id]="titleId">{{ title() }}</h2>
           <p [id]="messageId">{{ message() }}</p>
           <div class="actions" [class.has-alternate]="alternateLabel() !== null">
-            <button type="button" class="cancel-action" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
-            <button type="button" class="danger confirm-action" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
+            <button type="button" class="neutral cancel-action" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
+            <button type="button" class="confirm-action" [class.danger]="destructive()" [class.primary]="!destructive()" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
             @if (alternateLabel(); as label) {
               <button type="button" class="primary alternate-action" (click)="alternate.emit()">{{ label }}</button>
             }
@@ -62,11 +62,7 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
 
     .has-alternate .cancel-action { margin-right: auto; }
 
-    .confirm-action { white-space: nowrap; }
-    .has-alternate .confirm-action {
-      border-color: var(--danger);
-      background: transparent;
-    }
+    .actions { flex-wrap: wrap; }
 
     @media (max-width: 399px) {
       .actions.has-alternate {
@@ -82,6 +78,7 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
 })
 export class ConfirmDialog {
     readonly open = input(false);
+    readonly destructive = input(true);
     readonly title = input('');
     readonly message = input('');
     readonly confirmLabel = input('Confirm');

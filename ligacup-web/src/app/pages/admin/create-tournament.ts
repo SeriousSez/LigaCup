@@ -216,7 +216,7 @@ export class CreateTournament {
  }
  async closeContact(){if(!this.contactForm || await this.contactForm.canDeactivate())this.addingContact=false;}
  async withdraw(){if(await this.confirm.ask(this.t().commercial.unpublish+'?'))await this.save('Unpublished');}
- async publish(){if(await this.confirm.ask(this.t().commercial.publish+'?'))await this.save('Published');}
+ async publish(){if(await this.confirm.ask(this.t().commercial.publish+'?', false))await this.save('Published');}
  async upload(file:File){if(!this.id && !await this.save())return;this.busy.set(true);
    try{const r=await firstValueFrom(this.api.uploadRulesImage(file,this.id));this.d.coverUrl=new URL(r.url).pathname;}
    catch{this.error.set(this.t().setup.rulesImageUploadFailed);}finally{this.busy.set(false);}}

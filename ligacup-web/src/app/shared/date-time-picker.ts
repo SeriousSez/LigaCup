@@ -38,7 +38,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
           } @else {
             <div class="choice-grid years">@for (option of years(); track option) { <button type="button" [class.selected]="option === year()" (click)="selectYear(option)">{{ option }}</button> }</div>
           }
-          <div class="calendar-footer"><button type="button" class="clear" (click)="clear()">{{ t().datePicker.clear }}</button><button type="button" class="today-button" (click)="today()">{{ t().datePicker.today }}</button></div>
+          <div class="calendar-footer"><button type="button" class="neutral compact clear" (click)="clear()">{{ t().datePicker.clear }}</button><button type="button" class="outlined compact today-button" (click)="today()">{{ t().datePicker.today }}</button></div>
         </div>
       }
     </div>
@@ -46,7 +46,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
   styles: `
     :host { display: block; position: relative; width: 100%; align-self: end; }
     .picker { width: 100%; }
-    .picker-input { width: 100%; min-height: var(--tap); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--surface-line); border-radius: 10px; font: inherit; font-size: 16px; text-align: left; color: var(--text); background: var(--surface); }
+    .picker-input { width: 100%; min-height: var(--tap); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: .5rem .7rem; border: 1px solid var(--control-line); border-radius: var(--control-radius); font: inherit; font-size: 16px; line-height: 1.5; text-align: left; color: var(--text); background: var(--surface); }
     .picker-input i { color: var(--accent); }
       .picker-input fa-icon { color: var(--accent); }
     .calendar { position: absolute; top: calc(100% + 0.45rem); left: var(--calendar-shift, 0px); width: min(19rem, calc(100vw - 1rem)); padding: 0.8rem; border: 1px solid var(--surface-line); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); z-index: 50; }
@@ -55,7 +55,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
     .calendar-header { grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.65rem; }
     .month-title { display: flex; justify-content: center; gap: 0.25rem; }
     .month-title button { min-height: 2rem; padding: 0 0.2rem; border: 0; background: transparent; color: var(--text); font-weight: 700; }
-    .icon-button { min-height: 2rem; width: 2rem; padding: 0; }
+    .icon-button { min-height: 2rem; min-width: 2rem; width: 2rem; padding: 0; }
     .weekdays { margin-bottom: 0.25rem; color: var(--text-muted); font-size: 0.7rem; text-align: center; }
     .days button { min-height: 2rem; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text); }
     .days button:hover, .days button.today { border: 1px solid var(--accent); }
@@ -65,8 +65,6 @@ import { localDateTime, utcDateTime } from '../core/date-time';
     .time-field input { width: 7rem; min-height: 2.2rem; padding: 0.35rem 0.5rem; }
     .calendar-footer { grid-template-columns: 1fr 1fr; margin-top: 0.7rem; }
     .clear, .today-button { min-height: 2.2rem; padding: 0.35rem; }
-    .clear { color: var(--danger); }
-    .today-button { background: var(--surface-raised); color: var(--accent); }
     .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
     .choice-grid button { min-height: 2.5rem; padding: 0.35rem; }
     .choice-grid button.selected { background: var(--accent-strong); color: var(--forest); font-weight: 700; }

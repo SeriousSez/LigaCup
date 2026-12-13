@@ -12,14 +12,14 @@ import { AdminSetup } from './admin-setup';
 @Component({
   imports: [RouterLink, DatePipe],
   template: `@if (workspace.store.detail(); as data) {
-    @if(context.eventFor(workspace.slug())!==workspace.slug()){<a class="work-action" [routerLink]="['/admin/org/plan',context.eventFor(workspace.slug())]" [queryParams]="{step:2,workspace:'event'}">← {{ t().commercial.offerings }}</a>}
+    @if(context.eventFor(workspace.slug())!==workspace.slug()){<a class="action neutral" [routerLink]="['/admin/org/plan',context.eventFor(workspace.slug())]" [queryParams]="{step:2,workspace:'event'}">← {{ t().commercial.offerings }}</a>}
     @else if(plan();as event){<section class="panel"><div class="page-head"><h2>{{ t().commercial.publication }}</h2><span class="badge">{{ t().commercial[event.publication] }}</span></div>
       <p>{{ event.preview.venue || data.tournament.location }} · {{ data.tournament.tournamentDateUtc|date:'mediumDate':undefined:workspace.i18n.locale() }}</p>
       <p>{{ t().commercial.offerings }} · @for(o of event.offerings;track o.id){<span>{{ o.name }} </span>} @empty{—}</p>
       <p>{{ t().commercial.registration }} · {{ (event.opensUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }} – {{ (event.closesUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }}</p>
       @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
-      <a class="work-action primary" [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:nextStep(event),workspace:'event'}">{{ nextLabel(event) }}</a>
-      <a class="work-action" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a></section>}
+      <a class="action primary" [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:nextStep(event),workspace:'event'}">{{ nextLabel(event) }}</a>
+      <a class="action secondary" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a></section>}
     @if(categoryEvent();as event){<section class="panel event-progress"><h2>{{ t().workspace.preparation }}</h2>
       @for(category of event.offerings;track category.id){<div class="work-row">
         @if(competition(category.competitionId);as cup){<a [routerLink]="['/admin/tournaments',cup.slug]">{{ category.name }}</a>

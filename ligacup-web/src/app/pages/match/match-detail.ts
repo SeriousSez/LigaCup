@@ -29,7 +29,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
           </a>
           @if (auth.isLoggedIn()) {
             <a
-              class="live-console-link"
+              class="action secondary"
               [routerLink]="['/admin', data.tournament.slug, 'live']"
               [queryParams]="{ match: currentMatch.id }"
             >
@@ -161,16 +161,6 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
       align-items: center;
       gap: 0.5rem;
       font-weight: 600;
-    }
-
-    .live-console-link {
-      padding: 0.6rem 0.9rem;
-      border: 1px solid var(--accent-strong);
-      border-radius: 10px;
-      background: var(--accent-strong);
-      color: var(--forest);
-      font-weight: 600;
-      text-decoration: none;
     }
 
     .match-header {

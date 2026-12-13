@@ -78,10 +78,8 @@ type FixtureView = 'rounds' | 'all';
           </span>
           }
           @if (auth.isLoggedIn()) {
-            <a [routerLink]="['/admin', data.tournament.slug]">
-              <button class="ghost" type="button">{{ t().tournament.setup }}</button>
-            </a>
-            <a class="live-console-link" [routerLink]="['/admin', data.tournament.slug, 'live']">
+            <a class="action outlined" [routerLink]="['/admin', data.tournament.slug]">{{ t().tournament.setup }}</a>
+            <a class="action secondary" [routerLink]="['/admin', data.tournament.slug, 'live']">
               {{ t().tournament.liveConsole }}
             </a>
           }
@@ -267,16 +265,6 @@ type FixtureView = 'rounds' | 'all';
       align-items: center;
       gap: 0.4rem;
       color: var(--text-muted);
-    }
-
-    .live-console-link {
-      padding: 0.6rem 0.9rem;
-      border: 1px solid var(--accent-strong);
-      border-radius: 10px;
-      background: var(--accent-strong);
-      color: var(--forest);
-      font-weight: 600;
-      text-decoration: none;
     }
 
     .live-strip {

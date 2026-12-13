@@ -1,10 +1,11 @@
-<%@ Page Language="C#" EnableViewState="false" EnableSessionState="false" %>
+﻿<%@ Page Language="C#" ResponseEncoding="utf-8" EnableViewState="false" EnableSessionState="false" %>
 <%@ Import Namespace="System.Configuration" %>
 <%@ Import Namespace="System.Security.Cryptography" %>
 <%@ Import Namespace="System.Web.Security" %>
 <script runat="server">
 protected void Page_Load(object sender, EventArgs e)
 {
+    Request.ContentEncoding = System.Text.Encoding.UTF8;
     Response.Cache.SetCacheability(HttpCacheability.NoCache);
     Response.Cache.SetNoStore();
     if (Request.HttpMethod != "POST") return;
@@ -33,7 +34,7 @@ protected void Page_Load(object sender, EventArgs e)
 <style>body{font:1.1rem system-ui;max-width:24rem;margin:10vh auto;padding:1rem}input,button{box-sizing:border-box;font:inherit;width:100%;margin:.5rem 0;padding:.6rem}</style>
 </head><body>
 <h1>LigaCup staging</h1>
-<form method="post" action="/staging-login.aspx">
+<form accept-charset="UTF-8" method="post" action="/staging-login.aspx">
 <label for="password">Adgangskode til staging</label>
 <input id="password" name="password" type="password" required autocomplete="current-password">
 <button>Åbn staging</button><p role="alert"></p>

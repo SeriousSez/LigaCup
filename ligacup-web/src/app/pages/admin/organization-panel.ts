@@ -28,12 +28,12 @@ interface Member {
             <span>{{ t().organization[member.role] }} · {{ member.isActive ? t().organization.active : t().organization.inactive }}</span>
             @if (edited(member)) { <small>{{ t().workspace.unsaved }}</small> }
             @if (editable(member)) {
-              <button type="button" [attr.aria-expanded]="editing() === member.username" (click)="editing.set(editing() === member.username ? null : member.username)">{{ t().common.edit }}</button>
+              <button class="outlined" type="button" [attr.aria-expanded]="editing() === member.username" (click)="editing.set(editing() === member.username ? null : member.username)">{{ t().common.edit }}</button>
             }
             @if (editable(member) && editing() === member.username) {
               <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="member.role" />
               <label class="checkbox"><input type="checkbox" [(ngModel)]="member.isActive" /> {{ t().organization.active }}</label>
-              <button type="button" (click)="save(member)">{{ t().organization.saveMember }}</button>
+              <button class="primary" type="button" (click)="save(member)">{{ t().organization.saveMember }}</button>
             }
           </div>
         }
@@ -42,17 +42,17 @@ interface Member {
         <div class="row">
           <label>{{ t().users.username }} <input [(ngModel)]="addition.username" /></label>
           <label>{{ t().organization.role }} <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="addition.role" /></label>
-          <button type="button" [disabled]="!addition.username.trim()" (click)="save(addition)">{{ t().organization.addMember }}</button>
+          <button class="primary" type="button" [disabled]="!addition.username.trim()" (click)="save(addition)">{{ t().organization.addMember }}</button>
         </div></details>
         </fieldset></section><section class="panel"><fieldset [disabled]="busy()" class="stack"><details><summary>{{ t().organization.createStaff }}</summary>
           <label>{{ t().organization.newUsername }} <input [(ngModel)]="staffName" autocomplete="off" /></label>
           <div class="stack"><label for="staff-password">{{ t().organization.initialPassword }}</label>
             <app-password-input><input id="staff-password" appPassword type="password" [(ngModel)]="staffPassword" autocomplete="new-password" /></app-password-input></div>
           <label>{{ t().organization.role }} <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="staffRole" /></label>
-          <button type="button" (click)="createStaff()">{{ t().organization.createAccount }}</button>
+          <button class="primary" type="button" (click)="createStaff()">{{ t().organization.createAccount }}</button>
         </details>
         @if (message()) { <p role="status">{{ message() }}</p> }
-        @if (error()) { <p role="alert">{{ error() }}</p><button type="button" (click)="reload()">{{ t().editing.reload }}</button> }
+        @if (error()) { <p role="alert">{{ error() }}</p><button class="outlined" type="button" (click)="reload()">{{ t().editing.reload }}</button> }
       </fieldset>
     </section>`,
 })
@@ -136,7 +136,7 @@ export class OrganizationPanel implements OnChanges {
 
   protected async createStaff(): Promise<void> {
     if (this.busy() || !this.staffName.trim() || !this.staffPassword) return;
-    if (!await this.confirmation.ask([this.t().organization.createStaff, this.staffName, this.t().organization[this.staffRole]].join(' · '))) return;
+    if (!await this.confirmation.ask([this.t().organization.createStaff, this.staffName, this.t().organization[this.staffRole]].join(' · '), false)) return;
     this.busy.set(true);
     this.error.set(''); this.message.set('');
     try {
@@ -151,7 +151,7 @@ export class OrganizationPanel implements OnChanges {
   }
   protected async save(member: Member): Promise<void> {
     const prompt = member.role === 'Owner' ? this.t().organization.confirmOwner : this.t().workspace.confirmMember;
-    if (!await this.confirmation.ask([prompt, member.username, this.t().organization[member.role], member.isActive ? this.t().organization.active : this.t().organization.inactive].join(' · '))) return;
+    if (!await this.confirmation.ask([prompt, member.username, this.t().organization[member.role], member.isActive ? this.t().organization.active : this.t().organization.inactive].join(' · '), !member.isActive)) return;
     const username = member.username.trim();
     if (this.busy()) return;
     this.busy.set(true);

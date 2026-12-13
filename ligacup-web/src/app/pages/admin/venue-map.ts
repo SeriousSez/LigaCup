@@ -5,9 +5,9 @@ import { addressFields, displayMarker, googleMaps, GooglePlace, Point } from '..
 
 @Component({selector:'app-venue-map',template:`
   <div class="actions">
-    <button type="button" [disabled]="pending()" (click)="searchPlaces()">{{ da()?'Søg med Google Maps':'Search with Google Maps' }}</button>
+    <button class="outlined" type="button" [disabled]="pending()" (click)="searchPlaces()">{{ da()?'Søg med Google Maps':'Search with Google Maps' }}</button>
     @if(!confirmAddress() && (details().placeId || details().street || details().latitude != null)){
-      <button type="button" [disabled]="pending()" (click)="showMarker()">{{ da()?'Placér markør':'Position marker' }}</button>}
+      <button class="outlined" type="button" [disabled]="pending()" (click)="showMarker()">{{ da()?'Placér markør':'Position marker' }}</button>}
   </div>
   <div #search [hidden]="mode()!=='search'"></div>
   @if(mode()==='map'){<p>{{ da()?'Træk markøren til spillestedets indgang.':'Drag the marker to the venue entrance.' }}</p>}

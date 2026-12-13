@@ -172,7 +172,7 @@ import { AdminSetup } from './admin-setup';
                 <span>{{ index + 1 }}. {{ t().tiebreaker[rule] }}</span>
                 <button
                   type="button"
-                  class="ghost"
+                  class="outlined icon-button"
                   [attr.aria-label]="t().setup.moveUp"
                   (click)="workspace.moveRule(index, -1)"
                   [disabled]="index === 0"
@@ -181,7 +181,7 @@ import { AdminSetup } from './admin-setup';
                 </button>
                 <button
                   type="button"
-                  class="ghost"
+                  class="outlined icon-button"
                   [attr.aria-label]="t().setup.moveDown"
                   (click)="workspace.moveRule(index, 1)"
                   [disabled]="index === workspace.tiebreakers().length - 1"
@@ -200,7 +200,7 @@ import { AdminSetup } from './admin-setup';
               [ngModel]="workspace.ruleToAdd ?? workspace.availableRules()[0]"
               (ngModelChange)="workspace.ruleToAdd = $event"
             />
-            <button type="button" (click)="workspace.addRule()" [disabled]="!workspace.availableRules().length">
+            <button class="outlined" type="button" (click)="workspace.addRule()" [disabled]="!workspace.availableRules().length">
               {{ t().common.add }}
             </button>
           </div>

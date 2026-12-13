@@ -16,7 +16,7 @@ import { OrganizationTournaments } from './organization-tournaments';
   imports: [DatePipe, FormsModule, RouterLink, ConfirmDialog, SelectField, ActionMenu], providers: [OrganizationTournaments],
   template: `
     <header class="page-head"><h1>{{ t().workspace.tournaments }}</h1>
-      @if (auth.canEdit()) { <a class="work-action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }</header>
+      @if (auth.canEdit()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }</header>
     <section class="panel">
       <div class="filters">
         <label>{{ t().workspace.search }}<input type="search" [(ngModel)]="query"></label>
@@ -25,7 +25,7 @@ import { OrganizationTournaments } from './organization-tournaments';
       </div>
       @if (error()) { <p role="alert">{{ error() }}</p> }
       @if (source.result(); as result) {
-        @if (result.failed) { <p role="alert">{{ t().organization.listFailed }} <button (click)="source.refresh.next()">{{ t().brand.retry }}</button></p> }
+        @if (result.failed) { <p role="alert">{{ t().organization.listFailed }} <button class="outlined" (click)="source.refresh.next()">{{ t().brand.retry }}</button></p> }
         @else {
           <ul class="cup-list">
             @for (cup of visible(); track cup.id) {
@@ -33,7 +33,7 @@ import { OrganizationTournaments } from './organization-tournaments';
                 <h2><a [routerLink]="auth.canEdit() ? ['/admin/tournaments',cup.slug] : ['/admin/org/preview',cup.slug]">{{ cup.name }}</a></h2>
                 <div class="cup-meta"><time>{{ cup.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time> <span>{{ cup.location }}</span></div>
               </div><div class="numbers">{{ cup.teamCount }} {{ t().common.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</div>
-              <div class="actions">@if (auth.canEdit()) { <a class="work-action primary" [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
+              <div class="actions">@if (auth.canEdit()) { <a class="action secondary" [routerLink]="['/admin/tournaments',cup.slug]">{{ t().workspace.workspace }}</a> }
               <app-action-menu [label]="t().workspace.actions">
               @if(cup.publication === 'Published'){<a [routerLink]="['/',cup.slug]">{{ t().setup.publicPage }} ↗</a>}
               @else{<a [routerLink]="['/admin/org/preview',cup.slug]">{{ t().commercial.preview }}</a>}

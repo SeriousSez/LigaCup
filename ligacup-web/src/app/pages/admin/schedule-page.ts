@@ -37,7 +37,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
             {{ t().setup.hideMatchAddresses }}
           </label>
           <div class="row">
-            <button type="button" (click)="workspace.saveSettings()" [disabled]="workspace.busy() || !workspace.hasUnsavedSettingsChanges()">
+            <button class="primary" type="button" (click)="workspace.saveSettings()" [disabled]="workspace.busy() || !workspace.hasUnsavedSettingsChanges()">
               {{ t().editing.saveSettings }}
             </button>
           </div>
@@ -99,10 +99,10 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
         </div>
         </details>
         <div class="row">
-          <button type="button" (click)="workspace.schedule.addMatch()" [disabled]="workspace.busy()">
+          <button class="outlined" type="button" (click)="workspace.schedule.addMatch()" [disabled]="workspace.busy()">
             {{ t().setup.addMatchday }}
           </button>
-          <button type="button" (click)="workspace.schedule.seedKnockout()" [disabled]="workspace.busy()">
+          <button class="outlined" type="button" (click)="workspace.schedule.seedKnockout()" [disabled]="workspace.busy()">
             {{ t().setup.seedKnockout }}
           </button>
         </div>
@@ -110,7 +110,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           <p class="feedback" role="status">{{ workspace.schedule.fixtureMessage() }}</p>
         }
         @if(pitchPlan()===null){<p role="alert">{{ i18n.language()==='da'?'Andre kategoriers banetider kunne ikke hentes.':'Pitch bookings for other categories could not be loaded.' }}
-          <button type="button" (click)="refresh()">{{ i18n.language()==='da'?'Prøv igen':'Try again' }}</button></p>}
+          <button class="outlined" type="button" (click)="refresh()">{{ i18n.language()==='da'?'Prøv igen':'Try again' }}</button></p>}
         @if(conflicts();as warnings){@if(warnings.length){<section class="booking-warnings">
           <h4>{{ i18n.language()==='da'?'Overlap i kampprogrammet':'Scheduling conflicts' }} ({{ warnings.length }})</h4>
           @for(w of warnings;track w.key){<p role="alert"><strong>{{ w.reason }}</strong><span>{{ w.first }}</span><span>{{ w.second }}</span></p>}
@@ -124,7 +124,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
               <label>{{ filter.label }}<app-select [label]="filter.label" [options]="filter.options"
                 [ngModel]="filters[filter.key]" (ngModelChange)="filters[filter.key] = $event" /></label>
             }
-            <button type="button" (click)="resetFilters()">{{ t().workspace.clearFilters }}</button>
+            <button class="neutral" type="button" (click)="resetFilters()">{{ t().workspace.clearFilters }}</button>
               </div>
             </details>
           </div>
@@ -177,10 +177,10 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
                             />
                           </label>
                         }
-                        <button type="button" (click)="workspace.schedule.addMatch(round.round)" [disabled]="workspace.busy()">
+                        <button class="outlined" type="button" (click)="workspace.schedule.addMatch(round.round)" [disabled]="workspace.busy()">
                           {{ t().setup.addMatch }}
                         </button>
-                        <button type="button" (click)="workspace.schedule.copyRound(round.round)" [disabled]="workspace.busy()">
+                        <button class="outlined" type="button" (click)="workspace.schedule.copyRound(round.round)" [disabled]="workspace.busy()">
                           {{ t().setup.copyRound }}
                         </button>
                       </div>
@@ -259,7 +259,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           <div class="schedule-order-controls" [attr.aria-label]="t().editing.reorder">
             <button
               type="button"
-              class="icon-button"
+              class="outlined icon-button"
               [disabled]="!workspace.schedule.canMoveMatchOrder(match, -1)"
               [attr.aria-label]="t().setup.moveUp"
               [title]="t().setup.moveUp"
@@ -269,7 +269,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
             </button>
             <button
               type="button"
-              class="icon-button"
+              class="outlined icon-button"
               [disabled]="!workspace.schedule.canMoveMatchOrder(match, 1)"
               [attr.aria-label]="t().setup.moveDown"
               [title]="t().setup.moveDown"
@@ -281,7 +281,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           <div class="schedule-actions">
             <button
               type="button"
-              class="icon-button"
+              class="primary icon-button"
               [disabled]="workspace.busy() || !workspace.schedule.hasScheduleChanges(match)"
               [attr.aria-label]="t().setup.saveSchedule"
               [title]="t().setup.saveSchedule"

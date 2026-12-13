@@ -25,15 +25,15 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
     @for (conflict of rowDrafts.conflicts(); track conflict.id) {
       <p>{{ i18n.format(t().editing.accountChanged, { id: conflict.id }) }}</p>
       <details><summary>{{ t().editing.compare }}</summary><pre>{{ values(conflict.local) }}</pre><pre>{{ values(conflict.server) }}</pre></details>
-      @if (conflict.server) { <button (click)="resolve(conflict.id, true)">{{ t().editing.keep }}</button> }
-      <button (click)="resolve(conflict.id, false)">{{ t().editing.discard }}</button>
+      @if (conflict.server) { <button class="outlined" (click)="resolve(conflict.id, true)">{{ t().editing.keep }}</button> }
+      <button class="danger" (click)="resolve(conflict.id, false)">{{ t().editing.discard }}</button>
     }
     <section class="spread heading">
       <div>
         <h1>{{ t().users.title }}</h1>
         <p class="muted">{{ t().users.subtitle }}</p>
       </div>
-      <button (click)="refresh()">{{ t().editing.reloadUsers }}</button>
+      <button class="outlined" (click)="refresh()">{{ t().editing.reloadUsers }}</button>
     </section>
 
     <details class="card stack create-card" data-guide-target="admin-user-create">
@@ -87,7 +87,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
             </div>
 
             <div class="spread"><span>{{ t().userRole[user.role] }} · {{ user.isActive ? t().organization.active : t().organization.inactive }}</span>
-              <button type="button" [attr.aria-expanded]="editing() === user.id" (click)="editing.set(editing() === user.id ? null : user.id)">{{ t().common.edit }}</button></div>
+              <button class="outlined" type="button" [attr.aria-expanded]="editing() === user.id" (click)="editing.set(editing() === user.id ? null : user.id)">{{ t().common.edit }}</button></div>
             @if (editing() === user.id) {
             <div class="form-grid">
               <label>
@@ -110,8 +110,8 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
             </p>
 
             <div class="row user-actions">
-              <button type="button" (click)="save(user)" [disabled]="busy()">{{ t().users.save }}</button>
-              <button type="button" (click)="startReset(user.id)" [disabled]="busy()">
+              <button class="primary" type="button" (click)="save(user)" [disabled]="busy()">{{ t().users.save }}</button>
+              <button class="outlined" type="button" (click)="startReset(user.id)" [disabled]="busy()">
                 {{ t().users.resetPassword }}
               </button>
               <button type="button" class="danger" (click)="askRemove(user)" [disabled]="busy()">

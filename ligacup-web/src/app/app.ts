@@ -36,7 +36,7 @@ import { AdminGuide } from './shared/admin-guide';
             <a routerLink="/admin" routerLinkActive="active">{{ t().nav.admin }}</a>
             <button type="button" (click)="open.set(false); auth.logout()">{{ t().nav.signOut }}</button>
           } @else {
-            <a class="login-link" routerLink="/login" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
+            <a class="action secondary login-link" routerLink="/login" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
           }
         </nav>
       </div>

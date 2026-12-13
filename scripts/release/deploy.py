@@ -61,7 +61,10 @@ def overlays(tree, target, env, release):
     stage = target.env == "Staging"
     if stage:
         password_hash = hashlib.sha256(env["STAGING_GATE_KEY"].encode()).hexdigest()
-        (tree / "web/staging-login.aspx").write_bytes(Path(__file__).with_name("staging-login.aspx").read_bytes())
+        # Classic ASP.NET detects the source encoding from its BOM. Set it in
+        # the generated overlay even when an editor saves the template without one.
+        template = Path(__file__).with_name("staging-login.aspx").read_bytes().decode("utf-8-sig")
+        (tree / "web/staging-login.aspx").write_bytes(template.encode("utf-8-sig"))
     for part in ("api", "web"):
         path = tree / part / "web.config"
         root = ET.parse(path).getroot()
@@ -182,6 +185,13 @@ def smoke(target, manifest, tree, gate, api_only=False):
     if api_only:
         return
     if stage:
+        code, data, headers = get(target.host, "/staging-login.aspx")
+        require(code == 200 and re.search(r'charset\s*=\s*"?utf-8\b', headers.get("Content-Type", ""), re.I),
+                "Staging access page did not return UTF-8")
+        page = data.decode("utf-8-sig")
+        require(all(text in page for text in ('<meta charset="utf-8">', '<button>Åbn staging</button>',
+                    'Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.')),
+                "Staging access page has incorrect Danish text or charset")
         for path in ("/index.html", "/runtime-config.json"):
             code, _, headers = get(target.host, path)
             login = urllib.parse.urljoin("https://" + target.host, headers.get("Location", ""))

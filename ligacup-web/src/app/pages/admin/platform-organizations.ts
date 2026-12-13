@@ -21,7 +21,7 @@ interface Organization { id: number; slug: string; name: string; isActive: boole
       <fieldset [disabled]="busy()" class="stack">
         @for (org of organizations(); track org.id) {
           <div class="work-row"><strong>{{ org.name }}</strong><span>{{ org.isActive ? t().organization.active : t().organization.inactive }}</span>
-            <button type="button" (click)="activate(org)">{{ org.isActive ? t().organization.deactivate : t().organization.activate }}</button>
+            <button class="outlined" [class.danger]="org.isActive" type="button" (click)="activate(org)">{{ org.isActive ? t().organization.deactivate : t().organization.activate }}</button>
           </div>
         }
       </fieldset></section><section class="panel"><fieldset class="stack" [disabled]="busy()"><h2>{{ t().organization.createOrganization }}</h2>
@@ -30,7 +30,7 @@ interface Organization { id: number; slug: string; name: string; isActive: boole
         <label>{{ t().organization.initialOwner }}
           <app-select [label]="t().organization.initialOwner" [options]="ownerOptions()" [placeholder]="t().organization.selectAccount" [(ngModel)]="ownerId" />
         </label>
-        <button type="button" [disabled]="!ownerId || !name.trim() || !slug.trim()" (click)="create()">{{ t().organization.create }}</button>
+        <button class="primary" type="button" [disabled]="!ownerId || !name.trim() || !slug.trim()" (click)="create()">{{ t().organization.create }}</button>
         @if (error()) { <p role="alert">{{ error() }}</p> }
       </fieldset>
     </section>`,

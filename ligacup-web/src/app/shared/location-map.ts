@@ -8,13 +8,13 @@ import { displayMarker, MapLocation } from './google-location';
     <div class="placeholder"><p>{{ da()?'Tillad Google Maps på stævnesider. Google modtager din IP-adresse, når et kort vises.':
       'Allow Google Maps on tournament pages. Google receives your IP address when a map is displayed.' }}
       <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">{{ da()?'Googles privatlivspolitik':'Google privacy policy' }}</a></p>
-      <button type="button" (click)="consent.setAllowed('googleMaps',true)">{{ da()?'Tillad Google Maps':'Allow Google Maps' }}</button></div>
+      <button class="secondary" type="button" (click)="consent.setAllowed('googleMaps',true)">{{ da()?'Tillad Google Maps':'Allow Google Maps' }}</button></div>
   } @else {
     <div class="panel">
       @if(state()==='failed'){
         <p role="status">{{ da()?'Kortet er utilgængeligt. Adressen øverst på siden åbner rutevejledningen.':
           'Map unavailable. The address at the top of the page opens directions.' }}</p>
-        <button type="button" (click)="retry()">{{ da()?'Prøv igen':'Try again' }}</button>
+        <button class="outlined" type="button" (click)="retry()">{{ da()?'Prøv igen':'Try again' }}</button>
       } @else {
         <div class="map" #surface [attr.aria-busy]="state()!=='shown'"></div>
         @if(state()==='loading'){<span role="status" class="loading">{{ da()?'Indlæser kort…':'Loading map…' }}</span>}

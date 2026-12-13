@@ -47,13 +47,13 @@ import { AdminSetup } from './admin-setup';
             maxlength="10"
           />
           <app-select [label]="t().workspace.groups" [options]="workspace.roster.groupOptions(data.groups)" [(ngModel)]="workspace.roster.newTeamGroupId" />
-          <button type="button" (click)="workspace.roster.addTeam()">{{ t().setup.addTeam }}</button>
+          <button class="outlined" type="button" (click)="workspace.roster.addTeam()">{{ t().setup.addTeam }}</button>
         </div>
 
           </details>
         </aside>
         <div class="team-detail">
-          <button type="button" class="back-teams" (click)="mobileDetail.set(false)">← {{ t().workspace.backTeams }}</button>
+          <button type="button" class="neutral back-teams" (click)="mobileDetail.set(false)">← {{ t().workspace.backTeams }}</button>
           @if (selected(data.teams); as team) {
             <div class="team-row">
               <div class="team-main">
@@ -94,7 +94,7 @@ import { AdminSetup } from './admin-setup';
                     &#10003;
                   </button>
                   <button
-                    class="icon-button"
+                    class="neutral icon-button"
                     type="button"
                     [attr.aria-label]="t().common.cancel"
                     [title]="t().common.cancel"
@@ -104,7 +104,7 @@ import { AdminSetup } from './admin-setup';
                   </button>
                 } @else {
                   <button
-                    class="icon-button"
+                    class="outlined icon-button"
                     type="button"
                     [attr.aria-label]="t().common.edit"
                     [title]="t().common.edit"
@@ -134,15 +134,15 @@ import { AdminSetup } from './admin-setup';
                     @if (workspace.roster.playerEdits[player.id]; as draft) {
                       @if (data.tournament.playerRegistrationMode !== 'Numbers') { <input [(ngModel)]="draft.name" [attr.aria-label]="t().setup.playerPlaceholder" /> }
                       @if (data.tournament.playerRegistrationMode !== 'Names') { <input type="number" min="0" [(ngModel)]="draft.shirtNumber" [attr.aria-label]="t().setup.shirtNumberPlaceholder" /> }
-                      <button (click)="workspace.roster.updatePlayer(draft)">{{ t().common.save }}</button>
-                      <button (click)="workspace.roster.cancelPlayer(player.id)">{{ t().common.cancel }}</button>
+                      <button class="primary" (click)="workspace.roster.updatePlayer(draft)">{{ t().common.save }}</button>
+                      <button class="neutral" (click)="workspace.roster.cancelPlayer(player.id)">{{ t().common.cancel }}</button>
                     } @else {
                     <span>@if (data.tournament.playerRegistrationMode !== 'Numbers' && player.shirtNumber !== null) {
                       {{ player.shirtNumber }}
                     }
                     {{ data.tournament.playerRegistrationMode === 'Numbers' ? '#' + player.shirtNumber : player.name }}</span>
-                    <button (click)="workspace.roster.editPlayer(player)">{{ t().common.edit }}</button>
-                    <button type="button" class="danger tiny" [attr.aria-label]="t().common.remove + ' ' + player.name" (click)="workspace.roster.confirmRemovePlayer(player.id, player.name)">
+                    <button class="outlined" (click)="workspace.roster.editPlayer(player)">{{ t().common.edit }}</button>
+                    <button type="button" class="danger compact icon-button" [attr.aria-label]="t().common.remove + ' ' + player.name" (click)="workspace.roster.confirmRemovePlayer(player.id, player.name)">
                       &times;
                     </button>
                     }
@@ -158,7 +158,7 @@ import { AdminSetup } from './admin-setup';
                 @if (data.tournament.playerRegistrationMode !== 'Names') {
                   <input class="number-input" [(ngModel)]="workspace.roster.playerNumberDrafts[team.id]" [placeholder]="t().setup.shirtNumberPlaceholder" [attr.aria-label]="t().setup.shirtNumberPlaceholder" inputmode="numeric" />
                 }
-                <button type="button" (click)="workspace.roster.addPlayer(team.id)">{{ t().common.add }}</button>
+                <button class="outlined" type="button" (click)="workspace.roster.addPlayer(team.id)">{{ t().common.add }}</button>
               </div>
             </div>
       }
@@ -213,7 +213,7 @@ export class TeamsPage {
         </div>
         <div class="add-player">
           <input [(ngModel)]="workspace.roster.newGroupName" [placeholder]="t().setup.groupPlaceholder" [attr.aria-label]="t().setup.groupPlaceholder" />
-          <button type="button" (click)="workspace.roster.addGroup()">{{ t().setup.addGroup }}</button>
+          <button class="outlined" type="button" (click)="workspace.roster.addGroup()">{{ t().setup.addGroup }}</button>
         </div>
         </section>
 }

@@ -19,8 +19,8 @@ import { VenueMap } from './venue-map';
   <div class="form-grid">@for(field of fields;track field[0]){<label>{{ tr(field[1],field[2]) }}<input [ngModel]="address[field[0]]" (ngModelChange)="editAddress(field[0],$event)" [required]="field[0]==='name'"></label>}</div>
   @if(lookup){<div class="lookup-review"><p>{{ tr('Kontrollér navn og adresse i klubbens egne oplysninger, før de gemmes til fremtidige stævner.',
     'Check the name and address against your own club records before saving them for future tournaments.') }}</p>
-    <button type="button" (click)="confirmPlace()">{{ tr('Bekræftet i egne oplysninger','Confirmed against club records') }}</button>
-    <button type="button" (click)="lookup=null">{{ i.t().common.cancel }}</button></div>}
+    <button class="outlined" type="button" (click)="confirmPlace()">{{ tr('Bekræftet i egne oplysninger','Confirmed against club records') }}</button>
+    <button class="neutral" type="button" (click)="lookup=null">{{ i.t().common.cancel }}</button></div>}
   <details><summary>{{ tr('Avanceret','Advanced') }}</summary>
     <label>{{ tr('Eget rutelink','Custom directions link') }}<input type="url" [(ngModel)]="d.directions"></label></details>
   <details><summary>{{ tr('Parkering og praktisk information','Parking and practical information') }}</summary><label>{{ tr('Parkering','Parking') }}<textarea [(ngModel)]="d.parking"></textarea></label>
@@ -38,13 +38,13 @@ import { VenueMap } from './venue-map';
         [options]="formatOptions()" [ngModel]="isCustom(p)?'*':p.format" (ngModelChange)="chooseFormat(p,$event)" /></label>
       @if(isCustom(p)){<label>{{ tr('Andet spilleformat','Custom playing format') }}<input maxlength="40" [(ngModel)]="p.format"></label>}
       <label class="checkbox"><input type="checkbox" [(ngModel)]="p.active">{{ i.t().commercial.active }}</label>
-      <button [disabled]="!n" (click)="d.pitches.splice(n-1,0,d.pitches.splice(n,1)[0])">↑ {{ tr('Flyt op','Move up') }}</button>
-      <button (click)="d.pitches.splice(n,1)">{{ i.t().commercial.remove }}</button>
+      <button class="outlined" [disabled]="!n" (click)="d.pitches.splice(n-1,0,d.pitches.splice(n,1)[0])">↑ {{ tr('Flyt op','Move up') }}</button>
+      <button class="danger" (click)="d.pitches.splice(n,1)">{{ i.t().commercial.remove }}</button>
     </details></section>}
-  <div><button (click)="d.pitches.push({name:'',identifier:'',description:'',format:'',active:true})">+ {{ tr('Tilføj bane','Add pitch') }}</button></div>
+  <div><button class="outlined" (click)="d.pitches.push({name:'',identifier:'',description:'',format:'',active:true})">+ {{ tr('Tilføj bane','Add pitch') }}</button></div>
   @if(venue().id){<label class="checkbox"><input type="checkbox" [(ngModel)]="venue().archived">{{ tr('Arkiveret','Archived') }}</label>}
   <div class="row"><button class="primary" [disabled]="!!lookup || !d.name.trim()" (click)="save()">{{ tr('Gem spillested','Save venue') }}</button>
-  <button (click)="cancel.emit()">{{ i.t().common.cancel }}</button></div>
+  <button class="neutral" (click)="cancel.emit()">{{ i.t().common.cancel }}</button></div>
   @if(error()){<p role="alert">{{ error() }}</p>}</fieldset>`,styles:`.pitch{padding:.75rem;border:1px solid var(--surface-line);border-radius:.5rem}.pitch details{margin-top:.65rem}.pitch details>label{margin-block:.5rem}.lookup-review{border-left:3px solid var(--forest);padding-inline:1rem}`})
 export class VenueEditor {
  readonly venue=input.required<Venue>();readonly saved=output<Venue>();readonly cancel=output<void>();

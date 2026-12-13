@@ -33,13 +33,13 @@ import { AdminSetup } from './admin-setup';
         <li><span [class.done]="item.done">{{ item.done ? '✓' : '○' }} {{ label(item.key) }}</span>
           @if(item.key === 'dates' && !w.detail()?.tournament?.tournamentDateUtc){
             <a [routerLink]="['/admin/tournaments',w.detail()?.tournament?.slug,'settings']">{{ c().missing }}</a>
-          } @else {<button type="button" (click)="section.set(item.section)">{{ item.done ? c().complete : c().missing }}</button>}
+          } @else {<button class="outlined" type="button" (click)="section.set(item.section)">{{ item.done ? c().complete : c().missing }}</button>}
         </li>
       }</ul>
-      @if(!d.resultsOnly && (!d.summary || !d.coverUrl)){<p>{{ c().optional }} · <button (click)="section.set('presentation')">{{ [!d.summary ? c().summary : '',!d.coverUrl ? c().coverUrl : ''].filter(truthy).join(' · ') }}</button></p>}
+      @if(!d.resultsOnly && (!d.summary || !d.coverUrl)){<p>{{ c().optional }} · <button class="outlined" (click)="section.set('presentation')">{{ [!d.summary ? c().summary : '',!d.coverUrl ? c().coverUrl : ''].filter(truthy).join(' · ') }}</button></p>}
       <p role="status">{{ ready(d) ? c().ready : c().required }}</p>
       <div class="row">@if(d.publication !== 'Published'){<button type="button" class="primary" [disabled]="!ready(d)" (click)="publish('Published')">{{ c().publish }}</button>}
-      @else{<button type="button" (click)="publish('Unpublished')">{{ c().unpublish }}</button>}</div>
+      @else{<button class="danger" type="button" (click)="publish('Unpublished')">{{ c().unpublish }}</button>}</div>
     }
     @case('presentation'){
       <h3>{{ c().presentation }}</h3>
@@ -58,7 +58,7 @@ import { AdminSetup } from './admin-setup';
       <p>{{ c().defaultDates }}</p>
     }
     @case('offerings'){
-      <div class="row"><h3>{{ c().offerings }}</h3><button (click)="add()">{{ c().newOffer }}</button></div>
+      <div class="row"><h3>{{ c().offerings }}</h3><button class="outlined" (click)="add()">{{ c().newOffer }}</button></div>
       @for(o of d.offerings;track o){
        <details class="offer" [open]="o.id === 0"><summary>{{ o.name || c().newOffer }} · {{ o.currency }}</summary><div class="fields">
         <label>{{ w.t().common.name }}<input maxlength="120" [(ngModel)]="o.name"></label>
@@ -71,7 +71,7 @@ import { AdminSetup } from './admin-setup';
         @for(key of windows;track key){<label>{{ c()[key] }}<app-date-time-picker [ariaLabel]="c()[key]" [(ngModel)]="o[key]" /></label>}
         <label class="row"><input type="checkbox" [(ngModel)]="o.active">{{ c().active }}</label>
         <label class="row"><input type="checkbox" [(ngModel)]="o.manuallyClosed">{{ c().manuallyClosed }}</label>
-       </div><button (click)="remove(o)">{{ c().remove }}</button></details>
+       </div><button class="danger" (click)="remove(o)">{{ c().remove }}</button></details>
       }
     }
     @case('contacts'){
@@ -83,7 +83,7 @@ import { AdminSetup } from './admin-setup';
    @if(section() !== 'preview' && dirty()){<div><button class="primary" [disabled]="!dirty()" (click)="save(d.publication)">{{ c().save }}</button></div>}
    </fieldset>
   } @else if(!failure()){<p role="status">{{ w.t().common.loading }}</p>}
-  @if(failure()){<p role="alert">{{ failure() }} <button (click)="reload()">{{ w.t().editing.reload }}</button></p>}
+  @if(failure()){<p role="alert">{{ failure() }} <button class="outlined" (click)="reload()">{{ w.t().editing.reload }}</button></p>}
   @if(saved()){<app-status-toast [message]="w.t().common.saved" (dismissed)="saved.set(false)" />}
  `,
  styles:`.section-choice{display:grid;gap:.3rem;max-width:23rem;margin-bottom:1rem}.checklist{padding:0;list-style:none;margin:0}.checklist li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--surface-line)}.checklist button{border:0;text-decoration:underline;color:var(--forest)}.checklist .done{font-weight:650}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.9rem}.offer{padding:1rem;border:1px solid var(--surface-line)}summary{cursor:pointer;font-weight:700;min-height:44px}.offer .fields{margin-block:1rem}.thumb{max-height:6rem}fieldset{min-width:0}.row input[type=checkbox]{width:auto}`
@@ -143,7 +143,7 @@ export class CommercialEditor {
    try{const r=await firstValueFrom(this.w.api.uploadRulesImage(file,this.currentId));this.draft()!.coverUrl=new URL(r.url).pathname;}
    catch{this.failure.set(this.w.t().setup.rulesImageUploadFailed);}finally{this.busy.set(false);}
  }
- async publish(state:Publication){if(await this.confirm.ask(this.c()[state==='Published'?'publish':'unpublish']+'?'))await this.save(state);}
+ async publish(state:Publication){if(await this.confirm.ask(this.c()[state==='Published'?'publish':'unpublish']+'?', state === 'Unpublished'))await this.save(state);}
  async save(publication:Publication){
    const d=this.draft(); if(!d || this.busy())return;
    const {preview,required,contactOptions,...body}=structuredClone(d);

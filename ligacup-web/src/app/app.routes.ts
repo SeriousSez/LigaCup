@@ -5,7 +5,10 @@ import { LiveService } from './core/live.service';
 import type { Strings } from './core/i18n/strings';
 import { Routes } from '@angular/router';
 
+import { reviewRoutes } from './review.routes';
+
 export const routes: Routes = [
+    ...reviewRoutes,
     {
         path: '',
         loadComponent: () => import('./pages/home/home').then((module) => module.Home),

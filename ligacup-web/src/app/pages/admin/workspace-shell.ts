@@ -84,7 +84,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
       </ng-template>
       <div id="content" class="work-content" role="main" tabindex="-1"><router-outlet />
       <app-confirm-dialog [open]="confirmation.pending() !== null" [title]="t().workspace.confirmTitle"
-        [message]="confirmation.pending()?.message ?? ''" [confirmLabel]="t().workspace.confirmAction" [cancelLabel]="t().common.cancel"
+        [destructive]="confirmation.pending()?.destructive ?? true" [message]="confirmation.pending()?.message ?? ''" [confirmLabel]="t().workspace.confirmAction" [cancelLabel]="t().common.cancel"
         (confirmed)="confirmation.finish(true)" (cancelled)="confirmation.finish(false)" />
       </div>
     </div>`,

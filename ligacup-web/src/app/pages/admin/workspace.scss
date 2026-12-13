@@ -32,8 +32,6 @@
   #work-menu::backdrop { background:#15251c80; }
   .drawer-panel { padding:1rem; } .drawer-close { display:block; margin-left:auto; }
   .page-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
-  .work-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:.55rem .95rem; font-weight:650; border-radius:var(--control-radius); border:1px solid var(--surface-line); background:white; color:var(--text); }
-  .work-action.primary { background:var(--lime); color:var(--forest); border-color:var(--lime); }
   .metric-strip { display:flex; flex-wrap:wrap; gap:1rem 2rem; padding:1rem 0; border-block:1px solid var(--surface-line); margin:0 0 1.5rem; }
   .metric-strip div { min-width:6rem; } .metric-strip dt { font-size:.85rem; color:var(--text-muted); } .metric-strip dd { margin:0; font-size:2rem; font-weight:750; font-variant-numeric:tabular-nums; }
   .panel { background:white; border:1px solid var(--surface-line); border-radius:var(--radius); padding:clamp(.9rem,2vw,1.5rem); margin-bottom:1rem; }

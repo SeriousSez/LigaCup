@@ -36,7 +36,7 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
   template: `
     @if (result(); as result) {
       @if (result.error) {
-        <div class="empty" role="alert">{{ t().organization.listFailed }} <button (click)="retry.next()">{{ t().brand.retry }}</button></div>
+        <div class="empty" role="alert">{{ t().organization.listFailed }} <button class="outlined" (click)="retry.next()">{{ t().brand.retry }}</button></div>
       } @else {
         @if (!upcoming() && result.list.length) {
           <nav class="periods" [attr.aria-label]="c().dates">
@@ -45,7 +45,7 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
           <div class="filters"><label>{{ c().search }}<input type="search" [(ngModel)]="query"></label>
             <label>{{ c().from }}<app-date-time-picker [dateOnly]="true" [placeholder]="c().showDate" [ariaLabel]="c().from" [(ngModel)]="from" /></label>
             @for (field of fields; track field) { <label>{{ c()[field] }}<app-select [label]="c()[field]" [options]="options(field)" [ngModel]="filters()[field]" (ngModelChange)="filter(field,$event)" /></label> }
-            @if (query() || from() || hasCategoryFilter()) { <button (click)="clear()">{{ c().reset }}</button> }
+            @if (query() || from() || hasCategoryFilter()) { <button class="neutral" (click)="clear()">{{ c().reset }}</button> }
           </div>
         }
         @if(view()==='all' && !upcoming() && visible().length){
@@ -54,7 +54,7 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
           @for (cup of visible(); track cup.id) {
             <app-tournament-card [listing]="cup" />
           } @empty { <p class="empty">{{ upcoming() ? t().brand.noUpcoming : result.list.length ? c().noResults : c().empty }}
-            @if (!upcoming() && result.list.length) { <button (click)="clear()">{{ c().reset }}</button> }</p> }
+            @if (!upcoming() && result.list.length) { <button class="neutral" (click)="clear()">{{ c().reset }}</button> }</p> }
         </div>}
       }
     } @else { <p class="sr-only" role="status">{{ t().common.loading }}</p><app-card-list-skeleton [count]="2" /> }

@@ -1,0 +1,20 @@
+@use '../../action-states';
+
+:host { display: block; }
+h1 { margin-block-end: 1.25rem; }
+.samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem; }
+.card { display: grid; align-content: start; gap: 1.1rem; }
+.card h2 { margin: 0; }
+.matrix { display: grid; grid-template-columns: auto repeat(2, minmax(0, 1fr)); align-items: center; gap: .75rem; }
+.matrix > button { justify-self: start; }
+.matrix > span, .matrix > strong { color: var(--text-muted); font-size: .85rem; }
+.hover-example { @include action-states.hover; }
+.pressed-example { @include action-states.pressed; }
+.focus-example { @include action-states.focus; }
+td .row { justify-content: flex-end; }
+
+@media (max-width: 32rem) {
+  .matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .matrix > span { grid-column: 1 / -1; }
+  .matrix > span:first-child { display: none; }
+}

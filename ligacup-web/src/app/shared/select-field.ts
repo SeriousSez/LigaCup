@@ -99,6 +99,8 @@ let nextId = 0;
       align-items: center;
       gap: 0.5rem;
       text-align: left;
+      padding: .5rem .7rem;
+      line-height: 1.5;
       background: var(--surface);
       font-size: 16px;
     }

@@ -57,6 +57,23 @@ class ProtectionTests(unittest.TestCase):
                 with self.subTest(part=part, path=path), self.assertRaises(bundle.ReleaseError):
                     bundle.artifact_name(part, path)
 
+    def test_staging_gate_template_and_generated_overlay_use_utf8(self):
+        template = Path(deploy.__file__).with_name("staging-login.aspx").read_bytes()
+        self.assertTrue(template.startswith(b"\xef\xbb\xbf"))
+        page = template.decode("utf-8-sig")
+        for literal in ('Request.ContentEncoding = System.Text.Encoding.UTF8', 'ResponseEncoding="utf-8"', '<meta charset="utf-8">',
+                        'Åbn staging', 'Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.'):
+            self.assertIn(literal, page)
+        with tempfile.TemporaryDirectory() as temp:
+            tree = Path(temp)
+            for part in ("web", "api"):
+                (tree / part).mkdir()
+                (tree / part / "web.config").write_bytes(
+                    b'<configuration><system.webServer><aspNetCore hostingModel="outofprocess"/></system.webServer></configuration>')
+            env = dict.fromkeys(("DB_CONNECTION", "JWT_KEY", "ADMIN_USERNAME", "ADMIN_EMAIL", "ADMIN_PASSWORD", "STAGING_GATE_KEY"), "fixture")
+            deploy.overlays(tree, Target("Staging"), env, "local")
+            self.assertEqual((tree / "web/staging-login.aspx").read_bytes(), template)
+
     def test_internal_review_media_is_excluded_from_all_archives(self):
         for part in bundle.PARTS:
             for path in ("assets/June.MP4", "assets/August.m4v", "assets/private-media/poster.png", "media/renamed-thumbnail.webp", "assets/hero.jpg", "assets/review.webm"):
@@ -256,6 +273,10 @@ class CandidateTests(unittest.TestCase):
                 self.assertIn(host, (target.api, target.host))
                 if host == target.api and (api / "app_offline.htm").exists():
                     return 503, (api / "app_offline.htm").read_bytes(), {}
+                if target.env == "Staging" and host == target.host and path == "/staging-login.aspx":
+                    # IIS renders the page markup after the server-side declarations.
+                    rendered = (web / "staging-login.aspx").read_text(encoding="utf-8-sig").split("</script>", 1)[1]
+                    return 200, rendered.encode("utf-8"), {"Content-Type": "text/html; charset=utf-8"}
                 if target.env == "Staging" and gate != env["STAGING_GATE_KEY"]:
                     if host == target.host:
                         return 302, b"", {"Location": "/staging-login.aspx"}
