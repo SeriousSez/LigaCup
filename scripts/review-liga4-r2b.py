@@ -282,6 +282,26 @@ def live_google(pw, password, _):
     finally:
         browser.close()
 
+def check_contact_action_spacing(page, language, width):
+    group = page.locator(".contact-choice")
+    labels = ("Konfigurer eksisterende adresser", "Tilføj mailadresse") if language == "da" else (
+        "Configure existing addresses", "Add email address")
+    buttons = group.locator(".actions > button")
+    expect(buttons).to_have_text(list(labels))
+    # Read both rectangles in the same frame while the workspace responds to resizing.
+    configure, add = buttons.evaluate_all("els => els.map(el => el.getBoundingClientRect().toJSON())")
+    for box in (configure, add):
+        assert box["height"] >= 44 and box["x"] >= 0 and box["x"] + box["width"] <= width
+    if width in (360, 390):
+        gap = add["y"] - (configure["y"] + configure["height"])
+        assert abs(add["x"] - configure["x"]) <= 1, (language, width, configure, add)
+    else:
+        gap = add["x"] - (configure["x"] + configure["width"])
+        assert abs(add["y"] - configure["y"]) <= 1, (language, width, configure, add)
+    assert gap >= 8, (language, width, gap)
+    print(f"Contact actions {language} {width}px: {gap:g}px gap", flush=True)
+
+
 def review(pw,password,unused_media,checkpoint):
     browser=pw.chromium.launch(channel="msedge",headless=True,args=["--disable-gpu"])
     ctx=browser.new_context(viewport={"width":1440,"height":920},timezone_id="Europe/Copenhagen",reduced_motion="reduce")
@@ -659,6 +679,10 @@ def review(pw,password,unused_media,checkpoint):
                     page.screenshot(path=OUT/"layout-failure.png",animations="disabled")
                     overflow=page.evaluate("Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,15).map(e=>[e.tagName,e.className,e.getBoundingClientRect().width])")
                     raise AssertionError((language,path,width,overflow))
+                if path.endswith("?step=4"):
+                    check_contact_action_spacing(page, language, width)
+                    if language == "da" and width == 360:
+                        shot("40-mobile-contact-actions", "Practical information contact actions at 360 px")
                 if language=="da" and path.endswith("?step=5") and width==390:
                     shot("28-mobile-review-da","Danish mobile review and publication")
                 checks+=1

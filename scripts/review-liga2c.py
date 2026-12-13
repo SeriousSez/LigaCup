@@ -270,6 +270,7 @@ JOURNEY = {
     "01-venues": "Venue directory", "02-new-venue": "Venue creation dialog",
     "07-basics": "Tournament creation wizard", "08-categories": "Participation categories",
     "09-defaults": "Registration settings", "18-contacts": "Contact selection",
+    "40-mobile-contact-actions": "Mobile contact actions in Practical information",
     "12-review": "Review and publication", "13-preview": "Private preview",
     "20-colour": "Team editing", "22-conflicts": "Match schedule",
     "23-mobile-create": "Mobile tournament creation", "28-mobile-review-da": "Danish mobile publication",

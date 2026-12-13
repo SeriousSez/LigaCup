@@ -1,8 +1,14 @@
 # LIGA2C interaction consistency
 
-**Local owner review · 13 December 2026.** The tournament directory now gives Create tournament the lime primary action, each workspace a forest secondary action, and each Actions menu an outlined trigger. In the publication step, the organizer can distinguish Preview, Publish, and disabled Publish before reading the readiness list. [Open the 24-image Edge gallery](../../artifacts/liga2c/index.html)
+**Owner visual acceptance · 13 December 2026.** The tournament directory now gives Create tournament the lime primary action, each workspace a forest secondary action, and each Actions menu an outlined trigger. In the publication step, the organizer can distinguish Preview, Publish, and disabled Publish before reading the readiness list. [Open the Edge gallery](../../artifacts/liga2c/index.html)
 
-## Checkpoint
+## Final staging candidate
+
+The owner accepted the LIGA2C hierarchy with one correction in Practical information. The two outlined contact buttons now use the same wrapping action group as category editing. The gallery includes their desktop and mobile layouts. The final package records the integrated Git SHA, migration manifest and archive checksums. [Desktop contact selection](../../artifacts/liga2c/screens/18-contacts.png) · [Danish mobile contact actions](../../artifacts/liga2c/screens/40-mobile-contact-actions.png) · [Local candidate manifest](../../artifacts/liga2c/final-candidate/manifest.json)
+
+Edge measured an 8 px gap in both languages at all six widths. At 360 and 390 px the second button wrapped below the first. At 768, 1024, 1440 and 1920 px the buttons shared one row. The organizer journey exercised both commands and passed all 108 viewport checks. The production frontend built successfully, all 50 frontend tests passed, and the interaction suite passed, including 96 password-reveal cycles and 100%, 125% and 200% zoom. The default .NET run passed 158 tests with 12 opt-in skips. The backend projects and migration files match the fetched development baseline.
+
+## Original visual-review checkpoint
 
 | Item | Reviewed value |
 | --- | --- |
@@ -65,6 +71,15 @@ The accepted ASPX already contained the correct Danish Unicode text. The candida
 IIS Express running ASP.NET 4.8 rendered the template locally. Its HTTP response declared UTF-8, Edge reported `document.characterSet === "UTF-8"`, and the button read **Åbn staging**. A local simulated credential rejection exercised **Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.** A temporary copy of the page rendered **æøåÆØÅ** through the same parser and browser. The browser intercepted the API request for this validation.
 
 **Hosted acceptance remains pending owner deployment approval.** The staging smoke test fetches the actual anonymous login page, checks HTTP 200, the UTF-8 response charset, the HTML declaration, button text and validation copy. Existing gated-entrypoint, host-only cookie and anonymous denial checks also run. During visual acceptance, open the gate in a fresh Edge session, submit an incorrect synthetic value to read the validation message, then use the authorized tester flow. Screen readers, physical touch devices and a fresh live Google provider session were outside this local verification.
+
+### Hosted acceptance after staging authorization
+
+1. Match the staging release identity to the authorized Git SHA and verify the latest migration is `20261212204102_TournamentVenueMap`.
+2. In a fresh Edge session, open the staging access page. Verify the HTTP charset and browser both report UTF-8, the submit button reads **Åbn staging**, and a rejected test value containing **æøåÆØÅ** displays **Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.**
+3. Verify that anonymous requests for the application entrypoint and runtime configuration redirect to the gate and that the ungated readiness endpoint returns 403. Complete the authorized tester sign-in, and check both host-only gate cookies for Secure, HttpOnly, SameSite=Strict and Path=/. Check that the ordinary application sign-in and organization-role restrictions still apply behind the gate.
+4. As a tester without organizer privileges, browse the homepage, filter the tournament directory, open a published event and verify a private draft is unavailable.
+5. Sign in as a synthetic organizer, open the organization tournament directory, save and resume a draft, and open Practical information. Exercise Configure existing addresses and Add email address, confirm both fit and wrap in Danish and English at 360 and 390 px, and compare the desktop row. Open the private preview and the schedule or live console. Record the release SHA and results with the hosted acceptance evidence.
+
 
 ## Changed-file inventory
 

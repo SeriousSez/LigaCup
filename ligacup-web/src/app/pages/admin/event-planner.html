@@ -81,8 +81,10 @@
         <p>{{ tr('Kun aktive, bekræftede og offentlige adresser til generelle henvendelser eller stævner kan vælges.',
           'Eligible addresses must be active, verified, public and intended for general or tournament enquiries.') }}</p>
         @if(auth.organization()?.role==='Owner' && !addingContact){
-          <button class="outlined" (click)="manageContacts=true;addingContact=true">{{ tr('Konfigurer eksisterende adresser','Configure existing addresses') }}</button>
-          <button class="outlined" (click)="manageContacts=false;addingContact=true">{{ t().commercial.newContact }}</button>
+          <div class="actions">
+            <button class="outlined" (click)="manageContacts=true;addingContact=true">{{ tr('Konfigurer eksisterende adresser','Configure existing addresses') }}</button>
+            <button class="outlined" (click)="manageContacts=false;addingContact=true">{{ t().commercial.newContact }}</button>
+          </div>
         } @else if(auth.organization()?.role!=='Owner' && !d.contactOptions.length){<p>{{ tr('Bed en organisationsejer om at konfigurere en adresse.','Ask an organization owner to configure an address.') }}</p>}
         @if(addingContact){<app-contact-emails [embedded]="true" [manage]="manageContacts" (changed)="contactSaved()" /><button class="neutral" (click)="closeContact()">{{ t().common.cancel }}</button>}
       </fieldset>
