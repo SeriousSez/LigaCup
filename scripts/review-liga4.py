@@ -95,13 +95,16 @@ def seed(browser, password, media, archive_team="Nord"):
     offerings=[entry("U9 · Femmands","U9","5v5",35000,12,event),entry("U10 · Femmands","U10","5v5",40000,0,None),
                entry("U11 · Ottemands","U11","8v8",47500,16,None,opensUtc=(now+timedelta(days=7)).isoformat()),
                entry("U12 · Ottemands","U12","8v8",50000,16,None,manuallyClosed=True)]
-    cover=api.post(f"{API}/api/admin/tournaments/{event}/rules/images",headers=headers,
-                   multipart={"file":{"name":"pitch.jpg","mimeType":"image/jpeg","buffer":(media/"june.jpg").read_bytes()}})
-    assert cover.ok
-    from urllib.parse import urlparse
+    cover_url = None
+    if media is not None:
+        from urllib.parse import urlparse
+        cover = api.post(f"{API}/api/admin/tournaments/{event}/rules/images", headers=headers,
+                         multipart={"file":{"name":"pitch.jpg","mimeType":"image/jpeg","buffer":(media/"june.jpg").read_bytes()}})
+        assert cover.ok
+        cover_url = urlparse(cover.json()["url"]).path
     body=dict(version=0,publication="Published",resultsOnly=False,summary="En stævnedag med fire rækker for ungdomshold.",
               details="Find jeres række, sammenlign deltagergebyret, og se de praktiske oplysninger før kampdagen.",
-              venue="Parkbanerne",address="Prøvevej 12",coverUrl=urlparse(cover.json()["url"]).path,
+              venue="Parkbanerne",address="Prøvevej 12",coverUrl=cover_url,
               offerings=offerings,contactIds=[specific["id"]],closesUtc=(now+timedelta(days=50)).isoformat())
     post(f"/api/admin/commercial/{event}",body)
     post(f"/api/admin/commercial/{past}",dict(version=0,publication="Published",resultsOnly=True,offerings=[],contactIds=[]))
@@ -279,13 +282,14 @@ def review(pw, password, media):
     browser.close()
 
 
-def main(review_session=review, private_root=None):
+def main(review_session=review, private_root=None, *, with_media=True):
     dist=Path(os.environ.get("LIGACUP_REVIEW_WEB_DIST",OUT/"browser-build/browser"))
     assert (dist/"index.html").exists()
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
         work=Path(work)
-        media=work/"private-media"
-        media_fixtures(media)
+        media = work/"private-media" if with_media else None
+        if media is not None:
+            media_fixtures(media)
         site=work/"site"
         site.mkdir()
         with socket.socket() as check: check.bind(("127.0.0.1",int(API.rsplit(":",1)[1])))
@@ -297,7 +301,7 @@ def main(review_session=review, private_root=None):
         env=dict(os.environ,ASPNETCORE_ENVIRONMENT="Development",DOTNET_ENVIRONMENT="Development",ASPNETCORE_URLS=API,Cors__AllowedOrigins__0=WEB,
                  Logging__LogLevel__Default="Warning",Database__Provider="Sqlite",ConnectionStrings__LigaCupSqlite="Data Source="+str(work/"review.db"),
                  Bootstrap__OwnerUserId="1",Bootstrap__PlatformAdminUserId="1",Admin__Username="review-owner",Admin__Password=password,
-                 ReviewMedia__Root=str(private_root or media),ReviewMedia__SyntheticLocalReview="false" if private_root else "true",
+                 ReviewMedia__Root=str(private_root or media or ""),ReviewMedia__SyntheticLocalReview="false" if private_root else "true",
                  ReviewMedia__PrivateLocalReview="true" if private_root else "false",StagingAccess__PasswordHash=hashlib.sha256(password.encode()).hexdigest())
         with ((work if private_root else OUT)/"browser-api.log").open("w") as log:
             api_dll=Path(os.environ.get("LIGACUP_REVIEW_API_DLL",ROOT/"LigaCup.API/bin/Release/net10.0/LigaCup.API.dll"))

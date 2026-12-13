@@ -22,7 +22,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
     <div class="workspace-layout">
       <header class="workbar">
         <button class="menu-toggle" type="button" aria-controls="work-menu" [attr.aria-label]="t().brand.menu" [attr.aria-expanded]="drawerOpen()" (click)="drawer.showModal(); drawerOpen.set(true)"><fa-icon [icon]="icons.menu" /></button>
-        <a routerLink="/admin" class="work-brand" aria-label="LigaCup"><img src="assets/liga-cup-logo.png" width="36" height="36" alt=""><b>Liga<i>Cup</i></b></a>
+        <a routerLink="/admin" class="work-brand" aria-label="LIGA CUP"><img src="assets/liga-cup-logo.png" width="36" height="36" alt=""><b>LIGA <i>CUP</i></b></a>
         <span class="work-label">{{ t().workspace.workspace }}</span>
         <button appLanguage class="language"></button>
         <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ auth.user()?.username }}</span>

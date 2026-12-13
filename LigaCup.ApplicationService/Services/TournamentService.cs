@@ -164,7 +164,10 @@ public class TournamentService(LigaCupContext dbContext)
               ?? throw new KeyNotFoundException($"Tournament {id} was not found.");
 
         tournament.Name = request.Name.Trim();
-        tournament.Slug = Slugify(string.IsNullOrWhiteSpace(request.Slug) ? request.Name : request.Slug);
+        var slug = Slugify(string.IsNullOrWhiteSpace(request.Slug) ? request.Name : request.Slug);
+        if (id.HasValue && IsEditorialSlug(slug) && tournament.Slug != slug)
+            throw new RequestValidationException("slug", "This address belongs to a website page. Choose another tournament address.");
+        tournament.Slug = slug;
         tournament.Description = request.Description;
         tournament.Rules = RichHtml.Sanitize(request.Rules);
         tournament.Parking = RichHtml.Sanitize(request.Parking);
@@ -641,12 +644,14 @@ public class TournamentService(LigaCupContext dbContext)
     private static (int Low, int High) PairKey(int firstTeamId, int secondTeamId) =>
         firstTeamId < secondTeamId ? (firstTeamId, secondTeamId) : (secondTeamId, firstTeamId);
 
+    private static bool IsEditorialSlug(string slug) => slug is "about" or "om-liga-cup" or "contact" or "kontakt";
+
     private async Task<string> EnsureUniqueSlugAsync(string slug, CancellationToken cancellationToken)
     {
         var candidate = slug;
         var suffix = 2;
 
-        while (await dbContext.Tournaments.IgnoreQueryFilters().AnyAsync(tournament => tournament.Slug == candidate, cancellationToken))
+        while (IsEditorialSlug(candidate) || await dbContext.Tournaments.IgnoreQueryFilters().AnyAsync(tournament => tournament.Slug == candidate, cancellationToken))
         {
             candidate = $"{slug}-{suffix++}";
         }

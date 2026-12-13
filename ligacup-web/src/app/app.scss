@@ -23,6 +23,7 @@ nav a.action { color: var(--action-ink); padding-inline: 1rem; }
 footer { background: var(--forest); color: white; }
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; padding-block: 1.4rem; }
 footer a, footer .wordmark { color: white; }
+footer .wordmark { column-gap: .2em; }
 footer i { color: var(--lime) !important; }
 footer span { margin-right: auto; font-size: .9rem; }
 .skip { position: fixed; top: -8rem; left: 1rem; z-index: 60; background: white; padding: 1rem; }
@@ -32,8 +33,8 @@ footer span { margin-right: auto; font-size: .9rem; }
   nav { display: none; position: absolute; inset: 100% 0 auto; padding: .5rem var(--gutter) 1rem; background: white; border-bottom: 1px solid var(--surface-line); box-shadow: var(--shadow); }
   nav.open { display: grid; }
   nav a { padding-inline: .8rem; }
-  .footer-inner { gap: .2rem 1rem; }
-  footer span { flex-basis: calc(100% - 8rem); }
+  .footer-inner { display: grid; grid-template-columns: repeat(3, max-content); gap: .2rem 1rem; }
+  footer .wordmark, footer span, .footer-consent { grid-column: 1 / -1; justify-self: start; }
 }
 
 .footer-consent { color: inherit; background: transparent; border: 0; text-decoration: underline; padding-inline: 0; }

@@ -30,10 +30,10 @@ protected void Page_Load(object sender, EventArgs e)
 <!doctype html>
 <html lang="da"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>LigaCup staging</title>
+<meta name="robots" content="noindex,nofollow"><title>LIGA CUP staging</title>
 <style>body{font:1.1rem system-ui;max-width:24rem;margin:10vh auto;padding:1rem}input,button{box-sizing:border-box;font:inherit;width:100%;margin:.5rem 0;padding:.6rem}</style>
 </head><body>
-<h1>LigaCup staging</h1>
+<h1>LIGA CUP staging</h1>
 <form accept-charset="UTF-8" method="post" action="/staging-login.aspx">
 <label for="password">Adgangskode til staging</label>
 <input id="password" name="password" type="password" required autocomplete="current-password">

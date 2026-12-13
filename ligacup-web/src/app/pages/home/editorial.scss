@@ -1,0 +1,32 @@
+:host { display: block; }
+h1 { font-size: clamp(2.5rem, 5vw, 4.5rem); color: var(--forest); }
+h2 { line-height: 1.18; }
+p { max-width: 62ch; }
+.lead { font-size: clamp(1.05rem, 1.65vw, 1.3rem); color: var(--text-muted); margin-bottom: 0; }
+.eyebrow { margin: 0 0 .9rem; font-size: .82rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.about-intro { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); background: white; }
+.intro-copy, .contact-sheet { padding: clamp(1.25rem, 4vw, 3.75rem); }
+.about-intro h1 { max-width: 18ch; text-wrap: balance; }
+.illustration { display: grid; place-items: center; position: relative; overflow: hidden; background: var(--forest); }
+.illustration .pitch-art { --pitch-rotation: 35deg; --pitch-scale: 1.9; --pitch-opacity: .38; }
+.crest { position: relative; width: clamp(5rem, 12vw, 11rem); }
+.illustration app-editorial-media { width: 100%; }
+.story { margin: clamp(2rem, 4vw, 4rem) 0; border-left: .4rem solid var(--lime); padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.story p { font-size: 1.08rem; margin-block: .7rem; }
+.story.with-portrait { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 17rem); gap: 1.5rem; }
+.text-link { display: inline-flex; gap: .7rem; align-items: center; min-height: var(--tap); font-weight: 700; }
+.matchday { padding-top: 1.7rem; border-top: 2px solid var(--forest); }
+.groups, .contact-topics { display: grid; gap: clamp(1rem, 3vw, 2.5rem); }
+.groups { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.25rem 0 1.5rem; }
+.groups section, .contact-topics section { border-top: 1px solid var(--surface-line); padding-top: 1rem; }
+.groups p, .contact-topics p { margin: .4rem 0 .9rem; color: var(--text-muted); }
+.contact-sheet { max-width: 66rem; margin: auto; background: white; border-top: .35rem solid var(--forest); }
+.contact-sheet .lead { max-width: 55ch; }
+.mail { margin-block: 1.8rem; padding: 1.25rem 1.5rem; border-left: .35rem solid var(--lime); background: var(--paper); }
+.contact-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) {
+  .about-intro, .story.with-portrait, .groups, .contact-topics { grid-template-columns: minmax(0, 1fr); }
+  .illustration { min-height: 7rem; }
+  .groups { gap: .65rem; }
+  .mail { padding: 1rem; }
+}
