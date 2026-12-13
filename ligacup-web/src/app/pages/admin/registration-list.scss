@@ -39,11 +39,24 @@ dl { display:grid; grid-template-columns:minmax(5rem,.7fr) 1.3fr; gap:.5rem; mar
 .history li,.conversion li { padding:.6rem 0; border-top:1px solid var(--surface-line) }.conversion li { display:grid; gap:.15rem }
 .check { display:flex; align-items:center; gap:.5rem }.notice { border-left:3px solid var(--warning); padding:.75rem; background:#fff3dc }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.mobile-sort { display:none }
+.capacity-toggle { display:inline-flex; align-items:center; gap:.45rem; color:inherit; font:inherit; background:transparent; border:0; min-height:var(--tap); text-align:left; padding:0 .2rem }
+.end-actions { border-block:1px solid var(--surface-line); padding:.85rem 0; display:grid; gap:.55rem }
+.end-actions h4 { color:var(--text-muted);font-size:.875rem }
+.end-actions .actions+h4 { margin-top:.4rem }
+dialog[open] { display:flex;flex-direction:column;overflow:hidden }
+.dialog-head {flex:none}
+.dialog-body {min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start}
+@media(min-width:501px) {
+ .metrics {display:flex;flex-wrap:wrap}
+ .metrics>* {flex:1 1 8.2rem}
+}
 @media(max-width:850px) {
  .filters { grid-template-columns:1fr 1fr }.filters>label:first-child { grid-column:1/-1 }
- table,tbody,tr,td { display:block } thead { display:block } thead tr { display:flex; flex-wrap:wrap; gap:.25rem } th { border:0; background:transparent } th button { font-size:.8rem }
+ table,tbody,tr,td { display:block } thead { display:none }
+ .mobile-sort { display:flex;align-items:flex-end;gap:.6rem;margin-bottom:.75rem }.mobile-sort label {flex:1}
  tbody tr { display:grid; grid-template-columns:1fr 1fr; gap:.35rem .7rem; border-top:1px solid var(--surface-line); padding:.75rem 0; position:relative }
  td { border:0; padding:0 }.row-action { position:absolute; right:0; top:.75rem } td:first-child { grid-column:1/-1; padding-right:2.8rem }.team-link { font-size:1rem }
  td[data-label]::before { content:attr(data-label); display:block; font-size:.72rem; color:var(--text-muted) }
 }
-@media(max-width:500px) { dialog { max-height:94dvh }.metrics {grid-template-columns:repeat(2,1fr)} .capacity-grid{grid-template-columns:1fr}.dialog-head,.dialog-body {padding:.85rem} }
+@media(max-width:500px) { dialog { max-height:94dvh }.metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.metrics>:last-child:nth-child(odd){grid-column:1/-1} .capacity-grid{grid-template-columns:1fr}.dialog-head,.dialog-body {padding:.85rem} }

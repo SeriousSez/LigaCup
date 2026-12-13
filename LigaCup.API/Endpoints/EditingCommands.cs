@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -16,14 +17,23 @@ public static class EditingCommands
     public static void UseEditingCommands(this WebApplication app) => app.Use(async (context, next) =>
     {
         var path = (context.Request.Path.Value ?? "").ToLowerInvariant().TrimEnd('/');
-        var policy = context.GetEndpoint()?.Metadata.GetMetadata<OrganizationPolicy>();
+        var metadata = context.GetEndpoint()?.Metadata;
+        var launch = metadata?.GetMetadata<RegistrationLaunch>();
+        if (launch?.Restricted == true && HttpMethods.IsPost(context.Request.Method) &&
+            context.Request.Headers.Origin != StagingAccess.WebOrigin)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        var policy = metadata?.GetMetadata<OrganizationPolicy>();
         if (policy == null) { await next(context); return; }
 
         context.Response.Headers.CacheControl = "private, no-store";
         var db = context.RequestServices.GetRequiredService<LigaCupContext>();
         var ct = context.RequestAborted;
         var read = policy.ReadOnly || context.Request.Method is "GET" or "HEAD";
-        await using var transaction = read ? null : await db.BeginWriteAsync(ct);
+        // Keep the staging event lookup and command (including receipt replay) under one lock.
+        await using var transaction = read && launch?.Restricted != true ? null : await db.BeginWriteAsync(ct);
         var auth = context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>();
         if (!read && !await auth.IsSessionValidAsync(context.User, ct))
         {
@@ -34,6 +44,18 @@ public static class EditingCommands
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
+        }
+        int? stagingEvent = null;
+        if (launch?.Restricted == true)
+        {
+            var slug = context.Request.RouteValues["slug"] as string;
+            stagingEvent = await db.Tournaments.Where(t => t.OrganizationId == db.OrganizationScope && t.Slug == slug)
+                .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct);
+            if (!stagingEvent.HasValue || !launch.Allows(stagingEvent.Value))
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
         }
         db.ActorId = int.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         if (policy.Permission == Permission.Platform)
@@ -56,6 +78,8 @@ public static class EditingCommands
         var key = useReceipt ? context.Request.Headers["Idempotency-Key"].ToString() : "";
         if (key.Length > 100) throw new RequestValidationException("operation", "Operation key is too long.");
         var scope = context.User.FindFirstValue(ClaimTypes.NameIdentifier) + ":" + key;
+        if (stagingEvent.HasValue)
+            scope = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"stage-registration/{stagingEvent}/{scope}")));
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(context.Request.Method + context.Request.Path.Value + body)));
         if (key.Length > 0)
         {

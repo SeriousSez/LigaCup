@@ -8,11 +8,11 @@ namespace LigaCup.API;
 public static class StagingAccess
 {
     private const string Scheme = "StagingTester";
-    private const string WebOrigin = "https://staging.ligacupfodbold.dk";
+    internal const string WebOrigin = "https://staging.ligacupfodbold.dk";
 
-    public static void AddStagingAccess(this WebApplicationBuilder builder)
+    public static void AddStagingAccess(this IServiceCollection services)
     {
-        builder.Services.AddAuthentication().AddCookie(Scheme, options =>
+        services.AddAuthentication().AddCookie(Scheme, options =>
         {
             options.Cookie.Name = "__Host-LigaCupStageApi";
             options.Cookie.Path = "/";
@@ -24,7 +24,7 @@ public static class StagingAccess
         });
     }
 
-    public static void UseStagingAccess(this IApplicationBuilder app, IConfiguration configuration, string webOrigin = WebOrigin)
+    public static void UseStagingAccess(this IApplicationBuilder app, IConfiguration configuration, string webOrigin = WebOrigin, string? requiredApiHost = null)
     {
         var digest = Convert.FromHexString(configuration["StagingAccess:PasswordHash"]
             ?? throw new InvalidOperationException("Staging tester credential is missing."));
@@ -36,6 +36,13 @@ public static class StagingAccess
             context.Response.Headers.CacheControl = "private, no-store";
             var request = context.Request;
             var origin = request.Headers.Origin.ToString();
+            if (requiredApiHost != null && (!request.IsHttps ||
+                !string.Equals(request.Host.Host, requiredApiHost, StringComparison.OrdinalIgnoreCase) ||
+                request.Host.Port is not (null or 443)))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
             if (origin.Length > 0 && origin != webOrigin && origin != "https://staging.api.ligacupfodbold.dk")
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;

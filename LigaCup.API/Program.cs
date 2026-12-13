@@ -55,6 +55,8 @@ builder.Services.AddScoped<PendingNotifications>();
 builder.Services.AddScoped<ILiveUpdateBroadcaster>(sp => sp.GetRequiredService<PendingNotifications>());
 
 builder.Services.AddSingleton(TimeProvider.System);
+var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
+builder.Services.AddSingleton(registrationLaunch);
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
 builder.Services.AddSignalR().AddJsonProtocol(options =>
@@ -147,12 +149,12 @@ var localReview = builder.Environment.IsDevelopment() && (privateLocalReview || 
 if (localReview && (!Uri.TryCreate(allowedOrigins.FirstOrDefault(), UriKind.Absolute, out var reviewOrigin) || !reviewOrigin.IsLoopback))
     throw new InvalidOperationException("Synthetic review requires a loopback client.");
 if (localReview) builder.Configuration["Release:Id"] = "local-synthetic";
-if (builder.Environment.IsStaging() || localReview) builder.AddStagingAccess();
+if (builder.Environment.IsStaging() || localReview) builder.Services.AddStagingAccess();
 var app = builder.Build();
 
 app.UseRequestErrors();
 app.UseCors();
-if (app.Environment.IsStaging()) app.UseStagingAccess(app.Configuration);
+if (app.Environment.IsStaging()) app.UseStagingAccess(app.Configuration, requiredApiHost: registrationLaunch.Restricted ? hosted!.ApiHost : null);
 else if (localReview) app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/api/review-media") || ctx.Request.Path == "/staging-access",
     branch => branch.UseStagingAccess(app.Configuration, allowedOrigins[0]));
 if (hosted != null)

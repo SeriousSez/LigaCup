@@ -34,8 +34,6 @@ public static class RegistrationEndpoints
         return JsonSerializer.Deserialize<HashSet<string>>(data)!;
     }
 
-    internal static bool Enabled(IHostEnvironment env) => env.IsDevelopment() || env.IsEnvironment("Testing");
-
     public static void AddRegistrationLimits(this IServiceCollection services) => services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -46,33 +44,36 @@ public static class RegistrationEndpoints
 
     public static void MapRegistrationEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/admin/registrations/{slug}", OrganizerList).RequireAuthorization()
+        var launch = app.Services.GetRequiredService<RegistrationLaunch>();
+        var routes = app.MapGroup("").WithMetadata(launch);
+        routes.MapGet("/api/admin/registrations/{slug}", OrganizerList).RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
-        if (!Enabled(app.Environment)) return;
-        app.MapCapacityEndpoints();
-        app.MapRegistrationManagement();
-        var manual = app.MapGroup("/api/admin/registrations/{slug}/manual").RequireAuthorization()
+        if (!launch.Enabled) return;
+        routes.MapCapacityEndpoints();
+        routes.MapRegistrationManagement();
+        var manual = routes.MapGroup("/api/admin/registrations/{slug}/manual").RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit), new RequestSizeLimitAttribute(65536));
         manual.MapPost("/review", Review);
         manual.MapPost("/", Submit);
-        var group = app.MapGroup("/api/listings/{slug}/registration")
+        var group = routes.MapGroup("/api/listings/{slug}/registration")
             .WithMetadata(new RequestSizeLimitAttribute(65536)).RequireRateLimiting("registration");
         group.MapPost("/review", Review);
         group.MapPost("/", Submit);
     }
 
-    private static async Task<IResult> Review(string slug, int[] offeringIds, LigaCupContext db, CancellationToken ct)
+    private static async Task<IResult> Review(string slug, int[] offeringIds, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct)
     {
-        var (_, review) = await Quote(db, slug, offeringIds, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        var (_, review) = await Quote(db, launch, slug, offeringIds, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
         return Results.Ok(review);
     }
 
     private static async Task<(CommercialListing Listing, RegistrationReview Review)> Quote(
-        LigaCupContext db, string slug, int[] ids, DateTime now, CancellationToken ct)
+        LigaCupContext db, RegistrationLaunch launch, string slug, int[] ids, DateTime now, CancellationToken ct)
     {
         if (ids.Length is < 1 or > 20) throw Invalid("teams");
         var l = await CommercialEndpoints.Listings(db).AsNoTracking().SingleOrDefaultAsync(l => !l.ResultsOnly
             && db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct) ?? throw new KeyNotFoundException();
+        if (!launch.Allows(l.TournamentId)) throw new KeyNotFoundException();
         var counts = await CategoryCapacity.Read(db, ids.Distinct().ToArray(), now, ct);
         var categories = l.Offerings.ToDictionary(o => o.Id);
         var lines = new List<QuotedCategory>();
@@ -125,7 +126,7 @@ public static class RegistrationEndpoints
     }
 
     private static async Task<IResult> Submit(string slug, RegistrationInput input, HttpRequest http, LigaCupContext db,
-        [FromServices] NewRegistrationReference nextReference, CancellationToken ct)
+        [FromServices] NewRegistrationReference nextReference, [FromServices] RegistrationLaunch launch, CancellationToken ct)
     {
         if (!Guid.TryParseExact(http.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty)
             throw Invalid("operation");
@@ -134,11 +135,12 @@ public static class RegistrationEndpoints
         var hash = Hash(JsonSerializer.Serialize(new { slug, input }));
         await using var tx = await db.BeginWriteAsync(ct);
         var saved = await db.Registrations.Include(r => r.Entries).SingleOrDefaultAsync(r => r.OperationHash == operation, ct);
+        if (saved != null && !launch.Allows(saved.TournamentId)) throw new KeyNotFoundException();
         if (saved != null)
             return saved.RequestHash == hash ? Results.Ok(Receipt(saved)) : Results.Conflict(new { message = "operation" });
 
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
-        var (listing, review) = await Quote(db, slug, input.Teams.Select(t => t.OfferingId).ToArray(), now, ct);
+        var (listing, review) = await Quote(db, launch, slug, input.Teams.Select(t => t.OfferingId).ToArray(), now, ct);
         if (review.ReviewToken != input.ReviewToken) return Results.Conflict(new { message = "reviewChanged", review });
         if (review.Lines.Any(l => l.Allocation == AllocationStatus.Waiting) && !input.AcknowledgeWaiting)
             throw Invalid("acknowledgeWaiting");

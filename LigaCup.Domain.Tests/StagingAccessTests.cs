@@ -24,7 +24,7 @@ public class StagingAccessTests
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origin).AllowCredentials().AllowAnyMethod().AllowAnyHeader()));
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddAuthorization();
-        builder.AddStagingAccess();
+        builder.Services.AddStagingAccess();
         await using var app = builder.Build();
         app.UseCors();
         app.UseStagingAccess(app.Configuration);

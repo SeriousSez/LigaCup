@@ -149,6 +149,12 @@ let nextId = 0;
       -webkit-overflow-scrolling: touch;
     }
 
+    :host(.inline-options) .options {
+      position: static;
+      width: 100%;
+      margin-top: .25rem;
+    }
+
     .options.open-up {
       top: auto;
       bottom: calc(100% + 0.25rem);
@@ -369,6 +375,7 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
     }
 
     const panel = options as HTMLElement;
+    if (getComputedStyle(panel).position === 'static') return;
     const left = Math.max(8, Math.min(hostRect.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
     panel.style.setProperty('--panel-left', (left - hostRect.left) + 'px');
     const gap = 4;

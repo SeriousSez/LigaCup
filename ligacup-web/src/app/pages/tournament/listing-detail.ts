@@ -36,9 +36,9 @@ import { environment } from '../../../environments/environment';
           @if(o.capacity !== null){
             <span>{{ (o.occupied ?? 0) + (o.reserved ?? 0) }} {{ cap().of }} {{ o.capacity }} {{ o.capacity === 1 ? cap().usedOne : cap().used }}</span>
             @if(o.capacity > 0){<progress [attr.aria-label]="cap().occupied" [value]="(o.occupied ?? 0) + (o.reserved ?? 0)" [max]="o.capacity"></progress>}
-            @if(o.availability !== 'Open'){<small>{{ o.availableToNewTeams ?? 0 }} {{ cap().available }}</small>}
+            @if(o.availability !== 'Open'){<small>{{ o.availableToNewTeams ?? 0 }} {{ o.availableToNewTeams===1?cap().availableOne:cap().available }}</small>}
             @if((o.remaining ?? 0) > (o.availableToNewTeams ?? 0)){<small>{{ cap().queueFirst }}</small>}
-          } @else {<span>{{ o.occupied ?? 0 }} {{ cap().used }}</span>}
+          } @else {<span>{{ o.occupied ?? 0 }} {{ o.occupied===1?cap().usedOne:cap().used }}</span>}
           @if(o.reserved){<small>{{ o.reserved }} {{ cap().reserved }}</small>}
         </div><dl>
         @if(o.opensUtc){<dt>{{ c().opensUtc }}</dt><dd>{{ o.opensUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}

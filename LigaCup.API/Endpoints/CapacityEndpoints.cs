@@ -14,7 +14,7 @@ public record OfferDecision(string Credential, string Action);
 
 internal static class CapacityEndpoints
 {
-    internal static void MapCapacityEndpoints(this WebApplication app)
+    internal static void MapCapacityEndpoints(this RouteGroupBuilder app)
     {
         var admin = app.MapGroup("/api/admin/registrations/{slug}").RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
@@ -135,7 +135,7 @@ internal static class CapacityEndpoints
         return Results.Ok(new { credential });
     }
 
-    private static async Task<IResult> Decide(OfferDecision input, LigaCupContext db, CancellationToken ct)
+    private static async Task<IResult> Decide(OfferDecision input, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct)
     {
         if (input.Action is not ("inspect" or "accept" or "decline") || input.Credential is not { Length: 64 }
             || !input.Credential.All(char.IsAsciiHexDigit)) return Results.NotFound();
@@ -143,7 +143,7 @@ internal static class CapacityEndpoints
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
         var hash = Digest(input.Credential);
         var e = await db.RegisteredTeams.Include(e => e.Registration).SingleOrDefaultAsync(e => e.OfferKeyHash == hash, ct);
-        if (e?.Allocation != AllocationStatus.Offered || e.OfferingId == null) return Results.NotFound();
+        if (e?.Allocation != AllocationStatus.Offered || e.OfferingId == null || !launch.Allows(e.Registration.TournamentId)) return Results.NotFound();
         var l = await CommercialEndpoints.Listings(db).SingleOrDefaultAsync(l => l.TournamentId == e.Registration.TournamentId
             && l.Tournament.OrganizationId == e.Registration.OrganizationId && db.PublishedTournaments.Any(t => t.Id == l.TournamentId), ct);
         if (l == null) return Results.NotFound();

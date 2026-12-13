@@ -52,8 +52,8 @@
         <label>{{ tr('Maksimalt antal hold pr. kategori som standard','Default maximum teams per category') }}<input type="number" min="0" [(ngModel)]="d.defaultCapacity"></label>
         <label>{{ t().commercial.opensUtc }}<app-date-time-picker [(ngModel)]="d.opensUtc" /></label>
         <label>{{ t().commercial.closesUtc }}<app-date-time-picker [(ngModel)]="d.closesUtc" /></label></div>
-      @for(o of d.offerings;track o){<details class="terms"><summary><strong>{{ o.name }}</strong><small>{{ inherited(o)?tr('Stævnets standarder','Tournament defaults'):tr('Egne indstillinger','Custom settings') }} · {{ fee(o) }} · {{ t().commercial.capacity }} {{ capacity(o) }} · {{ period(o) }}</small></summary>
-        @if(!inherited(o)){<button class="outlined" (click)="clearTerms(o)">{{ tr('Brug alle stævnets standarder','Restore all tournament defaults') }}</button>}
+      @for(o of d.offerings;track o){<details class="terms"><summary><strong>{{ o.name }}</strong><small>{{ inherited(o)?tr('Standardindstillinger','Default settings'):tr('Egne indstillinger','Custom settings') }} · {{ fee(o) }} · {{ t().commercial.capacity }} {{ capacity(o) }} · {{ period(o) }}</small></summary>
+        @if(!inherited(o)){<button class="outlined" (click)="clearTerms(o)">{{ tr('Gendan standardindstillinger','Restore default settings') }}</button>}
         <label class="checkbox"><input type="checkbox" [(ngModel)]="o.inheritFee">{{ tr('Brug stævnets gebyr','Use tournament fee') }}</label>
         @if(!o.inheritFee){<div class="fields"><label>{{ t().commercial.perTeam }}<input inputmode="decimal" [ngModel]="text(o)" (ngModelChange)="amount(o,$event)"></label>
         <label>{{ t().commercial.currency }}<app-select [options]="currencies" [(ngModel)]="o.currency" /></label></div>}

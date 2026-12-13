@@ -24,6 +24,7 @@ public class ReleaseIsolationTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.Services.AddDbContext<LigaCupContext>(o => o.UseSqlite("Data Source=:memory:"));
+        builder.Services.AddSingleton(LigaCup.API.RegistrationLaunch.From(builder.Environment,builder.Configuration,null));
         await using var app = builder.Build();
         app.MapRegistrationEndpoints();
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s=>s.Endpoints).OfType<RouteEndpoint>();

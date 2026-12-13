@@ -15,7 +15,7 @@ public record TransferRequest(int Destination, string Revision, string? Preview,
 
 internal static partial class RegistrationManagement
 {
-    internal static void MapRegistrationManagement(this WebApplication app)
+    internal static void MapRegistrationManagement(this RouteGroupBuilder app)
     {
         var g = app.MapGroup("/api/admin/registrations/{slug}").RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Edit));
         g.MapPost("/entries/search", Search).WithMetadata(new OrganizationPolicy(Permission.Edit, ReadOnly: true));

@@ -26,6 +26,7 @@ export class Registration {
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   readonly manual = !!this.route.snapshot.data['manualRegistration'];
+  readonly categoryLabel=computed(()=>this.manual?(this.i.language()==='da'?'Række':'Category'):this.s().category);
   readonly slug = this.route.snapshot.paramMap.get('slug') ?? this.route.parent!.snapshot.paramMap.get('slug')!;
   private readonly url = environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(this.slug);
   private readonly submitUrl = this.manual ? environment.apiBaseUrl+'/api/admin/registrations/'+encodeURIComponent(this.slug)+'/manual' : this.url+'/registration';

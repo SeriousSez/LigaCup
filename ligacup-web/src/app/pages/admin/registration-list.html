@@ -1,4 +1,4 @@
-<header class="heading"><h2>{{ s().list }}</h2>@if(board()){<a class="action primary" [routerLink]="['/admin/tournaments',workspace.slug(),'registrations','new']">+ {{ tr('Manuel tilmelding','Manual registration') }}</a>}</header>
+<header class="heading"><h2>{{ s().list }}</h2>@if(board()){<a class="action primary" [routerLink]="['/admin/tournaments',workspace.slug(),'registrations','new']">+ {{ tr('Tilføj hold','Add teams') }}</a>}</header>
 @if(!mode() && error()){<p role="alert" class="notice">{{ error() }} <button class="outlined" (click)="refresh()">{{ c().refresh }}</button></p>}
 @if(changed() && !mode()){<p role="status">{{ c().updated }}</p>}
 @if(board();as b){
@@ -10,28 +10,31 @@
   <button (click)="metric('cancelledRegistration')" [attr.aria-pressed]="status==='cancelledRegistration'"><span>{{ tr('Annullerede tilmeldinger','Cancelled registrations') }}</span><strong>{{ b.metrics.cancelled }}</strong></button>
 </section>
 <section class="panel capacities">
- <div class="bar"><h3>{{ c().capacity }}</h3><button class="outlined" (click)="editPolicy()">{{ c().defaults }}</button></div>
- <div class="capacity-grid">@for(cat of b.categories;track cat.id){
+ <div class="bar"><h3><button class="capacity-toggle" [attr.aria-expanded]="capacityExpanded()" aria-controls="category-capacities" (click)="toggleCapacity()"><span aria-hidden="true">{{ capacityExpanded()?'▾':'▸' }}</span> {{ c().capacity }} <small>({{ b.categories.length }})</small></button></h3>
+ @if(capacityExpanded()){<button class="outlined" (click)="editPolicy()">{{ c().defaults }}</button>}</div>
+ <div id="category-capacities" [hidden]="!capacityExpanded()">@if(capacityExpanded()){<div class="capacity-grid">@for(cat of b.categories;track cat.id){
   <article class="category"><div class="bar"><h4>{{ cat.name }}</h4><button class="text-btn" (click)="editPolicy(cat)" [attr.aria-label]="c().config+' · '+cat.name">{{ c().config }}</button></div>
-    <p><b>{{ cat.occupied + cat.reserved }} / {{ cat.limit ?? '∞' }}</b> · {{ cat.remaining ?? '∞' }} {{ c().available }}</p>
+    <p><b>{{ cat.occupied + cat.reserved }} / {{ cat.limit ?? '∞' }}</b> · {{ cat.remaining===null?c().unlimited:cat.remaining+' '+(cat.remaining===1?c().availableOne:c().available) }}</p>
     @if(cat.limit){<progress [attr.aria-label]="c().occupied" [value]="cat.occupied+cat.reserved" [max]="cat.limit"></progress>}
     <small>{{ c().occupied }} {{ cat.occupied }} · {{ c().reservation }} {{ cat.reserved }} · {{ c().wait }} {{ cat.waiting }} · {{ tr('Tilbud','Offers') }} {{ cat.activeOffers }}</small>
     @if(cat.over){<small class="danger-text">{{ c().over }} · {{ cat.over }}</small>}
-    <button class="text-btn" (click)="previewConversion(cat.id)" [disabled]="busy()">{{ tr('Klargør sportshold','Prepare sporting teams') }} →</button>
+    <button class="text-btn" (click)="previewConversion(cat.id)" [disabled]="busy()">{{ tr('Klargør hold','Prepare teams') }} →</button>
   </article>
- }</div>
+ }</div>}</div>
 </section>
 <section class="panel team-panel">
  <div class="bar"><h3>{{ tr('Hold','Teams') }} @if(pageData();as pd){<small>{{ pd.count }}</small>}</h3><button class="text-btn" (click)="refresh()">{{ c().refresh }}</button></div>
  <div class="filters"><label>{{ tr('Søg','Search') }}<input type="search" maxlength="200" [(ngModel)]="search" (ngModelChange)="filter(220)" [placeholder]="tr('Hold, klub, kontakt eller reference','Team, club, contact or reference')"></label>
- <label>{{ s().category }}<app-select [label]="s().category" [options]="categoryOptions()" [(ngModel)]="category" (ngModelChange)="filter()"/></label>
+ <label>{{ categoryLabel() }}<app-select [label]="categoryLabel()" [options]="categoryOptions()" [(ngModel)]="category" (ngModelChange)="filter()"/></label>
  <label>Status<app-select label="Status" [options]="statusOptions()" [(ngModel)]="status" (ngModelChange)="filter()"/></label></div>
  @if(pageData();as result){
- <table [attr.aria-busy]="loading()"><thead><tr>@for(col of [['name',tr('Hold','Team')],['club',s().club],['category',s().category],['country',s().country],['status','Status'],['date',tr('Tilmeldt','Registered')],['fee',tr('Gebyr','Fee')]];track col[0]){
- <th [attr.aria-sort]="sort===col[0]?(desc?'descending':'ascending'):'none'"><button (click)="order(col[0])">{{ col[1] }} {{ sort===col[0]?(desc?'↓':'↑'):'' }}</button></th>}<th><span class="sr-only">{{ tr('Handlinger','Actions') }}</span></th></tr></thead>
+ <div class="mobile-sort"><label>{{ tr('Sortér efter','Sort by') }}<app-select [label]="tr('Sortér efter','Sort by')" [options]="sortOptions()" [ngModel]="sort" (ngModelChange)="selectSort($event)"/></label>
+ <button class="outlined" (click)="order(sort)" [attr.aria-label]="tr('Skift sorteringsretning','Reverse sort order')">{{ desc?tr('↓ Faldende','↓ Descending'):tr('↑ Stigende','↑ Ascending') }}</button></div>
+ <table [attr.aria-busy]="loading()"><thead><tr>@for(col of sortOptions();track col.value){
+ <th [attr.aria-sort]="sort===col.value?(desc?'descending':'ascending'):'none'"><button (click)="order(col.value)">{{ col.label }} {{ sort===col.value?(desc?'↓':'↑'):'' }}</button></th>}<th><span class="sr-only">{{ tr('Handlinger','Actions') }}</span></th></tr></thead>
  <tbody>@for(row of result.rows;track row.id){<tr><td><button class="team-link" (click)="open(row.id)" [disabled]="busy()">{{ row.name }}</button>
  @if(row.sportingTeamId){<small class="linked">{{ tr('Sportshold tilknyttet','Sporting team linked') }}</small>}</td>
- <td [attr.data-label]="s().club">{{ row.club }}</td><td [attr.data-label]="s().category">{{ row.category }}</td><td [attr.data-label]="s().country">{{ countryName(row.country,i.locale()) }}</td>
+ <td [attr.data-label]="s().club">{{ row.club }}</td><td [attr.data-label]="categoryLabel()">{{ row.category }}</td><td [attr.data-label]="s().country">{{ countryName(row.country,i.locale()) }}</td>
  <td data-label="Status"><span class="state" [attr.data-state]="row.allocation">{{ statusLabel(row.allocation) }}</span>
  @if(result.positions[row.id]){ <small>#{{ result.positions[row.id] }}</small>}</td>
  <td [attr.data-label]="tr('Tilmeldt','Registered')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')" class="money">{{ price(row,i.locale()) }}</td>
@@ -43,16 +46,16 @@
 </section>}
 @if(mode();as panelMode){
 <dialog #panel aria-labelledby="registration-panel-title" (cancel)="$event.preventDefault();!busy() && close()">
- <div class="dialog-head"><h2 id="registration-panel-title">{{ panelMode==='policy'?c().config:panelMode==='convert'?tr('Klargør sportshold','Prepare sporting teams'):
+ <div class="dialog-head"><h2 id="registration-panel-title" tabindex="-1">{{ panelMode==='policy'?c().config:panelMode==='convert'?tr('Klargør hold','Prepare teams'):
  panelMode==='transfer'?tr('Flyt til anden række','Transfer category'):panelMode==='correct'?tr('Ret oplysninger','Edit information'):
- panelMode==='decision'?tr('Bekræft handling','Confirm action'):detail()?.name }}</h2>
+ panelMode==='decision'?decisionTitle():detail()?.name }}</h2>
  <button class="outlined" type="button" [disabled]="busy()" (click)="close()" [attr.aria-label]="tr('Luk','Close')">×</button></div>
  <div class="dialog-body">
  @if(error()){<p class="notice" role="alert">{{ error() }}</p>}
  @if(changed()){<p role="status">{{ c().updated }}</p>}
  @if(panelMode==='detail' && detail();as d){
  <div class="bar"><span class="state" [attr.data-state]="d.allocation">{{ statusLabel(d.allocation) }}</span><span>{{ d.reference }}</span></div>
- <dl><dt>{{ s().club }}</dt><dd>{{ d.club }} · {{ countryName(d.country,i.locale()) }} {{ d.clubIdentifier }}</dd><dt>{{ s().category }}</dt><dd>{{ d.category }}</dd>
+ <dl><dt>{{ s().club }}</dt><dd>{{ d.club }} · {{ countryName(d.country,i.locale()) }} {{ d.clubIdentifier }}</dd><dt>{{ categoryLabel() }}</dt><dd>{{ d.category }}</dd>
  <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price(d,i.locale()) }}</dd>
  <dt>{{ tr('Tilmeldt','Registered') }}</dt><dd>{{ d.createdUtc|date:'medium':undefined:i.locale() }}</dd>
  @if(d.position){<dt>{{ c().position }}</dt><dd>#{{ d.position }}</dd>}
@@ -62,21 +65,26 @@
  @if(d.notes){<dt>{{ tr('Bemærkninger','Registration notes') }}</dt><dd>{{ d.notes }}</dd>}</dl>
  @if(d.siblings.length>1){<h3>{{ tr('Hold i tilmeldingen','Teams in this registration') }}</h3>
  <div class="actions">@for(t of d.siblings; track t.id){<button class="text-btn" [disabled]="t.id===d.id || busy()" (click)="open(t.id)">{{ t.name }}</button>}</div>}
- <h3>{{ tr('Handlinger','Actions') }}</h3><div class="actions">
+ <h3>{{ tr('Administrer hold','Manage team') }}</h3><div class="actions">
  <button class="outlined" (click)="edit()">{{ tr('Ret oplysninger','Edit information') }}</button>
  @if(!terminal(d.allocation)){
  @if(d.allocation==='Submitted'){<button class="outlined" (click)="decide('confirm')">{{ tr('Bekræft plads','Confirm place') }}</button>}
  @if(d.allocation==='Offered'){<button class="secondary" (click)="openOffer()">{{ c().test }}</button>}
  @if(d.allocation!=='CheckoutReserved'){<button class="outlined" (click)="beginTransfer()">{{ tr('Flyt til anden række','Transfer category') }}</button>}
- <button class="outlined" (click)="decide('reject')">{{ tr('Afvis hold','Reject team') }}</button>
- <button class="outlined" (click)="decide('cancel')">{{ c().cancelTeam }}</button>}
- @if(d.siblings.length>1){<button class="outlined" (click)="decide('rejectAll')">{{ tr('Afvis tilmelding','Reject registration') }}</button>
- <button class="outlined" (click)="decide('cancelAll')">{{ c().cancelAll }}</button>}</div>
+ }</div>
  <h3>{{ tr('Sportslig deltagelse','Sporting participation') }}</h3>
  @if(d.sporting;as link){<p><b>{{ link.name }}</b> · {{ link.competition }}</p>
- @if(link.blocked){<p class="notice">{{ issue(link.blocked) }}</p>} @else{<button class="outlined" (click)="withdraw()">{{ tr('Træk sportshold tilbage','Withdraw sporting team') }}</button>}}
+ @if(link.blocked){<p class="notice">{{ issue(link.blocked) }}</p>} @else{<button class="danger" (click)="withdraw()">{{ tr('Træk sportshold tilbage','Withdraw sporting team') }}</button>}}
  @else if(allocated(d.allocation) && d.offeringId){<button class="secondary" (click)="previewConversion(d.offeringId,d.id)">{{ tr('Opret sportshold','Create sporting team') }}</button>}
  @else{<p>{{ tr('Intet tilknyttet sportshold.','No linked sporting team.') }}</p>}
+ @if(!terminal(d.allocation) || hasActiveSiblings(d)){
+ <section class="end-actions"><h3>{{ tr('Afslut deltagelse','End participation') }}</h3>
+ @if(!terminal(d.allocation)){<h4>{{ tr('Dette hold','This team') }} · {{ d.name }}</h4><div class="actions">
+ <button class="danger" (click)="decide('reject')">{{ tr('Afvis hold','Reject team') }}</button>
+ <button class="danger" (click)="decide('cancel')">{{ c().cancelTeam }}</button></div>}
+ @if(hasActiveSiblings(d)){<h4>{{ tr('Hele tilmeldingen','Entire registration') }} · {{ d.reference }}</h4><div class="actions">
+ <button class="danger" (click)="decide('rejectAll')">{{ tr('Afvis hele tilmeldingen','Reject entire registration') }}</button>
+ <button class="danger" (click)="decide('cancelAll')">{{ c().cancelAll }}</button></div>}</section>}
  <h3>{{ tr('Historik','History') }}</h3><ol class="history">@for(h of d.history;track $index){
  <li><b>{{ actionLabel(h.action,h.status) }}</b> · {{ statusLabel(h.status) }}<small>{{ h.atUtc|date:'medium':undefined:i.locale() }}
  @if(h.actorId){ · {{ tr('Arrangør','Organizer') }} #{{ h.actorId }} }</small>
@@ -84,7 +92,7 @@
  }
  @if(panelMode==='correct'){<div class="fields">
  <label>{{ s().team }}<input [(ngModel)]="form.name" maxlength="120"></label><label>{{ s().club }}<input [(ngModel)]="form.club" maxlength="120"></label>
- <label>{{ s().country }}<app-select [label]="s().country" [options]="countries()" [(ngModel)]="form.country"/></label>
+ <label>{{ s().country }}<app-select class="inline-options" [label]="s().country" [options]="countries()" [(ngModel)]="form.country"/></label>
  <label>{{ tr('Klub-ID','Club identifier') }}<input [(ngModel)]="form.clubIdentifier" maxlength="80"></label>
  <h3>{{ s().adult }}</h3><app-adult-fields [adult]="form.contact"/>
  <label class="check"><input type="checkbox" [checked]="!!form.teamContact" (change)="form.teamContact=form.teamContact?null:blankAdult()">{{ s().own }}</label>
@@ -93,21 +101,21 @@
  <p>{{ tr('Klub, hovedkontakt og bemærkninger deles af alle hold i tilmeldingen.','Club, main contact and notes apply to every team in the registration.') }}</p>
  <button class="primary" [disabled]="busy()||!validCorrection()" (click)="correct()">{{ tr('Gem rettelser','Save corrections') }}</button></div>}
  @if(panelMode==='decision' && detail();as d){
- <p><b>{{ d.name }}</b> · {{ d.reference }}</p><p>{{ decision==='confirm'?tr('Bekræft den eksisterende plads.','Confirm this existing place.'):
+ <p><b>{{ decision==='cancelAll'||decision==='rejectAll'?tr('Hele tilmeldingen','Entire registration'):d.name }}</b> · {{ d.reference }}</p><p>{{ decision==='confirm'?tr('Bekræft den eksisterende plads.','Confirm this existing place.'):
  decision==='cancel'?c().confirmTeam:decision==='cancelAll'?c().confirmAll:decision==='rejectAll'?tr('Afvis alle aktive hold i tilmeldingen og frigiv deres pladser?','Reject all active teams in this registration and release their places?'):
  tr('Afvis holdet og frigiv en eventuel plads?','Reject this team and release any place it holds?') }}</p>
  <label>{{ tr('Begrundelse (valgfri)','Reason (optional)') }}<textarea maxlength="500" [(ngModel)]="reason"></textarea></label>
  <div class="actions"><button class="outlined" (click)="mode.set('detail')">{{ s().back }}</button><button [class]="decision==='confirm'?'primary':'danger'" [disabled]="busy()" (click)="applyDecision()">{{ tr('Bekræft','Confirm') }}</button></div>}
  @if(panelMode==='transfer' && detail();as d){
  <p><b>{{ d.name }}</b> · {{ d.category }} · {{ price(d,i.locale()) }}</p>
- <label>{{ tr('Ny række','Destination category') }}<app-select [label]="tr('Ny række','Destination category')" [options]="transferOptions()" [(ngModel)]="destination" (ngModelChange)="transfer=null;acceptWaiting=false"/></label>
+ <label>{{ tr('Ny række','Destination category') }}<app-select class="inline-options" [label]="tr('Ny række','Destination category')" [options]="transferOptions()" [(ngModel)]="destination" [disabled]="busy()" (ngModelChange)="transfer=null;acceptWaiting=false"/></label>
  <button class="outlined" [disabled]="busy()||!destination" (click)="previewTransfer()">{{ tr('Forhåndsvis flytning','Preview transfer') }}</button>
  @if(transfer?.preview;as p){<h3>{{ p.from }} → {{ p.to }}</h3>
- <p>{{ c().remaining }} · {{ p.remaining ?? '∞' }} · {{ p.availability==='Open'?i.t().commercial.Open:issue(p.availability) }}</p>
+ <p>{{ c().remaining }} · {{ p.remaining ?? '∞' }} @if(!p.blocked){ · {{ p.availability==='Open'?i.t().commercial.Open:c().full }} }</p>
  <p>{{ tr('Oprindeligt gebyr','Historical entry fee') }} · <b>{{ price(d,i.locale()) }}</b><br>{{ tr('Gebyr i ny række','Destination fee') }} · {{ price(p,i.locale()) }}
  @if(d.currency===p.currency){<br>{{ tr('Forskel','Difference') }} · {{ price({currency:d.currency,feeMinor:p.feeMinor-d.feeMinor},i.locale()) }} }</p>
  <p>{{ tr('Det oprindelige gebyr bevares.','The original entry fee is retained.') }}</p>
- @if(p.blocked){<p role="alert" class="notice">{{ issue(p.blocked) }}</p>} @else{
+ @if(p.blocked){<p role="alert" class="notice">{{ transferIssue(p.blocked) }}</p>} @else{
  <p>{{ tr('Ny status','Resulting status') }} · <b>{{ statusLabel(p.result) }}</b></p>
  @if(p.result==='Waiting'){<label class="check"><input type="checkbox" [(ngModel)]="acceptWaiting">{{ tr('Jeg accepterer en plads bagerst på ventelisten.','I accept a place at the back of the waiting list.') }}</label>}
  <button class="primary" [disabled]="busy()||(p.result==='Waiting'&&!acceptWaiting)" (click)="applyTransfer()">{{ tr('Bekræft flytning','Confirm transfer') }}</button>}}}
@@ -118,7 +126,7 @@
  @if(panelMode==='policy'){<form #formPolicy="ngForm" (ngSubmit)="savePolicy()"><h3>{{ policyId ? categoryName(policyId) : c().defaults }}</h3>
  <div class="fields"><label>{{ c().limit }}<input type="number" step="1" min="0" name="capacity" [disabled]="policy.inheritCapacity" [(ngModel)]="policy.capacity"></label>
  @if(policyId){<label class="check"><input type="checkbox" name="inheritCapacity" [(ngModel)]="policy.inheritCapacity">{{ c().inherit }}</label>}<small>{{ c().noLimit }}</small>
- <label>{{ c().wait }}<app-select [label]="c().wait" name="waitingList" [(ngModel)]="policy.waitingList" [options]="policyId ? [{value:null,label:c().inherit},{value:true,label:c().enabled},{value:false,label:c().disabled}] : [{value:true,label:c().enabled},{value:false,label:c().disabled}]"/></label>
+ <label>{{ c().wait }}<app-select class="inline-options" [label]="c().wait" name="waitingList" [(ngModel)]="policy.waitingList" [options]="policyId ? [{value:null,label:c().inherit},{value:true,label:c().enabled},{value:false,label:c().disabled}] : [{value:true,label:c().enabled},{value:false,label:c().disabled}]"/></label>
  <label>{{ c().waitLimit }}<input type="number" min="0" step="1" name="waitingLimit" [disabled]="policy.inheritWaitingLimit" [(ngModel)]="policy.waitingLimit"></label>
  @if(policyId){<label class="check"><input type="checkbox" name="inheritWaitingLimit" [(ngModel)]="policy.inheritWaitingLimit">{{ c().inherit }}</label>}
  <label>{{ c().minutes }}<input name="offerMinutes" type="number" step="1" min="1" max="43200" [required]="!policyId" [(ngModel)]="policy.offerMinutes"></label>
