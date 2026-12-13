@@ -24,6 +24,14 @@ public record RegistrationReview(RegistrationEvent Event, QuotedCategory[] Lines
 
 public static class RegistrationEndpoints
 {
+    private static readonly HashSet<string> Countries = ReadCountryCodes();
+
+    private static HashSet<string> ReadCountryCodes()
+    {
+        using var data = typeof(RegistrationEndpoints).Assembly.GetManifestResourceStream("LigaCup.CountryCodes")!;
+        return JsonSerializer.Deserialize<HashSet<string>>(data)!;
+    }
+
     internal static bool Enabled(IHostEnvironment env) => env.IsDevelopment() || env.IsEnvironment("Testing");
 
     public static void AddRegistrationLimits(this IServiceCollection services) => services.AddRateLimiter(options =>
@@ -94,17 +102,18 @@ public static class RegistrationEndpoints
         if ((required && string.IsNullOrEmpty(value)) || value?.Length > max) throw Invalid(field);
         return string.IsNullOrEmpty(value) ? null : value;
     }
-    private static RegistrationContact Contact(RegistrationContact? c)
+    private static RegistrationContact Contact(RegistrationContact? c, string prefix = "")
     {
-        var name = Text(c?.Name, "name", 120)!;
-        var email = Text(c?.Email, "email", 200)!;
-        var phone = Text(c?.Phone, "phone", 40)!;
-        if (!MailAddress.TryCreate(email, out var address) || address.Address != email) throw Invalid("email");
-        if (phone.Count(char.IsAsciiDigit) < 4 || phone.Any(ch => !char.IsAsciiDigit(ch) && !"+() .-/".Contains(ch))) throw Invalid("phone");
+        var name = Text(c?.Name, prefix + "name", 120)!;
+        var email = Text(c?.Email, prefix + "email", 200)!;
+        var phone = Text(c?.Phone, prefix + "phone", 40)!;
+        if (!MailAddress.TryCreate(email, out var address) || address.Address != email) throw Invalid(prefix + "email");
+        if (phone.Count(char.IsAsciiDigit) < 4 || phone.Any(ch => !char.IsAsciiDigit(ch) && !"+() .-/".Contains(ch))) throw Invalid(prefix + "phone");
         return new(name, email, phone);
     }
 
-    private static async Task<IResult> Submit(string slug, RegistrationInput input, HttpRequest http, LigaCupContext db, CancellationToken ct)
+    private static async Task<IResult> Submit(string slug, RegistrationInput input, HttpRequest http, LigaCupContext db,
+        [FromServices] NewRegistrationReference nextReference, CancellationToken ct)
     {
         if (!Guid.TryParseExact(http.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty)
             throw Invalid("operation");
@@ -119,19 +128,29 @@ public static class RegistrationEndpoints
         var (listing, review) = await Quote(db, slug, input.Teams.Select(t => t.OfferingId).ToArray(), ct);
         if (review.ReviewToken != input.ReviewToken) return Results.Conflict(new { message = "reviewChanged", review });
         var contact = Contact(input.Contact);
+        var country = Text(input.Country, "country", 2)!.ToUpperInvariant();
+        if (!Countries.Contains(country)) throw Invalid("country");
+
+        // BeginWriteAsync serializes allocation across instances. The unique index also guards storage.
+        var reference = nextReference();
+        for (var attempt = 1; await db.Registrations.AnyAsync(r => r.Reference == reference, ct); attempt++)
+        {
+            if (attempt >= 8) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            reference = nextReference();
+        }
         var now = DateTime.UtcNow;
         var registration = new TeamRegistration
         {
             TournamentId = listing.TournamentId, OrganizationId = listing.Tournament.OrganizationId,
-            Reference = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)), OperationHash = operation, RequestHash = hash,
-            Club = Text(input.Club, "club", 120)!, Country = Text(input.Country, "country", 80)!,
+            Reference = reference, OperationHash = operation, RequestHash = hash,
+            Club = Text(input.Club, "club", 120)!, Country = country,
             ClubIdentifier = Text(input.ClubIdentifier, "clubIdentifier", 80, false), Notes = Text(input.Notes, "notes", 1000, false),
             ContactName = contact.Name, Email = contact.Email, Phone = contact.Phone,
             EventSnapshot = JsonSerializer.Serialize(review.Event), CreatedUtc = now, ModifiedUtc = now,
         };
         foreach (var (team, line) in input.Teams.Zip(review.Lines))
         {
-            var adult = team.Contact == null ? null : Contact(team.Contact);
+            var adult = team.Contact == null ? null : Contact(team.Contact, $"teams[{registration.Entries.Count}].");
             registration.Entries.Add(new RegisteredTeam
             {
                 OfferingId = line.OfferingId, Category = line.Category, FeeMinor = line.FeeMinor, Currency = line.Currency,

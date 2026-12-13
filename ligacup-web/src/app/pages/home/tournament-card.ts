@@ -26,7 +26,7 @@ import { environment } from '../../../environments/environment';
           <div class="tags">@for(label of labels().slice(0,6);track label){<span>{{ label }}</span>} @if(labels().length > 6){<span>+{{ labels().length - 6 }}</span>}</div>
           <div class="terms">
             <span class="availability" [attr.data-state]="summary().state">{{ c()[summary().state] }}</span>
-            <strong>{{ summary().price }}</strong>
+            <strong [class.money]="summary().price !== c().categoryPrices">{{ summary().price }}</strong>
           </div>
         }
         <a class="detail" [routerLink]="['/',event.slug]">{{ event.resultsOnly ? c().results : c().view }} <span aria-hidden="true">→</span></a>

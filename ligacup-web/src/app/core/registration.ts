@@ -17,7 +17,10 @@ export interface Receipt {
 }
 export type RegistrationStatus = 'Submitted'|'Accepted'|'Cancelled'|'Declined';
 export const blankAdult = (): Adult => ({name:'',email:'',phone:''});
-export function validAdult(value: Adult) {
-  return !!value.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email.trim()) &&
-    /^[\d+(). /-]+$/.test(value.phone.trim()) && value.phone.replace(/\D/g,'').length >= 4;
+export function adultIssue(value: Adult) {
+  if (!value.name.trim()) return 'enterName';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email.trim())) return 'enterEmail';
+  if (!/^[\d+(). /-]+$/.test(value.phone.trim()) || value.phone.replace(/\D/g, '').length < 4) return 'enterPhone';
+  return null;
 }
+export function validAdult(value: Adult) { return adultIssue(value) === null; }

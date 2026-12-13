@@ -28,13 +28,13 @@ import { environment } from '../../../environments/environment';
     <section class="entries"><h2>{{ c().offerings }}</h2>
       <div class="options">@for(o of l.offerings; track o.id){
         <article class="card"><span class="availability" [attr.data-state]="o.availability">{{ c()[o.availability] }}</span><h3>{{ o.name }}</h3>
-        <p>{{ categoryDetails(o) }}</p><div class="fee"><small>{{ c().perTeam }}</small><strong class="price">{{ price(o,i.locale()) }}</strong></div>
+        <p>{{ categoryDetails(o) }}</p><div class="fee"><small>{{ c().perTeam }}</small><strong class="price money">{{ price(o,i.locale()) }}</strong></div>
         <dl>@if(o.capacity !== null){<dt>{{ c().teamLimit }}</dt><dd>{{ o.capacity }} {{ c().publicTeams }}</dd>}
         @if(o.opensUtc){<dt>{{ c().opensUtc }}</dt><dd>{{ o.opensUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}
         @if(o.closesUtc){<dt>{{ c().closesUtc }}</dt><dd>{{ o.closesUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}</dl>
         @if(l.registrationEnabled && o.availability === 'Open'){
           <a class="action primary" [routerLink]="['/',l.slug,'registration']" [queryParams]="{category:o.id}">{{ registration().action }}</a>
-        } @else if(l.registrationEnabled && o.availability !== 'Open'){<p class="note">{{ registration()[o.availability] }}</p>}
+        } @else if(l.registrationEnabled && o.availability !== 'Open'){<p class="note">{{ o.availability === 'Full' ? registration().fullyBooked : registration()[o.availability] }}</p>}
         @if(o.competitionSlug && o.competitionSlug !== l.slug){<a [routerLink]="['/',o.competitionSlug]">{{ c().sports }} ↗</a>}</article>}</div>
       @if(!l.registrationEnabled){<p class="note">{{ c().future }}</p>}
     </section>

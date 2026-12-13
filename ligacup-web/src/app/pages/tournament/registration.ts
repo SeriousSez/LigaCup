@@ -8,12 +8,14 @@ import { environment } from '../../../environments/environment';
 import { Listing, dateRange, price } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { RegistrationMessage, registrationText } from '../../core/i18n/registration';
-import { blankAdult, Fee, Receipt, Review, TeamEntry, validAdult } from '../../core/registration';
+import { blankAdult, Fee, Receipt, Review, TeamEntry, adultIssue } from '../../core/registration';
+import { countryName, countryOptions } from '../../core/countries';
+import { WizardSteps } from '../../shared/wizard-steps';
 import { SelectField } from '../../shared/select-field';
 import { AdultFields } from './adult-fields';
 
 @Component({
-  imports:[AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -32,11 +34,60 @@ export class Registration {
   readonly ambiguous = signal(false);
   readonly error = signal<RegistrationMessage | null>(null);
   readonly options = computed(()=>(this.listing()?.offerings ?? []).map(o=>({
-    value:o.id, label:o.name+' · '+price(o,this.i.locale())+(o.availability==='Open'?'':' · '+this.i.t().commercial[o.availability]),
+    value:o.id, label:o.name+(o.availability==='Open'?'':' · '+this.i.t().commercial[o.availability]), amount:price(o,this.i.locale()),
     disabled:o.availability!=='Open'
   })));
   teams: TeamEntry[] = [{name:'', offeringId:Number(this.route.snapshot.queryParamMap.get('category')), contact:null}];
-  club = ''; country = ''; clubIdentifier = ''; notes = '';
+  club = ''; country = 'DK'; notes = '';
+  readonly countries = computed(() => countryOptions(this.i.locale()));
+  readonly countryName = countryName;
+  readonly steps = computed(() => [this.s().teams, this.s().details, this.s().review].map((title, index) => ({
+    title, done: index < this.step(), canNavigate: index < this.step() && !this.busy() && !this.ambiguous()
+  })));
+  readonly attempted = signal(false);
+  readonly copyStatus = signal<'copied' | 'manualCopy' | null>(null);
+  private rejected?: { read: () => string; original: string; issue: RegistrationMessage };
+  private conflictedSelection = '';
+
+  private selectionKey() {
+    return this.teams.map(team => team.offeringId).join(',');
+  }
+
+  async copyReference() {
+    const reference = this.receipt()?.reference;
+    if (!reference) return;
+    try {
+      await navigator.clipboard.writeText(reference);
+      this.copyStatus.set('copied');
+    } catch {
+      this.copyStatus.set('manualCopy');
+    }
+  }
+
+  private fieldIssue(): string | null {
+    if (this.step() === 0) {
+      for (const [index, team] of this.teams.entries()) {
+        const open = this.options().some(o => o.value === team.offeringId && !o.disabled);
+        const issue = !open ? 'chooseCategory' : !team.name.trim() ? 'enterTeam' : team.contact && adultIssue(team.contact);
+        if (issue) return (index + 1) + ' · ' + this.s()[issue];
+      }
+    } else if (this.step() === 1) {
+      const issue = !this.club.trim() ? 'enterClub' : !this.country ? 'chooseCountry' : adultIssue(this.contact);
+      if (issue) return this.s()[issue];
+    }
+    return null;
+  }
+
+  private fieldRejected() {
+    return this.rejected && this.rejected.read() === this.rejected.original;
+  }
+
+  warning() {
+    const message = this.error();
+    if (message && (!this.conflictedSelection || this.conflictedSelection === this.selectionKey())) return this.s()[message];
+    if (this.rejected && this.fieldRejected()) return this.s()[this.rejected.issue];
+    return this.attempted() ? this.fieldIssue() : null;
+  }
   readonly contact = blankAdult();
   readonly blankAdult = blankAdult;
   readonly price = price;
@@ -51,25 +102,27 @@ export class Registration {
       if (!listing.registrationEnabled) this.error.set('unavailable');
     } catch (e) {
       this.listing.set(null);
+      this.conflictedSelection = '';
       this.error.set(e instanceof HttpErrorResponse && e.status === 404 ? 'unavailable' : 'failed');
     }
   }
   addTeam() { this.teams.push({ name:'', offeringId:0, contact:null }); }
   go(step: number) {
     this.error.set(null);
+    this.attempted.set(false);
+    this.rejected = undefined;
+    this.conflictedSelection = '';
     this.step.set(step);
     window.scrollTo(0,0);
   }
   details() {
-    const open = this.options().filter(o=>!o.disabled);
-    if (this.teams.some(t=>!t.name.trim() || !open.some(o=>o.value===t.offeringId) || (t.contact && !validAdult(t.contact)))) {
-      this.error.set('invalidTeam'); return;
-    }
-    this.go(1);
+    this.attempted.set(true);
+    if (!this.fieldIssue() && !this.fieldRejected()) this.go(1);
   }
   async getReview() {
     if (this.busy()) return;
-    if (!this.club.trim() || !this.country.trim() || !validAdult(this.contact)) { this.error.set('invalid'); return; }
+    this.attempted.set(true);
+    if (this.fieldIssue() || this.fieldRejected()) return;
     this.busy.set(true);
     try {
       const review = await firstValueFrom(this.http.post<Review>(this.url+'/registration/review', this.teams.map(t=>t.offeringId)));
@@ -86,7 +139,7 @@ export class Registration {
     const review = this.review();
     if (!review || this.busy() || this.receipt()) return;
     this.busy.set(true);
-    const body = {club:this.club, country:this.country, clubIdentifier:this.clubIdentifier, contact:this.contact,
+    const body = {club:this.club, country:this.country, contact:this.contact,
       notes:this.notes, teams:this.teams, reviewToken:review.reviewToken};
     try {
       const receipt = await firstValueFrom(this.http.post<Receipt>(this.url+'/registration',body,{
@@ -107,12 +160,30 @@ export class Registration {
       this.error.set('reviewChanged');
     } else if (e.status===409 && ['Full','Closed','NotYetOpen','Unavailable'].includes(reason)) {
       this.go(0);
+      this.conflictedSelection = this.selectionKey();
+      this.attempted.set(true);
       this.error.set(reason);
       await this.refreshListing();
     } else if (e.status===404) {
       this.listing.set(null); this.error.set('unavailable');
     } else if (e.status===400) {
-      this.go(1); this.error.set('invalid');
+      const field = Object.keys(e.error?.errors ?? {})[0] ?? '';
+      const teamField = /^teams\[(\d+)\]\.(\w+)$/.exec(field);
+      const team = teamField ? this.teams[Number(teamField[1])] : null;
+      const key = teamField?.[2] ?? field;
+      this.go(team ? 0 : 1);
+      const adult = team ? team.contact : this.contact;
+      const issues = {name:'enterName', email:'enterEmail', phone:'enterPhone'} as const;
+      if (adult && (key === 'name' || key === 'email' || key === 'phone')) {
+        const read = () => team && (!this.teams.includes(team) || team.contact !== adult) ? '' : adult[key];
+        this.rejected = {read, original: read(), issue: issues[key]};
+      } else if (key === 'club' || key === 'country' || key === 'notes') {
+        const issue = key === 'club' ? 'enterClub' : key === 'country' ? 'chooseCountry' : 'invalid';
+        this.rejected = {read: () => this[key], original: this[key], issue};
+      } else {
+        this.error.set('invalid');
+      }
+      this.attempted.set(true);
     } else { this.error.set(e.status===429?'busy':'failed'); }
   }
 }

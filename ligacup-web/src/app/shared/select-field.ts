@@ -17,6 +17,7 @@ export interface SelectOption<T = unknown> {
   value: T;
   label: string;
   disabled?: boolean;
+  amount?: string;
 }
 
 let nextId = 0;
@@ -52,6 +53,7 @@ let nextId = 0;
     >
       <span class="value" [class.placeholder]="!selectedOption()">
         {{ selectedOption()?.label ?? placeholder() }}
+        @if (selectedOption()?.amount; as amount) { · <span class="money">{{ amount }}</span>}
       </span>
       <fa-icon [icon]="faChevronDown" class="chevron" [class.up]="open()" />
     </button>
@@ -75,7 +77,7 @@ let nextId = 0;
             (mouseenter)="!option.disabled && activeIndex.set($index)"
             (click)="choose($index, $event)"
           >
-            <span>{{ option.label }}</span>
+            <span>{{ option.label }}@if (option.amount) { · <span class="money">{{ option.amount }}</span>}</span>
             @if (option.value === value()) {
               <fa-icon [icon]="faCheck" />
             }
@@ -110,6 +112,8 @@ let nextId = 0;
       text-overflow: ellipsis;
       white-space: normal; overflow-wrap: anywhere;
     }
+
+    li .money { white-space: nowrap; overflow-wrap: normal; }
 
     .value.placeholder {
       color: var(--text-muted);
@@ -195,7 +199,7 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
   readonly placeholder = input('');
   readonly label = input('');
 
-  protected readonly accessibleName = computed(() => [this.label(), this.selectedOption()?.label || this.placeholder()].filter(Boolean).join(' · '));
+  protected readonly accessibleName = computed(() => [this.label(), this.selectedOption()?.label || this.placeholder(), this.selectedOption()?.amount].filter(Boolean).join(' · '));
   protected readonly t = inject(I18nService).t;
   protected readonly query = signal('');
   protected readonly visible = computed(() => {

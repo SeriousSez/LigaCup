@@ -12,6 +12,7 @@ import { Editor, Publication, price, selectedContacts } from '../../core/commerc
 import { PlanEditor, Venue, playingFormats, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
 import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
+import { WizardSteps } from '../../shared/wizard-steps';
 import { SelectField } from '../../shared/select-field';
 import { ImageUpload } from '../../shared/image-upload';
 import { VenueDialog } from './venue-dialog';
@@ -20,7 +21,7 @@ import { ContactEmails } from './contact-emails';
 type Category=Editor['offerings'][number];
 type Property='age'|'level'|'playingFormat';
 @Component({
- imports:[FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
+ imports:[WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
  templateUrl:'./event-planner.html',
  styleUrl:'./event-planner.scss'
 })
@@ -68,6 +69,11 @@ export class CreateTournament {
  tr(da:string,en:string){return this.i.language()==='da'?da:en;}
  steps(){return [this.tr('Grundoplysninger','Basic information'),this.t().commercial.offerings,this.tr('Tilmelding','Registration'),
    this.tr('Praktisk information','Practical information'),this.tr('Gennemse og udgiv','Review and publish')];}
+ wizardSteps() {
+   return this.steps().map((title, index) => ({
+     title, done: index + 1 < this.step && !this.stepIssues(index + 1).length, canNavigate: !this.blocked()
+   }));
+ }
  constructor(){void this.load();this.route.queryParamMap.subscribe(params=>{const step=Number(params.get('step'));
    if(this.loaded() && step>=1 && step<=5 && !this.creatingVenue && !this.addingContact)void this.go(step);});}
  private async load(){

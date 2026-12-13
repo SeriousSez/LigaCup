@@ -1,11 +1,8 @@
 <header class="page-head"><div><h1>{{ d.planning.name || t().workspace.create }}</h1></div>
   @if(id){<a [routerLink]="['/admin/tournaments',slug]">{{ t().workspace.overview }}</a>}</header>
 @if(loaded()){
-  <nav class="steps" [attr.aria-label]="t().editing.sections"><ol>@for(title of steps();track $index;let n=$index){
-    @let done=n+1<step && !stepIssues(n+1).length;
-    <li [class.done]="done" [class.current]="step===n+1"><button type="button" [disabled]="blocked()"
-      [attr.aria-current]="step===n+1?'step':null" [attr.aria-label]="title+(done?' · '+t().commercial.complete:'')" (click)="go(n+1)">
-      <span class="marker" aria-hidden="true">{{ done?'✓':n+1 }}</span><span>{{ title }}</span></button></li>}</ol></nav>
+  <app-wizard-steps [steps]="wizardSteps()" [current]="step" [label]="t().editing.sections"
+    [completeLabel]="t().commercial.complete" (selected)="go($event)" />
   <fieldset class="panel stack" [disabled]="busy() || recoveryNeeded"><h2>{{ steps()[step-1] }}</h2>
   @switch(step){
     @case(1){

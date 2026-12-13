@@ -55,6 +55,7 @@ builder.Services.AddScoped<PendingNotifications>();
 builder.Services.AddScoped<ILiveUpdateBroadcaster>(sp => sp.GetRequiredService<PendingNotifications>());
 
 builder.Services.AddRegistrationLimits();
+builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
 builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

@@ -1,3 +1,6 @@
+using LigaCup.API.Endpoints;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -78,6 +81,10 @@ public class RegistrationTests
         Assert.Equal(new[] {2600,12500}, receipt!["totals"]!.AsArray().Select(p => (int)p!["feeMinor"]!));
         Assert.Equal(new[] {"EUR","DKK"}, receipt["totals"]!.AsArray().Select(p => (string)p!["currency"]!));
         Assert.Equal("Submitted", (string?)receipt["status"]);
+        var reference = (string)receipt["reference"]!;
+        Assert.Matches("^LC-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$", reference);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(Path + "/" + reference)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(Admin + "?reference=" + reference)).StatusCode);
         Assert.DoesNotContain("coach@example", receipt.ToString());
         var listing = (await guest.GetFromJsonAsync<JsonObject>(Event))!;
         Assert.Equal("Full", (string?)listing["offerings"]![0]!["availability"]);
@@ -176,6 +183,58 @@ public class RegistrationTests
         Assert.Equal(code, (int)(await Submit(client,token,Guid.NewGuid(),ids)).StatusCode);
         Assert.Equal(code, (int)(await client.PostAsJsonAsync(Path+"/review",ids)).StatusCode);
         await f.InDb(async db => { Assert.Empty(await db.Registrations.ToListAsync()); Assert.Empty(await db.RegisteredTeams.ToListAsync()); });
+    }
+
+    [Fact]
+    public async Task ReferenceCollisionsRetryUnderTheWriteLockAndExhaustionRollsBack()
+    {
+        using var f = new Phase1ApiFactory();
+        await Seed(f);
+        const string first = "LC-AAAA-2222", second = "LC-BBBB-3333", third = "LC-CCCC-4444";
+        var candidates = new Queue<string>(new[] { first, first, second }.Concat(Enumerable.Repeat(first, 8)).Append(third));
+        using var app = f.WithWebHostBuilder(b => b.ConfigureServices(services =>
+            services.AddSingleton<NewRegistrationReference>(() => candidates.Dequeue())));
+        using var client = app.CreateClient();
+        var token = await Quote(client, 92);
+        async Task<string?> Reference(Guid key)
+        {
+            var result = await Submit(client, token, key, 92);
+            result.EnsureSuccessStatusCode();
+            return (string?)(await result.Content.ReadFromJsonAsync<JsonObject>())!["reference"];
+        }
+
+        Assert.Equal(first, await Reference(Guid.NewGuid()));
+        var key = Guid.NewGuid();
+        Assert.Equal(second, await Reference(key));
+        Assert.Equal(second, await Reference(key));
+        var retry = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Submit(client, token, retry, 92)).StatusCode);
+        await f.InDb(async db => Assert.Equal(2, await db.RegisteredTeams.CountAsync()));
+        Assert.Equal(third, await Reference(retry));
+        Assert.Empty(candidates);
+    }
+
+    [Fact]
+    public async Task CountryUsesAssignedUppercaseCodesAndRejectsFreeTextBeforeWriting()
+    {
+        using var f = new Phase1ApiFactory();
+        using var client = f.CreateClient();
+        await Seed(f);
+        var token = await Quote(client, 92);
+        client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        Task<HttpResponseMessage> Register(string country) => client.PostAsJsonAsync(Path, new {
+            club = "Test IF", country, reviewToken = token,
+            contact = new { name = "Test Coach", email = "coach@example.test", phone = "12345678" },
+            teams = new[] { new { name = "Test team", offeringId = 92 } }
+        });
+        foreach (var invalid in new[] { "", "Denmark", "ZZ", "EU", "D1" })
+        {
+            var response = await Register(invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("country", await response.Content.ReadAsStringAsync());
+        }
+        (await Register(" se ")).EnsureSuccessStatusCode();
+        await f.InDb(async db => Assert.Equal("SE", (await db.Registrations.SingleAsync()).Country));
     }
 
     [Fact]

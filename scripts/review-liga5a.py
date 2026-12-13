@@ -1,6 +1,8 @@
 """Exercise public registration in Edge with a disposable loopback API and synthetic organizer."""
 import argparse
 import html
+import io
+from PIL import Image, ImageChops
 import importlib.util
 import os
 import re
@@ -12,15 +14,51 @@ from playwright.sync_api import expect
 spec = importlib.util.spec_from_file_location("liga_review", Path(__file__).with_name("review-liga4.py"))
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
-out = base.ROOT / "artifacts/liga5a"
+out = base.ROOT / "artifacts/liga5a-r1"
 shots = []
 
 
-def capture(page, name, label):
+def scroll(page, y):
+    page.evaluate("""async y => {
+        window.scrollTo({top:y, behavior:'instant'});
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }""", y)
+
+
+def capture(page, name, label, viewport=False):
+    previous = page.evaluate("scrollY")
+    if not viewport:
+        scroll(page, 0)
+    for amount in page.locator(".money:visible").all():
+        assert amount.evaluate("""el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const rows = [...range.getClientRects()];
+            const box = el.getBoundingClientRect();
+            return rows.length === 1 && box.left >= -1 && box.right <= innerWidth+1;
+        }"""), (name, amount.inner_text())
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"), name
     filename = name + ".jpg"
-    page.screenshot(path=out / filename, full_page=True, animations="disabled", quality=83)
+    page.screenshot(path=out / filename, full_page=not viewport, animations="disabled", quality=83)
+    if not viewport:
+        scroll(page, previous)
     shots.append((filename, label))
+
+
+def check_header(page, lang):
+    for offset in (0, 350, 770):
+        scroll(page, offset)
+        assert page.locator(".site-header").bounding_box()["y"] == 0
+    actual = page.evaluate("scrollY")
+    assert actual > 45
+    viewport = Image.open(io.BytesIO(page.screenshot()))
+    full = Image.open(io.BytesIO(page.screenshot(full_page=True)))
+    width = viewport.width
+    header = viewport.crop((0, 0, width, 45))
+    assert ImageChops.difference(header, full.crop((0, actual, width, actual+45))).getbbox() is None
+    assert ImageChops.difference(header, full.crop((0, 0, width, 45))).getbbox() is not None
+    capture(page, lang + "-scrolled", f"Live sticky header after scrolling {actual} px", viewport=True)
+    scroll(page, 0)
 
 
 def seed(ctx, password, media):
@@ -64,9 +102,11 @@ def review(pw, password, media):
         auth, editor = seed(owner, password, media)
         headers = {"Authorization": "Bearer " + auth["token"]}
         errors = []
+        references = set()
         for lang,width in [("en",1440),("da",390)]:
             en = lang == "en"
             ctx = browser.new_context(viewport={"width":width,"height":900}, timezone_id="Europe/Copenhagen")
+            ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base.WEB)
             page = open_event(ctx, lang)
             page.on("pageerror", lambda error: errors.append(str(error)))
             def shot(name, title):
@@ -77,8 +117,11 @@ def review(pw, password, media):
                 page.get_by_label(label, exact=True).fill(value)
             action = "Register team" if en else "Tilmeld hold"
             expect(page.get_by_role("link", name=action)).to_have_count(2)
+            check_header(page, lang)
             shot("event","Tournament, eligible actions and unavailable categories")
             page.get_by_role("link", name=action).first.click()
+            expect(page.locator(".steps li")).to_have_count(3)
+            expect(page.locator(".steps [aria-current=step]")).to_contain_text("Teams" if en else "Hold")
             page.get_by_role("combobox").click()
             shot("categories","Category selection")
             page.keyboard.press("Escape")
@@ -87,6 +130,7 @@ def review(pw, password, media):
             shot("validation","Incomplete team")
             team_label = "Team name" if en else "Holdnavn"
             fill(team_label,"Fjord IF Blå")
+            expect(page.get_by_role("alert")).to_have_count(0)
             shot("single","Single team")
             if en:
                 click("Add another team")
@@ -94,26 +138,53 @@ def review(pw, password, media):
                 page.get_by_role("option",name="U11",exact=False).click()
                 page.get_by_label(team_label,exact=True).nth(1).fill("Fjord IF Grøn")
                 page.get_by_role("checkbox").nth(1).check()
+                click("Continue")
+                expect(page.get_by_role("alert")).to_contain_text("full name")
                 fill("Full name","Alex Prøve")
+                expect(page.get_by_role("alert")).to_contain_text("email")
                 fill("Email address","alex@example.test")
                 fill("Telephone number","+45 4444 0002")
+                expect(page.get_by_role("alert")).to_have_count(0)
                 shot("multi","Two teams in different categories")
             click("Continue" if en else "Fortsæt")
-            fill("Club name" if en else "Klubnavn","Fjord Prøveklub")
-            fill("Country" if en else "Land","Danmark")
-            fill("Full name" if en else "Fulde navn","Kim Prøve")
-            fill("Email address" if en else "Mailadresse","kim@example.test")
-            fill("Telephone number" if en else "Telefonnummer","+45 4444 0001")
-            shot("club","Club and responsible adult")
+            alert = page.get_by_role("alert")
             review_label = "Review registration" if en else "Gennemse tilmelding"
             click(review_label)
+            expect(alert).to_contain_text("club name" if en else "klubbens navn")
+            fill("Club name" if en else "Klubnavn","Fjord Prøveklub")
+            expect(alert).to_contain_text("full name" if en else "fulde navn")
+            country = page.get_by_role("combobox", name=re.compile("^Country|^Land"))
+            expect(country).to_contain_text("Denmark" if en else "Danmark")
+            expect(page.get_by_text("Club identifier (optional)" if en else "Klub-ID (valgfrit)")).to_have_count(0)
+            country.click()
+            search = page.locator(".options input[type=search]")
+            search.fill("Swed" if en else "Sver")
+            option = page.get_by_role("option", name="Sweden" if en else "Sverige", exact=True)
+            expect(option).to_be_visible()
+            capture(page, lang + "-country", "Country search · " + ("English desktop" if en else "Danish mobile"), viewport=True)
+            if en:
+                search.press("Enter")
+                expect(country).to_contain_text("Sweden")
+            else:
+                search.press("Escape")
+                expect(country).to_contain_text("Danmark")
+            fill("Full name" if en else "Fulde navn","Kim Prøve")
+            fill("Email address" if en else "Mailadresse","kim@example.test")
+            expect(alert).to_contain_text("telephone" if en else "telefonnummer")
+            fill("Telephone number" if en else "Telefonnummer","+45 4444 0001")
+            expect(alert).to_have_count(0)
+            shot("club","Club and responsible adult")
+            click(review_label)
             expect(page.get_by_role("heading",name=review_label)).to_be_visible()
+            expect(page.locator(".steps li.done")).to_have_count(2)
+            expect(page.locator(".steps [aria-current=step]")).to_contain_text(review_label)
+            expect(page.locator(".card")).to_contain_text("Sweden" if en else "Danmark")
             shot("review","Review and entry fees")
             alternate = 390 if en else 1440
             page.set_viewport_size({"width":alternate,"height":900})
             capture(page,lang+"-review-alternate","Review and entry fees · "+("English mobile" if en else "Danish desktop"))
             page.set_viewport_size({"width":width,"height":900})
-            click("Back" if en else "Tilbage")
+            page.locator(".steps li.done button").nth(1).click()
             expect(page.get_by_label("Club name" if en else "Klubnavn",exact=True)).to_have_value("Fjord Prøveklub")
             click("Back" if en else "Tilbage")
             expect(page.get_by_label(team_label,exact=True).first).to_have_value("Fjord IF Blå")
@@ -139,10 +210,17 @@ def review(pw, password, media):
                 click("Submit registration")
                 expect(page.get_by_role("button",name="Retry this submission")).to_be_visible()
                 expect(page.get_by_role("button",name="Back",exact=True)).to_be_disabled()
+                expect(page.locator(".steps button:enabled")).to_have_count(0)
                 click("Retry this submission")
             else:
                 click("Send tilmelding")
-            expect(page.locator(".reference")).to_have_text(re.compile(r"^[A-F0-9]{24}$"))
+            expect(page.locator(".reference")).to_have_text(re.compile(r"^LC-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$"))
+            reference = page.locator(".reference").inner_text()
+            assert reference not in references
+            references.add(reference)
+            click("Copy reference" if en else "Kopiér reference")
+            expect(page.locator(".copy-status")).to_have_text("Reference copied." if en else "Referencen er kopieret.")
+            assert page.evaluate("navigator.clipboard.readText()") == reference
             shot("confirmation","Confirmation and next steps")
             ctx.close()
 
@@ -152,10 +230,10 @@ def review(pw, password, media):
         page.get_by_role("link",name="Register team").first.click()
         page.get_by_label("Team name",exact=True).fill("Fjord IF Hvid")
         page.get_by_role("button",name="Continue").click()
-        for label,value in [("Club name","Fjord IF"),("Country","DK"),("Full name","Mika Test"),
+        for label,value in [("Club name","Fjord IF"),("Full name","Mika Test"),
                             ("Email address","mika@example.test"),("Telephone number","+45 4444 1111")]:
             page.get_by_label(label,exact=True).fill(value)
-        page.get_by_role("button",name="Review registration").click()
+        page.get_by_role("button",name="Review registration",exact=True).click()
         expect(page.get_by_role("button",name="Submit registration")).to_be_visible()
         public = base.API + "/api/listings/review-spring"
         category = race.request.get(public).json()["offerings"][0]["id"]
@@ -168,15 +246,66 @@ def review(pw, password, media):
         expect(page.get_by_role("alert")).to_contain_text("too few places")
         expect(page.get_by_label("Team name",exact=True)).to_have_value("Fjord IF Hvid")
         capture(page,"capacity","Capacity reached between review and submission · English desktop")
+        page.get_by_role("combobox").click()
+        page.get_by_role("option",name=re.compile("U11")).click()
+        expect(page.get_by_role("alert")).to_have_count(0)
         page.goto(base.WEB+"/review-spring")
         expect(page.locator(".availability").first).to_have_text("Full")
+        expect(page.locator(".options article").first.locator(".note")).to_have_text("This category is fully booked.")
         capture(page,"full","Full and unavailable categories · English desktop")
+        da = browser.new_context(viewport={"width":390,"height":900})
+        danish = open_event(da,"da")
+        expect(danish.locator(".options article").first.locator(".note")).to_have_text("Rækken er fuldt booket.")
+        capture(danish, "da-full", "Fuldt booket række · Danish mobile")
         admin = open_event(owner,"en")
         admin.evaluate("auth=>localStorage.setItem('ligacup.auth',JSON.stringify(auth))",auth)
         admin.goto(base.WEB+"/admin/tournaments/review-spring")
         admin.get_by_role("link",name="Team registrations",exact=True).click()
         expect(admin.locator("article").filter(has_text="Fjord Prøveklub")).to_have_count(2)
+        expect(admin.get_by_role("heading",name="Fjord Prøveklub · Sweden")).to_be_visible()
+        expect(admin.get_by_role("heading",name="Fjord Prøveklub · Denmark")).to_be_visible()
         capture(admin,"organizer","Private organizer registration list · English desktop")
+        admin.goto(base.WEB+"/admin/org/create")
+        steps = admin.locator(".steps button")
+        expect(steps).to_have_count(5)
+        steps.nth(1).click()
+        expect(steps.nth(1)).to_have_attribute("aria-current","step")
+        # Exercise the largest supported per-team price with a long name on a 320 px viewport.
+        config = owner.request.get(editor, headers=headers).json()
+        config["offerings"][2]["feeMinor"] = 2_147_483_647
+        assert owner.request.post(editor, data=config, headers=headers).ok
+        narrow = browser.new_context(viewport={"width":320,"height":740})
+        page = open_event(narrow, "en")
+        page.get_by_role("link", name="Register team").click()
+        team_name = "Fjord International Football Club " + "A" * 70
+        page.get_by_label("Team name", exact=True).fill(team_name)
+        page.get_by_role("checkbox").check()
+        page.get_by_label("Full name",exact=True).fill("Alex Test")
+        page.get_by_label("Email address",exact=True).fill("coach,invalid@example.test")
+        page.get_by_label("Telephone number",exact=True).fill("+45 4444 0002")
+        page.get_by_role("combobox").click()
+        expect(page.get_by_role("option", name=re.compile("21,474,836.47"))).to_be_visible()
+        capture(page, "narrow-category", "Largest category fee at 320 px", viewport=True)
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="Continue", exact=True).click()
+        for label, value in [("Club name","Fjord IF"), ("Full name","Kim Test"),
+                             ("Email address","kim@example.test"), ("Telephone number","+45 4444 0001")]:
+            page.get_by_label(label, exact=True).fill(value)
+        page.get_by_role("button", name="Review registration", exact=True).click()
+        expect(page.locator(".line .money")).to_contain_text("21,474,836.47")
+        page.get_by_role("button", name="Submit registration").click()
+        # The API's email parser rejects this team contact. Correct it in place and retry.
+        expect(page.locator(".steps li.current")).to_contain_text("Teams")
+        expect(page.get_by_role("alert")).to_have_text("Enter a valid email address.")
+        page.get_by_label("Email address",exact=True).fill("alex@example.test")
+        expect(page.get_by_role("alert")).to_have_count(0)
+        page.get_by_role("button", name="Continue", exact=True).click()
+        page.get_by_role("button", name="Review registration", exact=True).click()
+        expect(page.locator(".line .money")).to_contain_text("21,474,836.47")
+        capture(page, "narrow-review", "Long team name and largest category fee at 320 px")
+        page.get_by_role("button", name="Submit registration").click()
+        expect(page.locator(".reference")).to_be_visible()
+        capture(page, "narrow-receipt", "Confirmation with a long team name and fee at 320 px")
         assert not errors, errors
         gallery()
         print(f"Verified {len(shots)} Edge captures",flush=True)
@@ -204,7 +333,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     base.OUT = out
     out.mkdir(parents=True,exist_ok=True)
-    base.WEB = "http://127.0.0.1:" + ("42852" if args.owner_review else "42851")
-    base.API = "http://127.0.0.1:" + ("52852" if args.owner_review else "52851")
-    os.environ.setdefault("LIGACUP_REVIEW_WEB_DIST",str(base.ROOT/"artifacts/liga5a-build/browser"))
+    base.WEB = "http://127.0.0.1:" + ("42862" if args.owner_review else "42861")
+    base.API = "http://127.0.0.1:" + ("52862" if args.owner_review else "52861")
+    os.environ.setdefault("LIGACUP_REVIEW_WEB_DIST",str(base.ROOT/"artifacts/liga5a-r1-build/browser"))
     base.main(owner_session if args.owner_review else review)
