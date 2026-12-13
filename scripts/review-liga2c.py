@@ -41,10 +41,11 @@ def fits(page):
 
 
 def in_view(locator):
-    box = locator.bounding_box()
-    width, height = locator.page.evaluate("[innerWidth, innerHeight]")
-    assert (box and box["x"] >= -1 and box["x"] + box["width"] <= width + 1
-            and box["y"] >= -1 and box["y"] + box["height"] <= height + 1), box
+    locator.page.wait_for_function("""el => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1
+            && r.top >= -1 && r.bottom <= innerHeight + 1;
+    }""", arg=locator.element_handle(), timeout=2500)
 
 
 def colors(el):
@@ -210,6 +211,67 @@ def workflows(page, match_id):
     assert page.request.get(base.API + "/api/listings/review-spring").status == 404
 
 
+def unsaved_dialog(page):
+    settings = "/admin/tournaments/review-live/settings"
+    for language, title, description, labels in [
+        ("da", "Gem ændringer?", "Du har ikke-gemte ændringer. Vil du gemme dem, inden du forlader siden?",
+         ["Fortsæt redigering", "Kassér", "Gem"]),
+        ("en", "Save changes?", "You have unsaved changes. Would you like to save them before leaving this page?",
+         ["Continue editing", "Discard", "Save"]),
+    ]:
+        page.evaluate("l => localStorage.setItem('ligacup.language', l)", language)
+        visit(page, settings, ".default-settings input")
+        field = page.locator(".default-settings input").first
+        old = field.input_value()
+        draft = "Dialog review " + language
+        field.fill(draft)
+        leave = page.locator(".back-link:visible").first
+        leave.click()
+        dialog = page.get_by_role("alertdialog", name=title)
+        expect(dialog).to_have_accessible_description(description)
+        buttons = dialog.get_by_role("button")
+        expect(buttons).to_have_text(labels)
+        expect(buttons.first).to_be_focused()
+        for index, variant in enumerate(("neutral", "danger", "primary")):
+            assert variant in buttons.nth(index).get_attribute("class").split()
+        for width in (1440, 390, 320):
+            page.set_viewport_size({"width":width, "height":840})
+            rects = buttons.evaluate_all("els => els.map(el => el.getBoundingClientRect().toJSON())")
+            assert all(0 <= r["x"] < r["right"] <= width and r["height"] >= 44 for r in rects), rects
+            for first, second in zip(rects, rects[1:]):
+                gap = second["x"] - first["right"] if first["y"] == second["y"] else second["y"] - first["bottom"]
+                assert abs(gap - 8) < 1, (width, rects)
+            if width == 1440:
+                assert rects[0]["y"] == rects[-1]["y"]
+            if width == 320:
+                assert rects[0]["y"] < rects[-1]["y"]
+            if (language, width) in (("en", 1440), ("da", 320)):
+                page.screenshot(path=SCREENS / f"unsaved-{language}.png", animations="disabled")
+        buttons.first.click()
+        expect(field).to_have_value(draft)
+        page.set_viewport_size({"width":1440, "height":920})
+        leave.click()
+        dialog.get_by_role("button", name=labels[1], exact=True).click()
+        expect(dialog).to_have_count(0)
+        visit(page, settings, ".default-settings input")
+        expect(field).to_have_value(old)
+        field.fill(draft)
+        leave.click()
+        if language == "en":
+            route = "**/api/admin/tournaments/*"
+            page.route(route, lambda r: r.fulfill(status=503, body="") if r.request.method == "PUT" else r.continue_())
+            with page.expect_response(lambda r:r.request.method == "PUT" and r.status == 503):
+                dialog.get_by_role("button", name=labels[2], exact=True).click()
+            expect(dialog).to_be_visible()
+            expect(field).to_have_value(draft)
+            page.unroute(route)
+        dialog.get_by_role("button", name=labels[2], exact=True).click()
+        expect(dialog).to_have_count(0)
+        visit(page, settings, ".default-settings input")
+        expect(field).to_have_value(draft)
+    print("Unsaved dialog copy, responsive layout, continue, discard, save and failed-save recovery passed.", flush=True)
+
+
 def browser_review(pw, password, media, mode):
     browser = pw.chromium.launch(channel="msedge", headless=mode != "owner")
     context = browser.new_context(viewport={"width": 1440, "height": 920}, reduced_motion="reduce")
@@ -250,6 +312,7 @@ def browser_review(pw, password, media, mode):
     page.set_viewport_size({"width": 1440, "height": 920})
     login(page, password)
     workflows(page, match_id)
+    unsaved_dialog(page)
     login_suite = load_review("review-liga2b.py")
     login_suite.WEB = base.WEB
     login_suite.check_login(browser, base.OUT)

@@ -108,7 +108,7 @@ import { ScheduleEditing } from './schedule-editing';
         [message]="t().setup.unsavedScheduleMessage"
         [confirmLabel]="t().setup.discardScheduleChanges"
         [cancelLabel]="t().setup.stayOnPage"
-        [alternateLabel]="t().editing.saveTogether"
+        [alternateLabel]="t().common.save"
         (confirmed)="resolveLeave(true)"
         (cancelled)="resolveLeave(false)"
         (alternate)="saveAllAndLeave()"

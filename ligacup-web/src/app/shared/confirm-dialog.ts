@@ -7,7 +7,7 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
       <dialog #panel class="dialog" role="alertdialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.aria-describedby]="messageId">
           <h2 [id]="titleId">{{ title() }}</h2>
           <p [id]="messageId">{{ message() }}</p>
-          <div class="actions" [class.has-alternate]="alternateLabel() !== null">
+          <div class="actions">
             <button type="button" class="neutral cancel-action" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
             <button type="button" class="confirm-action" [class.danger]="destructive()" [class.primary]="!destructive()" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
             @if (alternateLabel(); as label) {
@@ -49,31 +49,13 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: flex-end;
       gap: 0.5rem;
       margin-top: 1.1rem;
     }
 
-    .actions.has-alternate {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .has-alternate .cancel-action { margin-right: auto; }
-
-    .actions { flex-wrap: wrap; }
-
-    @media (max-width: 399px) {
-      .actions.has-alternate {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .has-alternate .cancel-action { margin-right: 0; }
-      .has-alternate .alternate-action { grid-column: 1 / -1; }
-      .has-alternate button { width: 100%; }
-    }
   `,
 })
 export class ConfirmDialog {

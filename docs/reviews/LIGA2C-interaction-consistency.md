@@ -4,9 +4,11 @@
 
 ## Final staging candidate
 
-The owner accepted the LIGA2C hierarchy with one correction in Practical information. The two outlined contact buttons now use the same wrapping action group as category editing. The gallery includes their desktop and mobile layouts. The final package records the integrated Git SHA, migration manifest and archive checksums. [Desktop contact selection](../../artifacts/liga2c/screens/18-contacts.png) · [Danish mobile contact actions](../../artifacts/liga2c/screens/40-mobile-contact-actions.png) · [Local candidate manifest](../../artifacts/liga2c/final-candidate/manifest.json)
+The owner accepted the LIGA2C hierarchy with one correction in Practical information. The two outlined contact buttons now use the same wrapping action group as category editing. The gallery includes their desktop and mobile layouts. The final package records the integrated Git SHA, migration manifest and archive checksums. [Desktop contact selection](../../artifacts/liga2c/screens/18-contacts.png) · [Danish mobile contact actions](../../artifacts/liga2c/screens/40-mobile-contact-actions.png) · [Local candidate manifest](../../artifacts/liga2c/dialog-candidate/manifest.json)
 
 Edge measured an 8 px gap in both languages at all six widths. At 360 and 390 px the second button wrapped below the first. At 768, 1024, 1440 and 1920 px the buttons shared one row. The organizer journey exercised both commands and passed all 108 viewport checks. The production frontend built successfully, all 50 frontend tests passed, and the interaction suite passed, including 96 password-reveal cycles and 100%, 125% and 200% zoom. The default .NET run passed 158 tests with 12 opt-in skips. The backend projects and migration files match the fetched development baseline.
+
+The unsaved-changes dialog now uses the approved Danish and English descriptions and the short Continue editing, Discard and Save labels. Edge verified the three action variants, an 8 px gap, a single desktop row and wrapping at 320 px. Continuing preserved the draft, discarding restored the saved value, and saving persisted the edit before navigation. A simulated failed save kept the dialog and draft open for retry. [English desktop](../../artifacts/liga2c/screens/unsaved-en.png) · [Danish mobile](../../artifacts/liga2c/screens/unsaved-da.png)
 
 ## Original visual-review checkpoint
 
