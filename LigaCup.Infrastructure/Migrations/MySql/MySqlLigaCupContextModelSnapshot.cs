@@ -19,6 +19,28 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.AllocationChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RegisteredTeamId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegisteredTeamId");
+
+                    b.ToTable("AllocationChange");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.CommandReceipt", b =>
                 {
                     b.Property<string>("Id")
@@ -85,6 +107,17 @@ namespace LigaCup.Infrastructure.Migrations.MySql
 
                     b.Property<int>("DefaultFeeMinor")
                         .HasColumnType("int");
+
+                    b.Property<int>("DefaultOfferMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1440);
+
+                    b.Property<int?>("DefaultWaitingLimit")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("DefaultWaitingList")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Details")
                         .HasMaxLength(4000)
@@ -512,6 +545,11 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<bool>("InheritFee")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("InheritWaitingLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Level")
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)")
@@ -529,6 +567,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(120)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<int?>("OfferMinutes")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("OpensUtc")
                         .HasColumnType("datetime(6)");
 
@@ -542,6 +583,12 @@ namespace LigaCup.Infrastructure.Migrations.MySql
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
+
+                    b.Property<int?>("WaitingLimit")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("WaitingList")
+                        .HasColumnType("tinyint(1)");
 
                     b.HasKey("Id");
 
@@ -632,6 +679,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<int>("Allocation")
+                        .HasColumnType("int");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -654,13 +704,24 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(200)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<DateTime?>("ExpiresUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("FeeMinor")
                         .HasColumnType("int");
+
+                    b.Property<bool>("InitiallyWaiting")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("OfferKeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
                         .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<int?>("OfferingId")
@@ -674,11 +735,23 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<int>("RegistrationId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ReservedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("SportingTeamId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("OfferingId");
+                    b.HasIndex("OfferKeyHash")
+                        .IsUnique();
 
                     b.HasIndex("RegistrationId");
+
+                    b.HasIndex("SportingTeamId")
+                        .IsUnique();
+
+                    b.HasIndex("OfferingId", "Allocation", "ExpiresUtc");
 
                     b.ToTable("RegisteredTeams");
                 });
@@ -1073,6 +1146,15 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.ToTable("VenueVersions");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.AllocationChange", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.RegisteredTeam", null)
+                        .WithMany("History")
+                        .HasForeignKey("RegisteredTeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.CommandReceipt", b =>
                 {
                     b.HasOne("LigaCup.Domain.Entities.Organization", null)
@@ -1276,6 +1358,11 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("LigaCup.Domain.Entities.Team", null)
+                        .WithMany()
+                        .HasForeignKey("SportingTeamId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Registration");
                 });
 
@@ -1370,6 +1457,11 @@ namespace LigaCup.Infrastructure.Migrations.MySql
             modelBuilder.Entity("LigaCup.Domain.Entities.OrganizationVenue", b =>
                 {
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.RegisteredTeam", b =>
+                {
+                    b.Navigation("History");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.Team", b =>

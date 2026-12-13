@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Listing, dateRange, price } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { capacityText } from '../../core/i18n/capacity';
 import { RegistrationMessage, registrationText } from '../../core/i18n/registration';
 import { blankAdult, Fee, Receipt, Review, TeamEntry, adultIssue } from '../../core/registration';
 import { countryName, countryOptions } from '../../core/countries';
@@ -29,13 +30,16 @@ export class Registration {
   readonly listing = signal<Listing | null>(null);
   readonly review = signal<Review | null>(null);
   readonly receipt = signal<Receipt | null>(null);
+  readonly cap = computed(() => capacityText[this.i.language()]);
+  readonly hasWaiting = computed(() => this.review()?.lines.some(line => line.allocation === 'Waiting') ?? false);
+  acknowledgeWaiting = false;
   readonly step = signal(0);
   readonly busy = signal(false);
   readonly ambiguous = signal(false);
   readonly error = signal<RegistrationMessage | null>(null);
   readonly options = computed(()=>(this.listing()?.offerings ?? []).map(o=>({
-    value:o.id, label:o.name+(o.availability==='Open'?'':' · '+this.i.t().commercial[o.availability]), amount:price(o,this.i.locale()),
-    disabled:o.availability!=='Open'
+    value:o.id, label:o.name+(o.canWait?' · '+this.cap().wait:o.availability==='Open'?'':' · '+this.i.t().commercial[o.availability]), amount:price(o,this.i.locale()),
+    disabled:o.availability!=='Open' && !o.canWait
   })));
   teams: TeamEntry[] = [{name:'', offeringId:Number(this.route.snapshot.queryParamMap.get('category')), contact:null}];
   club = ''; country = 'DK'; notes = '';
@@ -126,6 +130,7 @@ export class Registration {
     this.busy.set(true);
     try {
       const review = await firstValueFrom(this.http.post<Review>(this.url+'/registration/review', this.teams.map(t=>t.offeringId)));
+      this.acknowledgeWaiting = false;
       this.review.set(review);
       this.go(2);
       if (review.lines.some(line => {
@@ -137,10 +142,10 @@ export class Registration {
   }
   async submit() {
     const review = this.review();
-    if (!review || this.busy() || this.receipt()) return;
+    if (!review || this.busy() || this.receipt() || (this.hasWaiting() && !this.acknowledgeWaiting)) return;
     this.busy.set(true);
     const body = {club:this.club, country:this.country, contact:this.contact,
-      notes:this.notes, teams:this.teams, reviewToken:review.reviewToken};
+      notes:this.notes, teams:this.teams, acknowledgeWaiting:this.acknowledgeWaiting, reviewToken:review.reviewToken};
     try {
       const receipt = await firstValueFrom(this.http.post<Receipt>(this.url+'/registration',body,{
         headers:{'Idempotency-Key':this.operation}
@@ -156,6 +161,7 @@ export class Registration {
     if (!(e instanceof HttpErrorResponse)) { this.error.set('failed'); return; }
     const reason = e.error?.message;
     if (e.status===409 && reason==='reviewChanged') {
+      this.acknowledgeWaiting = false;
       this.review.set(e.error.review);
       this.error.set('reviewChanged');
     } else if (e.status===409 && ['Full','Closed','NotYetOpen','Unavailable'].includes(reason)) {

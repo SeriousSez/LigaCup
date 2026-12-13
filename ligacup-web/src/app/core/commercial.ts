@@ -15,7 +15,7 @@ export interface Listing {
   showVenueMap?:boolean; locationUrl: string | null; coverUrl: string | null; opensUtc: string | null; closesUtc: string | null;
   mapLocation?:import('../shared/google-location').MapLocation|null;
   parking?:string|null; parkingMap?:string|null; practical?:string|null; rules?:string|null;
-  contacts: Contact[]; offerings: (Offering & { availability: Availability; competitionSlug: string | null })[];
+  contacts: Contact[]; offerings: (Offering & { availability: Availability; canWait?: boolean; occupied?: number; reserved?: number; remaining?: number | null; availableToNewTeams?: number | null; competitionSlug: string | null })[];
 }
 export interface Editor {
   version: number; publication: Publication; resultsOnly: boolean; publicTitle: string | null;

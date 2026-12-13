@@ -1,0 +1,157 @@
+using System.Security.Cryptography;
+using System.Text;
+using LigaCup.ApplicationService.Services;
+using LigaCup.Domain.Entities;
+using LigaCup.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace LigaCup.API.Endpoints;
+
+public record CapacitySettings(int Version, int? OfferingId, bool InheritCapacity, int? Capacity,
+    bool? WaitingList, bool InheritWaitingLimit, int? WaitingLimit, int? OfferMinutes);
+public record OfferDecision(string Credential, string Action);
+
+internal static class CapacityEndpoints
+{
+    internal static void MapCapacityEndpoints(this WebApplication app)
+    {
+        var admin = app.MapGroup("/api/admin/registrations/{slug}").RequireAuthorization()
+            .WithMetadata(new OrganizationPolicy(Permission.Edit));
+        admin.MapPost("/capacity", Dashboard);
+        admin.MapPost("/settings", Settings).WithMetadata(new OrganizationPolicy(Permission.Edit, true));
+        admin.MapPost("/{reference}/cancel", (string slug, string reference, LigaCupContext db, CancellationToken ct) =>
+            Cancel(slug, reference, null, db, ct));
+        admin.MapPost("/{reference}/teams/{teamId:int}/cancel", (string slug, string reference, int teamId, LigaCupContext db, CancellationToken ct) =>
+            Cancel(slug, reference, teamId, db, ct));
+        // No editing receipt. The raw credential is disclosed once to the authorized local tester.
+        admin.MapPost("/teams/{teamId:int}/offer-access", Access);
+        app.MapPost("/api/place-offers", Decide).WithMetadata(new RequestSizeLimitAttribute(2048)).RequireRateLimiting("registration");
+    }
+
+    private static Task<CommercialListing> Listing(string slug, LigaCupContext db, CancellationToken ct) =>
+        CommercialEndpoints.Listings(db).SingleAsyncOrMissing(l => l.Tournament.Slug == slug && l.Tournament.OrganizationId == db.OrganizationScope, ct);
+
+    private static async Task<T> SingleAsyncOrMissing<T>(this IQueryable<T> source,
+        System.Linq.Expressions.Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
+        await source.SingleOrDefaultAsync(predicate, ct) ?? throw new KeyNotFoundException();
+
+    private static async Task<IResult> Dashboard(string slug, LigaCupContext db, CancellationToken ct)
+    {
+        var l = await Listing(slug, db, ct);
+        var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+        await CategoryCapacity.Reconcile(db, l, now, ct);
+        var counts = await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct);
+        var queue = await db.RegisteredTeams.Where(e => e.Registration.OrganizationId == db.OrganizationScope
+            && e.Registration.TournamentId == l.TournamentId && e.Allocation == AllocationStatus.Waiting)
+            .OrderBy(e => e.Registration.CreatedUtc).ThenBy(e => e.Id).Select(e => new { e.OfferingId, e.Id }).ToArrayAsync(ct);
+        return Results.Ok(new {
+            l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
+            categories = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => {
+                var c = counts.GetValueOrDefault(o.Id);
+                return new { o.Id, o.Name, o.InheritCapacity, o.Capacity, o.WaitingList, o.InheritWaitingLimit, o.WaitingLimit, o.OfferMinutes,
+                    limit = o.Limit(l), c.Occupied, c.Reserved, c.Waiting, remaining = c.Remaining(o.Limit(l)),
+                    over = o.Limit(l) is int max ? Math.Max(0, c.Used - max) : 0,
+                    queue = queue.Where(e => e.OfferingId == o.Id).Select(e => e.Id) };
+            })
+        });
+    }
+
+    private static async Task<IResult> Settings(string slug, CapacitySettings input, LigaCupContext db, CancellationToken ct)
+    {
+        var l = await Listing(slug, db, ct);
+        if (input.Version != l.Version) throw new RequestConflictException("revision");
+        if (input.Capacity < 0 || input.WaitingLimit < 0 || input.OfferMinutes is < 1 or > 43200)
+            throw new RequestValidationException("capacity", "invalid");
+        if (input.OfferingId is int id)
+        {
+            var o = l.Offerings.SingleOrDefault(o => o.Id == id) ?? throw new KeyNotFoundException();
+            o.InheritCapacity = input.InheritCapacity;
+            o.Capacity = input.Capacity;
+            o.WaitingList = input.WaitingList;
+            o.InheritWaitingLimit = input.InheritWaitingLimit;
+            o.WaitingLimit = input.WaitingLimit;
+            o.OfferMinutes = input.OfferMinutes;
+        }
+        else
+        {
+            if (input.OfferMinutes == null || input.WaitingList == null) throw new RequestValidationException("defaults", "required");
+            l.DefaultCapacity = input.Capacity;
+            l.DefaultWaitingList = input.WaitingList.Value;
+            l.DefaultWaitingLimit = input.WaitingLimit;
+            l.DefaultOfferMinutes = input.OfferMinutes.Value;
+        }
+        l.Version++;
+        await db.SaveChangesAsync(ct);
+        await CategoryCapacity.Reconcile(db, l, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Cancel(string slug, string reference, int? id, LigaCupContext db, CancellationToken ct)
+    {
+        var l = await Listing(slug, db, ct);
+        var r = await db.Registrations.Include(r => r.Entries).SingleAsyncOrMissing(r => r.TournamentId == l.TournamentId
+            && r.OrganizationId == db.OrganizationScope && r.Reference == reference, ct);
+        if (id.HasValue && !r.Entries.Any(e => e.Id == id)) throw new KeyNotFoundException();
+        var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+        foreach (var e in r.Entries.Where(e => id == null || e.Id == id))
+        {
+            if (e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired) continue;
+            var expired = e.Allocation is AllocationStatus.CheckoutReserved or AllocationStatus.Offered && e.ExpiresUtc <= now;
+            CategoryCapacity.Transition(e, expired ? AllocationStatus.Expired : AllocationStatus.Cancelled, now);
+        }
+        if (r.Entries.All(e => e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired)
+            && r.Entries.Any(e => e.Allocation == AllocationStatus.Cancelled)) r.Status = RegistrationStatus.Cancelled;
+        await db.SaveChangesAsync(ct);
+        await CategoryCapacity.Reconcile(db, l, now, ct);
+        return Results.NoContent();
+    }
+
+    private static string Digest(string key) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("liga-place-offer-v1/" + key)));
+
+    private static async Task<IResult> Access(string slug, int teamId, LigaCupContext db, CancellationToken ct)
+    {
+        var l = await Listing(slug, db, ct);
+        var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+        await CategoryCapacity.Reconcile(db, l, now, ct);
+        var e = await db.RegisteredTeams.SingleAsyncOrMissing(e => e.Id == teamId && e.Registration.TournamentId == l.TournamentId
+            && e.Registration.OrganizationId == db.OrganizationScope, ct);
+        if (e.Allocation != AllocationStatus.Offered) return Results.Conflict();
+        var credential = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        e.OfferKeyHash = Digest(credential);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { credential });
+    }
+
+    private static async Task<IResult> Decide(OfferDecision input, LigaCupContext db, CancellationToken ct)
+    {
+        if (input.Action is not ("inspect" or "accept" or "decline") || input.Credential is not { Length: 64 }
+            || !input.Credential.All(char.IsAsciiHexDigit)) return Results.NotFound();
+        await using var tx = await db.BeginWriteAsync(ct);
+        var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+        var hash = Digest(input.Credential);
+        var e = await db.RegisteredTeams.Include(e => e.Registration).SingleOrDefaultAsync(e => e.OfferKeyHash == hash, ct);
+        if (e?.Allocation != AllocationStatus.Offered || e.OfferingId == null) return Results.NotFound();
+        var l = await CommercialEndpoints.Listings(db).SingleOrDefaultAsync(l => l.TournamentId == e.Registration.TournamentId
+            && l.Tournament.OrganizationId == e.Registration.OrganizationId && db.PublishedTournaments.Any(t => t.Id == l.TournamentId), ct);
+        if (l == null) return Results.NotFound();
+        var o = l.Offerings.Single(o => o.Id == e.OfferingId);
+        await CategoryCapacity.Reconcile(db, l, now, ct);
+        if (e.Allocation == AllocationStatus.Expired)
+        {
+            await tx.CommitOwnedAsync(ct);
+            return Results.StatusCode(StatusCodes.Status410Gone);
+        }
+        var counts = await CategoryCapacity.Read(db, [o.Id], now, ct);
+        var canAccept = o.Availability(l, true, now, counts.GetValueOrDefault(o.Id).Used - 1) == RegistrationAvailability.Open;
+        if (input.Action == "accept" && !canAccept) return Results.Conflict();
+        if (input.Action != "inspect")
+        {
+            CategoryCapacity.Transition(e, input.Action == "accept" ? AllocationStatus.Accepted : AllocationStatus.Declined, now);
+            await db.SaveChangesAsync(ct);
+            await CategoryCapacity.Reconcile(db, l, now, ct);
+        }
+        await tx.CommitOwnedAsync(ct);
+        return Results.Ok(new { e.Name, e.Category, e.FeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept });
+    }
+}

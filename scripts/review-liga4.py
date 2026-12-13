@@ -179,7 +179,7 @@ def review(pw, password, media):
         visit("/review-spring","app-listing-detail")
         shot("Commercial tournament")
         shot("Categories and availability",page.locator(".options"))
-        expect(page.locator(".options .availability")).to_have_text(["Open","Unavailable","Opens later","Closed"])
+        expect(page.locator(".options .availability")).to_have_text(["12 places available","Unavailable","Opens later","Closed"])
         assert "operations@example.test" not in page.content()
         expect(page.locator('link[rel=canonical]')).to_have_attribute("href",WEB+"/review-spring")
         visit("/review-archive","app-standings-table")

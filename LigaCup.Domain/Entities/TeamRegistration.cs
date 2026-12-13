@@ -4,6 +4,16 @@ namespace LigaCup.Domain.Entities;
 
 public enum RegistrationStatus { Submitted, Accepted, Cancelled, Declined }
 
+public enum AllocationStatus { Submitted, Waiting, Offered, Accepted, Cancelled, Declined, Expired, CheckoutReserved }
+
+public sealed class AllocationChange
+{
+    public int Id { get; set; }
+    public int RegisteredTeamId { get; set; }
+    public AllocationStatus Status { get; set; }
+    public DateTime AtUtc { get; set; }
+}
+
 public sealed class TeamRegistration
 {
     public int Id { get; set; }
@@ -32,6 +42,13 @@ public sealed class RegisteredTeam
     public int Id { get; set; }
     public int RegistrationId { get; set; }
     public TeamRegistration Registration { get; set; } = null!;
+    public AllocationStatus Allocation { get; set; }
+    public bool InitiallyWaiting { get; set; }
+    public int? SportingTeamId { get; set; }
+    public DateTime? ReservedUtc { get; set; }
+    public DateTime? ExpiresUtc { get; set; }
+    [MaxLength(64)] public string? OfferKeyHash { get; set; }
+    public List<AllocationChange> History { get; set; } = [];
     public int? OfferingId { get; set; }
     [MaxLength(120)] public required string Category { get; set; }
     [MaxLength(120)] public required string Name { get; set; }

@@ -151,17 +151,15 @@ public class OrganizationMigrationTests
 
         var mapMigration = mysql == null ? "20261212204051_TournamentVenueMap" : "20261212204102_TournamentVenueMap";
         await migrations.MigrateAsync(mapMigration);
-        var listing = await db.Listings.SingleAsync();
-        listing.VenueVersion = new VenueVersion
+        var venue = new VenueVersion
         {
             Venue = new OrganizationVenue { OrganizationId = 1, Version = 1 },
             Version = 1,
             Content = """{"Name":"Club Park","Parking":"North entrance","Pitches":[]}"""
         };
-        listing.DefaultCapacity = 12;
-        listing.WizardStep = 3;
-        listing.ShowVenueMap = true;
+        db.Add(venue);
         await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Listings SET VenueVersionId={venue.Id}, DefaultCapacity=12, WizardStep=3, ShowVenueMap=1");
         db.ChangeTracker.Clear();
 
         var after = await HistoricalPublication.Inventory(db, "local-test", origin);
@@ -179,6 +177,9 @@ public class OrganizationMigrationTests
     [LocalMigrationFact, Trait("Category", "Migration")]
     public Task PreviousContactBackupImportsThroughRegistrationUpgrade() =>
         CheckVenueBackup("20261213003340_IndependentTournamentContacts");
+
+    [LocalMigrationFact, Trait("Category", "Migration")]
+    public Task RegistrationBackupImportsThroughAllocationUpgrade() => CheckVenueBackup("20261213021043_PublicTeamRegistration");
 
     private static async Task CheckVenueBackup(string baseline)
     {

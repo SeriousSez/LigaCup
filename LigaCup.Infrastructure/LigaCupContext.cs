@@ -6,8 +6,9 @@ namespace LigaCup.Infrastructure;
 
 public class LigaCupContext : DbContext
 {
-    public LigaCupContext(DbContextOptions<LigaCupContext> options) : base(options) { }
-    protected LigaCupContext(DbContextOptions options) : base(options) { }
+    public LigaCupContext(DbContextOptions<LigaCupContext> options, TimeProvider? clock = null) : base(options) => CapacityClock = clock ?? TimeProvider.System;
+    protected LigaCupContext(DbContextOptions options, TimeProvider? clock = null) : base(options) => CapacityClock = clock ?? TimeProvider.System;
+    public TimeProvider CapacityClock { get; }
 
     /// <summary>
     /// SQLite hands dates back with an unspecified kind, which JSON then serialises without a
@@ -43,9 +44,6 @@ public class LigaCupContext : DbContext
     public DbSet<VenueVersion> VenueVersions => Set<VenueVersion>();
     public DbSet<TeamRegistration> Registrations => Set<TeamRegistration>();
     public DbSet<RegisteredTeam> RegisteredTeams => Set<RegisteredTeam>();
-    public IQueryable<RegisteredTeam> CapacityEntries => RegisteredTeams.Where(e =>
-        e.Registration.Status == RegistrationStatus.Submitted || e.Registration.Status == RegistrationStatus.Accepted);
-
     public DbSet<CommercialListing> Listings => Set<CommercialListing>();
     public DbSet<OrganizationContact> Contacts => Set<OrganizationContact>();
     public IQueryable<Tournament> PublishedTournaments => Tournaments.Where(t => Listings.Any(l => l.TournamentId == t.Id && l.Publication == PublicationState.Published) && Organizations.Any(o => o.Id == t.OrganizationId && o.IsActive));

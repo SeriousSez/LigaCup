@@ -198,7 +198,7 @@ def review(pw, password, media):
                 config["offerings"][0]["feeMinor"] += 500
                 assert owner.request.post(editor, data=config, headers=headers).ok
                 click("Submit registration")
-                expect(page.get_by_role("alert")).to_contain_text("fee or event details changed")
+                expect(page.get_by_role("alert")).to_contain_text("fee, place allocation or event details changed")
                 shot("changed","Revised fee requires another review")
             if en:
                 # The API commits the first request but the browser loses the acknowledgment.
@@ -250,7 +250,7 @@ def review(pw, password, media):
         page.get_by_role("option",name=re.compile("U11")).click()
         expect(page.get_by_role("alert")).to_have_count(0)
         page.goto(base.WEB+"/review-spring")
-        expect(page.locator(".availability").first).to_have_text("Full")
+        expect(page.locator(".availability").first).to_have_text("Fully booked")
         expect(page.locator(".options article").first.locator(".note")).to_have_text("This category is fully booked.")
         capture(page,"full","Full and unavailable categories · English desktop")
         da = browser.new_context(viewport={"width":390,"height":900})

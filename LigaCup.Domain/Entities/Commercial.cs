@@ -19,6 +19,9 @@ public sealed class CommercialListing
     public int DefaultFeeMinor { get; set; }
     [MaxLength(3)] public string? DefaultCurrency { get; set; }
     public int? DefaultCapacity { get; set; }
+    public bool DefaultWaitingList { get; set; }
+    public int? DefaultWaitingLimit { get; set; }
+    public int DefaultOfferMinutes { get; set; } = 1440;
     public int WizardStep { get; set; }
     public int Version { get; set; }
     [MaxLength(120)] public string? PublicTitle { get; set; }
@@ -49,6 +52,12 @@ public sealed class ParticipationOffering
     public int? Capacity { get; set; }
     public bool InheritFee { get; set; }
     public bool InheritCapacity { get; set; }
+    public bool? WaitingList { get; set; }
+    public bool InheritWaitingLimit { get; set; } = true;
+    public int? WaitingLimit { get; set; }
+    public int? OfferMinutes { get; set; }
+    public int? Limit(CommercialListing listing) => InheritCapacity ? listing.DefaultCapacity : Capacity;
+    public int? QueueLimit(CommercialListing listing) => InheritWaitingLimit ? listing.DefaultWaitingLimit : WaitingLimit;
     public bool PreparedCompetition { get; set; }
     public int FeeMinor { get; set; }
     [MaxLength(3)] public string Currency { get; set; } = "DKK";
@@ -62,9 +71,9 @@ public sealed class ParticipationOffering
     {
         if (listing.ResultsOnly || !organizationActive || listing.Publication != PublicationState.Published || !Active || ManuallyClosed
             || now >= (ClosesUtc ?? listing.ClosesUtc)) return RegistrationAvailability.Closed;
-        if ((InheritCapacity ? listing.DefaultCapacity : Capacity) == 0) return RegistrationAvailability.Unavailable;
+        if (Limit(listing) == 0 && !(WaitingList ?? listing.DefaultWaitingList)) return RegistrationAvailability.Unavailable;
         if (now < (OpensUtc ?? listing.OpensUtc)) return RegistrationAvailability.NotYetOpen;
-        if ((InheritCapacity ? listing.DefaultCapacity : Capacity) is int limit && requested > limit - occupied)
+        if (Limit(listing) is int limit && requested > limit - occupied)
             return RegistrationAvailability.Full;
         return RegistrationAvailability.Open;
     }

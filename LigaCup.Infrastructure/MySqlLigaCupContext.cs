@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace LigaCup.Infrastructure;
 
-public sealed class MySqlLigaCupContext(DbContextOptions<MySqlLigaCupContext> options) : LigaCupContext(options)
+public sealed class MySqlLigaCupContext(DbContextOptions<MySqlLigaCupContext> options, TimeProvider? clock = null) : LigaCupContext(options, clock)
 {
     protected override void OnModelCreating(ModelBuilder model)
     {

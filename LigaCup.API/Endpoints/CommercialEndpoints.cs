@@ -28,11 +28,11 @@ public static class CommercialEndpoints
         contacts.Where(c => c.OrganizationId == l.Tournament.OrganizationId &&
             (l.Contacts.Count == 0 ? c.TournamentDefault : l.Contacts.Any(a => a.ContactId == c.Id)));
 
-    private static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks, int? teamCount = null, bool registrationEnabled = false, IReadOnlyDictionary<int, int>? occupied = null)
+    private static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks, int? teamCount = null, bool registrationEnabled = false, IReadOnlyDictionary<int, PlaceCounts>? occupied = null, DateTime? asOf = null)
     {
         var t = l.Tournament;
         var savedVenue = l.VenueVersion?.Read();
-        var now = DateTime.UtcNow;
+        var now = asOf ?? DateTime.UtcNow;
         var venue = l.Venue ?? savedVenue?.Name ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null);
         var address = l.Address ?? savedVenue?.Address();
         var query = string.Join(", ", new[] { venue, address }.Where(s => !string.IsNullOrWhiteSpace(s)));
@@ -82,13 +82,18 @@ public static class CommercialEndpoints
                 capacity = o.InheritCapacity ? l.DefaultCapacity : o.Capacity,
                 opensUtc = o.OpensUtc ?? l.OpensUtc,
                 closesUtc = o.ClosesUtc ?? l.ClosesUtc,
-                availability = o.Availability(l, true, now, occupied?.GetValueOrDefault(o.Id) ?? 0),
+                occupied = occupied?.GetValueOrDefault(o.Id).Occupied ?? 0,
+                reserved = occupied?.GetValueOrDefault(o.Id).Reserved ?? 0,
+                remaining = (occupied?.GetValueOrDefault(o.Id) ?? default).Remaining(o.Limit(l)),
+                availableToNewTeams = (occupied?.GetValueOrDefault(o.Id) ?? default).AvailableToNewTeams(o.Limit(l)),
+                availability = (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now).Status,
+                canWait = (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now).CanWait,
                 competitionSlug = o.CompetitionId is int id ? competitionLinks.GetValueOrDefault(id) : null
             })
         };
     }
 
-    private static object Editor(CommercialListing l, OrganizationContact[] contacts, Dictionary<int, string> links) => new
+    private static object Editor(CommercialListing l, OrganizationContact[] contacts, Dictionary<int, string> links, Dictionary<int, PlaceCounts> counts, DateTime now) => new
     {
         l.Version,
         l.Publication,
@@ -113,8 +118,15 @@ public static class CommercialEndpoints
             o.PlayingFormat, o.CompetitionId, o.FeeMinor, o.Currency, o.Capacity, o.OpensUtc, o.ClosesUtc, o.Active, o.ManuallyClosed, o.SortOrder, o.InheritFee, o.InheritCapacity)),
         contactOptions = contacts.Select(c => new { c.Id, c.Email, c.Label, c.TournamentDefault }),
         required = Required(l, contacts),
-        preview = View(l, contacts, links)
+        preview = View(l, contacts, links, occupied: counts, asOf: now)
     };
+
+    private static async Task<object> EditorView(LigaCupContext db, CommercialListing l, OrganizationContact[] contacts, CancellationToken ct)
+    {
+        var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+        var counts = await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct);
+        return Editor(l, contacts, await Links(db, ct), counts, now);
+    }
 
     private static List<string> Required(CommercialListing l, OrganizationContact[] contacts)
     {
@@ -132,21 +144,23 @@ public static class CommercialEndpoints
 
     public static void MapCommercialEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/listings", async (LigaCupContext db, CancellationToken ct) =>
+        app.MapGet("/api/listings", async (LigaCupContext db, TimeProvider clock, CancellationToken ct) =>
         {
+            var now = clock.GetUtcNow().UtcDateTime;
             var listings = await Listings(db).AsNoTracking().Where(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId)).ToListAsync(ct);
             var links = await db.PublishedTournaments.ToDictionaryAsync(t => t.Id, t => t.Slug, ct);
             var counts = await db.Teams.Where(team => db.PublishedTournaments.Any(t => t.Id == team.TournamentId))
                 .GroupBy(team => team.TournamentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Id, g => g.Count, ct);
-            var occupied = await RegistrationEndpoints.CountEntries(db, listings.SelectMany(l => l.Offerings).Select(o => o.Id).ToArray(), ct);
-            return Results.Ok(listings.Select(l => View(l, [], links, counts.GetValueOrDefault(l.TournamentId), RegistrationEndpoints.Enabled(app.Environment), occupied)));
+            var occupied = await CategoryCapacity.Read(db, listings.SelectMany(l => l.Offerings).Select(o => o.Id).ToArray(), now, ct);
+            return Results.Ok(listings.Select(l => View(l, [], links, counts.GetValueOrDefault(l.TournamentId), RegistrationEndpoints.Enabled(app.Environment), occupied, now)));
         });
-        app.MapGet("/api/listings/{slug}", async (string slug, LigaCupContext db, CancellationToken ct) =>
+        app.MapGet("/api/listings/{slug}", async (string slug, LigaCupContext db, TimeProvider clock, CancellationToken ct) =>
         {
+            var now = clock.GetUtcNow().UtcDateTime;
             var l = await Listings(db).AsNoTracking().SingleOrDefaultAsync(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct);
             return l == null ? Results.NotFound() : Results.Ok(View(l, await ConfirmedContacts(db).Where(c => c.TournamentEligible && c.OrganizationId == l.Tournament.OrganizationId).ToArrayAsync(ct),
                 await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct), RegistrationEndpoints.Enabled(app.Environment),
-                await RegistrationEndpoints.CountEntries(db, l.Offerings.Select(o => o.Id).ToArray(), ct)));
+                await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), now));
         });
         app.MapGet("/api/contact", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
             (await ConfirmedContacts(db).Where(c => c.OrganizationId == 1 && c.IsPublic).ToListAsync(ct))
@@ -156,13 +170,16 @@ public static class CommercialEndpoints
         admin.MapGet("/{id:int}", async (int id, LigaCupContext db, CancellationToken ct) =>
         {
             var l = await Load(db, id, ct);
-            return Results.Ok(Editor(l, await ContactsFor(db, ct), await Links(db, ct)));
+            return Results.Ok(await EditorView(db, l, await ContactsFor(db, ct), ct));
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
         admin.MapGet("/preview/{slug}", async (string slug, LigaCupContext db, CancellationToken ct) =>
         {
             var id = await db.Tournaments.Where(t => t.OrganizationId == db.OrganizationScope && t.Slug == slug)
                 .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
-            return Results.Ok(View(await Load(db, id, ct), await ContactsFor(db, ct), await Links(db, ct)));
+            var l = await Load(db, id, ct);
+            var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+            return Results.Ok(View(l, await ContactsFor(db, ct), await Links(db, ct), occupied:
+                await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), asOf: now));
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
         admin.MapPost("/{id:int}", SaveListing);
         var addresses = app.MapGroup("/api/admin/organization/contacts").RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Settings, true));
@@ -254,13 +271,20 @@ public static class CommercialEndpoints
             o.SortOrder = item.SortOrder;
             if (item.Id == 0) l.Offerings.Add(o);
         }
-        foreach (var removed in l.Offerings.Where(o => o.Id != 0 && !seen.Contains(o.Id)).ToList()) l.Offerings.Remove(removed);
+        foreach (var removed in l.Offerings.Where(o => o.Id != 0 && !seen.Contains(o.Id)).ToList())
+        {
+            if (await db.RegisteredTeams.AnyAsync(e => e.OfferingId == removed.Id && (e.Allocation == AllocationStatus.Waiting
+                || e.Allocation == AllocationStatus.Offered || e.Allocation == AllocationStatus.CheckoutReserved), ct))
+                throw new RequestConflictException("activeQueue");
+            l.Offerings.Remove(removed);
+        }
         var missing = Required(l, contacts);
         if (l.Publication == PublicationState.Published && missing.Count > 0)
             throw new RequestValidationException(missing[0], "required");
         l.Version++;
         await db.SaveChangesAsync(ct);
-        return Results.Ok(Editor(l, contacts, await Links(db, ct)));
+        await CategoryCapacity.Reconcile(db, l, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        return Results.Ok(await EditorView(db, l, contacts, ct));
     }
 
     private static ContactInput ContactDto(OrganizationContact c) => new(c.Id, EditRevision.For(c), c.Email, c.Label, c.Purpose,

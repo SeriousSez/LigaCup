@@ -1,0 +1,46 @@
+@if(notice();as message){<p role="status">{{ c()[message] }}</p>}
+@if(board();as b){
+<section class="panel"><div class="actions"><h2>{{ c().capacity }}</h2>
+  <button class="outlined" [disabled]="busy()" (click)="reload()">{{ c().refresh }}</button></div>
+  <button class="secondary" [disabled]="busy()" (click)="edit()">{{ c().defaults }}</button>
+  @for(cat of b.categories;track cat.id){
+    <article><h3>{{ cat.name }}</h3>
+      <div class="metrics"><span>{{ c().limit }} <b>{{ cat.limit ?? '∞' }}</b></span>
+        <span>{{ c().occupied }} <b>{{ cat.occupied }}</b></span><span>{{ c().reservation }} <b>{{ cat.reserved }}</b></span>
+        <span>{{ c().remaining }} <b>{{ cat.remaining ?? '∞' }}</b></span><span>{{ c().wait }} <b>{{ cat.waiting }}</b></span></div>
+      @if(cat.over){<p class="over">{{ c().over }} · {{ cat.over }}</p>}
+      <button class="outlined" [disabled]="busy()" (click)="edit(cat)">{{ c().config }} · {{ cat.name }}</button>
+    </article>
+  }
+  @if(editing() !== null){
+    <form #form="ngForm" (ngSubmit)="save()"><h3>{{ editing() ? c().config : c().defaults }}</h3><div class="policy">
+      <div><label>{{ c().limit }}<input type="number" step="1" min="0" name="capacity" [disabled]="draft.inheritCapacity" [(ngModel)]="draft.capacity"></label>
+        @if(editing()){<label class="check"><input type="checkbox" name="inheritCapacity" [(ngModel)]="draft.inheritCapacity">{{ c().inherit }}</label>}
+        <small>{{ c().noLimit }}</small></div>
+      <label>{{ c().wait }}<app-select [label]="c().wait" name="waitingList" [(ngModel)]="draft.waitingList"
+        [options]="editing() ? [{value:null,label:c().inherit},{value:true,label:c().enabled},{value:false,label:c().disabled}] :
+        [{value:true,label:c().enabled},{value:false,label:c().disabled}]"/></label>
+      <div><label>{{ c().waitLimit }}<input type="number" min="0" step="1" name="waitingLimit" [disabled]="draft.inheritWaitingLimit" [(ngModel)]="draft.waitingLimit"></label>
+        @if(editing()){<label class="check"><input type="checkbox" name="inheritWaitingLimit" [(ngModel)]="draft.inheritWaitingLimit">{{ c().inherit }}</label>}
+        <small>{{ c().noLimit }}</small></div>
+      <label>{{ c().minutes }}<input name="offerMinutes" type="number" step="1" min="1" max="43200" [required]="!editing()" [(ngModel)]="draft.offerMinutes">
+        @if(editing()){<small>{{ c().inheritDuration }}</small>}</label>
+    </div><button class="primary" [disabled]="busy() || form.invalid">{{ c().save }}</button></form>
+  }
+</section>}
+<section class="panel"><h2>{{ s().list }}</h2>
+@if(rows();as entries){@for(row of entries;track row.reference){
+  <article><h3>{{ row.club }} · {{ countryName(row.country,i.locale()) }}</h3>
+    <p>{{ row.reference }} · {{ row.createdUtc|date:'short':undefined:i.locale() }} · {{ s()[row.status] }}</p>
+    <ul>@for(team of row.teams;track team.id){<li><strong>{{ team.name }}</strong> · {{ team.category }} · <span class="money">{{ price(team,i.locale()) }}</span>
+      <div>{{ c()[team.allocation] }} @if(position(team)){ · {{ c().position }} {{ position(team) }} }
+        @if(team.allocation==='Offered'){ · {{ c().expiry }} {{ team.expiresUtc|date:'medium':undefined:i.locale() }} }</div>
+      @if(team.contactName){<p>{{ team.contactName }} · {{ team.email }} · {{ team.phone }}</p>}
+      @if(board()){<div class="actions">@if(team.allocation==='Offered'){
+        <button class="secondary" [disabled]="busy()" (click)="openOffer(team.id)">{{ c().test }}</button>}
+        @if(eligible(team)){<button class="outlined" [disabled]="busy()" (click)="cancel(row,team)">{{ c().cancelTeam }}</button>}</div>}
+    </li>}</ul>
+    <p>{{ row.contactName }} · {{ row.email }} · {{ row.phone }}</p>@if(row.notes){<p>{{ row.notes }}</p>}
+    @if(board() && hasEligible(row)){<button class="outlined" [disabled]="busy()" (click)="cancel(row)">{{ c().cancelAll }}</button>}
+  </article>} @empty{<p>{{ s().empty }}</p>}}
+@else if(busy()){<p role="status">{{ s().loading }}</p>}</section>

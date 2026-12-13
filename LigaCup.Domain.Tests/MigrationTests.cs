@@ -223,7 +223,10 @@ public class MigrationTests
                 RequestHash=new string('B',64), Club="Synthetic IF", Country="DK", ContactName="Test Coach",
                 Email="coach@example.test", Phone="12345678", EventSnapshot="{}", CreatedUtc=DateTime.UtcNow, ModifiedUtc=DateTime.UtcNow,
                 Entries=[new RegisteredTeam { Name="Synthetic Blue", OfferingId=category.Id, Category=category.Name,
-                    Currency="DKK", FeeMinor=32000 }]
+                    Currency="DKK", FeeMinor=32000, InitiallyWaiting=true, Allocation=AllocationStatus.Offered,
+                    ReservedUtc=DateTime.UtcNow, ExpiresUtc=DateTime.UtcNow.AddHours(2), OfferKeyHash=new string('C',64),
+                    History=[new() { Status=AllocationStatus.Waiting, AtUtc=DateTime.UtcNow.AddHours(-1) },
+                        new() { Status=AllocationStatus.Offered, AtUtc=DateTime.UtcNow }] }]
             });
             await sqlite.SaveChangesAsync();
             await sqlite.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE");
@@ -237,7 +240,11 @@ public class MigrationTests
         await using var target = Context(restored);
         var registration = await target.Registrations.Include(r=>r.Entries).SingleAsync();
         Assert.Equal("coach@example.test",registration.Email);
-        Assert.Equal(32000,Assert.Single(registration.Entries).FeeMinor);
+        var entry = Assert.Single(registration.Entries);
+        Assert.Equal(32000, entry.FeeMinor);
+        Assert.Equal(AllocationStatus.Offered, entry.Allocation);
+        Assert.True(entry.ExpiresUtc > entry.ReservedUtc);
+        Assert.Equal(2, await target.Set<AllocationChange>().CountAsync(h => h.RegisteredTeamId == entry.Id));
     }
 
     [LocalDumpFact]

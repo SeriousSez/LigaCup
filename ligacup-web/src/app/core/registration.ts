@@ -6,14 +6,15 @@ export interface Fee { feeMinor: number; currency: string }
 export interface RegistrationEvent extends Pick<Listing,'title'|'venue'|'address'|'tournamentDateUtc'|'endsUtc'|'rules'> {
   conditions: string | null; contacts: string[];
 }
+export type Allocation = 'Submitted'|'Accepted'|'Waiting'|'Offered'|'CheckoutReserved'|'Cancelled'|'Declined'|'Expired';
 export interface Review {
   event: RegistrationEvent;
-  lines: (Fee & { offeringId: number; category: string; closesUtc: string | null })[];
+  lines: (Fee & { offeringId: number; allocation: Allocation; category: string; closesUtc: string | null })[];
   totals: Fee[]; reviewToken: string;
 }
 export interface Receipt {
   reference: string; status: RegistrationStatus; event: RegistrationEvent;
-  teams: (Fee & { name: string; category: string })[]; totals: Fee[];
+  teams: (Fee & { name: string; allocation: Allocation; category: string })[]; totals: Fee[];
 }
 export type RegistrationStatus = 'Submitted'|'Accepted'|'Cancelled'|'Declined';
 export const blankAdult = (): Adult => ({name:'',email:'',phone:''});

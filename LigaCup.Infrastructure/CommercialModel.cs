@@ -31,6 +31,14 @@ internal static class CommercialModel
         registration.HasMany(r => r.Entries).WithOne(e => e.Registration).HasForeignKey(e => e.RegistrationId);
         model.Entity<RegisteredTeam>().HasOne<ParticipationOffering>().WithMany()
             .HasForeignKey(e => e.OfferingId).OnDelete(DeleteBehavior.SetNull);
+        listing.Property(l => l.DefaultOfferMinutes).HasDefaultValue(1440);
+        offering.Property(o => o.InheritWaitingLimit).HasDefaultValue(true);
+        var entry = model.Entity<RegisteredTeam>();
+        entry.HasOne<Team>().WithMany().HasForeignKey(e => e.SportingTeamId).OnDelete(DeleteBehavior.SetNull);
+        entry.HasIndex(e => e.SportingTeamId).IsUnique();
+        entry.HasIndex(e => e.OfferKeyHash).IsUnique();
+        entry.HasIndex(e => new { e.OfferingId, e.Allocation, e.ExpiresUtc });
+        entry.HasMany(e => e.History).WithOne().HasForeignKey(h => h.RegisteredTeamId);
         var contact = model.Entity<OrganizationContact>();
         contact.HasOne<Organization>().WithMany().HasForeignKey(c => c.OrganizationId);
         contact.HasIndex(c => new { c.OrganizationId, c.Email, c.Purpose }).IsUnique();

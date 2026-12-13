@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace LigaCup.Domain.Tests;
 
 [Trait("Category", "DatabaseIntegration")]
-public class RegistrationTests
+public partial class RegistrationTests
 {
     const string Event = "/api/listings/phase-one";
     const string Path = Event + "/registration";
@@ -49,8 +49,13 @@ public class RegistrationTests
 
     static Task<HttpResponseMessage> Submit(HttpClient client, string token, Guid key, params int[] ids)
     {
+        return Send(client, token, key, false, ids);
+    }
+
+    static Task<HttpResponseMessage> Send(HttpClient client, string token, Guid key, bool acknowledgeWaiting, params int[] ids)
+    {
         var contact = new { name = "Synthetic Coach", email = "coach@example.test", phone = "+45 1234 5678" };
-        var body = new { club = "Test IF", country = "DK", contact, notes = "Test note", reviewToken = token,
+        var body = new { club = "Test IF", country = "DK", acknowledgeWaiting, contact, notes = "Test note", reviewToken = token,
             teams = ids.Select((id,i) => new { name = $"Test team {i+1}", offeringId = id,
                 contact = i == 0 ? null : contact, feeMinor = 1 }), total = 1 };
         var request = new HttpRequestMessage(HttpMethod.Post, Path) { Content = JsonContent.Create(body) };
@@ -146,7 +151,7 @@ public class RegistrationTests
             foreach (var status in Enum.GetValues<RegistrationStatus>())
             {
                 await db.Registrations.ExecuteUpdateAsync(s=>s.SetProperty(r=>r.Status,status));
-                Assert.Equal(status is RegistrationStatus.Accepted or RegistrationStatus.Submitted ? 2 : 0, await db.CapacityEntries.CountAsync());
+                Assert.Equal(status is RegistrationStatus.Accepted or RegistrationStatus.Submitted ? 2 : 0, (await CategoryCapacity.Read(db, [91,92], DateTime.UtcNow, default)).Values.Sum(c => c.Occupied));
             }
         });
     }

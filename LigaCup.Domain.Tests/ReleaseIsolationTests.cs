@@ -28,6 +28,8 @@ public class ReleaseIsolationTests
         app.MapRegistrationEndpoints();
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s=>s.Endpoints).OfType<RouteEndpoint>();
         Assert.Equal(expected, routes.Count(r=>r.RoutePattern.RawText!.StartsWith("/api/listings/")));
+        Assert.Equal(expected != 0, routes.Any(r => r.RoutePattern.RawText == "/api/place-offers"));
+        Assert.Equal(expected != 0, routes.Any(r => r.RoutePattern.RawText!.EndsWith("/offer-access")));
     }
 
     [LocalMigrationFact, Trait("Category", "DatabaseIntegration"), Trait("Provider", "MySQL")]

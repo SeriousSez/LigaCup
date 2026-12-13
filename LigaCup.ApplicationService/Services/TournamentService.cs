@@ -281,6 +281,7 @@ public class TournamentService(LigaCupContext dbContext)
 
     public async Task<Team> SaveTeamAsync(int tournamentId, int? teamId, SaveTeamRequest request, CancellationToken cancellationToken = default)
     {
+        await using var tx = await dbContext.BeginWriteAsync(cancellationToken);
         await RequestValidation.Tournament(dbContext, tournamentId, cancellationToken);
         await RequestValidation.Group(dbContext, tournamentId, request.GroupId, cancellationToken);
         RequestValidation.Text(request.Name, "name", 120, required: true);
@@ -303,12 +304,29 @@ public class TournamentService(LigaCupContext dbContext)
 
         if (teamId is null)
         {
+            var plans = await CompetitionListings(tournamentId, cancellationToken);
+            foreach (var listing in plans)
+                await CategoryCapacity.Reconcile(dbContext, listing, dbContext.CapacityClock.GetUtcNow().UtcDateTime, cancellationToken);
+            var ids = await CategoryCapacity.RosterCategories(dbContext).Where(o => o.CompetitionId == tournamentId)
+                .Select(o => o.Id).ToArrayAsync(cancellationToken);
+            var counts = await CategoryCapacity.Read(dbContext, ids, dbContext.CapacityClock.GetUtcNow().UtcDateTime, cancellationToken);
+            foreach (var listing in plans)
+            foreach (var o in listing.Offerings.Where(o => ids.Contains(o.Id)))
+            {
+                var c = counts.GetValueOrDefault(o.Id);
+                if (o.Limit(listing) is int max && c.Used + c.Waiting >= max)
+                    throw new RequestConflictException("Full");
+            }
             dbContext.Teams.Add(team);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await tx.CommitOwnedAsync(cancellationToken);
         return team;
     }
+
+    private Task<List<CommercialListing>> CompetitionListings(int id, CancellationToken ct) => dbContext.Listings
+        .Include(l => l.Offerings).Where(l => l.Offerings.Any(o => o.CompetitionId == id)).ToListAsync(ct);
 
     public async Task AssignTeamGroupAsync(int tournamentId, int teamId, int? groupId, CancellationToken cancellationToken = default)
     {
@@ -322,6 +340,7 @@ public class TournamentService(LigaCupContext dbContext)
 
     public async Task<bool> DeleteTeamAsync(int tournamentId, int teamId, CancellationToken cancellationToken = default)
     {
+        await using var tx = await dbContext.BeginWriteAsync(cancellationToken);
         var team = await dbContext.Teams
             .FirstOrDefaultAsync(candidate => candidate.Id == teamId && candidate.TournamentId == tournamentId, cancellationToken);
 
@@ -342,6 +361,9 @@ public class TournamentService(LigaCupContext dbContext)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.FirstHomeTeamId, (int?)null), cancellationToken);
         dbContext.Teams.Remove(team);
         await dbContext.SaveChangesAsync(cancellationToken);
+        foreach (var listing in await CompetitionListings(tournamentId, cancellationToken))
+            await CategoryCapacity.Reconcile(dbContext, listing, dbContext.CapacityClock.GetUtcNow().UtcDateTime, cancellationToken);
+        await tx.CommitOwnedAsync(cancellationToken);
         return true;
     }
 

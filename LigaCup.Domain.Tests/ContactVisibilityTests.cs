@@ -129,10 +129,14 @@ public class ContactVisibilityTests
             (13,1,'pending@example.test',0,1,0,1,0), (14,1,'private@example.test',0,1,1,0,0),
             (15,1,'internal@example.test',4,0,0,0,0)
             """);
-        var listing = new CommercialListing { Tournament = new Tournament { OrganizationId = 1, Name = "Contacts", Slug = "contacts-test" } };
-        listing.Contacts.Add(new ListingContact { ContactId = 12 });
-        db.Add(listing);
+        var tournament = new Tournament { OrganizationId = 1, Name = "Contacts", Slug = "contacts-test" };
+        db.Add(tournament);
         await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Listings (Id,TournamentId,Publication,ResultsOnly,Version,DefaultFeeMinor,WizardStep,ShowVenueMap)
+            VALUES (17,{tournament.Id},0,0,1,0,1,0)
+            """);
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO ListingContact (ListingId,ContactId) VALUES (17,12)");
         db.ChangeTracker.Clear();
         await db.Database.MigrateAsync();
         var rows = await db.Contacts.OrderBy(c => c.Id).ToArrayAsync();

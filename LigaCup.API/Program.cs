@@ -54,6 +54,7 @@ builder.Services.AddScoped<SignalRLiveUpdateBroadcaster>();
 builder.Services.AddScoped<PendingNotifications>();
 builder.Services.AddScoped<ILiveUpdateBroadcaster>(sp => sp.GetRequiredService<PendingNotifications>());
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
 builder.Services.AddSignalR().AddJsonProtocol(options =>
@@ -177,7 +178,7 @@ if (string.IsNullOrEmpty(app.Environment.WebRootPath))
     app.Lifetime.ApplicationStopped.Register(files.Dispose);
 }
 app.Use(async (http, next) => {
-    if (http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
+    if (http.Request.Path.StartsWithSegments("/api/place-offers") || http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
         || http.Request.Path.StartsWithSegments("/api/contact") || http.Request.Path.StartsWithSegments("/api/tournaments"))
         http.Response.Headers.CacheControl = "private, no-store";
     await next();
