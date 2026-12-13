@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Editor, Publication } from '../../core/commercial';
+import { Editor, Publication, selectedContacts } from '../../core/commercial';
 import { utcDateTime } from '../../core/date-time';
 import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
@@ -75,8 +75,10 @@ import { AdminSetup } from './admin-setup';
       }
     }
     @case('contacts'){
-     <h3>{{ c().contacts }}</h3><a [routerLink]="['/admin/org/plan',w.slug()]" [queryParams]="{step:4}">{{ c().contacts }} ↗</a><p>{{ c().fallbackContacts }}</p>
-     @for(contact of d.contactOptions;track contact.id){<label class="row"><input type="checkbox" [checked]="d.contactIds.includes(contact.id)" (change)="toggle(contact.id)">{{ contact.label }} {{ contact.email }}</label>}
+     <h3>{{ c().contacts }}</h3><a [routerLink]="['/admin/org/plan',w.slug()]" [queryParams]="{step:4}">{{ c().contacts }} ↗</a><p><strong>{{ d.contactIds.length ? c().customContacts : c().inheritedContacts }}</strong></p><p>{{ c().fallbackContacts }}</p>
+     @for(contact of d.contactOptions;track contact.id){<label class="row"><input type="checkbox" [checked]="d.contactIds.length ? d.contactIds.includes(contact.id) : contact.tournamentDefault"
+       [disabled]="selected(d).length===1 && selected(d)[0].id===contact.id" (change)="toggle(contact.id)">{{ contact.label }} {{ contact.email }}</label>}
+     @if(d.contactIds.length){<button class="outlined" (click)="d.contactIds=[]">{{ c().restoreContacts }}</button>}
     }
     @case('preview'){@if(dirty()){<p role="status">{{ c().savedPreview }}</p>}<p class="badge">{{ c().preview }} · {{ c()[d.publication] }}</p><a [routerLink]="['/preview',w.slug()]">{{ c().preview }} ↗</a><app-listing-detail [listing]="d.preview" />}
    }
@@ -108,7 +110,7 @@ export class CommercialEditor {
      item('venue','presentation',!!(d.venue?.trim() || (d as Partial<import('../../core/organizer').PlanEditor>).planning?.venueSnapshot?.name)),
      item('offerings','offerings',d.offerings.some(o=>o.active) && d.offerings.every(o=>!!o.name.trim() && Number.isInteger(o.feeMinor) && o.feeMinor>=0 && (!o.currency ? false : ['DKK','EUR','SEK'].includes(o.currency)) && (o.capacity===null || (Number.isInteger(o.capacity) && o.capacity>=0)))),
      item('registration','registration',validWindow(d.opensUtc,d.closesUtc) && d.offerings.every(o=>validWindow(o.opensUtc??d.opensUtc,o.closesUtc??d.closesUtc))),
-     item('contacts','contacts',d.contactOptions.some(c=>!d.contactIds.length || d.contactIds.includes(c.id)))];
+     item('contacts','contacts',selectedContacts(d).length > 0)];
  }
  ready(d:Editor){return this.readiness(d).every(item=>item.done);}
  private amounts = new WeakMap<Editor['offerings'][number],string>();
@@ -137,7 +139,12 @@ export class CommercialEditor {
  async reload(){if(await this.canDeactivate())await this.load(this.currentId);}
  add(){this.draft()!.offerings.push({id:0,name:'',age:null,level:null,playingFormat:null,competitionId:null,capacity:null,feeMinor:0,currency:'DKK',opensUtc:null,closesUtc:null,active:true,manuallyClosed:false,sortOrder:this.draft()!.offerings.length});}
  async remove(o:Editor['offerings'][number]){if(await this.confirm.ask(this.w.t().common.confirmDelete))this.draft()!.offerings=this.draft()!.offerings.filter(item=>item!==o);}
- toggle(id:number){const d=this.draft()!;d.contactIds=d.contactIds.includes(id)?d.contactIds.filter(v=>v!==id):[...d.contactIds,id];}
+ readonly selected = selectedContacts;
+ toggle(id:number){
+   const d=this.draft()!;
+   const selected=selectedContacts(d).map(c=>c.id);
+   d.contactIds=selected.includes(id)?selected.filter(v=>v!==id):[...selected,id];
+ }
  async upload(file:File){
    this.busy.set(true);
    try{const r=await firstValueFrom(this.w.api.uploadRulesImage(file,this.currentId));this.draft()!.coverUrl=new URL(r.url).pathname;}

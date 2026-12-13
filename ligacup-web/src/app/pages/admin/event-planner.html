@@ -69,17 +69,13 @@
     }
     @case(4){
       <fieldset class="contact-choice"><legend>{{ t().commercial.contacts }}</legend>
-        <strong>{{ d.contactIds.length?tr('Stævnets valgte adresser','Selected tournament addresses'):tr('Organisationens standardadresser','Organization default addresses') }}</strong>
-        @if(d.contactOptions.length){
-          <p>{{ tr('Vælg de offentlige adresser, som deltagere kan skrive til.','Choose the public addresses participants can write to.') }}</p>
-          @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox"
-            [checked]="!d.contactIds.length || d.contactIds.includes(c.id)"
-            [disabled]="selectedContacts().length===1 && selectedContacts()[0].id===c.id"
-            (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
-          @if(d.contactIds.length){<button class="outlined" (click)="d.contactIds=[]">{{ tr('Brug organisationens standardadresser','Restore organization defaults') }}</button>}
-        }@else{<p>{{ tr('Ingen adresser kan bruges til offentlige henvendelser endnu.','No addresses qualify for public enquiries yet.') }}</p>}
-        <p>{{ tr('Kun aktive, bekræftede og offentlige adresser til generelle henvendelser eller stævner kan vælges.',
-          'Eligible addresses must be active, verified, public and intended for general or tournament enquiries.') }}</p>
+        <strong>{{ d.contactIds.length ? t().commercial.customContacts : t().commercial.inheritedContacts }}</strong>
+        <p>{{ t().commercial.fallbackContacts }}</p>
+        @for(c of d.contactOptions;track c.id){<label class="checkbox"><input type="checkbox"
+          [checked]="d.contactIds.length ? d.contactIds.includes(c.id) : c.tournamentDefault"
+          [disabled]="selectedContacts().length===1 && selectedContacts()[0].id===c.id"
+          (change)="toggleContact(c.id)">{{ c.label }} {{ c.email }}</label>}
+        @if(d.contactIds.length){<button class="outlined" (click)="d.contactIds=[]">{{ t().commercial.restoreContacts }}</button>}
         @if(auth.organization()?.role==='Owner' && !addingContact){
           <div class="actions">
             <button class="outlined" (click)="manageContacts=true;addingContact=true">{{ tr('Konfigurer eksisterende adresser','Configure existing addresses') }}</button>

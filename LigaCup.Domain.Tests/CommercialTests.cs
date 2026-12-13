@@ -35,7 +35,7 @@ public class CommercialTests
         Assert.Contains("offerings", draft["required"]!.ToString());
         async Task<int> Contact(string email, bool visible, bool verified)
         {
-            var r = await owner.PostAsJsonAsync("/api/admin/organization/contacts", new { id = 0, email, purpose = "General", active = true, isPublic = visible, verified });
+            var r = await owner.PostAsJsonAsync("/api/admin/organization/contacts", new { id = 0, email, purpose = "General", active = true, isPublic = visible, verified, tournamentEligible = visible, tournamentDefault = visible });
             r.EnsureSuccessStatusCode();
             return (int)(await r.Content.ReadFromJsonAsync<JsonObject>())!["id"]!;
         }

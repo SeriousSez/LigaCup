@@ -3,11 +3,12 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Listing, Offering, price, dateRange } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { TournamentContacts } from './tournament-contacts';
 import { LocationMap } from '../../shared/location-map';
 import { environment } from '../../../environments/environment';
 
 @Component({
- selector:'app-listing-detail', imports:[DatePipe,RouterLink,LocationMap],
+ selector:'app-listing-detail', imports:[DatePipe,RouterLink,LocationMap,TournamentContacts],
  template:`
   @let l = listing();
   <section class="event">
@@ -49,8 +50,7 @@ import { environment } from '../../../environments/environment';
     <h2>{{ i.language()==='da'?'Spillested':'Venue location' }}</h2>
     <app-location-map [location]="l.mapLocation" />
   </section>}
-  @if(l.contacts.length){<section class="contact"><h2>{{ c().contacts }}</h2>@for(contact of l.contacts;track contact.email + contact.label){
-    <a [href]="'mailto:'+contact.email">{{ contact.label || contact.email }} @if(contact.label){ · {{ contact.email }} }</a>}</section>}
+  @if(l.contacts.length){<section class="contact" [tournamentContacts]="l.contacts"></section>}
  `,
  styles:`.event{display:grid;background:white;border-block:1px solid var(--surface-line);margin:1rem 0 2rem}.event>div{padding:clamp(1.25rem,4vw,3rem)}.event:has(img){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center}.event img{min-width:0;max-width:100%;grid-column:2;grid-row:1;width:100%;height:100%;max-height:16rem;object-fit:cover}.event>div{grid-column:1;grid-row:1;min-width:0;container-type:inline-size}
  @media(max-width:640px){.event:has(img){grid-template-columns:minmax(0,1fr)}.event img{grid-column:1;grid-row:1;max-height:9.5rem}.event:has(img)>div{grid-row:2}}
@@ -60,7 +60,7 @@ import { environment } from '../../../environments/environment';
  .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:.9rem}.options h3{font-size:1.35rem;margin:.9rem 0 .4rem}.price{font-size:1.45rem}
  .venue-address strong{margin-inline-end:.4rem}.practical{margin-block:1.5rem}.practical h3{margin:.85rem 0 .25rem}.practical h2{margin-bottom:.55rem}
  .location{margin-block:1.5rem;padding-block:1rem;border-block:1px solid var(--surface-line)}.location h2,.location p{margin:0 0 .65rem}.options article{max-width:22rem;width:100%;box-sizing:border-box}
- dl{font-size:.89rem}dt,.note{color:var(--text-muted)}dd{margin:0 0 .5rem}.note{max-width:75ch}.contact{padding-block:1rem;border-block:1px solid var(--surface-line);margin-bottom:2rem}.contact a{display:block;min-height:44px}`
+ dl{font-size:.89rem}dt,.note{color:var(--text-muted)}dd{margin:0 0 .5rem}.note{max-width:75ch}`
 })
 export class ListingDetail {
  readonly rules=input<string|null>(); readonly parking=input<string|null>();

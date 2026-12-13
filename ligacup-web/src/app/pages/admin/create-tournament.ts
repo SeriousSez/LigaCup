@@ -8,7 +8,7 @@ import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { Editor, Publication, price } from '../../core/commercial';
+import { Editor, Publication, price, selectedContacts } from '../../core/commercial';
 import { PlanEditor, Venue, playingFormats, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
 import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
@@ -139,7 +139,7 @@ export class CreateTournament {
      [[c.fee,this.tr('Angiv et gyldigt gebyr med højst to decimaler.','Enter a fee with up to two decimal places.')],
       [c.capacity,this.tr('Maksimalt antal hold skal være nul eller højere.','Maximum teams must be zero or greater.')],
       [c.registration,this.tr('Tilmelding skal lukke efter åbningstidspunktet.','Registration must close after it opens.')]],
-     [[c.contacts,this.tr('Vælg eller opret en offentlig kontaktadresse.','Select or configure an eligible public enquiry address.')]]
+     [[c.contacts,this.tr('Vælg eller opret en kontaktadresse til stævnet.','Select or configure a tournament contact address.')]]
    ];
    return (messages[n-1]??[]).filter(([field])=>fields.includes(field)).map(([,message])=>message);
  }
@@ -170,7 +170,7 @@ export class CreateTournament {
  }
  async contactSaved(){try{this.d.contactOptions=await this.contacts();this.addingContact=false;this.changes.markForCheck();}
    catch{this.error.set(this.t().organization.listFailed);}}
- selectedContacts(){return this.d.contactOptions.filter(c=>!this.d.contactIds.length || this.d.contactIds.includes(c.id));}
+ selectedContacts(){return selectedContacts(this.d);}
  missing(){
    const d=this.d,p=d.planning,c=this.t().commercial;
    const invalidPeriod=(start:string|null,end:string|null)=>!!start&&!!end&&Date.parse(end)<=Date.parse(start);

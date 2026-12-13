@@ -1,4 +1,5 @@
 import { PRIVATE_PREVIEW, PublicPage } from '../../core/public-page';
+import { TournamentContacts } from './tournament-contacts';
 import { ListingDetail } from './listing-detail';
 import { Listing } from '../../core/commercial';
 import { environment } from '../../../environments/environment';
@@ -23,7 +24,7 @@ type FixtureView = 'rounds' | 'all';
 
 @Component({
   selector: 'app-tournament',
-  imports: [ListingDetail, DatePipe, RouterLink, FontAwesomeModule, StandingsTable, MatchCard, HeadingSkeleton, StandingsSkeleton],
+  imports: [ListingDetail, TournamentContacts, DatePipe, RouterLink, FontAwesomeModule, StandingsTable, MatchCard, HeadingSkeleton, StandingsSkeleton],
   template: `
     @if (store.loading()) {
       <p class="sr-only" role="status">{{ t().common.loading }}</p>
@@ -246,6 +247,11 @@ type FixtureView = 'rounds' | 'all';
           </article>
         }
       }
+      }
+      @if (listing(); as event) {
+        @if (event.resultsOnly && event.contacts.length) {
+          <section class="contact" [tournamentContacts]="event.contacts"></section>
+        }
       }
     }
   `,

@@ -76,6 +76,8 @@ public sealed class OrganizationContact
     [MaxLength(80)] public string? Label { get; set; }
     public ContactPurpose Purpose { get; set; }
     public bool IsPublic { get; set; }
+    public bool TournamentEligible { get; set; }
+    public bool TournamentDefault { get; set; }
     public bool PrimaryPublic { get; set; }
     public bool Active { get; set; } = true;
     public bool Verified { get; set; }

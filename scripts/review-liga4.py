@@ -77,8 +77,8 @@ def seed(browser, password, media, archive_team="Nord"):
         return call("POST",path,body,headers)
     def get(path):
         return call("GET",path,headers=headers)
-    general = post("/api/admin/organization/contacts",dict(email="office@example.test",label="Review office",purpose="General",active=True,isPublic=True,primaryPublic=True,verified=True))
-    specific = post("/api/admin/organization/contacts",dict(email="teams@example.test",label="Tournament desk",purpose="Tournament",active=True,isPublic=True,verified=True))
+    general = post("/api/admin/organization/contacts",dict(email="office@example.test",label="Review office",purpose="General",active=True,isPublic=True,primaryPublic=True,verified=True,tournamentEligible=True,tournamentDefault=True))
+    specific = post("/api/admin/organization/contacts",dict(email="teams@example.test",label="Tournament desk",purpose="Tournament",active=True,isPublic=False,verified=True,tournamentEligible=True,tournamentDefault=False))
     post("/api/admin/organization/contacts",dict(email="operations@example.test",purpose="Operational",active=True))
     now=datetime.now(timezone.utc)
     def cup(slug,name,days):

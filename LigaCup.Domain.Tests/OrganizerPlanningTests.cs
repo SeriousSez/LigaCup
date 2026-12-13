@@ -121,7 +121,7 @@ public class OrganizerPlanningTests
         Assert.Equal(2,(int?)draft["planning"]!["wizardStep"]);
         Assert.Equal(HttpStatusCode.NotFound,(await guest.GetAsync("/api/listings/review-event")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,(await guest.GetAsync("/api/admin/commercial/preview/review-event")).StatusCode);
-        await Post("/api/admin/organization/contacts",new {email="cup@example.test",purpose="General",active=true,isPublic=true,verified=true});
+        await Post("/api/admin/organization/contacts",new {email="cup@example.test",purpose="General",active=true,isPublic=true,verified=true,tournamentEligible=true,tournamentDefault=true});
         JsonObject Category(string name,bool inherit)=>new(){["name"]=name,["currency"]="DKK",["feeMinor"]=21000,
             ["inheritFee"]=inherit,["inheritCapacity"]=true,["active"]=true};
         plan["tournamentDateUtc"]="2027-05-01T08:00:00Z";

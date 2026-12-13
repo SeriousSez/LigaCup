@@ -20,12 +20,16 @@ export interface Editor {
   version: number; publication: Publication; resultsOnly: boolean; publicTitle: string | null;
   summary: string | null; details: string | null; venue: string | null; address: string | null;
   showVenueMap?:boolean; locationUrl: string | null; coverUrl: string | null; endsUtc: string | null; opensUtc: string | null; closesUtc: string | null;
-  contactIds: number[]; contactOptions: (Contact & {id: number})[]; required: string[]; preview: Listing;
+  contactIds: number[]; contactOptions: {id: number; email: string; label: string | null; tournamentDefault: boolean}[]; required: string[]; preview: Listing;
   offerings: (Offering & { inheritFee?:boolean; inheritCapacity?:boolean; active: boolean; manuallyClosed: boolean; competitionId: number | null; sortOrder: number })[];
 }
 export interface OrganizationContact extends Contact {
-  id: number; revision?: string; verified: boolean; isPublic: boolean; purpose: Purpose; active: boolean;
+  id: number; revision?: string; verified: boolean; isPublic: boolean; purpose: Purpose; active: boolean; tournamentEligible: boolean; tournamentDefault: boolean;
 }
+export function selectedContacts(editor: Pick<Editor, 'contactOptions' | 'contactIds'>) {
+  return editor.contactOptions.filter(c => editor.contactIds.length ? editor.contactIds.includes(c.id) : c.tournamentDefault);
+}
+
 export function price(offer: Offering, locale: string): string {
   const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: offer.currency,
     minimumFractionDigits: offer.feeMinor % 100 ? 2 : 0, maximumFractionDigits: 2 });

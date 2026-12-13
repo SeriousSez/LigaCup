@@ -169,7 +169,14 @@ public class OrganizationMigrationTests
     }
 
     [LocalMigrationFact, Trait("Category", "Migration")]
-    public async Task PreviousOrganizerBackupRetainsPinnedVenueWhenImported()
+    public Task PreviousOrganizerBackupRetainsPinnedVenueWhenImported() =>
+        CheckVenueBackup("20261212184720_OrganizerPlanning");
+
+    [LocalMigrationFact, Trait("Category", "Migration")]
+    public Task PreviousVenueMapBackupPreservesContactVisibilityWhenImported() =>
+        CheckVenueBackup("20261212204051_TournamentVenueMap");
+
+    private static async Task CheckVenueBackup(string baseline)
     {
         using var fixture = new MigrationFixture();
         await fixture.Seed();
@@ -180,7 +187,7 @@ public class OrganizationMigrationTests
             var venue = new OrganizationVenue { Version = 1, OrganizationId = listing.Tournament.OrganizationId };
             listing.VenueVersion = new VenueVersion { Venue = venue, Version = 1, Content = """{"Name":"Club Park","Pitches":[]}""" };
             await source.SaveChangesAsync();
-            await source.GetService<IMigrator>().MigrateAsync("20261212184720_OrganizerPlanning");
+            await source.GetService<IMigrator>().MigrateAsync(baseline);
             await source.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE");
         }
         var original = SHA256.HashData(File.ReadAllBytes(fixture.Backup));
@@ -197,6 +204,10 @@ public class OrganizationMigrationTests
         var saved = await target.Listings.Include(l => l.VenueVersion).SingleAsync(l => l.VenueVersionId != null);
         Assert.Equal("Club Park", saved.VenueVersion!.Read().Name);
         Assert.False(saved.ShowVenueMap);
+        var selected = await target.Contacts.SingleAsync();
+        Assert.True(selected.TournamentEligible && selected.TournamentDefault && selected.Verified);
+        Assert.False(selected.IsPublic);
+        Assert.Equal(selected.Id, (await target.Set<ListingContact>().SingleAsync()).ContactId);
     }
 
     [LocalMigrationFact, Trait("Category", "Migration")]

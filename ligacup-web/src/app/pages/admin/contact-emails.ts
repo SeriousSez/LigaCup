@@ -18,7 +18,8 @@ import { StatusToast } from '../../shared/status-toast';
  <label>{{ c().email }}<input type="email" required maxlength="200" [(ngModel)]="d.email" (ngModelChange)="d.verified=false;d.primaryPublic=false"></label>
  <label>{{ c().label }}<input maxlength="80" [(ngModel)]="d.label"></label>
  <label>{{ c().purpose }}<app-select [label]="c().purpose" [options]="options()" [(ngModel)]="d.purpose" /></label>
- @for(flag of flags;track flag.key){<label class="row"><input type="checkbox" [(ngModel)]="d[flag.key]">{{ c()[flag.text] }}</label>}
+ @for(flag of flags;track flag.key){<label class="row"><input type="checkbox" [ngModel]="d[flag.key]" (ngModelChange)="setFlag(d,flag.key,$event)"
+   [disabled]="(flag.key==='tournamentDefault' && !d.tournamentEligible) || (flag.key==='primaryPublic' && !(d.isPublic && d.active && d.verified))">{{ c()[flag.text] }}</label>}
  <div><button class="primary" [attr.aria-busy]="busy()" [disabled]="!dirty()" (click)="save()">{{ c().save }}</button></div></fieldset>}
  @if(error()){<p role="alert">{{ error() }} <button class="outlined" (click)="reload()">{{ t().editing.reload }}</button></p>}
  @if(saved()){<app-status-toast [message]="t().common.saved" (dismissed)="saved.set(false)" />}`,
@@ -29,11 +30,17 @@ export class ContactEmails {
  readonly t=inject(I18nService).t;readonly c=computed(()=>this.t().commercial);
  readonly rows=signal<OrganizationContact[]>([]);readonly draft=signal<OrganizationContact|null>(null);
  readonly busy=signal(false);readonly error=signal('');readonly saved=signal(false);
- readonly flags=[{key:'active',text:'active'},{key:'verified',text:'verified'},{key:'isPublic',text:'publicEmail'},{key:'primaryPublic',text:'primary'}] as const;
+ readonly flags=[{key:'active',text:'active'},{key:'verified',text:'verified'},{key:'isPublic',text:'publicEmail'},{key:'primaryPublic',text:'primary'},
+   {key:'tournamentEligible',text:'tournamentEligible'},{key:'tournamentDefault',text:'tournamentDefault'}] as const;
  readonly options=computed(()=>(['General','Tournament','Registration','Payment','Operational'] as Purpose[]).map(value=>({value,label:this.c()[value]})));
  private readonly url=environment.apiBaseUrl+'/api/admin/organization/contacts';private readonly http=inject(HttpClient);private readonly confirm=inject(Confirmation);private baseline='';
  ngOnInit(){if(this.embedded() && !this.manage()){const row=this.blank();this.baseline=JSON.stringify(row);this.draft.set(row);}else void this.load();}
- blank():OrganizationContact{return {id:0,email:'',label:'',active:true,verified:false,isPublic:false,primaryPublic:false,purpose:'General'};}
+ blank():OrganizationContact{return {id:0,email:'',label:'',active:true,verified:false,isPublic:false,primaryPublic:false,tournamentEligible:false,tournamentDefault:false,purpose:'General'};}
+ setFlag(row:OrganizationContact, key:typeof this.flags[number]['key'], value:boolean){
+   row[key]=value;
+   if(!row.tournamentEligible)row.tournamentDefault=false;
+   if(!(row.isPublic && row.active && row.verified))row.primaryPublic=false;
+ }
  async edit(row:OrganizationContact){if(!await this.canDeactivate())return;this.baseline=JSON.stringify(row);this.draft.set(structuredClone(row));this.error.set('');}
  dirty(){return !!this.draft()&&JSON.stringify(this.draft())!==this.baseline;}
  canDeactivate(){return !this.busy()&&(!this.dirty()||this.confirm.ask(this.t().workspace.discard));}

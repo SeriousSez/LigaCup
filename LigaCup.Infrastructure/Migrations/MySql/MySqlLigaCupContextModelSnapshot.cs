@@ -401,6 +401,12 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<int>("Purpose")
                         .HasColumnType("int");
 
+                    b.Property<bool>("TournamentDefault")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("TournamentEligible")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("Verified")
                         .HasColumnType("tinyint(1)");
 

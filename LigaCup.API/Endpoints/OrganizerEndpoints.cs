@@ -33,7 +33,7 @@ public static class OrganizerEndpoints
             TournamentEndpoints.StoreImage(file, db.OrganizationScope!.Value, "venues", request, env, ct))
             .DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(TournamentEndpoints.MaximumRuleImageSize + 64 * 1024));
         group.MapGet("/contact-options", async (LigaCupContext db, CancellationToken ct) =>
-            (await CommercialEndpoints.ContactsFor(db, ct)).Select(c => new { c.Id, c.Email, c.Label }));
+            (await CommercialEndpoints.ContactsFor(db, ct)).Select(c => new { c.Id, c.Email, c.Label, c.TournamentDefault }));
         group.MapGet("/competitions/{id:int}/pitches", async (int id, TournamentService service, LigaCupContext db, CancellationToken ct) =>
         {
             await RequestValidation.Tournament(db, id, ct);

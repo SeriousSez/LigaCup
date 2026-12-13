@@ -371,6 +371,12 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<int>("Purpose")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("TournamentDefault")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("TournamentEligible")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("Verified")
                         .HasColumnType("INTEGER");
 

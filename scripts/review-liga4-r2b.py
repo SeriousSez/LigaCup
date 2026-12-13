@@ -45,7 +45,7 @@ def seed_map_events(api,auth,venue):
         response=api.post(base.API+path,data=data,headers={**headers,**(extra or {})})
         assert response.ok,(path,response.status)
         return response.json()
-    write("/api/admin/organization/contacts",{"email":"review@example.test","purpose":"General","active":True,"isPublic":True,"verified":True})
+    write("/api/admin/organization/contacts",{"email":"review@example.test","purpose":"General","active":True,"isPublic":True,"verified":True,"tournamentEligible":True,"tournamentDefault":True})
     def create(name,show,publication):
         listing={"version":0,"publication":publication,"showVenueMap":show,"contactIds":[],
                  "summary":"Youth football at Parken.","details":"A day of matches for local teams.",
@@ -465,8 +465,9 @@ def review(pw,password,unused_media,checkpoint):
     button("Add email address").click()
     contacts=page.locator("app-contact-emails")
     contacts.locator("input[type=email]").fill("desk@example.test")
-    flags=contacts.locator("input[type=checkbox]")
-    flags.nth(1).check();flags.nth(2).check()
+    contacts.get_by_label("I have verified this address").check()
+    contacts.get_by_label("Available for tournament contact selection").check()
+    contacts.get_by_label("Use as an organization default for tournaments").check()
     contacts.locator("button.primary").click()
     expect(page.get_by_text("desk@example.test",exact=False).first).to_be_visible()
     expect(page.get_by_label("Full description")).to_have_value("Bring boots and a water bottle.")
@@ -749,7 +750,7 @@ def controlled_review(pw,password,media):
             page.get_by_label("Show map on tournament page").check()
         elif name=="configure":
             state["write"]("/api/admin/organization/contacts",{"email":"private@example.test","purpose":"Operational","active":True,"isPublic":False,"verified":True})
-            state["write"]("/api/admin/organization/contacts",{"email":"second@example.test","purpose":"Tournament","active":True,"isPublic":True,"verified":False})
+            state["write"]("/api/admin/organization/contacts",{"email":"second@example.test","purpose":"Tournament","active":True,"isPublic":False,"verified":False,"tournamentEligible":True,"tournamentDefault":True})
             expect(page.get_by_text("private@example.test")).to_have_count(0)
             button("Configure existing addresses").click()
             row=page.locator("app-contact-emails .contact").filter(has_text="second@example.test")
