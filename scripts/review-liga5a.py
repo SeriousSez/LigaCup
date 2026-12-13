@@ -109,6 +109,19 @@ def review(pw, password, media):
             click(review_label)
             expect(page.get_by_role("heading",name=review_label)).to_be_visible()
             shot("review","Review and entry fees")
+            alternate = 390 if en else 1440
+            page.set_viewport_size({"width":alternate,"height":900})
+            capture(page,lang+"-review-alternate","Review and entry fees · "+("English mobile" if en else "Danish desktop"))
+            page.set_viewport_size({"width":width,"height":900})
+            click("Back" if en else "Tilbage")
+            expect(page.get_by_label("Club name" if en else "Klubnavn",exact=True)).to_have_value("Fjord Prøveklub")
+            click("Back" if en else "Tilbage")
+            expect(page.get_by_label(team_label,exact=True).first).to_have_value("Fjord IF Blå")
+            if en:
+                expect(page.get_by_label(team_label,exact=True).nth(1)).to_have_value("Fjord IF Grøn")
+            click("Continue" if en else "Fortsæt")
+            click(review_label)
+            expect(page.get_by_role("heading",name=review_label)).to_be_visible()
             if en:
                 config = owner.request.get(editor, headers=headers).json()
                 config["offerings"][0]["feeMinor"] += 500
@@ -160,7 +173,8 @@ def review(pw, password, media):
         capture(page,"full","Full and unavailable categories · English desktop")
         admin = open_event(owner,"en")
         admin.evaluate("auth=>localStorage.setItem('ligacup.auth',JSON.stringify(auth))",auth)
-        admin.goto(base.WEB+"/admin/tournaments/review-spring/registrations")
+        admin.goto(base.WEB+"/admin/tournaments/review-spring")
+        admin.get_by_role("link",name="Team registrations",exact=True).click()
         expect(admin.locator("article").filter(has_text="Fjord Prøveklub")).to_have_count(2)
         capture(admin,"organizer","Private organizer registration list · English desktop")
         assert not errors, errors
