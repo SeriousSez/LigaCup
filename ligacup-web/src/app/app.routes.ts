@@ -1,3 +1,5 @@
+import { editorialPaths, type EditorialPage } from './core/editorial-pages';
+import type { Language } from './core/i18n/i18n.service';
 import { adminGuard } from './core/admin.guard';
 import { PRIVATE_PREVIEW } from './core/public-page';
 import { TournamentStore } from './core/tournament.store';
@@ -7,8 +9,21 @@ import { Routes } from '@angular/router';
 
 import { reviewRoutes } from './review.routes';
 
+function editorialRoute(page: EditorialPage, language: Language) {
+    return {
+        path: editorialPaths[language][page].slice(1),
+        pathMatch: 'full' as const,
+        loadComponent: page === 'about'
+            ? () => import('./pages/home/about').then(m => m.About)
+            : () => import('./pages/home/contact').then(m => m.ContactPage),
+        data: { page, language, titleLabel: (s: Strings) => s.brand[page] },
+    };
+}
+
 export const routes: Routes = [
     ...reviewRoutes,
+    editorialRoute('about', 'da'), editorialRoute('about', 'en'),
+    editorialRoute('contact', 'da'), editorialRoute('contact', 'en'),
     {
         path: '',
         loadComponent: () => import('./pages/home/home').then((module) => module.Home),

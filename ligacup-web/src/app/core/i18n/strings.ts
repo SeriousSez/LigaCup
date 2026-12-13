@@ -126,7 +126,7 @@ const organizationEnglish = {
 };
 
 const brandEnglish = {
-    about: 'About LigaCup',
+    about: 'About LIGA CUP',
     contact: 'Contact',
     skip: 'Skip to content',
     menu: 'Menu',
@@ -143,7 +143,7 @@ const brandEnglish = {
     noUpcoming: 'There are no upcoming tournament dates in the calendar.',
     retry: 'Try again',
     aboutHeading: 'Football on the pitch. Community on the touchline.',
-    aboutCopy: 'LigaCup brings players, coaches and families together around tournament football. Follow your team through the group stage and into the knockout rounds.',
+    aboutCopy: 'LIGA CUP brings players, coaches and families together around tournament football. Get to know Sezer Sahin and the idea behind our tournaments.',
     experience: 'Matchday',
     experienceCopy: 'Check the fixture list for your next match and pitch. Follow the score from the touchline and see where your team stands.',
     contactCopy: 'For questions about a specific tournament, speak to its organiser. You can find matchday information on the tournament page.',
@@ -203,9 +203,11 @@ const editingEnglish = {
     accountChanged: "Account {id} changed on the server. Your draft is preserved.",
 };
 
+import { editorialDanish, editorialEnglish } from './editorial';
 import { commercialDanish, commercialEnglish } from './commercial';
 
 export interface Strings {
+    editorial: typeof editorialEnglish;
     commercial: typeof commercialEnglish;
     workspace: typeof workspaceEnglish;
     editing: typeof editingEnglish;
@@ -737,9 +739,10 @@ export const danish: Strings = {
         teamChanged: "Hold {id} har ændringer i {fields}",
         accountChanged: "Konto {id} er ændret på serveren. Din kladde er bevaret.",
     },
+    editorial: editorialDanish,
     commercial: commercialDanish,
     brand: {
-        about: 'Om LigaCup',
+        about: 'Om LIGA CUP',
         contact: 'Kontakt',
         skip: 'Gå til indhold',
         menu: 'Menu',
@@ -756,7 +759,7 @@ export const danish: Strings = {
         noUpcoming: 'Der er ingen kommende stævnedatoer i kalenderen.',
         retry: 'Prøv igen',
         aboutHeading: 'Fodbold på banen. Fællesskab på sidelinjen.',
-        aboutCopy: 'LigaCup samler spillere, trænere og familier om stævnefodbold. Følg dit hold gennem puljespillet og videre til slutspillet.',
+        aboutCopy: 'LIGA CUP samler spillere, trænere og familier om stævnefodbold. Mød Sezer Sahin, og læs om tankerne bag vores stævner.',
         experience: 'På kampdagen',
         experienceCopy: 'Se i kampprogrammet, hvornår og hvor dit hold skal spille. Følg resultatet fra sidelinjen, og se holdets placering i puljen.',
         contactCopy: 'Har du spørgsmål om et bestemt stævne, så tag fat i stævnearrangøren. På stævnets side finder du praktisk information om kampdagen.',
@@ -815,7 +818,7 @@ export const danish: Strings = {
         signOut: 'Log ud',
         languageLabel: 'Skift sprog',
     },
-    footer: 'Liga Cup · stillingen opdateres automatisk',
+    footer: 'LIGA CUP · stillingen opdateres automatisk',
     common: {
         loading: 'Indlæser...',
         save: 'Gem',
@@ -846,7 +849,7 @@ export const danish: Strings = {
     guide: {
         open: 'Åbn guide',
         close: 'Luk guide',
-        kicker: 'Liga Cup guide',
+        kicker: 'LIGA CUP guide',
         title: 'Sådan følger du stævnet',
         libraryTitle: 'Hvad vil du vide?',
         libraryText: 'Vælg en kort guide, og gå gennem funktionerne trin for trin.',
@@ -883,8 +886,8 @@ export const danish: Strings = {
         knockoutMatchText: 'Kampkortet viser hold, resultat og status for hver kamp i slutspillet.',
     },
     adminGuide: {
-        open: 'Åbn guide', close: 'Luk guide', kicker: 'Liga Cup guide', title: 'Kom godt i gang',
-        libraryTitle: 'Hvad vil du vide?', libraryText: 'Vælg en kort guide til Liga Cups vigtigste funktioner.', visitorGuides: 'Tilskuerguides', organizerGuides: 'Arrangørguides', start: 'Start guide', restart: 'Start igen', completed: 'Gennemført', allGuides: 'Alle guider', hintTitle: 'Ny til Liga Cup?', hintText: 'Se en kort guide til de vigtigste funktioner.', show: 'Vis guide', dismiss: 'Luk guide', back: 'Tilbage', next: 'Næste', done: 'Færdig', noKnockout: 'Ingen af dine stævner har et slutspil endnu.',
+        open: 'Åbn guide', close: 'Luk guide', kicker: 'LIGA CUP guide', title: 'Kom godt i gang',
+        libraryTitle: 'Hvad vil du vide?', libraryText: 'Vælg en kort guide til de vigtigste funktioner i LIGA CUP.', visitorGuides: 'Tilskuerguides', organizerGuides: 'Arrangørguides', start: 'Start guide', restart: 'Start igen', completed: 'Gennemført', allGuides: 'Alle guider', hintTitle: 'Ny til LIGA CUP?', hintText: 'Se en kort guide til de vigtigste funktioner.', show: 'Vis guide', dismiss: 'Luk guide', back: 'Tilbage', next: 'Næste', done: 'Færdig', noKnockout: 'Ingen af dine stævner har et slutspil endnu.',
         createTitle: 'Opret stævne', createText: 'Opret et nyt stævne fra administrationsforsiden.', createNameTitle: 'Giv stævnet et navn', createNameText: 'Skriv stævnets navn og vælg sæsonen, så den er let at finde.', createFormatTitle: 'Vælg format', createFormatText: 'Vælg liga, puljer eller knockout efter det stævne, du vil afvikle.', createSubmitTitle: 'Opret stævnet', createSubmitText: 'Tryk på Opret for at gemme stævnet og åbne det i administrationen.',
         setupTitle: 'Konfigurer stævne', setupText: 'Tilføj hold, puljer og regler, før kampene spilles.', setupRulesTitle: 'Start med reglerne', setupRulesText: 'Vælg format, point, tiebreakere og eventuelt kampur.', setupTeamsTitle: 'Tilføj hold og puljer', setupTeamsText: 'Opret puljer og tilføj hold med navn og forkortelse.', setupFixturesTitle: 'Generer kampprogrammet', setupFixturesText: 'Når holdene er klar, genererer du puljekampe og eventuelt slutspil.',
         liveTitle: 'Opdater live-resultater', liveText: 'Brug livekonsollen under kampene.', livePickerTitle: 'Vælg kampen', livePickerText: 'Vælg den kamp, du vil styre, fra kampvælgeren.', liveScoreTitle: 'Opdater stillingen', liveScoreText: 'Brug plus- og minusknapperne til at registrere mål for hvert hold.', liveStatusTitle: 'Styr kampens status', liveStatusText: 'Start kampen, sæt den på pause eller afslut den, når dommeren fløjter.',
@@ -939,7 +942,7 @@ export const danish: Strings = {
     },
     users: {
         title: 'Brugere',
-        subtitle: 'Opret og administrer adgang til Liga Cup.',
+        subtitle: 'Opret og administrer adgang til LIGA CUP.',
         manage: 'Brugere',
         username: 'Brugernavn',
         email: 'E-mail',
@@ -1299,6 +1302,7 @@ export const danish: Strings = {
 export const english: Strings = {
     workspace: workspaceEnglish,
     editing: editingEnglish,
+    editorial: editorialEnglish,
     commercial: commercialEnglish,
     brand: brandEnglish,
     organization: organizationEnglish,
@@ -1309,7 +1313,7 @@ export const english: Strings = {
         signOut: 'Sign out',
         languageLabel: 'Change language',
     },
-    footer: 'Liga Cup · live tables update automatically',
+    footer: 'LIGA CUP · live tables update automatically',
     common: {
         loading: 'Loading...',
         save: 'Save',
@@ -1340,7 +1344,7 @@ export const english: Strings = {
     guide: {
         open: 'Open guide',
         close: 'Close guide',
-        kicker: 'Liga Cup guide',
+        kicker: 'LIGA CUP guide',
         title: 'Following a tournament',
         libraryTitle: 'What would you like to explore?',
         libraryText: 'Choose a short guide and walk through the features step by step.',
@@ -1377,8 +1381,8 @@ export const english: Strings = {
         knockoutMatchText: 'Each match card shows the teams, result and status for a knockout tie.',
     },
     adminGuide: {
-        open: 'Open guide', close: 'Close guide', kicker: 'Liga Cup guide', title: 'Getting started',
-        libraryTitle: 'What would you like to explore?', libraryText: 'Choose a short guide to the most important Liga Cup features.', visitorGuides: 'Visitor guides', organizerGuides: 'Organiser guides', start: 'Start guide', restart: 'Restart guide', completed: 'Completed', allGuides: 'All guides', hintTitle: 'New to Liga Cup?', hintText: 'Take a short tour of the most important features.', show: 'Show me', dismiss: 'Dismiss guide', back: 'Back', next: 'Next', done: 'Done', noKnockout: 'None of your tournaments have a knockout stage yet.',
+        open: 'Open guide', close: 'Close guide', kicker: 'LIGA CUP guide', title: 'Getting started',
+        libraryTitle: 'What would you like to explore?', libraryText: 'Choose a short guide to the most important LIGA CUP features.', visitorGuides: 'Visitor guides', organizerGuides: 'Organiser guides', start: 'Start guide', restart: 'Restart guide', completed: 'Completed', allGuides: 'All guides', hintTitle: 'New to LIGA CUP?', hintText: 'Take a short tour of the most important features.', show: 'Show me', dismiss: 'Dismiss guide', back: 'Back', next: 'Next', done: 'Done', noKnockout: 'None of your tournaments have a knockout stage yet.',
         createTitle: 'Create a tournament', createText: 'Create a new tournament from the admin home.', createNameTitle: 'Name the tournament', createNameText: 'Enter the tournament name and season so it is easy to find.', createFormatTitle: 'Choose the format', createFormatText: 'Choose league, groups or knockout for the tournament you want to run.', createSubmitTitle: 'Create the tournament', createSubmitText: 'Press Create to save the tournament and open it in admin.',
         setupTitle: 'Set up the tournament', setupText: 'Add teams, groups and rules before matches are played.', setupRulesTitle: 'Start with the rules', setupRulesText: 'Choose the format, points, tiebreakers and optional match clock.', setupTeamsTitle: 'Add teams and groups', setupTeamsText: 'Create groups and add teams with a name and short name.', setupFixturesTitle: 'Generate fixtures', setupFixturesText: 'When teams are ready, generate group fixtures and optionally the knockout stage.',
         liveTitle: 'Update live results', liveText: 'Use the live console during matches.', livePickerTitle: 'Choose the match', livePickerText: 'Select the match you want to control from the match picker.', liveScoreTitle: 'Update the score', liveScoreText: 'Use the plus and minus buttons to record goals for each team.', liveStatusTitle: 'Control match status', liveStatusText: 'Start, pause or finish the match as the referee calls it.',
@@ -1433,7 +1437,7 @@ export const english: Strings = {
     },
     users: {
         title: 'Users',
-        subtitle: 'Create and manage access to Liga Cup.',
+        subtitle: 'Create and manage access to LIGA CUP.',
         manage: 'Users',
         username: 'Username',
         email: 'Email',

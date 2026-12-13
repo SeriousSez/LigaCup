@@ -6,5 +6,5 @@ import { environment } from './environments/environment';
 
 environment.load().then(() => bootstrapApplication(App, appConfig)).catch(() => {
   const root = document.querySelector('app-root');
-  if (root) root.textContent = 'LigaCup could not start. Please reload or contact the organiser.';
+  if (root) root.textContent = 'LIGA CUP could not start. Please reload or contact the organiser.';
 });

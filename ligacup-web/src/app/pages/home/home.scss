@@ -1,7 +1,6 @@
 :host { display: block; }
-.recordings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.2rem; margin-block:2rem; }
-figure { margin:0; } figcaption { font-weight:700; padding-block:.7rem; }
-.contact a { display:block; min-height:44px; }
+.detail-link { display: inline-flex; gap: .6rem; align-items: center; min-height: var(--tap); font-weight: 700; }
+.pitch-poster app-editorial-media { display: grid; align-content: center; position: absolute; inset: 0; background: var(--forest); }
 .hero { display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); align-items: stretch; background: white; border-block: 1px solid var(--surface-line); }
 .copy { container-type:inline-size; min-width:0; padding: clamp(1.4rem,4vw,4.2rem) clamp(1.4rem,3.8vw,3.8rem); align-self: center; }
 h1 { font-family: var(--display); font-size: min(14.7cqi,5.5rem); overflow-wrap:normal; word-break:normal; hyphens:none; padding-inline-end:.09em; line-height: .96; letter-spacing: -.065em; margin: 0; }

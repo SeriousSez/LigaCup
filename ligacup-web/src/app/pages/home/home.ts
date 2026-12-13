@@ -1,17 +1,14 @@
-import { HttpClient } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { Contact } from '../../core/commercial';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { editorialPaths } from '../../core/editorial-pages';
+import { approvedMedia, EditorialMedia } from './editorial-media';
+import { GeneralContacts } from './general-contacts';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { VideoPlayer } from '../../shared/video-player';
 import { TournamentList } from './tournament-list';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, TournamentList, VideoPlayer],
+  imports: [RouterLink, TournamentList, EditorialMedia, GeneralContacts],
   template: `
     <section class="hero">
       <div class="copy">
@@ -23,10 +20,7 @@ import { TournamentList } from './tournament-list';
       <div class="pitch-poster">
         <div class="field"><div class="pitch-art"></div><i class="player p1"></i><i class="player p2"></i><i class="player p3"></i></div>
         <div class="poster-mark"></div>
-        @if (files().includes('hero.mp4') && !staticOnly() && !failed()) {
-          <app-video-player videoId="hero-video" [src]="media + 'hero.mp4'" [poster]="poster('hero')"
-            [montage]="true" (mediaError)="failed.set(true)" />
-        }
+        @if (media.home; as asset) { <app-editorial-media [media]="asset" /> }
       </div>
     </section>
     <section class="calendar">
@@ -36,43 +30,26 @@ import { TournamentList } from './tournament-list';
       <app-tournament-list [upcoming]="true" />
     </section>
     <section class="editorial" id="about">
-      <div><h2>{{ t().brand.about }}</h2><h3>{{ t().brand.aboutHeading }}</h3><p>{{ t().brand.aboutCopy }}</p></div>
+      <div><h2>{{ t().brand.about }}</h2><h3>{{ t().brand.aboutHeading }}</h3><p>{{ t().brand.aboutCopy }}</p>
+        <a class="detail-link" [routerLink]="paths[i18n.language()].about">{{ t().editorial.readAbout }} <span aria-hidden="true">→</span></a>
+      </div>
       <div class="experience"><h2>{{ t().commercial.experience }}</h2><p>{{ t().commercial.experienceCopy }}</p>
         <dl><div><dt>{{ t().brand.schedule }}</dt><dd>{{ t().brand.fixturesCopy }}</dd></div>
         <div><dt>{{ t().brand.standings }}</dt><dd>{{ t().brand.standingsCopy }}</dd></div></dl>
       </div>
     </section>
-    @if (files().includes('june.mp4') || files().includes('august.mp4')) {
-      <section class="recordings">@for (clip of clips; track clip) { @if(files().includes(clip + '.mp4')) {
-        <figure><figcaption>LigaCup · {{ t().commercial[clip] }}</figcaption>
-          <app-video-player [videoId]="clip + '-video'" [src]="media + clip + '.mp4'" [poster]="poster(clip)"
-            [title]="t().commercial[clip]" />
-        </figure> } }</section>
-    }
-    <section id="contact" class="contact"><div><h2>{{ t().commercial.contactHeading }}</h2><p>{{ t().brand.contact }}</p></div>
-      <div>@for(c of contacts(); track c.email){ <a [href]="'mailto:'+c.email">{{ c.label || c.email }} @if(c.label){ · {{ c.email }} }</a> }
-      @empty { <p>{{ t().commercial.noContacts }}</p> }</div></section>
+    <section id="contact" class="contact">
+      <div><h2>{{ t().commercial.contactHeading }}</h2><p>{{ t().editorial.homeContact }}</p>
+        <a class="detail-link" [routerLink]="paths[i18n.language()].contact">{{ t().editorial.contactUs }} <span aria-hidden="true">→</span></a>
+      </div>
+      <app-general-contacts />
+    </section>
   `,
   styleUrl: './home.scss',
 })
 export class Home {
-  private readonly http = inject(HttpClient);
-  readonly media = environment.apiBaseUrl + '/api/review-media/';
-  readonly files = toSignal((!environment.production || environment.apiBaseUrl === 'https://staging.api.ligacupfodbold.dk')
-    ? this.http.get<string[]>(environment.apiBaseUrl + '/api/review-media', {withCredentials:true}).pipe(catchError(() => of<string[]>([])))
-    : of<string[]>([]), {initialValue: [] as string[]});
-  readonly contacts = toSignal(this.http.get<Contact[]>(environment.apiBaseUrl + '/api/contact').pipe(catchError(() => of([]))), {initialValue: [] as Contact[]});
-  readonly clips = ['june','august'] as const;
-  readonly failed = signal(false);
-  readonly staticOnly = signal(true);
-  poster(key:string) { return this.files().includes(key+'.jpg') ? this.media+key+'.jpg' : ''; }
-  constructor() {
-    const preference = matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)');
-    const network = (navigator as Navigator & {connection?: {saveData?:boolean; effectiveType?:string}}).connection;
-    const update = () => this.staticOnly.set(preference.matches || !!network?.saveData || /2g/.test(network?.effectiveType || ''));
-    update(); preference.addEventListener('change', update);
-    inject(DestroyRef).onDestroy(() => preference.removeEventListener('change',update));
-  }
+  protected readonly media = approvedMedia;
+  protected readonly paths = editorialPaths;
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected finishLines() { return this.i18n.language() === 'da' ? this.t().brand.sloganFinish.split(' ') : [this.t().brand.sloganFinish]; }
