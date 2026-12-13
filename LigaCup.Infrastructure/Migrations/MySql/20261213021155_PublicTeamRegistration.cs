@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using MySql.EntityFrameworkCore.Metadata;
 
@@ -86,6 +86,11 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         onDelete: ReferentialAction.Cascade);
                 })
                 .Annotation("MySQL:Charset", "utf8mb4");
+
+            // Connector/NET can omit column collations in CREATE TABLE. An isolated restore
+            // may have a different database default. Set only the two new, empty tables.
+            migrationBuilder.Sql("ALTER TABLE Registrations CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin");
+            migrationBuilder.Sql("ALTER TABLE RegisteredTeams CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RegisteredTeams_OfferingId",

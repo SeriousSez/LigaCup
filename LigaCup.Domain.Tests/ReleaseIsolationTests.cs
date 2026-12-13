@@ -1,4 +1,8 @@
 using System.Net;
+using LigaCup.API.Endpoints;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using LigaCup.Infrastructure;
 using LigaCup.Infrastructure.Configuration;
@@ -11,6 +15,21 @@ namespace LigaCup.Domain.Tests;
 
 public class ReleaseIsolationTests
 {
+    [Theory]
+    [InlineData("Development",2)]
+    [InlineData("Testing",2)]
+    [InlineData("Staging",0)]
+    [InlineData("Production",0)]
+    public async Task PublicRegistrationRoutesFollowCommercialLaunchBoundary(string environment, int expected)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
+        builder.Services.AddDbContext<LigaCupContext>(o => o.UseSqlite("Data Source=:memory:"));
+        await using var app = builder.Build();
+        app.MapRegistrationEndpoints();
+        var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s=>s.Endpoints).OfType<RouteEndpoint>();
+        Assert.Equal(expected, routes.Count(r=>r.RoutePattern.RawText!.StartsWith("/api/listings/")));
+    }
+
     [LocalMigrationFact, Trait("Category", "DatabaseIntegration"), Trait("Provider", "MySQL")]
     public async Task ReadinessChecksConnectedDatabaseTlsAndExactMigrationHistory()
     {
