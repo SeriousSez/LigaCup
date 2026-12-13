@@ -36,6 +36,7 @@ internal static class CommercialModel
         var entry = model.Entity<RegisteredTeam>();
         entry.HasOne<Team>().WithMany().HasForeignKey(e => e.SportingTeamId).OnDelete(DeleteBehavior.SetNull);
         entry.HasIndex(e => e.SportingTeamId).IsUnique();
+        entry.HasIndex(e => e.QueueTicket);
         entry.HasIndex(e => e.OfferKeyHash).IsUnique();
         entry.HasIndex(e => new { e.OfferingId, e.Allocation, e.ExpiresUtc });
         entry.HasMany(e => e.History).WithOne().HasForeignKey(h => h.RegisteredTeamId);

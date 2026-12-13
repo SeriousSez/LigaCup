@@ -1,5 +1,5 @@
 <div class="registration">
-  <a [routerLink]="['/',slug]">← {{ s().returned }}</a>
+  <a [routerLink]="manual ? ['/admin/tournaments',slug,'registrations'] : ['/',slug]">← {{ manual ? s().list : s().returned }}</a>
   @if (receipt(); as saved) {
     <section class="card confirmation">
       <p class="badge">{{ s()[saved.status] }}</p>
@@ -8,13 +8,13 @@
       <span class="copy-status" role="status">@if(copyStatus(); as status){ {{ s()[status] }} }</span>
       <h2>{{ saved.event.title }}</h2><p>{{ dates(saved.event,i.locale()) }} · {{ saved.event.venue }} {{ saved.event.address }}</p>
       @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<small>{{ cap()[team.allocation] }}</small></span><span>@if(team.allocation === 'Waiting'){<small>{{ cap().potential }}</small>}<span class="money">{{ price(team,i.locale()) }}</span></span></div>}
-      <div class="total"><strong>{{ s().total }}</strong>@if(!saved.totals.length){<span>{{ cap().noDue }}</span>}@for(fee of saved.totals; track fee.currency){<strong class="money">{{ price(fee,i.locale()) }}</strong>}</div>
+      <app-registration-fees [lines]="saved.teams" [totals]="saved.totals" />
       <p>{{ s().nextSteps }}</p>
       @if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
       @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
     </section>
   } @else {
-    <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ s().action }}</h1>
+    <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ manual ? (i.language()==='da'?'Manuel holdtilmelding':'Manual team registration') : s().action }}</h1>
     @if (warning(); as message){<p class="notice" role="alert">{{ message }}</p>}
     @if (listing()?.registrationEnabled) {
       <app-wizard-steps [steps]="steps()" [current]="step()+1" [label]="s().action"
@@ -52,7 +52,7 @@
               @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'short':undefined:i.locale() }}</small>}
               @if(teams[$index].contact;as adult){<small>{{ adult.name }} · {{ adult.email }} · {{ adult.phone }}</small>}</div>
               <span>@if(line.allocation === 'Waiting'){<small>{{ cap().potential }}</small>}<span class="money">{{ price(line,i.locale()) }}</span></span></div>}
-            <div class="total"><strong>{{ s().total }}</strong>@if(!q.totals.length){<span>{{ cap().noDue }}</span>}@for(fee of q.totals;track fee.currency){<strong class="money">{{ price(fee,i.locale()) }}</strong>}</div>
+            <app-registration-fees [lines]="q.lines" [totals]="q.totals" />
             <h3>{{ s().details }}</h3><p>{{ club }} · {{ countryName(country,i.locale()) }}</p><p>{{ contact.name }}<br>{{ contact.email }} · {{ contact.phone }}</p>
             @if(notes){<p>{{ notes }}</p>}
             @if(q.event.conditions || q.event.rules){<h3>{{ s().conditions }}</h3><p>{{ q.event.conditions }}</p><div class="rules-content" [innerHTML]="q.event.rules"></div>}

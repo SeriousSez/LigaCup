@@ -181,6 +181,9 @@ public class OrganizationMigrationTests
     [LocalMigrationFact, Trait("Category", "Migration")]
     public Task RegistrationBackupImportsThroughAllocationUpgrade() => CheckVenueBackup("20261213021043_PublicTeamRegistration");
 
+    [LocalMigrationFact, Trait("Category", "Migration")]
+    public Task AllocationBackupImportsThroughManagementUpgrade() => CheckVenueBackup("20261213030951_CategoryAllocation");
+
     private static async Task CheckVenueBackup(string baseline)
     {
         using var fixture = new MigrationFixture();

@@ -50,14 +50,21 @@ public static class RegistrationEndpoints
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
         if (!Enabled(app.Environment)) return;
         app.MapCapacityEndpoints();
+        app.MapRegistrationManagement();
+        var manual = app.MapGroup("/api/admin/registrations/{slug}/manual").RequireAuthorization()
+            .WithMetadata(new OrganizationPolicy(Permission.Edit), new RequestSizeLimitAttribute(65536));
+        manual.MapPost("/review", Review);
+        manual.MapPost("/", Submit);
         var group = app.MapGroup("/api/listings/{slug}/registration")
             .WithMetadata(new RequestSizeLimitAttribute(65536)).RequireRateLimiting("registration");
-        group.MapPost("/review", async (string slug, int[] offeringIds, LigaCupContext db, CancellationToken ct) =>
-        {
-            var (_, review) = await Quote(db, slug, offeringIds, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
-            return Results.Ok(review);
-        });
+        group.MapPost("/review", Review);
         group.MapPost("/", Submit);
+    }
+
+    private static async Task<IResult> Review(string slug, int[] offeringIds, LigaCupContext db, CancellationToken ct)
+    {
+        var (_, review) = await Quote(db, slug, offeringIds, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        return Results.Ok(review);
     }
 
     private static async Task<(CommercialListing Listing, RegistrationReview Review)> Quote(
@@ -95,13 +102,13 @@ public static class RegistrationEndpoints
         .Select(g => new FeeTotal(g.Key, g.Sum(p => p.FeeMinor))).ToArray();
     private static string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
     private static RequestValidationException Invalid(string field) => new(field, "invalid");
-    private static string? Text(string? value, string field, int max, bool required = true)
+    internal static string? Text(string? value, string field, int max, bool required = true)
     {
         value = value?.Trim();
         if ((required && string.IsNullOrEmpty(value)) || value?.Length > max) throw Invalid(field);
         return string.IsNullOrEmpty(value) ? null : value;
     }
-    private static RegistrationContact Contact(RegistrationContact? c, string prefix = "")
+    internal static RegistrationContact Contact(RegistrationContact? c, string prefix = "")
     {
         var name = Text(c?.Name, prefix + "name", 120)!;
         var email = Text(c?.Email, prefix + "email", 200)!;
@@ -111,13 +118,19 @@ public static class RegistrationEndpoints
         return new(name, email, phone);
     }
 
+    internal static string Country(string value)
+    {
+        var country = Text(value, "country", 2)!.ToUpperInvariant();
+        return Countries.Contains(country) ? country : throw Invalid("country");
+    }
+
     private static async Task<IResult> Submit(string slug, RegistrationInput input, HttpRequest http, LigaCupContext db,
         [FromServices] NewRegistrationReference nextReference, CancellationToken ct)
     {
         if (!Guid.TryParseExact(http.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty)
             throw Invalid("operation");
         if (input.Teams is not { Length: >= 1 and <= 20 } || input.Teams.Any(t => t == null)) throw Invalid("teams");
-        var operation = Hash(key.ToString("D"));
+        var operation = Hash(db.ActorId.HasValue ? $"manual/{db.OrganizationScope}/{db.ActorId}/{key:D}" : key.ToString("D"));
         var hash = Hash(JsonSerializer.Serialize(new { slug, input }));
         await using var tx = await db.BeginWriteAsync(ct);
         var saved = await db.Registrations.Include(r => r.Entries).SingleOrDefaultAsync(r => r.OperationHash == operation, ct);
@@ -131,8 +144,7 @@ public static class RegistrationEndpoints
             throw Invalid("acknowledgeWaiting");
         await CategoryCapacity.Reconcile(db, listing, now, ct);
         var contact = Contact(input.Contact);
-        var country = Text(input.Country, "country", 2)!.ToUpperInvariant();
-        if (!Countries.Contains(country)) throw Invalid("country");
+        var country = Country(input.Country);
 
         // BeginWriteAsync serializes allocation across instances. The unique index also guards storage.
         var reference = nextReference();
@@ -150,13 +162,16 @@ public static class RegistrationEndpoints
             ContactName = contact.Name, Email = contact.Email, Phone = contact.Phone,
             EventSnapshot = JsonSerializer.Serialize(review.Event), CreatedUtc = now, ModifiedUtc = now,
         };
+        var ticket = review.Lines.Any(l => l.Allocation == AllocationStatus.Waiting) ? await CategoryCapacity.NextTicket(db, ct) : 0;
         foreach (var (team, line) in input.Teams.Zip(review.Lines))
         {
             var adult = team.Contact == null ? null : Contact(team.Contact, $"teams[{registration.Entries.Count}].");
             registration.Entries.Add(new RegisteredTeam
             {
                 Allocation = line.Allocation, InitiallyWaiting = line.Allocation == AllocationStatus.Waiting,
-                History = [new AllocationChange { Status = line.Allocation, AtUtc = now }],
+                QueueTicket = line.Allocation == AllocationStatus.Waiting ? ticket++ : null,
+                History = [new AllocationChange { Status = line.Allocation, AtUtc = now, ActorId = db.ActorId,
+                    Action = db.ActorId.HasValue ? "manual" : "submitted" }],
                 OfferingId = line.OfferingId, Category = line.Category, FeeMinor = line.FeeMinor, Currency = line.Currency,
                 Name = Text(team.Name, "teamName", 120)!, ContactName = adult?.Name, Email = adult?.Email, Phone = adult?.Phone
             });
@@ -170,7 +185,7 @@ public static class RegistrationEndpoints
     private static object Receipt(TeamRegistration r) => new
     {
         r.Reference, status = RegistrationStatus.Submitted, r.CreatedUtc, @event = JsonSerializer.Deserialize<RegistrationEvent>(r.EventSnapshot),
-        teams = r.Entries.OrderBy(e => e.Id).Select(e => new { e.Name, e.Category, e.FeeMinor, e.Currency,
+        teams = r.Entries.OrderBy(e => e.Id).Select(e => new { Name = e.OriginalName ?? e.Name, Category = e.OriginalCategory ?? e.Category, e.FeeMinor, e.Currency,
             allocation = e.InitiallyWaiting ? AllocationStatus.Waiting : AllocationStatus.Submitted }),
         totals = Totals(r.Entries.Where(e => !e.InitiallyWaiting).OrderBy(e => e.Id).Select(e => new FeeTotal(e.Currency, e.FeeMinor)))
     };

@@ -1,114 +1,160 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AdminSetup } from './admin-setup';
 import { capacityText } from '../../core/i18n/capacity';
 import { registrationText } from '../../core/i18n/registration';
-import { Allocation, Fee, RegistrationStatus } from '../../core/registration';
-import { countryName } from '../../core/countries';
+import { Allocation, blankAdult, validAdult } from '../../core/registration';
+import { CapacityBoard, Category, ConversionPreview, EntryDetail, EntryPage, Policy, TransferPreview } from '../../core/registration-management';
+import { countryName, countryOptions } from '../../core/countries';
 import { price } from '../../core/commercial';
 import { Confirmation } from '../../shared/confirmation';
 import { SelectField } from '../../shared/select-field';
+import { AdultFields } from '../tournament/adult-fields';
 
-interface Entry extends Fee {
-  id:number; name:string; category:string; offeringId:number|null; allocation:Allocation; expiresUtc:string|null;
-  contactName:string|null; email:string|null; phone:string|null;
-}
-interface RegistrationRow {
-  reference:string; club:string; country:string; createdUtc:string; status:RegistrationStatus;
-  contactName:string; email:string; phone:string; notes:string|null; teams:Entry[];
-}
-interface Policy {
-  capacity:number|null; inheritCapacity:boolean; waitingList:boolean|null; waitingLimit:number|null;
-  inheritWaitingLimit:boolean; offerMinutes:number|null;
-}
-interface Category extends Policy {
-  id:number; name:string; limit:number|null; occupied:number; reserved:number; waiting:number;
-  remaining:number|null; over:number; queue:number[];
-}
-interface Dashboard {
-  version:number; defaultCapacity:number|null; defaultWaitingList:boolean; defaultWaitingLimit:number|null;
-  defaultOfferMinutes:number; categories:Category[];
-}
+type Panel = 'detail'|'correct'|'transfer'|'convert'|'policy'|'decision';
 @Component({
-  imports:[DatePipe, FormsModule, SelectField], templateUrl:'./registration-list.html',
-  styles:`article{border-top:1px solid var(--surface-line);padding-block:1rem;overflow-wrap:anywhere}h3{margin:0}
-  .metrics,.actions{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}.metrics{margin:.5rem 0}
-  .metrics span{background:var(--surface-alt,#f3f5ef);padding:.35rem .65rem;border-radius:.35rem}
-  .policy{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;margin:1rem 0}
-  .policy label{display:grid;align-content:start;gap:.35rem}.policy .check{display:flex;align-items:center;gap:.4rem}
-  li{margin-block:.75rem}.over{color:#882f25;font-weight:700}section{margin-bottom:1rem}`
+  imports:[DatePipe, FormsModule, RouterLink, SelectField, AdultFields],
+  templateUrl:'./registration-list.html', styleUrl:'./registration-list.scss'
 })
-export class RegistrationList {
-  private readonly workspace = inject(AdminSetup);
-  private readonly http = inject(HttpClient);
-  private readonly confirm = inject(Confirmation);
-  private readonly router = inject(Router);
-  readonly i = this.workspace.i18n;
-  readonly s = computed(()=>registrationText[this.i.language()]);
-  readonly c = computed(()=>capacityText[this.i.language()]);
-  readonly price = price;
-  readonly countryName = countryName;
-  readonly rows = signal<RegistrationRow[]|null>(null);
-  readonly board = signal<Dashboard|null>(null);
-  readonly busy = signal(false);
-  readonly notice = signal<'updated'|'failed'|null>(null);
-  readonly editing = signal<number|null>(null);
-  draft!:Policy;
-  private generation = 0;
+export class RegistrationList implements OnDestroy {
+  readonly workspace=inject(AdminSetup);
+  private readonly http=inject(HttpClient);
+  private readonly confirm=inject(Confirmation);
+  private readonly router=inject(Router);
+  readonly i=this.workspace.i18n;
+  readonly s=computed(()=>registrationText[this.i.language()]);
+  readonly c=computed(()=>capacityText[this.i.language()]);
+  readonly countries=computed(()=>countryOptions(this.i.locale()));
+  readonly countryName=countryName; readonly price=price; readonly blankAdult=blankAdult;
+  readonly board=signal<CapacityBoard|null>(null);
+  readonly pageData=signal<EntryPage|null>(null);
+  readonly detail=signal<EntryDetail|null>(null);
+  readonly mode=signal<Panel|null>(null);
+  readonly error=signal(''); readonly busy=signal(false); readonly loading=signal(false);
+  readonly changed=signal(false);
+  search=''; status=''; category:number|null=null; sort='date'; desc=true; page=1; size=25;
+  readonly statuses:Allocation[]=['Submitted','Accepted','Waiting','Offered','CheckoutReserved','Cancelled','Declined','Expired'];
+  readonly categoryOptions=computed(()=>[{value:null,label:this.tr('Alle rækker','All categories')},...(this.board()?.categories??[]).map(o=>({value:o.id,label:o.name}))]);
+  readonly statusOptions=computed(()=>[{value:'',label:this.tr('Alle statusser','All statuses')},...this.statuses.map(s=>({value:s,label:this.statusLabel(s)})),
+    {value:'registered',label:this.tr('Tilmeldte hold','Registered teams')},{value:'cancelledRegistration',label:this.tr('Annullerede tilmeldinger','Cancelled registrations')}]);
+  form!:EntryDetail; policy!:Policy; policyId:number|null=null;
+  destination:number|null=null; transfer:TransferPreview|null=null; acceptWaiting=false;
+  conversion:ConversionPreview|null=null; convertCategory=0; convertEntry:number|null=null;
+  decision=''; reason='';
+  private scope=0; private queryId=0; private timer?:ReturnType<typeof setTimeout>;
   private get url(){return environment.apiBaseUrl+'/api/admin/registrations/'+encodeURIComponent(this.workspace.slug());}
-  constructor(){ effect(()=>{this.workspace.slug(); untracked(()=>void this.reload());}); }
-  async reload(){
-    const generation = ++this.generation;
-    this.busy.set(true); this.editing.set(null); this.notice.set(null); this.rows.set(null); this.board.set(null);
-    const url = this.url;
-    try {
-      let board:Dashboard|null = null;
-      try { board = await firstValueFrom(this.http.post<Dashboard>(url+'/capacity',{})); }
-      catch(e){ if(!(e instanceof HttpErrorResponse && e.status===404)) throw e; }
-      const rows = await firstValueFrom(this.http.get<RegistrationRow[]>(url));
-      if(generation === this.generation){ this.board.set(board); this.rows.set(rows); }
-    } catch { if(generation===this.generation) this.notice.set('failed'); }
-    finally { if(generation===this.generation) this.busy.set(false); }
+  constructor(){
+    effect(()=>{this.workspace.slug();untracked(()=>{
+      this.scope++; this.queryId++; clearTimeout(this.timer); this.close(); this.board.set(null);this.pageData.set(null);
+      this.page=1;this.category=null;this.status='';this.search='';void this.refresh();
+    });});
   }
-  edit(category?:Category){
-    const b = this.board()!;
-    this.draft = category ? {...category} : {capacity:b.defaultCapacity, inheritCapacity:false, waitingList:b.defaultWaitingList,
-      waitingLimit:b.defaultWaitingLimit, inheritWaitingLimit:false, offerMinutes:b.defaultOfferMinutes};
-    this.editing.set(category?.id ?? 0);
+  ngOnDestroy(){this.scope++; this.queryId++;clearTimeout(this.timer);}
+  @ViewChild('panel') set panel(el:ElementRef<HTMLDialogElement>|undefined){if(el && !el.nativeElement.open) el.nativeElement.showModal();}
+  tr(da:string,en:string){return this.i.language()==='da'?da:en;}
+  statusLabel(s:Allocation){
+    return ({Submitted:this.tr('Indsendt','Submitted'),Accepted:this.s().Accepted,Waiting:this.c().wait,
+      Offered:this.tr('Plads tilbudt','Place offered'),CheckoutReserved:this.c().reservation,Expired:this.tr('Udløbet','Expired'),
+      Cancelled:this.s().Cancelled,Declined:this.s().Declined})[s];
   }
-  async command(path:string, body:unknown = {}){
-    if(this.busy()) return;
-    this.busy.set(true); this.notice.set(null);
-    try {
-      await firstValueFrom(this.http.post(this.url+path,body));
-      await this.reload();
-      if(this.rows()) this.notice.set('updated');
-    } catch { this.notice.set('failed'); }
-    finally { this.busy.set(false); }
+  historyDetail(action:string|null,detail:string){
+    if(action!=='correct')return detail;
+    const fields:Record<string,string>={club:this.s().club,contact:this.s().adult,notes:this.s().notes,teamName:this.s().team,teamContact:this.tr('Holdkontakt','Team contact')};
+    return detail.split(', ').map(key=>fields[key]??key).join(', ');
   }
-  save(){
-    const {capacity,inheritCapacity,waitingList,waitingLimit,inheritWaitingLimit,offerMinutes} = this.draft;
-    return this.command('/settings',{version:this.board()!.version,offeringId:this.editing() || null,
-      capacity,inheritCapacity,waitingList,waitingLimit,inheritWaitingLimit,offerMinutes});
+  actionLabel(action:string|null,status:Allocation){
+    const labels:Record<string,string>={manual:this.tr('Oprettet af arrangør','Registered by organizer'),submitted:this.s().received,
+      correct:this.tr('Oplysninger rettet','Information corrected'),transfer:this.tr('Flyttet til anden række','Category transferred'),
+      convert:this.tr('Sportshold oprettet','Sporting team created'),withdraw:this.tr('Sportshold trukket tilbage','Sporting team withdrawn'),
+      confirm:this.c().Accepted,cancel:this.c().cancelTeam,cancelAll:this.c().cancelAll,reject:this.tr('Hold afvist','Team rejected'),
+      rejectAll:this.tr('Tilmelding afvist','Registration rejected')};
+    return labels[action??'']??this.statusLabel(status);
   }
-  eligible(e:Entry){return !['Cancelled','Declined','Expired'].includes(e.allocation);}
-  hasEligible(row:RegistrationRow){return row.teams.some(e=>this.eligible(e));}
-  async cancel(row:RegistrationRow, team?:Entry){
-    if(await this.confirm.ask((team ? this.c().confirmTeam : this.c().confirmAll)+' '+(team?.name ?? row.reference)))
-      await this.command('/'+encodeURIComponent(row.reference)+(team?'/teams/'+team.id:'')+'/cancel');
+  issue(code:string){
+    const m:Record<string,string>={activeOffer:this.tr('Holdet har et aktivt tilbud. Afvent deltagerens svar eller svarfrist.','This team has an active offer. Wait for the participant’s response or the deadline.'),withdrawFirst:this.tr('Træk det tilknyttede sportshold tilbage først. Se sportsstatus i holddetaljerne.','Withdraw the linked sporting team first. Check sporting participation in team details.'),
+      sportFixtures:this.tr('Kampen er planlagt. Håndter kampprogrammet i konkurrencen.','Scheduled fixtures protect this roster. Review the competition schedule.'),
+      sportResults:this.tr('Registrerede resultater beskytter sportsholdet.','Recorded results protect this sporting team.'),
+      sportActive:this.tr('Ændringer kræver en konkurrence i kladde.','Roster preparation requires a draft competition.'),
+      sportGroup:this.tr('Fjern først holdet fra gruppen i konkurrencen.','Remove the group assignment in the competition first.'),
+      sportRoster:this.tr('Spillere eller sportslige indstillinger beskytter holdet.','Players or sporting settings protect this team.'),
+      nameConflict:this.tr('Navnet bruges allerede. Ret holdnavnet før klargøring.','This team name is already in use. Correct the name before conversion.'),
+      Full:this.s().Full,Closed:this.s().Closed,NotYetOpen:this.s().NotYetOpen,Unavailable:this.s().Unavailable,
+      staleRegistration:this.tr('Tilmeldingen er ændret. Genåbn detaljerne for at hente den nye version.','This registration changed. Reopen details to load the latest version.'),
+      revision:this.tr('Indstillingerne er ændret. Opdater oversigten.','Settings changed. Refresh the overview.'),
+      transferChanged:this.tr('Destinationen er ændret. Hent en ny forhåndsvisning.','Destination availability changed. Preview the transfer again.'),
+      conversionChanged:this.tr('Holdlisten er ændret. Forhåndsvis igen.','The roster changed. Preview the selection again.'),
+      ineligible:this.tr('Holdets aktuelle status tillader ikke denne handling.','The current entry status does not allow this action.')};
+    return m[code]??this.c().failed;
   }
-  position(e:Entry){return (this.board()?.categories.find(c=>c.id===e.offeringId)?.queue.indexOf(e.id) ?? -1)+1;}
-  async openOffer(id:number){
-    if(this.busy()) return;
-    this.busy.set(true);
+  private failure(e:unknown){this.error.set(e instanceof HttpErrorResponse && e.status===404?
+      this.tr('Tilmeldingsstyring er ikke tilgængelig her.','Registration management is unavailable here.'):e instanceof HttpErrorResponse && e.status===400?this.s().invalid:this.issue(e instanceof HttpErrorResponse?e.error?.message:''));}
+  private post<T>(path:string,body:unknown={}){return firstValueFrom(this.http.post<T>(this.url+path,body));}
+  async refresh(){
+    const scope=this.scope;this.error.set('');
+    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);await this.load();}
+    catch(e){if(scope===this.scope)this.failure(e);}
+  }
+  async load(){
+    const request=++this.queryId;this.loading.set(true);
     try{
-      const info = await firstValueFrom(this.http.post<{credential:string}>(this.url+'/teams/'+id+'/offer-access',{}));
-      await this.router.navigate(['/registration/place-offer'],{info});
-    } catch {this.notice.set('failed');} finally {this.busy.set(false);}
+      const params={q:this.search,status:this.status,...(this.category?{category:this.category}:{}),sort:this.sort,desc:this.desc,page:this.page,size:this.size};
+      const data=await this.post<EntryPage>('/entries/search',params);
+      if(request!==this.queryId)return;
+      if(this.page>1 && !data.rows.length){this.page=Math.max(1,Math.ceil(data.count/this.size));await this.load();return;}
+      this.pageData.set(data);
+    }catch(e){if(request===this.queryId)this.failure(e);}
+    finally{if(request===this.queryId)this.loading.set(false);}
   }
+  filter(delay=0){clearTimeout(this.timer);this.page=1;this.queryId++;if(delay)this.timer=setTimeout(()=>void this.load(),delay);else void this.load();}
+  metric(status:string){this.status=this.status===status?'':status;this.filter();}
+  order(sort:string){this.desc=this.sort===sort?!this.desc:sort==='date';this.sort=sort;this.filter();}
+  pages(){return Math.max(1,Math.ceil((this.pageData()?.count??0)/this.size));}
+  close(){this.mode.set(null);this.detail.set(null);this.error.set('');}
+  async task(fn:()=>Promise<void>){if(this.busy())return;this.busy.set(true);this.error.set('');this.changed.set(false);
+    try{await fn();}catch(e){this.failure(e);}finally{this.busy.set(false);}}
+  async show(id:number){
+    const scope=this.scope;
+    const d=await this.post<EntryDetail>('/entries/'+id+'/detail');if(scope!==this.scope)return;
+    this.detail.set(d);this.mode.set('detail');this.error.set('');
+  }
+  open(id:number){return this.task(()=>this.show(id));}
+  private async saved(id?:number){if(id)await this.show(id);else this.close();await this.refresh();this.changed.set(true);}
+  edit(){this.form=structuredClone(this.detail()!);this.mode.set('correct');}
+  validCorrection(){const f=this.form;return f.name.trim() && f.club.trim() && f.country && validAdult(f.contact) && (!f.teamContact||validAdult(f.teamContact));}
+  correct(){return this.task(async()=>{const f=this.form;await this.post('/entries/'+f.id+'/correct',{
+    revision:f.revision,name:f.name,club:f.club,country:f.country,clubIdentifier:f.clubIdentifier,notes:f.notes,contact:f.contact,teamContact:f.teamContact
+  });await this.saved(f.id);});}
+  terminal(s:Allocation){return s==='Cancelled'||s==='Declined'||s==='Expired';}
+  allocated(s:Allocation){return s==='Submitted'||s==='Accepted';}
+  decide(action:string){this.decision=action;this.reason='';this.mode.set('decision');}
+  applyDecision(){return this.task(async()=>{const d=this.detail()!;
+    await this.post('/entries/'+d.id+'/decision',{revision:d.revision,action:this.decision,reason:this.reason});await this.saved(d.id);});}
+  async withdraw(){
+    const d=this.detail()!;
+    if(await this.confirm.ask(this.tr('Fjern det ubrugte sportshold fra konkurrencen? Den kommercielle plads bevares.','Remove the unused sporting team from the competition? The commercial place will be retained.')))
+      await this.task(async()=>{await this.post('/entries/'+d.id+'/withdraw',{revision:d.revision,action:'withdraw'});await this.saved(d.id);});
+  }
+  beginTransfer(){this.destination=null;this.transfer=null;this.acceptWaiting=false;this.mode.set('transfer');}
+  transferOptions(){return (this.board()?.categories??[]).filter(o=>o.id!==this.detail()?.offeringId).map(o=>({value:o.id,label:o.name}));}
+  previewTransfer(){return this.task(async()=>{this.acceptWaiting=false;const d=this.detail()!;
+    this.transfer=await this.post<TransferPreview>('/entries/'+d.id+'/transfer',{destination:this.destination,revision:d.revision});});}
+  applyTransfer(){return this.task(async()=>{const d=this.detail()!;await this.post('/entries/'+d.id+'/transfer',{
+    destination:this.destination,revision:d.revision,preview:this.transfer!.token,acceptWaiting:this.acceptWaiting});await this.saved(d.id);});}
+  previewConversion(category:number,id:number|null=null){return this.task(async()=>{
+    this.convertCategory=category;this.convertEntry=id;this.conversion=await this.post<ConversionPreview>('/conversion',{category,entryId:id});
+    this.mode.set('convert');});}
+  canConvert(){const lines=this.conversion?.preview.lines??[];return lines.some(l=>!l.sportingTeamId)&&lines.every(l=>!l.blocked);}
+  applyConversion(){return this.task(async()=>{await this.post('/conversion',{category:this.convertCategory,entryId:this.convertEntry,preview:this.conversion!.token});await this.saved(this.convertEntry??undefined);});}
+  categoryName(id:number){return this.board()?.categories.find(c=>c.id===id)?.name??'';}
+  editPolicy(o?:Category){const b=this.board()!;this.policyId=o?.id??null;this.policy=o?{...o}:{capacity:b.defaultCapacity,inheritCapacity:false,
+    waitingList:b.defaultWaitingList,waitingLimit:b.defaultWaitingLimit,inheritWaitingLimit:false,offerMinutes:b.defaultOfferMinutes};this.mode.set('policy');}
+  savePolicy(){return this.task(async()=>{const p=this.policy;await this.post('/settings',{capacity:p.capacity,inheritCapacity:p.inheritCapacity,waitingList:p.waitingList,
+    waitingLimit:p.waitingLimit,inheritWaitingLimit:p.inheritWaitingLimit,offerMinutes:p.offerMinutes,version:this.board()!.version,offeringId:this.policyId});await this.saved();});}
+  openOffer(){return this.task(async()=>{const info=await this.post<{credential:string}>('/teams/'+this.detail()!.id+'/offer-access');
+    await this.router.navigate(['/registration/place-offer'],{info});});}
 }

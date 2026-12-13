@@ -35,6 +35,7 @@ public class LigaCupContext : DbContext
     }
 
     // Set only by private HTTP authorization. Public reads and the offline importer use the full graph.
+    public int? ActorId { get; set; }
     public int? OrganizationScope { get; set; }
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();

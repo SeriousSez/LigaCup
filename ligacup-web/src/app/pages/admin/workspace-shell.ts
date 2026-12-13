@@ -41,6 +41,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
             <div class="event-context"><strong>{{ ctx.event.name }}</strong>
               <time>{{ ctx.event.tournamentDateUtc|date:'mediumDate':undefined:i18n.locale() }}</time></div>
             <a [routerLink]="['/admin/tournaments',ctx.event.slug]" routerLinkActive="current" [routerLinkActiveOptions]="{exact:true}">{{ t().workspace.overview }}</a>
+            <a [routerLink]="['/admin/tournaments',ctx.event.slug,'registrations']" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members"/>{{ tr('Holdtilmeldinger','Team registrations') }}</a>
             <small>{{ tr('Planlægning','Planning') }}</small>
             @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:link.step,workspace:'event'}" routerLinkActive="current">{{ link.label }}</a>}
             <small>{{ tr('Konkurrence','Competition') }}</small>

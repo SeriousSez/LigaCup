@@ -29,28 +29,39 @@ internal static class CapacityEndpoints
         app.MapPost("/api/place-offers", Decide).WithMetadata(new RequestSizeLimitAttribute(2048)).RequireRateLimiting("registration");
     }
 
-    private static Task<CommercialListing> Listing(string slug, LigaCupContext db, CancellationToken ct) =>
+    internal static Task<CommercialListing> Listing(string slug, LigaCupContext db, CancellationToken ct) =>
         CommercialEndpoints.Listings(db).SingleAsyncOrMissing(l => l.Tournament.Slug == slug && l.Tournament.OrganizationId == db.OrganizationScope, ct);
 
     private static async Task<T> SingleAsyncOrMissing<T>(this IQueryable<T> source,
         System.Linq.Expressions.Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
         await source.SingleOrDefaultAsync(predicate, ct) ?? throw new KeyNotFoundException();
 
-    private static async Task<IResult> Dashboard(string slug, LigaCupContext db, CancellationToken ct)
+    private static async Task<IResult> Dashboard(string slug, LigaCupContext db, CancellationToken ct, bool compact = false)
     {
         var l = await Listing(slug, db, ct);
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
         await CategoryCapacity.Reconcile(db, l, now, ct);
         var counts = await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct);
-        var queue = await db.RegisteredTeams.Where(e => e.Registration.OrganizationId == db.OrganizationScope
+        var queue = compact ? [] : await db.RegisteredTeams.Where(e => e.Registration.OrganizationId == db.OrganizationScope
             && e.Registration.TournamentId == l.TournamentId && e.Allocation == AllocationStatus.Waiting)
-            .OrderBy(e => e.Registration.CreatedUtc).ThenBy(e => e.Id).Select(e => new { e.OfferingId, e.Id }).ToArrayAsync(ct);
+            .QueueOrder().Select(e => new { e.OfferingId, e.Id }).ToArrayAsync(ct);
+        var registrations = db.Registrations.Where(r => r.OrganizationId == db.OrganizationScope && r.TournamentId == l.TournamentId);
+        var entries = registrations.SelectMany(r => r.Entries);
+        var offers = await entries.Where(e => e.OfferingId != null && e.Allocation == AllocationStatus.Offered && e.ExpiresUtc > now)
+            .GroupBy(e => e.OfferingId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var metrics = new {
+            registered = await entries.CountAsync(e => e.Allocation == AllocationStatus.Submitted || e.Allocation == AllocationStatus.Accepted, ct),
+            available = l.Offerings.Any(o=>o.Limit(l)==null) ? (long?)null : l.Offerings.Sum(o=>(long)(counts.GetValueOrDefault(o.Id).Remaining(o.Limit(l)) ?? 0)),
+            waiting = counts.Values.Sum(c=>c.Waiting), offered = offers.Values.Sum(),
+            occupied = counts.Values.Sum(c=>c.Occupied), reserved = counts.Values.Sum(c=>c.Reserved),
+            cancelled = await registrations.CountAsync(r=>r.Status==RegistrationStatus.Cancelled,ct)
+        };
         return Results.Ok(new {
-            l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
+            metrics,l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
             categories = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => {
                 var c = counts.GetValueOrDefault(o.Id);
                 return new { o.Id, o.Name, o.InheritCapacity, o.Capacity, o.WaitingList, o.InheritWaitingLimit, o.WaitingLimit, o.OfferMinutes,
-                    limit = o.Limit(l), c.Occupied, c.Reserved, c.Waiting, remaining = c.Remaining(o.Limit(l)),
+                    activeOffers = offers.GetValueOrDefault(o.Id), limit = o.Limit(l), c.Occupied, c.Reserved, c.Waiting, remaining = c.Remaining(o.Limit(l)),
                     over = o.Limit(l) is int max ? Math.Max(0, c.Used - max) : 0,
                     queue = queue.Where(e => e.OfferingId == o.Id).Select(e => e.Id) };
             })
@@ -94,11 +105,12 @@ internal static class CapacityEndpoints
             && r.OrganizationId == db.OrganizationScope && r.Reference == reference, ct);
         if (id.HasValue && !r.Entries.Any(e => e.Id == id)) throw new KeyNotFoundException();
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+        if (r.Entries.Any(e => (id == null || e.Id == id) && e.SportingTeamId != null)) throw new RequestConflictException("withdrawFirst");
         foreach (var e in r.Entries.Where(e => id == null || e.Id == id))
         {
             if (e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired) continue;
             var expired = e.Allocation is AllocationStatus.CheckoutReserved or AllocationStatus.Offered && e.ExpiresUtc <= now;
-            CategoryCapacity.Transition(e, expired ? AllocationStatus.Expired : AllocationStatus.Cancelled, now);
+            CategoryCapacity.Transition(e, expired ? AllocationStatus.Expired : AllocationStatus.Cancelled, now, expired ? "expired" : "cancel", db.ActorId);
         }
         if (r.Entries.All(e => e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired)
             && r.Entries.Any(e => e.Allocation == AllocationStatus.Cancelled)) r.Status = RegistrationStatus.Cancelled;
@@ -152,6 +164,7 @@ internal static class CapacityEndpoints
             await CategoryCapacity.Reconcile(db, l, now, ct);
         }
         await tx.CommitOwnedAsync(ct);
-        return Results.Ok(new { e.Name, e.Category, e.FeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept });
+        return Results.Ok(new { e.Name, e.Category, e.FeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept,
+            tournament = l.PublicTitle ?? l.Tournament.Name, l.Tournament.TournamentDateUtc, venue = l.Venue ?? l.VenueVersion?.Read().Name ?? l.Tournament.Location });
     }
 }

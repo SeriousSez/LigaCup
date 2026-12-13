@@ -45,4 +45,4 @@ public static class AuthorizationPolicies
     }
 }
 
-public sealed record OrganizationPolicy(Permission Permission, bool UseEditingContract = false);
+public sealed record OrganizationPolicy(Permission Permission, bool UseEditingContract = false, bool ReadOnly = false);

@@ -25,8 +25,21 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("Action")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("AtUtc")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<int>("RegisteredTeamId")
                         .HasColumnType("int");
@@ -727,10 +740,23 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<int?>("OfferingId")
                         .HasColumnType("int");
 
+                    b.Property<string>("OriginalCategory")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("OriginalName")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .UseCollation("utf8mb4_0900_bin");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)")
                         .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<long?>("QueueTicket")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("RegistrationId")
                         .HasColumnType("int");
@@ -745,6 +771,8 @@ namespace LigaCup.Infrastructure.Migrations.MySql
 
                     b.HasIndex("OfferKeyHash")
                         .IsUnique();
+
+                    b.HasIndex("QueueTicket");
 
                     b.HasIndex("RegistrationId");
 

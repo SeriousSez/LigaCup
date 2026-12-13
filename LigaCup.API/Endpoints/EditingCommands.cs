@@ -22,7 +22,7 @@ public static class EditingCommands
         context.Response.Headers.CacheControl = "private, no-store";
         var db = context.RequestServices.GetRequiredService<LigaCupContext>();
         var ct = context.RequestAborted;
-        var read = context.Request.Method is "GET" or "HEAD";
+        var read = policy.ReadOnly || context.Request.Method is "GET" or "HEAD";
         await using var transaction = read ? null : await db.BeginWriteAsync(ct);
         var auth = context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>();
         if (!read && !await auth.IsSessionValidAsync(context.User, ct))
@@ -35,6 +35,7 @@ public static class EditingCommands
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
+        db.ActorId = int.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         if (policy.Permission == Permission.Platform)
             app.Logger.LogInformation("Platform operation {Method} {Path} by account {AccountId}",
                 context.Request.Method, path, context.User.FindFirstValue(ClaimTypes.NameIdentifier));

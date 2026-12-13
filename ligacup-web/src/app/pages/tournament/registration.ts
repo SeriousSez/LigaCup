@@ -13,10 +13,11 @@ import { blankAdult, Fee, Receipt, Review, TeamEntry, adultIssue } from '../../c
 import { countryName, countryOptions } from '../../core/countries';
 import { WizardSteps } from '../../shared/wizard-steps';
 import { SelectField } from '../../shared/select-field';
+import { RegistrationFees } from './registration-fees';
 import { AdultFields } from './adult-fields';
 
 @Component({
-  imports:[WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -24,8 +25,10 @@ export class Registration {
   readonly s = computed(()=>registrationText[this.i.language()]);
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
-  readonly slug = this.route.snapshot.paramMap.get('slug')!;
+  readonly manual = !!this.route.snapshot.data['manualRegistration'];
+  readonly slug = this.route.snapshot.paramMap.get('slug') ?? this.route.parent!.snapshot.paramMap.get('slug')!;
   private readonly url = environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(this.slug);
+  private readonly submitUrl = this.manual ? environment.apiBaseUrl+'/api/admin/registrations/'+encodeURIComponent(this.slug)+'/manual' : this.url+'/registration';
   private readonly operation = crypto.randomUUID();
   readonly listing = signal<Listing | null>(null);
   readonly review = signal<Review | null>(null);
@@ -129,7 +132,7 @@ export class Registration {
     if (this.fieldIssue() || this.fieldRejected()) return;
     this.busy.set(true);
     try {
-      const review = await firstValueFrom(this.http.post<Review>(this.url+'/registration/review', this.teams.map(t=>t.offeringId)));
+      const review = await firstValueFrom(this.http.post<Review>(this.submitUrl+'/review', this.teams.map(t=>t.offeringId)));
       this.acknowledgeWaiting = false;
       this.review.set(review);
       this.go(2);
@@ -147,7 +150,7 @@ export class Registration {
     const body = {club:this.club, country:this.country, contact:this.contact,
       notes:this.notes, teams:this.teams, acknowledgeWaiting:this.acknowledgeWaiting, reviewToken:review.reviewToken};
     try {
-      const receipt = await firstValueFrom(this.http.post<Receipt>(this.url+'/registration',body,{
+      const receipt = await firstValueFrom(this.http.post<Receipt>(this.submitUrl,body,{
         headers:{'Idempotency-Key':this.operation}
       }));
       this.receipt.set(receipt);

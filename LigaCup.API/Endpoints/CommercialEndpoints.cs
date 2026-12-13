@@ -258,7 +258,12 @@ public static class CommercialEndpoints
                 throw new RequestValidationException("priceCapacity", "invalid");
             o.InheritFee = item.InheritFee;
             o.InheritCapacity = item.InheritCapacity;
-            if (o.CompetitionId != item.CompetitionId) o.PreparedCompetition = false;
+            if (o.CompetitionId != item.CompetitionId)
+            {
+                if (await db.RegisteredTeams.AnyAsync(e => e.OfferingId == o.Id && e.SportingTeamId != null, ct))
+                    throw new RequestConflictException("withdrawFirst");
+                o.PreparedCompetition = false;
+            }
             o.Currency = item.Currency;
             o.FeeMinor = item.FeeMinor;
             o.Capacity = item.Capacity;
@@ -273,7 +278,7 @@ public static class CommercialEndpoints
         }
         foreach (var removed in l.Offerings.Where(o => o.Id != 0 && !seen.Contains(o.Id)).ToList())
         {
-            if (await db.RegisteredTeams.AnyAsync(e => e.OfferingId == removed.Id && (e.Allocation == AllocationStatus.Waiting
+            if (await db.RegisteredTeams.AnyAsync(e => e.OfferingId == removed.Id && (e.SportingTeamId != null || e.Allocation == AllocationStatus.Waiting
                 || e.Allocation == AllocationStatus.Offered || e.Allocation == AllocationStatus.CheckoutReserved), ct))
                 throw new RequestConflictException("activeQueue");
             l.Offerings.Remove(removed);

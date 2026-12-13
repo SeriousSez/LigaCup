@@ -133,8 +133,15 @@ public static class OrganizerEndpoints
         var l = await CommercialEndpoints.Load(db, id, ct);
         var o = l.Offerings.SingleOrDefault(o => o.Id == category) ?? throw new KeyNotFoundException();
         if (l.Version != version) throw new RequestConflictException("revision");
+        var cup = await EnsureCompetition(l, o, db, service, ct);
+        return Results.Ok(new { cup.Slug });
+    }
+
+    internal static async Task<Tournament> EnsureCompetition(CommercialListing l, ParticipationOffering o,
+        LigaCupContext db, TournamentService service, CancellationToken ct)
+    {
         if (o.CompetitionId is int existing)
-            return Results.Ok(new { slug = await db.Tournaments.Where(t => t.Id == existing).Select(t => t.Slug).SingleAsync(ct) });
+            return await db.Tournaments.SingleAsync(t => t.Id == existing && t.OrganizationId == db.OrganizationScope, ct);
         var name = l.Tournament.Name + " · " + o.Name;
         var cup = await service.SaveTournamentAsync(null, NewTournament(name[..Math.Min(120, name.Length)], l.Tournament.TournamentDateUtc,
             l.Venue ?? l.VenueVersion?.Read().Name ?? l.Tournament.Location), ct);
@@ -142,6 +149,6 @@ public static class OrganizerEndpoints
         o.PreparedCompetition = true;
         l.Version++;
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { cup.Slug });
+        return cup;
     }
 }

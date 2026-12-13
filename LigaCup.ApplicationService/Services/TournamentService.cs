@@ -227,6 +227,9 @@ public class TournamentService(LigaCupContext dbContext)
         if (await dbContext.Registrations.AnyAsync(r => r.TournamentId == id, cancellationToken))
             throw new RequestConflictException("registrationHistory");
 
+        if (await dbContext.RegisteredTeams.AnyAsync(e => dbContext.Teams.Any(t => t.Id == e.SportingTeamId && t.TournamentId == id), cancellationToken))
+            throw new RequestConflictException("withdrawFirst");
+
         if (tournament.FirstHomeTeamId != null)
         {
             tournament.FirstHomeTeamId = null;
@@ -349,6 +352,8 @@ public class TournamentService(LigaCupContext dbContext)
             return false;
         }
 
+        if (await dbContext.RegisteredTeams.AnyAsync(e => e.SportingTeamId == teamId, cancellationToken))
+            throw new RequestConflictException("withdrawFirst");
         var hasMatches = await dbContext.Matches
             .AnyAsync(match => match.HomeTeamId == teamId || match.AwayTeamId == teamId, cancellationToken);
 

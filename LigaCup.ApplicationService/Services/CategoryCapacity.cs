@@ -53,12 +53,24 @@ public static class CategoryCapacity
         return counts;
     }
 
-    public static void Transition(RegisteredTeam entry, AllocationStatus state, DateTime now)
+    public static IOrderedQueryable<RegisteredTeam> QueueOrder(this IQueryable<RegisteredTeam> entries) =>
+        entries.OrderBy(e => e.QueueTicket.HasValue).ThenBy(e => e.QueueTicket)
+            .ThenBy(e => e.Registration.CreatedUtc).ThenBy(e => e.Id);
+
+    public static async Task<long> NextTicket(LigaCupContext db, CancellationToken ct) =>
+        checked((await db.RegisteredTeams.MaxAsync(e => e.QueueTicket, ct) ?? 0) + 1);
+
+    public static void Record(RegisteredTeam entry, DateTime now, string? action = null, int? actor = null, string? detail = null)
+    {
+        entry.History.Add(new AllocationChange { Status = entry.Allocation, AtUtc = now, Action = action, ActorId = actor, Detail = detail });
+        entry.Registration.ModifiedUtc = now;
+    }
+
+    public static void Transition(RegisteredTeam entry, AllocationStatus state, DateTime now, string? action = null, int? actor = null, string? detail = null)
     {
         entry.Allocation = state;
         entry.OfferKeyHash = null;
-        entry.History.Add(new AllocationChange { Status = state, AtUtc = now });
-        entry.Registration.ModifiedUtc = now;
+        Record(entry, now, action, actor, detail);
     }
 
     // Caller owns BeginWriteAsync, including the read of current policy and the triggering change.
@@ -81,7 +93,7 @@ public static class CategoryCapacity
             if (c.Waiting == 0 || o.Availability(listing, true, now, c.Used) != RegistrationAvailability.Open) continue;
             var take = Math.Min(c.Waiting, c.Remaining(o.Limit(listing)) ?? c.Waiting);
             var queue = await entries.Where(e => e.OfferingId == o.Id && e.Allocation == AllocationStatus.Waiting)
-                .OrderBy(e => e.Registration.CreatedUtc).ThenBy(e => e.Id).Take(take).ToListAsync(ct);
+                .QueueOrder().Take(take).ToListAsync(ct);
             foreach (var entry in queue)
             {
                 Transition(entry, AllocationStatus.Offered, now);

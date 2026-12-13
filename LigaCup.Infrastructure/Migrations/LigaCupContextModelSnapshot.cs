@@ -23,7 +23,18 @@ namespace LigaCup.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Action")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("RegisteredTeamId")
@@ -683,9 +694,20 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<int?>("OfferingId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("OriginalCategory")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OriginalName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("QueueTicket")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("RegistrationId")
                         .HasColumnType("INTEGER");
@@ -700,6 +722,8 @@ namespace LigaCup.Infrastructure.Migrations
 
                     b.HasIndex("OfferKeyHash")
                         .IsUnique();
+
+                    b.HasIndex("QueueTicket");
 
                     b.HasIndex("RegistrationId");
 

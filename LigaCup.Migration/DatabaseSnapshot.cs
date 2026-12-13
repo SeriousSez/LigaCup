@@ -103,6 +103,7 @@ internal sealed class DatabaseSnapshot
             return new DateTime(date.Ticks - date.Ticks % 10, DateTimeKind.Utc);
         }
         if (raw is not (int or long or short or byte or sbyte or uint or ulong or bool)) throw new FormatException();
+        if (type == typeof(long)) return Convert.ToInt64(raw, CultureInfo.InvariantCulture);
         var number = Convert.ToInt32(raw, CultureInfo.InvariantCulture);
         if (type == typeof(bool)) return number switch { 0 => false, 1 => true, _ => throw new FormatException() };
         if (type.IsEnum) return Enum.IsDefined(type, number) ? Enum.ToObject(type, number) : throw new FormatException();

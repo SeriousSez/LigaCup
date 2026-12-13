@@ -9,6 +9,9 @@ public enum AllocationStatus { Submitted, Waiting, Offered, Accepted, Cancelled,
 public sealed class AllocationChange
 {
     public int Id { get; set; }
+    public int? ActorId { get; set; }
+    [MaxLength(32)] public string? Action { get; set; }
+    [MaxLength(1000)] public string? Detail { get; set; }
     public int RegisteredTeamId { get; set; }
     public AllocationStatus Status { get; set; }
     public DateTime AtUtc { get; set; }
@@ -44,6 +47,9 @@ public sealed class RegisteredTeam
     public TeamRegistration Registration { get; set; } = null!;
     public AllocationStatus Allocation { get; set; }
     public bool InitiallyWaiting { get; set; }
+    public long? QueueTicket { get; set; }
+    [MaxLength(120)] public string? OriginalName { get; set; }
+    [MaxLength(120)] public string? OriginalCategory { get; set; }
     public int? SportingTeamId { get; set; }
     public DateTime? ReservedUtc { get; set; }
     public DateTime? ExpiresUtc { get; set; }
