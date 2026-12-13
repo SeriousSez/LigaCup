@@ -224,8 +224,9 @@ public class MigrationTests
                 Email="coach@example.test", Phone="12345678", EventSnapshot="{}", CreatedUtc=DateTime.UtcNow, ModifiedUtc=DateTime.UtcNow,
                 Entries=[new RegisteredTeam { Name="Synthetic Blue", OfferingId=category.Id, Category=category.Name,
                     Currency="DKK", FeeMinor=32000, InitiallyWaiting=true, Allocation=AllocationStatus.Offered,
+                    OriginalName="Synthetic First", OriginalCategory="Previous category", QueueTicket=4_000_000_000L,
                     ReservedUtc=DateTime.UtcNow, ExpiresUtc=DateTime.UtcNow.AddHours(2), OfferKeyHash=new string('C',64),
-                    History=[new() { Status=AllocationStatus.Waiting, AtUtc=DateTime.UtcNow.AddHours(-1) },
+                    History=[new() { Status=AllocationStatus.Waiting, AtUtc=DateTime.UtcNow.AddHours(-1), ActorId=1, Action="transfer", Detail="Previous category → Synthetic" },
                         new() { Status=AllocationStatus.Offered, AtUtc=DateTime.UtcNow }] }]
             });
             await sqlite.SaveChangesAsync();
@@ -242,6 +243,9 @@ public class MigrationTests
         Assert.Equal("coach@example.test",registration.Email);
         var entry = Assert.Single(registration.Entries);
         Assert.Equal(32000, entry.FeeMinor);
+        Assert.Equal(("Synthetic First", "Previous category", 4_000_000_000L), (entry.OriginalName, entry.OriginalCategory, entry.QueueTicket));
+        var change=await target.Set<AllocationChange>().SingleAsync(h=>h.RegisteredTeamId==entry.Id && h.Action=="transfer");
+        Assert.Equal((1, "Previous category → Synthetic"), (change.ActorId, change.Detail));
         Assert.Equal(AllocationStatus.Offered, entry.Allocation);
         Assert.True(entry.ExpiresUtc > entry.ReservedUtc);
         Assert.Equal(2, await target.Set<AllocationChange>().CountAsync(h => h.RegisteredTeamId == entry.Id));
