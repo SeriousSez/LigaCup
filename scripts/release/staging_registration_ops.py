@@ -8,6 +8,7 @@ import sys
 import tempfile
 from functools import partial
 from pathlib import Path
+from xml.etree import ElementTree
 
 import recovery
 from bundle import RELEASE, digest, require
@@ -149,6 +150,42 @@ def set_window(target, env, release, opening):
         remote.close()
 
 
+def file_inventory(target, env, release):
+    verify_ready(target, env, release, MIGRATIONS[-1])
+    remote = Remote(env)
+    try:
+        summaries = {}
+        stdout_enabled = None
+        for part in ("api", "web"):
+            site = RegistrationSettings(remote, target, part)
+            if part == "api":
+                require(all(site.kind(name) is None for name in (CONFIG, "app_offline.htm", "release-readonly.flag")),
+                        "File verification requires a closed staging window")
+            document = site.read("ligacup-files.json")
+            record = json.loads(document)
+            require(record["target"] == target.marker(part) and record["release"] == release and
+                    site.read("release-id.txt").decode().strip() == release, "Installed file inventory mismatch")
+            if part == "api":
+                runtime = ElementTree.fromstring(site.read("web.config")).find(".//aspNetCore")
+                require(runtime is not None, "Missing staging application host settings")
+                stdout_enabled = runtime.get("stdoutLogEnabled", "").lower() == "true"
+            for name, expected in record["files"].items():
+                require(re.fullmatch("[0-9a-f]{64}", expected), "Invalid managed checksum")
+                require(hashlib.sha256(site.read(name)).hexdigest() == expected, "Managed file checksum mismatch")
+            summaries[part] = {"files": len(record["files"]), "inventorySha256": hashlib.sha256(document).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            RegistrationSettings(remote, target, "api").backup_media(root)
+            media = {"/" + path.relative_to(root / "wwwroot").as_posix(): digest(path)
+                     for path in root.rglob("*") if path.is_file()}
+        fingerprint = hashlib.sha256(json.dumps(media, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        verify_ready(target, env, release, MIGRATIONS[-1])
+        return {"release": release, "managed": summaries, "uploads": len(media), "mediaSha256": fingerprint,
+                "applicationStdoutEnabled": stdout_enabled}
+    finally:
+        remote.close()
+
+
 def database_checks(target, env, release, work, cleanup_requested):
     from registration_fixture_cleanup import cleanup, mysql_session, verify_inventory
     verify_ready(target, env, release, MIGRATIONS[-1])
@@ -179,6 +216,8 @@ def main():
     work.mkdir(mode=0o700)
     if op == "preflight":
         proof = preflight(target, env, release, work)
+    elif op == "files":
+        proof = file_inventory(target, env, release)
     elif op in ("compare", "cleanup"):
         proof = database_checks(target, env, release, work, op == "cleanup")
     elif op in ("open", "close"):

@@ -11,7 +11,7 @@ on:
       registration_operation:
         description: Protected staging registration operation
         type: choice
-        options: [preflight, open, close, compare, cleanup]
+        options: [preflight, open, close, compare, cleanup, files]
         default: preflight
       installed_release:
         description: Exact currently installed staging release for registration maintenance
@@ -171,8 +171,8 @@ jobs:
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
           DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
         run: python scripts/release/staging_registration_ops.py
-      - name: Set the release-bound synthetic registration window
-        if: inputs.registration_operation == 'open' || inputs.registration_operation == 'close'
+      - name: Operate the synthetic registration window or verify staged files
+        if: inputs.registration_operation == 'open' || inputs.registration_operation == 'close' || inputs.registration_operation == 'files'
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
           REGISTRATION_OPERATION: ${{ inputs.registration_operation }}

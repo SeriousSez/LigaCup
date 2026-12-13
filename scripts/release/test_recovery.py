@@ -32,6 +32,48 @@ class RegistrationFixtureTests(unittest.TestCase):
         RegistrationSettings.check(scope, CONFIG, write=True)
 
 
+    def test_closed_staging_file_inventory_includes_unreferenced_media(self):
+        import hashlib
+        import json
+        from unittest.mock import patch
+        from bundle import digest
+        from staging_registration_ops import CONFIG, file_inventory
+        from test_release import LocalFiles
+        from transport import Target
+
+        target = Target("Staging")
+        release = "a" * 40 + "-42-1"
+        with tempfile.TemporaryDirectory() as folder:
+            remote = LocalFiles(Path(folder))
+            for part in ("api", "web"):
+                root = remote.local(target.roots[part])
+                root.mkdir()
+                (root / "ligacup-target.txt").write_text(target.marker(part))
+                (root / "release-id.txt").write_text(release)
+                (root / "web.config").write_text('<configuration><aspNetCore stdoutLogEnabled="false"/></configuration>')
+                record = {name: digest(root / name) for name in ("web.config", "release-id.txt")}
+                (root / "ligacup-files.json").write_text(json.dumps({"target": target.marker(part),
+                                                                  "release": release, "files": record}))
+            api = remote.local(target.roots["api"])
+            upload = api / "wwwroot/uploads/rules/legacy.png"
+            upload.parent.mkdir(parents=True)
+            upload.write_bytes(b"synthetic upload")
+            hashes = {"/uploads/rules/legacy.png": digest(upload)}
+            expected = hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            with patch("staging_registration_ops.Remote", return_value=remote), patch("staging_registration_ops.verify_ready"):
+                proof = file_inventory(target, {}, release)
+                self.assertEqual((proof["uploads"], proof["mediaSha256"]), (1, expected))
+                self.assertEqual(proof["managed"]["api"]["files"], 2)
+                self.assertFalse(proof["applicationStdoutEnabled"])
+                changed = remote.local(target.roots["web"]) / "web.config"
+                changed.write_text("changed")
+                with self.assertRaisesRegex(ValueError, "Managed file checksum mismatch"):
+                    file_inventory(target, {}, release)
+                (api / CONFIG).write_text("{}")
+                with self.assertRaisesRegex(ValueError, "closed staging window"):
+                    file_inventory(target, {}, release)
+
+
 class DumpComparisonTests(unittest.TestCase):
     def test_only_redundant_text_column_charset_is_equivalent(self):
         with tempfile.TemporaryDirectory() as temp:
