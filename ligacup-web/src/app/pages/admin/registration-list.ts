@@ -94,7 +94,7 @@ export class RegistrationList implements OnDestroy {
     return detail.split(', ').map(key=>fields[key]??key).join(', ');
   }
   actionLabel(action:string|null,status:Allocation){
-    const labels:Record<string,string>={manual:this.tr('Oprettet af arrangør','Registered by organizer'),submitted:this.s().received,
+    const labels:Record<string,string>={manual:this.tr('Oprettet af arrangør','Added by organizer'),submitted:this.s().received,
       correct:this.tr('Oplysninger rettet','Information corrected'),transfer:this.tr('Flyttet til anden række','Category transferred'),
       convert:this.tr('Sportshold oprettet','Sporting team created'),withdraw:this.tr('Sportshold trukket tilbage','Sporting team withdrawn'),
       confirm:this.tr('Plads bekræftet af arrangør','Place confirmed by organizer'),cancel:this.c().cancelTeam,cancelAll:this.c().cancelAll,reject:this.tr('Hold afvist','Team rejected'),

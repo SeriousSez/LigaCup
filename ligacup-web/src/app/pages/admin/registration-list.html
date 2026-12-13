@@ -37,7 +37,7 @@
  <td [attr.data-label]="s().club">{{ row.club }}</td><td [attr.data-label]="categoryLabel()">{{ row.category }}</td><td [attr.data-label]="s().country">{{ countryName(row.country,i.locale()) }}</td>
  <td data-label="Status"><span class="state" [attr.data-state]="row.allocation">{{ statusLabel(row.allocation) }}</span>
  @if(result.positions[row.id]){ <small>#{{ result.positions[row.id] }}</small>}</td>
- <td [attr.data-label]="tr('Tilmeldt','Registered')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')" class="money">{{ price(row,i.locale()) }}</td>
+ <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')" class="money">{{ price(row,i.locale()) }}</td>
  <td class="row-action"><button class="text-btn" (click)="open(row.id)" [attr.aria-label]="tr('Detaljer','Details')+' · '+row.name">•••</button></td></tr>}</tbody></table>
  @if(!result.rows.length){<p class="empty">{{ tr('Ingen hold matcher dine filtre.','No teams match these filters.') }}</p>}
  <div class="pager"><button class="outlined" [disabled]="page<=1" (click)="page=page-1;load()">← {{ tr('Forrige','Previous') }}</button>
@@ -57,7 +57,7 @@
  <div class="bar"><span class="state" [attr.data-state]="d.allocation">{{ statusLabel(d.allocation) }}</span><span>{{ d.reference }}</span></div>
  <dl><dt>{{ s().club }}</dt><dd>{{ d.club }} · {{ countryName(d.country,i.locale()) }} {{ d.clubIdentifier }}</dd><dt>{{ categoryLabel() }}</dt><dd>{{ d.category }}</dd>
  <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price(d,i.locale()) }}</dd>
- <dt>{{ tr('Tilmeldt','Registered') }}</dt><dd>{{ d.createdUtc|date:'medium':undefined:i.locale() }}</dd>
+ <dt>{{ tr('Tilmeldingsdato','Registration date') }}</dt><dd>{{ d.createdUtc|date:'medium':undefined:i.locale() }}</dd>
  @if(d.position){<dt>{{ c().position }}</dt><dd>#{{ d.position }}</dd>}
  @if(d.allocation==='Offered'){<dt>{{ c().offer }}</dt><dd>{{ d.reservedUtc|date:'short':undefined:i.locale() }} – {{ d.expiresUtc|date:'short':undefined:i.locale() }}</dd>}
  <dt>{{ s().adult }}</dt><dd>{{ d.contact.name }}<br>{{ d.contact.email }} · {{ d.contact.phone }}</dd>
