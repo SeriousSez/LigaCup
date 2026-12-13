@@ -24,6 +24,10 @@ runs:
     - name: Install recovery encryption tool
       shell: bash
       run: sudo apt-get update -qq && sudo apt-get install -y age
+    - name: Build the registration migration rehearsal bundle
+      if: inputs.target == 'Staging' && env.APPROVED_MIGRATION == '20261213034310_OrganizerRegistrationManagement'
+      shell: bash
+      run: bash scripts/release/build-registration-rehearsal.sh
     - name: Verify target and archive a tested recovery point
       shell: bash
       env:

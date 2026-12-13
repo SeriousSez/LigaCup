@@ -9,6 +9,29 @@ from pathlib import Path
 from recovery import DUMP, logical_digest, verify_dump
 
 
+class RegistrationFixtureTests(unittest.TestCase):
+    def test_existing_tournament_cannot_be_cleaned(self):
+        from registration_fixture_cleanup import cleanup
+        with self.assertRaisesRegex(ValueError, "Protected tournament"):
+            cleanup(lambda _: self.fail("SQL was reached"), "a"*40+"-12-1",
+                    {"org": 1, "events": [2], "users": []}, [2], "0"*64)
+
+    def test_invalid_or_duplicate_fixture_ids_are_rejected(self):
+        from registration_fixture_cleanup import ids
+        for supplied in ([0], [-1], [True], [1, 1], ["9"], [2147483648]):
+            with self.assertRaises(ValueError):
+                ids(supplied)
+
+    def test_ordinary_release_transport_cannot_manage_registration_settings(self):
+        from unittest.mock import Mock
+        from staging_registration_ops import CONFIG, RegistrationSettings
+        from transport import Directory
+        scope = Mock(staging=True, part="api", root="/staging.api")
+        with self.assertRaises(ValueError):
+            Directory.check(scope, CONFIG, write=True)
+        RegistrationSettings.check(scope, CONFIG, write=True)
+
+
 class DumpComparisonTests(unittest.TestCase):
     def test_only_redundant_text_column_charset_is_equivalent(self):
         with tempfile.TemporaryDirectory() as temp:

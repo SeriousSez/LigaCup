@@ -20,6 +20,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import recovery
+import registration_rehearsal
 from bundle import RELEASE, ReleaseError, artifact_name, digest, require, verify
 from transport import Directory, Remote, Target, initialize_staging_markers, verify_staging_replace
 
@@ -357,6 +358,14 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
                 require(set(dirs["api"].remote.entries(dirs["api"].root)) <=
                         {"ligacup-target.txt", "wwwroot", "logs", *initial.get("api", {})},
                         "Initial API target contains unmanaged application files")
+    rehearsal = None
+    if target.env == "Staging" and env.get("REHEARSE_REGISTRATION") == "true" and plan["pending"]:
+        require(plan["pending"] == registration_rehearsal.MIGRATIONS and plan["applied"][-1:] == [registration_rehearsal.BASELINE],
+                "Unexpected registration migration range")
+        executable = Path(env["RUNNER_TEMP"]) / "ligacup-registration-migrate"
+        require(executable.is_file(), "Missing registration migration bundle")
+        from functools import partial
+        rehearsal = partial(registration_rehearsal.rehearse, executable=executable)
     offline = marker(manifest["release"])
     require(all(dirs["api"].kind(n) is None for n in ("app_offline.htm", "release-readonly.flag")),
             "A release operation is already in progress")
@@ -369,11 +378,13 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
         wait_for(stopped)
     dirs["api"].backup_media(backup / "api")
     # Also back up an empty database. The same restore check applies at first install.
-    sql_hash = recovery.snapshot(Path(env["MYSQL_OPTION_FILE"]), target.database, backup, plan["charset"], plan["collation"])
+    sql_hash = recovery.snapshot(Path(env["MYSQL_OPTION_FILE"]), target.database, backup, plan["charset"], plan["collation"], **({"on_restore": rehearsal} if rehearsal else {}))
     receipt = dict(environment=target.env, release=manifest["release"], manifest=env["MANIFEST_SHA"], initialFiles=initial,
                    priorStagingConfigs=prior_configs, priorStagingInventories=prior_inventories,
                    publicationDigest=plan.get("publicationDigest"), bootstrapOwnerId=plan.get("bootstrapOwnerId"), bootstrapPlatformId=plan.get("bootstrapPlatformId"),
                    database=plan["database"], previous=plan["applied"], pending=plan["pending"], verifiedDump=sql_hash)
+    if rehearsal:
+        receipt["registrationRehearsal"] = json.loads((backup / "registration-rehearsal.json").read_text())
     (backup / "recovery.json").write_text(json.dumps(receipt))
     tar = tree.parent / "recovery.tar.gz"
     with tarfile.open(tar, "w:gz") as archive:

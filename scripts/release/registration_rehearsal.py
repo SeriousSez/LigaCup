@@ -1,0 +1,83 @@
+"""Rehearse the combined registration migrations on the existing isolated restore verifier."""
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+
+from bundle import digest, require
+from recovery import run
+
+BASELINE = "20261213003352_IndependentTournamentContacts"
+MIGRATIONS = ["20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation",
+              "20261213034310_OrganizerRegistrationManagement"]
+DATABASE = "ligacupfodbold_dk_db_staging"
+
+
+def catalog(query):
+    rows = query("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS "
+                 "WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION")
+    tables = {}
+    for row in rows.splitlines():
+        table, column = row.decode("ascii").split("\t")
+        require(all(re.fullmatch(r"[a-zA-Z0-9_]+", v) for v in (table, column)), "Unexpected schema identifier")
+        tables.setdefault(table, []).append(column)
+    return tables
+
+
+def inventory(query, tables):
+    results = {}
+    for table, columns in sorted(tables.items()):
+        if table == "__EFMigrationsHistory":
+            continue
+        fields = ",".join("HEX(CAST(`" + c + "` AS BINARY))" for c in columns)
+        rows = query(f"SELECT SHA2(JSON_ARRAY({fields}),256) FROM `{table}` ORDER BY 1")
+        results[table] = {"count": len(rows.splitlines()), "sha256": hashlib.sha256(rows).hexdigest()}
+    return results
+
+
+def business_inventory(query):
+    tables = catalog(query)
+    # Tester sign-ins issue and revoke sessions and update the sign-in timestamp.
+    tables.pop("RefreshTokens")
+    tables["Users"].remove("LastLoginUtc")
+    rows = inventory(query, tables)
+    return {"tables": rows, "digest": hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()}
+
+
+def migration_history(query):
+    return query("SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId").decode().splitlines()
+
+
+def rehearse(name, base, env, database, folder, executable):
+    require(database == DATABASE and name.startswith("ligacup-restore-"), "Unexpected rehearsal target")
+    network = subprocess.check_output(["docker", "inspect", "-f", "{{.HostConfig.NetworkMode}}", name]).strip()
+    require(network == b"none", "Rehearsal requires a network-isolated MySQL container")
+
+    def query(statement):
+        return run(base + ["mysql", "--protocol=socket", "-uroot", "-BN", database, "-e", statement],
+                   env=env, stdout=subprocess.PIPE).stdout
+
+    before = migration_history(query)
+    require(before and before[-1] == BASELINE, "Unexpected pre-registration migration history")
+    tables = catalog(query)
+    preserved = inventory(query, tables)
+    executable = Path(executable).resolve(strict=True)
+    run(["docker", "cp", str(executable), name + ":/tmp/ligacup-migrate"], stdout=subprocess.DEVNULL)
+    run(["docker", "exec", name, "chmod", "700", "/tmp/ligacup-migrate"], stdout=subprocess.DEVNULL)
+    # This password is generated for the disposable server and never refers to a hosted account.
+    connection = f"Server=127.0.0.1;Port=3306;Database={database};User ID=root;Password={env['MYSQL_PWD']};SslMode=Required"
+    run(["docker", "exec", "-e", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1",
+         "-e", "DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY=0",
+         "-e", "DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp/ligacup-bundle", name,
+         "/tmp/ligacup-migrate", MIGRATIONS[-1], "--connection", connection], stdout=subprocess.DEVNULL)
+    require(migration_history(query) == before + MIGRATIONS, "Isolated migration history mismatch")
+    require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
+    added = set(catalog(query)) - set(tables)
+    require(added == {"Registrations", "RegisteredTeams", "AllocationChange"}, "Unexpected added tables")
+    require(all(query(f"SELECT COUNT(*) FROM `{t}`").strip() == b"0" for t in added),
+            "Rehearsal created unexpected registrations")
+    proof = {"network": "none", "from": BASELINE, "applied": MIGRATIONS, "bundleSha256": digest(executable),
+             "preservedTables": preserved, "newEmptyTables": sorted(added), "afterMigration": business_inventory(query)}
+    (folder / "registration-rehearsal.json").write_text(json.dumps(proof, indent=2))
+    print(f"Registration migration rehearsal preserved {len(preserved)} table inventories.", flush=True)

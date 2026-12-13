@@ -53,7 +53,7 @@ def run(cmd, **kwargs):
     return result
 
 
-def verify_dump(source, database, work, charset, collation):
+def verify_dump(source, database, work, charset, collation, on_restore=None):
     name = "ligacup-restore-" + uuid.uuid4().hex
     require(database.isidentifier(), "Invalid restore database name")
     require(all(re.fullmatch(r"[a-z0-9_]+", v) for v in (charset, collation)), "Invalid server character settings")
@@ -82,15 +82,17 @@ def verify_dump(source, database, work, charset, collation):
             run(base + ["mysqldump", "-uroot", *DUMP, database], env=env, stdout=sql)
         require(logical_digest(source) == logical_digest(restored), "Restore verification digest mismatch")
         restored.unlink()
+        if on_restore is not None:
+            on_restore(name, base, env, database, work)
     finally:
         subprocess.run(["docker", "rm", "-f", "-v", name], check=True, stdout=subprocess.DEVNULL)
 
 
-def snapshot(cnf, database, destination, charset, collation):
+def snapshot(cnf, database, destination, charset, collation, on_restore=None):
     sql = destination / "database.sql"
     with sql.open("xb") as output:
         run(["docker", "run", "--rm", "-v", f"{cnf.resolve()}:/run/ligacup.cnf:ro",
              "-v", "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
              IMAGE, "mysqldump", "--defaults-file=/run/ligacup.cnf", *DUMP, database], stdout=output)
-    verify_dump(sql, database, destination, charset, collation)
+    verify_dump(sql, database, destination, charset, collation, on_restore)
     return digest(sql)

@@ -7,7 +7,21 @@ on:
         required: true
         type: choice
         default: prepare
-        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, promote]
+        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, promote, registration-maintenance]
+      registration_operation:
+        description: Protected staging registration operation
+        type: choice
+        options: [preflight, open, close, compare, cleanup]
+        default: preflight
+      installed_release:
+        description: Exact currently installed staging release for registration maintenance
+        type: string
+      fixture_id:
+        description: Newly created synthetic registration tournament ID for open or close
+        type: string
+      fixture_ledger:
+        description: Exact synthetic organization, event and user IDs for cleanup
+        type: string
       initialize_staging_markers:
         description: Place and verify markers in the confirmed staging roots on first install
         type: boolean
@@ -100,6 +114,85 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  registration-maintenance:
+    name: Protected staging registration maintenance
+    if: >-
+      github.repository == 'SeriousSez/LigaCup' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/feature/ligacup-2.0' && inputs.target == 'registration-maintenance' &&
+      !inputs.initialize_staging_markers && vars.STAGING_ENABLED == 'true' && vars.PRODUCTION_ENABLED == 'false'
+    environment: staging
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Require the approved staging commit and migration
+        env:
+          APPROVED: ${{ vars.APPROVED_STAGING_COMMIT }}
+          MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+        run: |
+          test "$GITHUB_SHA" = "$APPROVED"
+          test "$MIGRATION" = '20261213034310_OrganizerRegistrationManagement'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Build the verified database tool
+        if: inputs.registration_operation == 'preflight' || inputs.registration_operation == 'compare' || inputs.registration_operation == 'cleanup'
+        run: dotnet publish LigaCup.ReleaseDb -c Release -o "$RUNNER_TEMP/registration-tools/db"
+      - name: Build preflight tools
+        if: inputs.registration_operation == 'preflight'
+        run: |
+          bash scripts/release/build-registration-rehearsal.sh
+          sudo apt-get update -qq && sudo apt-get install -y age
+      - name: Verify the inventory and rehearse all three migrations
+        if: inputs.registration_operation == 'preflight'
+        env:
+          INSTALLED_RELEASE: ${{ inputs.installed_release }}
+          REGISTRATION_OPERATION: preflight
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+        run: python scripts/release/staging_registration_ops.py
+      - name: Compare business records or clean the verified fixture
+        if: inputs.registration_operation == 'compare' || inputs.registration_operation == 'cleanup'
+        env:
+          INSTALLED_RELEASE: ${{ inputs.installed_release }}
+          REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
+          FIXTURE_LEDGER: ${{ inputs.fixture_ledger }}
+          REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
+          REGISTRATION_DATA_DIGEST: ${{ vars.STAGING_REGISTRATION_DATA_DIGEST }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+        run: python scripts/release/staging_registration_ops.py
+      - name: Set the release-bound synthetic registration window
+        if: inputs.registration_operation == 'open' || inputs.registration_operation == 'close'
+        env:
+          INSTALLED_RELEASE: ${{ inputs.installed_release }}
+          REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
+          FIXTURE_ID: ${{ inputs.fixture_id }}
+          REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+        run: python scripts/release/staging_registration_ops.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: registration-${{ inputs.registration_operation }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/registration-evidence/
+          if-no-files-found: error
+          retention-days: 90
+
   candidate:
     if: github.repository == 'SeriousSez/LigaCup' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'prepare' || inputs.target == 'staging' || inputs.target == 'promote')) || (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
     uses: ./.github/workflows/ci.yml
@@ -156,6 +249,7 @@ jobs:
           STAGING_PUBLICATION_PLAN: ${{ secrets.STAGING_PUBLICATION_PLAN }}
           STAGING_REVIEW_MEDIA_ROOT: ${{ vars.STAGING_REVIEW_MEDIA_ROOT }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          REHEARSE_REGISTRATION: ${{ vars.APPROVED_MIGRATION == '20261213034310_OrganizerRegistrationManagement' }}
           INITIALIZE_STAGING_MARKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'staging' && inputs.initialize_staging_markers }}
           INITIAL_STAGING_FILES: ${{ vars.INITIAL_STAGING_FILES }}
       - name: Bind successful staging evidence to the candidate
