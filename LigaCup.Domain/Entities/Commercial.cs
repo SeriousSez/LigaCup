@@ -58,12 +58,14 @@ public sealed class ParticipationOffering
     public bool ManuallyClosed { get; set; }
     public int SortOrder { get; set; }
 
-    public RegistrationAvailability Availability(CommercialListing listing, bool organizationActive, DateTime now)
+    public RegistrationAvailability Availability(CommercialListing listing, bool organizationActive, DateTime now, int occupied = 0, int requested = 1)
     {
         if (listing.ResultsOnly || !organizationActive || listing.Publication != PublicationState.Published || !Active || ManuallyClosed
             || now >= (ClosesUtc ?? listing.ClosesUtc)) return RegistrationAvailability.Closed;
         if ((InheritCapacity ? listing.DefaultCapacity : Capacity) == 0) return RegistrationAvailability.Unavailable;
         if (now < (OpensUtc ?? listing.OpensUtc)) return RegistrationAvailability.NotYetOpen;
+        if ((InheritCapacity ? listing.DefaultCapacity : Capacity) is int limit && requested > limit - occupied)
+            return RegistrationAvailability.Full;
         return RegistrationAvailability.Open;
     }
 }

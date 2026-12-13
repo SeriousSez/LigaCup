@@ -41,6 +41,7 @@ export const workspaceRoutes: Routes = [{
       data: { tournamentWorkspace: true }, loadComponent: () => import('./admin-setup').then(m => m.AdminSetup),
       children: [
         { path: '', pathMatch: 'full', data: title('overview'), loadComponent: () => import('./tournament-overview').then(m => m.TournamentOverview) },
+        { path: 'registrations', loadComponent: () => import('./registration-list').then(m => m.RegistrationList) },
         { path: 'commercial', canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./commercial-editor').then(m => m.CommercialEditor) },
         { path: 'settings', data: title('settings'), loadComponent: () => import('./tournament-settings').then(m => m.TournamentSettings) },
         { path: 'teams', data: title('teams'), loadComponent: () => import('./roster-pages').then(m => m.TeamsPage) },

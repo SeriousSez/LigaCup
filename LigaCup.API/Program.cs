@@ -54,6 +54,7 @@ builder.Services.AddScoped<SignalRLiveUpdateBroadcaster>();
 builder.Services.AddScoped<PendingNotifications>();
 builder.Services.AddScoped<ILiveUpdateBroadcaster>(sp => sp.GetRequiredService<PendingNotifications>());
 
+builder.Services.AddRegistrationLimits();
 builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -182,6 +183,7 @@ app.Use(async (http, next) => {
 });
 app.MapTournamentMedia();
 if (app.Environment.IsStaging() || localReview) app.MapReviewMedia(app.Configuration["ReviewMedia:Root"]);
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseEditingCommands();
@@ -203,6 +205,7 @@ if (hosted != null)
 app.MapAuthEndpoints();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();
+app.MapRegistrationEndpoints();
 app.MapOrganizerEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();

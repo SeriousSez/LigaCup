@@ -19,7 +19,9 @@ import { AdminSetup } from './admin-setup';
       <p>{{ t().commercial.registration }} · {{ (event.opensUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }} – {{ (event.closesUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }}</p>
       @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
       <a class="action primary" [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:nextStep(event),workspace:'event'}">{{ nextLabel(event) }}</a>
-      <a class="action secondary" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a></section>}
+      <a class="action secondary" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a>
+      @if(!event.resultsOnly){<a class="action neutral" routerLink="registrations">{{ workspace.i18n.language()==='da'?'Holdtilmeldinger':'Team registrations' }}</a>}
+    </section>}
     @if(categoryEvent();as event){<section class="panel event-progress"><h2>{{ t().workspace.preparation }}</h2>
       @for(category of event.offerings;track category.id){<div class="work-row">
         @if(competition(category.competitionId);as cup){<a [routerLink]="['/admin/tournaments',cup.slug]">{{ category.name }}</a>

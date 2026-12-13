@@ -1,5 +1,6 @@
 import { ActionMenu } from '../../shared/action-menu';
 import { SelectField } from '../../shared/select-field';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -91,7 +92,12 @@ export class TournamentManagement {
     if (!cup || this.busy()) return;
     this.busy.set(true); this.error.set('');
     try { await firstValueFrom(this.api.deleteTournament(cup.id)); this.source.refresh.next(); }
-    catch { this.error.set(this.t().adminHome.deleteFailed); }
+    catch (error) {
+      this.error.set(error instanceof HttpErrorResponse && error.error?.message === 'registrationHistory'
+        ? (this.i18n.language() === 'da' ? 'Stævnet har holdtilmeldinger. Afpublicér stævnet for at bevare historikken.'
+          : 'This tournament has team registrations. Unpublish it to preserve the registration history.')
+        : this.t().adminHome.deleteFailed);
+    }
     finally { this.busy.set(false); }
   }
 }

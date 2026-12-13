@@ -3,6 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Listing, Offering, price, dateRange } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { registrationText } from '../../core/i18n/registration';
 import { TournamentContacts } from './tournament-contacts';
 import { LocationMap } from '../../shared/location-map';
 import { environment } from '../../../environments/environment';
@@ -31,8 +32,11 @@ import { environment } from '../../../environments/environment';
         <dl>@if(o.capacity !== null){<dt>{{ c().teamLimit }}</dt><dd>{{ o.capacity }} {{ c().publicTeams }}</dd>}
         @if(o.opensUtc){<dt>{{ c().opensUtc }}</dt><dd>{{ o.opensUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}
         @if(o.closesUtc){<dt>{{ c().closesUtc }}</dt><dd>{{ o.closesUtc | date:'d MMM y, HH:mm':undefined:i.locale() }}</dd>}</dl>
+        @if(l.registrationEnabled && o.availability === 'Open'){
+          <a class="action primary" [routerLink]="['/',l.slug,'registration']" [queryParams]="{category:o.id}">{{ registration().action }}</a>
+        } @else if(l.registrationEnabled && o.availability !== 'Open'){<p class="note">{{ registration()[o.availability] }}</p>}
         @if(o.competitionSlug && o.competitionSlug !== l.slug){<a [routerLink]="['/',o.competitionSlug]">{{ c().sports }} ↗</a>}</article>}</div>
-      <p class="note">{{ c().future }}</p>
+      @if(!l.registrationEnabled){<p class="note">{{ c().future }}</p>}
     </section>
   }
   @let rulesContent=rules() || l.rules;
@@ -65,6 +69,7 @@ import { environment } from '../../../environments/environment';
 export class ListingDetail {
  readonly rules=input<string|null>(); readonly parking=input<string|null>();
  readonly listing=input.required<Listing>(); readonly i=inject(I18nService); readonly c=computed(()=>this.i.t().commercial);
+ readonly registration=computed(()=>registrationText[this.i.language()]);
  readonly price=price; readonly base=environment.apiBaseUrl; readonly dates = dateRange;
  directions(){return this.i.language()==='da'?'Få rutevejledning':'Get directions';}
  categoryDetails(o:Offering){const words=o.name.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u); return [...new Set([o.age,o.playingFormat,o.level])].filter(v=>v && !words.includes(v.toLocaleLowerCase())).join(' · ');}

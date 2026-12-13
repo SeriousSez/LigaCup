@@ -10,6 +10,9 @@ using LigaCup.Infrastructure;
 using LigaCup.Migration;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using LigaCup.ApplicationService.Services;
 using MySql.Data.MySqlClient;
 
 namespace LigaCup.Domain.Tests;
@@ -211,12 +214,54 @@ public class MigrationTests
         await fixture.Seed();
         using var source = new LocalMySqlDatabase();
         using var restored = new LocalMySqlDatabase();
+        await using (var sqlite = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>()
+            .UseSqlite(MigrationFixture.Sqlite(fixture.Backup)).Options))
+        {
+            var category = await sqlite.Set<ParticipationOffering>().SingleAsync();
+            sqlite.Registrations.Add(new TeamRegistration {
+                OrganizationId=1, TournamentId=100, Reference="C00FFEE0", OperationHash=new string('A',64),
+                RequestHash=new string('B',64), Club="Synthetic IF", Country="DK", ContactName="Test Coach",
+                Email="coach@example.test", Phone="12345678", EventSnapshot="{}", CreatedUtc=DateTime.UtcNow, ModifiedUtc=DateTime.UtcNow,
+                Entries=[new RegisteredTeam { Name="Synthetic Blue", OfferingId=category.Id, Category=category.Name,
+                    Currency="DKK", FeeMinor=32000 }]
+            });
+            await sqlite.SaveChangesAsync();
+            await sqlite.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE");
+        }
         MigrationFixture.Success(await fixture.Run(source, ImportMode.Import));
         var dump = Path.Combine(fixture.Root, "rehearsal.sql");
         await DockerDump(source, dump, restore: false);
         Assert.True(new FileInfo(dump).Length > 0);
         await DockerDump(restored, dump, restore: true);
         MigrationFixture.Success(await fixture.Run(restored, ImportMode.Verify));
+        await using var target = Context(restored);
+        var registration = await target.Registrations.Include(r=>r.Entries).SingleAsync();
+        Assert.Equal("coach@example.test",registration.Email);
+        Assert.Equal(32000,Assert.Single(registration.Entries).FeeMinor);
+    }
+
+    [LocalDumpFact]
+    public async Task AcceptedContactSchemaBackupRestoresAndUpgradesWithIdenticalInventory()
+    {
+        const string baseline = "20261213003352_IndependentTournamentContacts";
+        using var fixture = new MigrationFixture();
+        await fixture.Seed();
+        using var source = new LocalMySqlDatabase();
+        using var isolated = new LocalMySqlDatabase();
+        MigrationFixture.Success(await fixture.Run(source, ImportMode.Import));
+        await using var old = Context(source);
+        await old.GetService<IMigrator>().MigrateAsync(baseline);
+        var before = await HistoricalPublication.Inventory(old, "local", "https://example.test");
+        var dump = Path.Combine(fixture.Root, "before-registration.sql");
+        await DockerDump(source, dump, restore:false);
+        await DockerDump(isolated, dump, restore:true);
+        await using var recovered = Context(isolated);
+        Assert.Equal(baseline, (await recovered.Database.GetAppliedMigrationsAsync()).Last());
+        var candidate = await HistoricalPublication.Inventory(recovered, "local", "https://example.test");
+        Assert.Equal(before.Tournaments.ToArray(), candidate.Tournaments.ToArray());
+        await recovered.Database.MigrateAsync();
+        MigrationFixture.Success(await fixture.Run(isolated, ImportMode.Verify));
+        Assert.Empty(await recovered.Registrations.ToListAsync());
     }
 
     private sealed class LocalDumpFactAttribute : LocalMigrationFactAttribute

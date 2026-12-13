@@ -30,7 +30,7 @@ internal sealed class TableData(IEntityType entity)
 internal sealed class DatabaseSnapshot
 {
     internal static readonly Type[] ImportOrder = [typeof(Organization), typeof(OrganizationVenue), typeof(VenueVersion), typeof(User), typeof(OrganizationMembership), typeof(Tournament), typeof(TournamentGroup),
-        typeof(Team), typeof(Player), typeof(Match), typeof(MatchEvent), typeof(CommercialListing), typeof(ParticipationOffering), typeof(OrganizationContact), typeof(ListingContact), typeof(CommandReceipt), typeof(RefreshToken)];
+        typeof(Team), typeof(Player), typeof(Match), typeof(MatchEvent), typeof(CommercialListing), typeof(ParticipationOffering), typeof(OrganizationContact), typeof(ListingContact), typeof(TeamRegistration), typeof(RegisteredTeam), typeof(CommandReceipt), typeof(RefreshToken)];
     internal List<TableData> Tables { get; } = [];
     internal TableData Table<T>() => Tables.Single(t => t.Type == typeof(T));
     internal IEnumerable<T> Rows<T>() => Table<T>().Rows.Values.Cast<T>();
@@ -120,6 +120,15 @@ internal sealed class DatabaseSnapshot
                 || !tournaments.TryGetValue(listing.TournamentId, out var cup) || venue.OrganizationId != cup.OrganizationId)
                 report.Block("foreign-venue", $"Listings/{listing.Id}");
         var listings = Rows<CommercialListing>().ToDictionary(l => l.Id);
+        var registrations = Rows<TeamRegistration>().ToDictionary(r => r.Id);
+        var offerings = Rows<ParticipationOffering>().ToDictionary(o => o.Id);
+        foreach (var r in registrations.Values)
+            if (!tournaments.TryGetValue(r.TournamentId, out var tournament) || r.OrganizationId != tournament.OrganizationId)
+                report.Block("foreign-registration", $"Registrations/{r.Id}");
+        foreach (var e in Rows<RegisteredTeam>())
+            if (e.OfferingId is int id && (!offerings.TryGetValue(id, out var o) || !listings.TryGetValue(o.ListingId, out var l)
+                || !registrations.TryGetValue(e.RegistrationId, out var r) || r.TournamentId != l.TournamentId))
+                report.Block("foreign-registration-category", $"RegisteredTeams/{e.Id}");
         var contacts = Rows<OrganizationContact>().ToDictionary(c => c.Id);
         foreach (var o in Rows<ParticipationOffering>())
             if (o.CompetitionId is int competition && (!listings.TryGetValue(o.ListingId, out var l)

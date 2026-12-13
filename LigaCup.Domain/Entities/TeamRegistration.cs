@@ -1,0 +1,43 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace LigaCup.Domain.Entities;
+
+public enum RegistrationStatus { Submitted, Accepted, Cancelled, Declined }
+
+public sealed class TeamRegistration
+{
+    public int Id { get; set; }
+    public int OrganizationId { get; set; }
+    public int TournamentId { get; set; }
+    [MaxLength(32)] public required string Reference { get; set; }
+    [MaxLength(64)] public required string OperationHash { get; set; }
+    [MaxLength(64)] public required string RequestHash { get; set; }
+    [MaxLength(120)] public required string Club { get; set; }
+    [MaxLength(80)] public required string Country { get; set; }
+    [MaxLength(80)] public string? ClubIdentifier { get; set; }
+    [MaxLength(120)] public required string ContactName { get; set; }
+    [MaxLength(200)] public required string Email { get; set; }
+    [MaxLength(40)] public required string Phone { get; set; }
+    [MaxLength(1000)] public string? Notes { get; set; }
+    // Immutable public event information and organizer contact addresses shown at submission.
+    public required string EventSnapshot { get; set; }
+    public RegistrationStatus Status { get; set; } = RegistrationStatus.Submitted;
+    public DateTime CreatedUtc { get; set; }
+    public DateTime ModifiedUtc { get; set; }
+    public List<RegisteredTeam> Entries { get; set; } = [];
+}
+
+public sealed class RegisteredTeam
+{
+    public int Id { get; set; }
+    public int RegistrationId { get; set; }
+    public TeamRegistration Registration { get; set; } = null!;
+    public int? OfferingId { get; set; }
+    [MaxLength(120)] public required string Category { get; set; }
+    [MaxLength(120)] public required string Name { get; set; }
+    public int FeeMinor { get; set; }
+    [MaxLength(3)] public required string Currency { get; set; }
+    [MaxLength(120)] public string? ContactName { get; set; }
+    [MaxLength(200)] public string? Email { get; set; }
+    [MaxLength(40)] public string? Phone { get; set; }
+}

@@ -1,0 +1,65 @@
+<div class="registration">
+  <a [routerLink]="['/',slug]">← {{ s().returned }}</a>
+  @if (receipt(); as saved) {
+    <section class="card confirmation">
+      <p class="badge">{{ s()[saved.status] }}</p>
+      <h1>{{ s().received }}</h1><p>{{ s().reference }} <strong class="reference">{{ saved.reference }}</strong></p>
+      <h2>{{ saved.event.title }}</h2><p>{{ dates(saved.event,i.locale()) }} · {{ saved.event.venue }} {{ saved.event.address }}</p>
+      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}</span><span>{{ price(team,i.locale()) }}</span></div>}
+      <div class="total"><strong>{{ s().total }}</strong>@for(fee of saved.totals; track fee.currency){<strong>{{ price(fee,i.locale()) }}</strong>}</div>
+      <p>{{ s().nextSteps }}</p>
+      @if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
+      @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
+    </section>
+  } @else {
+    <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ s().action }}</h1>
+    @if (error(); as message){<p class="notice" role="alert">{{ s()[message] }}</p>}
+    @if (listing()?.registrationEnabled) {
+      <ol class="steps">@for(label of [s().teams,s().details,s().review]; track $index){<li [attr.aria-current]="step()===$index?'step':null">{{ label }}</li>}</ol>
+      <section class="card">
+        @switch(step()){
+          @case(0){
+            <h2>{{ s().teams }}</h2>
+            @for(team of teams; track team; let idx=$index){
+              <fieldset><legend>{{ idx+1 }} · {{ team.name || s().team }}</legend>
+                <label>{{ s().category }}<app-select [label]="s().category" [placeholder]="s().category" [options]="options()" [(ngModel)]="team.offeringId" /></label>
+                <label>{{ s().team }}<input required maxlength="120" [(ngModel)]="team.name"></label>
+                <label class="check"><input type="checkbox" [checked]="team.contact!==null" (change)="team.contact=team.contact?null:blankAdult()">{{ s().own }}</label>
+                @if(team.contact; as adult){<app-adult-fields [adult]="adult" />}
+                @if(teams.length>1){<button class="neutral" (click)="teams.splice(idx,1)">{{ s().remove }}</button>}
+              </fieldset>
+            }
+            <div class="actions">@if(teams.length<20){<button class="secondary" (click)="addTeam()">{{ s().another }}</button>}
+              <button class="primary" (click)="details()">{{ s().next }}</button></div>
+          }
+          @case(1){
+            <h2>{{ s().details }}</h2><div class="fields">
+              <label>{{ s().club }}<input required maxlength="120" autocomplete="organization" [(ngModel)]="club"></label>
+              <label>{{ s().country }}<input required maxlength="80" autocomplete="country-name" [(ngModel)]="country"></label>
+              <label>{{ s().identifier }}<input maxlength="80" [(ngModel)]="clubIdentifier"></label>
+              <h3>{{ s().adult }}</h3><app-adult-fields [adult]="contact" />
+              <label>{{ s().notes }}<textarea rows="3" maxlength="1000" [(ngModel)]="notes"></textarea></label>
+              <p class="muted">{{ s().privacy }}</p>
+            </div>
+            <div class="actions"><button class="neutral" [disabled]="busy()" (click)="go(0)">{{ s().back }}</button>
+              <button class="primary" [disabled]="busy()" (click)="getReview()">{{ s().review }}</button></div>
+          }
+          @case(2){@if(review();as q){
+            <h2>{{ s().review }}</h2><h3>{{ q.event.title }}</h3><p>{{ dates(q.event,i.locale()) }} · {{ q.event.venue }} {{ q.event.address }}</p>
+            @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}
+              @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'short':undefined:i.locale() }}</small>}
+              @if(teams[$index].contact;as adult){<small>{{ adult.name }} · {{ adult.email }} · {{ adult.phone }}</small>}</div>
+              <span>{{ price(line,i.locale()) }}</span></div>}
+            <div class="total"><strong>{{ s().total }}</strong>@for(fee of q.totals;track fee.currency){<strong>{{ price(fee,i.locale()) }}</strong>}</div>
+            <h3>{{ s().details }}</h3><p>{{ club }} · {{ country }} {{ clubIdentifier }}</p><p>{{ contact.name }}<br>{{ contact.email }} · {{ contact.phone }}</p>
+            @if(notes){<p>{{ notes }}</p>}
+            @if(q.event.conditions || q.event.rules){<h3>{{ s().conditions }}</h3><p>{{ q.event.conditions }}</p><div class="rules-content" [innerHTML]="q.event.rules"></div>}
+            @if(hasFee(q.totals)){<p>{{ s().payment }}</p>}
+            <div class="actions"><button class="neutral" [disabled]="busy() || ambiguous()" (click)="go(1)">{{ s().back }}</button>
+              <button class="primary" [disabled]="busy()" (click)="submit()">{{ ambiguous()?s().retry:s().submit }}</button></div>
+          }}
+        }
+      </section>
+    } @else if(!error()){<p role="status">{{ s().loading }}</p>}
+  }
+</div>

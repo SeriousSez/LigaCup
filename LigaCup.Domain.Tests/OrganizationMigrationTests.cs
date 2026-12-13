@@ -176,6 +176,10 @@ public class OrganizationMigrationTests
     public Task PreviousVenueMapBackupPreservesContactVisibilityWhenImported() =>
         CheckVenueBackup("20261212204051_TournamentVenueMap");
 
+    [LocalMigrationFact, Trait("Category", "Migration")]
+    public Task PreviousContactBackupImportsThroughRegistrationUpgrade() =>
+        CheckVenueBackup("20261213003340_IndependentTournamentContacts");
+
     private static async Task CheckVenueBackup(string baseline)
     {
         using var fixture = new MigrationFixture();

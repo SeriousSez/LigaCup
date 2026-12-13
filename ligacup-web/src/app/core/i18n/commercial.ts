@@ -112,7 +112,7 @@ export const commercialEnglish = {
   "review": "Review",
   "feeFrom": "From",
   "viewFilters": "Filter tournaments",
-  "availabilityHelp": "Capacity is the organizer’s team limit. Confirmed registrations will be counted when online registration opens."
+  "availabilityHelp": "Submitted and accepted team entries count toward this limit."
 };
 
 export const commercialDanish: typeof commercialEnglish = {
@@ -229,5 +229,5 @@ export const commercialDanish: typeof commercialEnglish = {
   "review": "Gennemse",
   "feeFrom": "Fra",
   "viewFilters": "Filtrér stævner",
-  "availabilityHelp": "Kapaciteten er arrangørens grænse for antal hold. Bekræftede tilmeldinger bliver talt, når online tilmelding åbner."
+  "availabilityHelp": "Indsendte og godkendte holdtilmeldinger tæller med i grænsen."
 };

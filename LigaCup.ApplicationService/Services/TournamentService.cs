@@ -224,6 +224,9 @@ public class TournamentService(LigaCupContext dbContext)
             return false;
         }
 
+        if (await dbContext.Registrations.AnyAsync(r => r.TournamentId == id, cancellationToken))
+            throw new RequestConflictException("registrationHistory");
+
         if (tournament.FirstHomeTeamId != null)
         {
             tournament.FirstHomeTeamId = null;

@@ -9,6 +9,7 @@ export interface Offering {
   feeMinor: number; currency: string; capacity: number | null; opensUtc: string | null; closesUtc: string | null;
 }
 export interface Listing {
+  registrationEnabled?: boolean;
   id: number; slug: string; title: string; format: TournamentFormat; teamCount: number | null; status: TournamentStatus; summary: string | null; details: string | null; resultsOnly: boolean;
   tournamentDateUtc: string | null; endsUtc: string | null; venue: string | null; address: string | null;
   showVenueMap?:boolean; locationUrl: string | null; coverUrl: string | null; opensUtc: string | null; closesUtc: string | null;
@@ -30,7 +31,7 @@ export function selectedContacts(editor: Pick<Editor, 'contactOptions' | 'contac
   return editor.contactOptions.filter(c => editor.contactIds.length ? editor.contactIds.includes(c.id) : c.tournamentDefault);
 }
 
-export function price(offer: Offering, locale: string): string {
+export function price(offer: Pick<Offering, 'feeMinor'|'currency'>, locale: string): string {
   const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: offer.currency,
     minimumFractionDigits: offer.feeMinor % 100 ? 2 : 0, maximumFractionDigits: 2 });
   return formatter.format(offer.feeMinor / 100);

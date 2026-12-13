@@ -31,6 +31,7 @@ export const routes: Routes = [
         path: 'admin',
         loadChildren: () => import('./pages/admin/workspace.routes').then(m => m.workspaceRoutes),
     },
+    { path: ':slug/registration', loadComponent: () => import('./pages/tournament/registration').then(m => m.Registration) },
     {
         path: ':slug/matches/:matchId',
         loadComponent: () => import('./pages/match/match-detail').then((module) => module.MatchDetail),
