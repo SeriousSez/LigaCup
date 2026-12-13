@@ -4,9 +4,11 @@ Coaches can enter a published tournament from its category cards, review the org
 
 The isolated branch is `codex/liga5a-registration`. Its base is the verified remote development head `7b70c6fc4174c43c08e8682e27b13e0eb0c17fc5`. The packaged implementation commit is `7741f2fbc619740ebe73e152d68f1e233d515706`.
 
+The current refinement and its desktop and mobile evidence are recorded in [the LIGA5A-R1 review](LIGA5A-R1-registration-usability.md).
+
 ## Participant and organizer journeys
 
-Choose **Tilmeld hold** or **Register team** on an open category. Each team has a name, category and optional adult contact. All teams share the club, country and main contact. Club ID and a note to the organizer are optional. The form keeps entries in component memory when moving between steps. Reloading or leaving the page clears the draft and receipt. The privacy notice explains the organizer’s use of the adult contact details. Registration requires neither an account nor player information.
+Choose **Tilmeld hold** or **Register team** on an open category. Each team has a name, category and optional adult contact. All teams share the club, country and main contact. The country picker defaults to Denmark and stores an ISO code. Participants can add an optional note to the organizer. The form keeps entries in component memory when moving between steps. Reloading or leaving the page clears the draft and receipt. The privacy notice explains the organizer’s use of the adult contact details. Registration requires neither an account nor player information.
 
 The review shows the event, dates, venue, teams, contacts, deadlines, applicable rules, fees and totals. Amounts in different currencies have separate totals. A changed fee requires another submit action. If places run out, the page refreshes the available categories and preserves the entries for correction. The participant receives a reference, status, itemized fees, public organizer contacts and the next step. Paid entries explicitly direct the participant to the organizer to arrange payment.
 
@@ -16,7 +18,7 @@ The tournament overview links to **Holdtilmeldinger** or **Team registrations**.
 
 | Record | Data and relationships |
 | --- | --- |
-| `Registrations` | Internal primary key, organization and tournament foreign keys, unique 96-bit random reference, unique hashed operation key, request fingerprint, club information, main adult contact, notes, status, creation and modification times, and an event snapshot. The snapshot includes the title, dates, venue, public organizer addresses and participation information shown at submission. |
+| `Registrations` | Internal primary key, organization and tournament foreign keys, unique customer reference, unique hashed operation key, request fingerprint, club information, main adult contact, notes, status, creation and modification times, and an event snapshot. The snapshot includes the title, dates, venue, public organizer addresses and participation information shown at submission. |
 | `RegisteredTeams` | One row per entered team, linked to the registration and participation offering. Each row snapshots the category name, integer fee in minor units and currency. Optional adult details override the main contact for that team. |
 | Existing sporting tables | Registration writes only the two new tables. The separate registration ID and entry IDs provide attachment points for future payments, refunds and controlled competition-team links. |
 
@@ -32,7 +34,7 @@ An organizer can rename, reprice or remove a category. Removal clears the option
 | --- | --- |
 | `GET /api/listings` and `GET /api/listings/{slug}` | Publish the registration capability and effective category availability. Occupancy is aggregated separately from the sporting-team count. |
 | `POST /api/listings/{slug}/registration/review` | Accepts an ordered array of offering IDs, one per team. Returns event details, ordered quote lines, totals by currency and a review token. It collects no adult information and reserves no places. |
-| `POST /api/listings/{slug}/registration` | Requires a UUID in `Idempotency-Key`. Accepts `club`, `country`, optional `clubIdentifier`, `contact`, optional `notes`, ordered `teams` and `reviewToken`. A contact contains `name`, `email` and `phone`. Each team has `name`, `offeringId` and optional `contact`. Returns a receipt with reference, status, submission time, event, teams and totals. |
+| `POST /api/listings/{slug}/registration` | Requires a UUID in `Idempotency-Key`. Accepts `club`, an ISO 3166-1 alpha-2 `country`, optional `clubIdentifier`, `contact`, optional `notes`, ordered `teams` and `reviewToken`. A contact contains `name`, `email` and `phone`. Each team has `name`, `offeringId` and optional `contact`. Returns a receipt with reference, status, submission time, event, teams and totals. |
 | `GET /api/admin/registrations/{slug}` | Uses the existing organizer authentication and organization-selection policy. Active owners, administrators and tournament managers can read entries for the selected organization. |
 
 The server builds the quote from current event and offering records. Its token fingerprints the event details and ordered, priced lines. On submit the server reacquires those records under the existing write transaction and recomputes all charges and eligibility. Fees supplied as extra client properties have no effect. If a valid selection has changed, HTTP 409 with `reviewChanged` includes the revised quote. A capacity or window conflict returns its availability reason. Hidden or withdrawn tournaments return 404. Invalid inputs return 400 and throttled requests return 429.
