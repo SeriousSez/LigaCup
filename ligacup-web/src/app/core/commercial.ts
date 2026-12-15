@@ -1,4 +1,5 @@
 import type { TournamentStatus, TournamentFormat } from './models';
+import type { Conditions, PlayingEnvironment } from './playing-conditions';
 
 export type PricingModel = 'Free'|'PerTeam'|'PerPlayer';
 export type Availability = 'Open' | 'Closed' | 'NotYetOpen' | 'Full' | 'Unavailable';
@@ -6,11 +7,13 @@ export type Publication = 'Draft' | 'Published' | 'Unpublished';
 export type Purpose = 'General' | 'Tournament' | 'Registration' | 'Payment' | 'Operational';
 export interface Contact { email: string; label: string | null; primaryPublic: boolean; }
 export interface Offering {
+  conditions?: Conditions;
   id: number; name: string; age: string | null; level: string | null; playingFormat: string | null;
   pricingModel?:PricingModel; squadLimit?:number|null; inheritSquadLimit?:boolean;
   feeMinor: number; currency: string; capacity: number | null; opensUtc: string | null; closesUtc: string | null;
 }
 export interface Listing {
+  environment?: PlayingEnvironment;
   registrationEnabled?: boolean;
   id: number; slug: string; title: string; format: TournamentFormat; teamCount: number | null; status: TournamentStatus; summary: string | null; details: string | null; resultsOnly: boolean;
   tournamentDateUtc: string | null; endsUtc: string | null; venue: string | null; address: string | null;
@@ -20,11 +23,12 @@ export interface Listing {
   contacts: Contact[]; offerings: (Offering & { availability: Availability; canWait?: boolean; occupied?: number; reserved?: number; remaining?: number | null; availableToNewTeams?: number | null; competitionSlug: string | null })[];
 }
 export interface Editor {
+  conditions: Conditions;
   version: number; publication: Publication; resultsOnly: boolean; publicTitle: string | null;
   summary: string | null; details: string | null; venue: string | null; address: string | null;
   showVenueMap?:boolean; locationUrl: string | null; coverUrl: string | null; endsUtc: string | null; opensUtc: string | null; closesUtc: string | null;
   contactIds: number[]; contactOptions: {id: number; email: string; label: string | null; tournamentDefault: boolean}[]; required: string[]; preview: Listing;
-  offerings: (Offering & { inheritFee?:boolean; inheritCapacity?:boolean; active: boolean; manuallyClosed: boolean; competitionId: number | null; sortOrder: number })[];
+  offerings: (Offering & { conditions:Conditions; inheritFee?:boolean; inheritCapacity?:boolean; active: boolean; manuallyClosed: boolean; competitionId: number | null; sortOrder: number })[];
 }
 export interface OrganizationContact extends Contact {
   id: number; revision?: string; verified: boolean; isPublic: boolean; purpose: Purpose; active: boolean; tournamentEligible: boolean; tournamentDefault: boolean;

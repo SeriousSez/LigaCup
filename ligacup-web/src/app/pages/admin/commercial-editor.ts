@@ -1,3 +1,5 @@
+import { defaultConditions } from '../../core/playing-conditions';
+import { ConditionsEditor } from './conditions-editor';
 import { ImageUpload } from '../../shared/image-upload';
 import { minorUnits,moneyText } from '../../core/organizer';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -16,7 +18,7 @@ import { ListingDetail } from '../tournament/listing-detail';
 import { AdminSetup } from './admin-setup';
 
 @Component({
- imports:[ImageUpload,RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
+ imports:[ConditionsEditor,ImageUpload,RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
  template:`
   <h2>{{ c().publication }}</h2>
   @if(draft(); as d) {
@@ -42,7 +44,7 @@ import { AdminSetup } from './admin-setup';
       @else{<button class="danger" type="button" (click)="publish('Unpublished')">{{ c().unpublish }}</button>}</div>
     }
     @case('presentation'){
-      <h3>{{ c().presentation }}</h3>
+      <h3>{{ c().presentation }}</h3><app-conditions-editor [value]="d.conditions" />
       <label>{{ c().publicTitle }}<input maxlength="120" [placeholder]="d.preview.title" [(ngModel)]="d.publicTitle"></label>
       <label>{{ c().summary }}<textarea maxlength="320" [(ngModel)]="d.summary"></textarea></label>
       <label>{{ c().details }}<textarea rows="4" maxlength="4000" [(ngModel)]="d.details"></textarea></label>
@@ -71,7 +73,8 @@ import { AdminSetup } from './admin-setup';
         @for(key of windows;track key){<label>{{ c()[key] }}<app-date-time-picker [ariaLabel]="c()[key]" [(ngModel)]="o[key]" /></label>}
         <label class="row"><input type="checkbox" [(ngModel)]="o.active">{{ c().active }}</label>
         <label class="row"><input type="checkbox" [(ngModel)]="o.manuallyClosed">{{ c().manuallyClosed }}</label>
-       </div><button class="danger" (click)="remove(o)">{{ c().remove }}</button></details>
+       </div><app-conditions-editor [value]="o.conditions" [defaults]="d.conditions" />
+       <button class="danger" (click)="remove(o)">{{ c().remove }}</button></details>
       }
     }
     @case('contacts'){
@@ -138,7 +141,7 @@ export class CommercialEditor {
  canDeactivate(){return !this.busy() && (!this.dirty() || this.confirm.ask(this.w.t().workspace.discard));}
  @HostListener('window:beforeunload',['$event']) warn(e:BeforeUnloadEvent){if(this.dirty())e.preventDefault();}
  async reload(){if(await this.canDeactivate())await this.load(this.currentId);}
- add(){this.draft()!.offerings.push({id:0,name:'',age:null,level:null,playingFormat:null,competitionId:null,capacity:null,feeMinor:0,currency:'DKK',opensUtc:null,closesUtc:null,active:true,manuallyClosed:false,sortOrder:this.draft()!.offerings.length});}
+ add(){this.draft()!.offerings.push({conditions:defaultConditions(true),id:0,name:'',age:null,level:null,playingFormat:null,competitionId:null,capacity:null,feeMinor:0,currency:'DKK',opensUtc:null,closesUtc:null,active:true,manuallyClosed:false,sortOrder:this.draft()!.offerings.length});}
  async remove(o:Editor['offerings'][number]){if(await this.confirm.ask(this.w.t().common.confirmDelete))this.draft()!.offerings=this.draft()!.offerings.filter(item=>item!==o);}
  readonly selected = selectedContacts;
  toggle(id:number){

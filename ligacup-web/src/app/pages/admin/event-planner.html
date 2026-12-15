@@ -20,9 +20,10 @@
           <button class="outlined" (click)="selectVenue(updated.versionId)">{{ tr('Brug den nye version','Use updated venue details') }}</button>}
         @if(editableVenue()){<button class="outlined" #editVenue (click)="editSelectedVenue(editVenue)">{{ tr('Rediger spillested','Edit venue') }}</button>}</div>
         @if(v.pitches.length){<fieldset><legend>{{ tr('Baner til stævnet','Tournament pitches') }}</legend>
-          @for(p of v.pitches;track p.identifier){@if(p.active){<label class="checkbox"><input type="checkbox" [checked]="d.planning.pitches.includes(p.identifier)" (change)="togglePitch(p.identifier)">{{ p.name }} · {{ p.identifier }}</label>}}</fieldset>}}
+          @for(p of v.pitches;track p.identifier){@if(p.active){<label class="checkbox"><input type="checkbox" [checked]="d.planning.pitches.includes(p.identifier)" (change)="togglePitch(p.identifier)">{{ pitchInfo(p) }}</label>}}</fieldset>}}
       <label class="checkbox"><input type="checkbox" [(ngModel)]="d.showVenueMap">{{ tr('Vis kort på stævnesiden','Show map on tournament page') }}</label>
       }
+      <app-conditions-editor [value]="d.conditions" (environmentChosen)="environmentChosen=true" />
       @if(!venueOnly){<label>{{ t().commercial.summary }}<textarea maxlength="320" [(ngModel)]="d.summary"></textarea></label>
       <details><summary>{{ tr('Offentlige tilpasninger','Public page overrides') }}</summary>
         @if(d.planning.location && !d.planning.venueVersionId){<p>{{ tr('Sportsligt spillested','Competition venue') }} · {{ d.planning.location }}</p>@if(!d.venue){<button class="outlined" (click)="d.venue=d.planning.location">{{ tr('Brug som offentligt spillested','Use as public venue') }}</button>}}
@@ -34,11 +35,12 @@
     }
     @case(2){@for(o of d.offerings;track o;let index=$index){
       <details class="category" [open]="expanded===o"><summary (click)="$event.preventDefault();expanded=expanded===o?null:o">
-        <span><strong>{{ o.name || t().commercial.newOffer }}</strong><small>@if(o.name!==suggest(o)){ {{ suggest(o) }} · }{{ !o.active?tr('Inaktiv','Inactive'):availability(o) }}</small></span>
+        <span><strong>{{ o.name || t().commercial.newOffer }}</strong><small>@if(o.name!==suggest(o)){ {{ suggest(o) }} · }@if(conditions(o)){ {{ conditions(o) }} · }{{ !o.active?tr('Inaktiv','Inactive'):availability(o) }}</small></span>
         <span class="edit-label">{{ expanded===o?tr('Luk','Close'):t().common.edit }}</span></summary><div class="fields">
         @for(key of props;track key){<label>{{ t().commercial[key] }}<app-select [label]="t().commercial[key]" [options]="options(key)" [ngModel]="isCustom(o,key)?'*':o[key]" (ngModelChange)="change(o,key,$event)" />
           @if(isCustom(o,key)){<input [attr.aria-label]="t().commercial[key]" [ngModel]="o[key]" (ngModelChange)="change(o,key,$event,true)">}</label>}
         <label>{{ t().common.name }}<input maxlength="120" [(ngModel)]="o.name"></label></div>
+        <app-conditions-editor [value]="o.conditions" [defaults]="d.conditions" />
         <div class="actions"><button class="outlined" (click)="add(o)">{{ tr('Dupliker','Duplicate') }}</button><button class="danger" (click)="remove(o)">{{ t().commercial.remove }}</button>
         @if(editor && o.id){<button class="secondary" (click)="prepare(index)">{{ t().workspace.teams }}</button>}</div>
         <details><summary>{{ tr('Tilgængelighed','Availability') }}</summary><label class="checkbox"><input type="checkbox" [(ngModel)]="o.active">{{ t().commercial.active }}</label>
@@ -112,7 +114,7 @@
           <p>{{ d.venue || venueLabel(d.planning.venueSnapshot) }} @if(d.address){ · {{ d.address }} }</p>
           @if(d.planning.pitches.length){<p>{{ tr('Baner','Pitches') }} · {{ d.planning.pitches.join(', ') }}</p>}</section>
         <section><header><h3>{{ t().commercial.offerings }}</h3><button class="outlined compact" (click)="go(2)">{{ t().common.edit }}</button></header>
-          @for(o of d.offerings;track o){<div class="review-line"><strong>{{ o.name }}</strong><span>{{ o.competitionId?tr('Sportslig planlægning startet','Sporting preparation started'):tr('Sportslig planlægning afventer','Sporting preparation pending') }}</span></div>}</section>
+          @for(o of d.offerings;track o){<div class="review-line"><strong>{{ o.name }}</strong><span>{{ conditions(o) }}</span><span>{{ o.competitionId?tr('Sportslig planlægning startet','Sporting preparation started'):tr('Sportslig planlægning afventer','Sporting preparation pending') }}</span></div>}</section>
         <section><header><h3>{{ t().commercial.registration }}</h3><button class="outlined compact" (click)="go(3)">{{ t().common.edit }}</button></header>
           @for(o of d.offerings;track o){<div class="review-line"><strong>{{ o.name }} · {{ fee(o) }}</strong><span>{{ t().commercial.capacity }} {{ capacity(o) }} · {{ availability(o) }}</span><span>{{ period(o) }}</span></div>}</section>
         <section><header><h3>{{ steps()[3] }}</h3><button class="outlined compact" (click)="go(4)">{{ t().common.edit }}</button></header>
@@ -130,7 +132,16 @@
       @if(d.publication!=='Published'){<button class="primary" [disabled]="missing().length" (click)="publish()">{{ t().commercial.publish }}</button>}
       @else{<a class="action secondary" [routerLink]="['/',slug]">{{ t().setup.publicPage }}</a><button class="danger" (click)="withdraw()">{{ t().commercial.unpublish }}</button>}</div>
     }
-  }</fieldset>
+  }
+  @if(step===1 || step===2 || step===5){
+    @if(facilityIssues();as affected){
+      <div class="issues" role="alert"><strong>{{ affected }}</strong> · {{ tr('Ingen egnet bane valgt. Vælg en aktiv bane eller hal med bekræftet spillemiljø og eventuelt krævet underlag, eller tilpas kravene.',
+        'No suitable pitch selected. Choose an active pitch or hall with a verified environment and any required surface, or adjust the requirements.') }}</div>
+    }
+    @if(d.preparation?.matches && step!==5){<small>{{ tr('Ændringer flytter ikke eksisterende kampe. Kontrollér banerne i kampprogrammet.',
+      'Changes leave existing matches in place. Review their pitches in the schedule.') }}</small>}
+  }
+  </fieldset>
   @if(step<5 && stepIssues(step).length){<div class="issues">@for(msg of stepIssues(step);track msg){<p>{{ msg }}</p>}</div>}
   <footer class="actions">@if(!editor){<button class="neutral" [disabled]="step===1 || blocked()" (click)="go(step-1)">← {{ tr('Tilbage','Back') }}</button>}
   <button class="outlined" [class.primary]="editor && step!==5 || step === 5 && d.publication === 'Published'" [disabled]="busy() || !!creatingVenue || addingContact" (click)="save()">{{ recoveryNeeded ? tr('Kontrollér lagring','Recover save') : !editor && d.publication==='Draft' ? tr('Gem kladde','Save draft') : t().commercial.save }}</button>

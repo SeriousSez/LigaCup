@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { listingConditions } from '../../core/playing-conditions';
 import { Listing, dateRange, offeringSummary } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { environment } from '../../../environments/environment';
@@ -18,6 +19,7 @@ import { environment } from '../../../environments/environment';
         @if (dates()) { <time [attr.datetime]="event.tournamentDateUtc">{{ dates() }}</time> }
         <h3><a [routerLink]="['/',event.slug]">{{ event.title }}</a></h3>
         @if(event.venue){<p>{{ event.venue }}</p>}
+        @if(conditions()){<strong class="sports-meta">{{ conditions() }}</strong>}
         @if(event.resultsOnly){
           <p class="sports-meta">{{ t().format[event.format] }} @if(event.teamCount !== null){ · {{ event.teamCount }} {{ c().publicTeams }} }</p>
           <strong class="status">{{ earlierActive() ? c().pastActive : t().tournamentStatus[event.status] }}</strong>
@@ -58,8 +60,13 @@ export class TournamentCard {
   readonly c = computed(() => this.t().commercial);
   readonly base = environment.apiBaseUrl;
   readonly dates = computed(() => dateRange(this.listing(), this.i18n.locale()));
-  readonly labels = computed(() => [...new Set(['age','playingFormat'].flatMap(key =>
-    this.listing().offerings.map(o => key === 'age' ? o.age : o.playingFormat)).filter(Boolean))]);
+  readonly conditions = computed(() => listingConditions(this.listing(), this.i18n.language() === 'da'));
+  readonly labels = computed(() => {
+    const offers = this.listing().offerings;
+    const formats = new Set(offers.map(o => o.playingFormat));
+    const showFormats = !this.conditions() || formats.size > 1;
+    return [...new Set([...offers.map(o => o.age), ...(showFormats ? formats : [])].filter(Boolean))];
+  });
   squad(){const limits=new Set(this.listing().offerings.map(o=>o.squadLimit));return limits.size===1?[...limits][0]:null;}
   status(){
     const state=this.summary().state, da=this.i18n.language()==='da';

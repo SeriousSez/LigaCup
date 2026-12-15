@@ -7,6 +7,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { environmentOptions, matchesOpportunity } from '../../core/playing-conditions';
 import { Availability, Listing } from '../../core/commercial';
 import { TournamentStatus } from '../../core/models';
 import { CardListSkeleton } from '../../shared/loading-skeletons';
@@ -44,8 +45,9 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
           </nav>
           <div class="filters"><label>{{ c().search }}<input type="search" [(ngModel)]="query"></label>
             <label>{{ c().from }}<app-date-time-picker [dateOnly]="true" [placeholder]="c().showDate" [ariaLabel]="c().from" [(ngModel)]="from" /></label>
+            <label>{{ environmentLabel() }}<app-select [label]="environmentLabel()" [options]="environmentOptions()" [(ngModel)]="playingEnvironment" /></label>
             @for (field of fields; track field) { <label>{{ c()[field] }}<app-select [label]="c()[field]" [options]="options(field)" [ngModel]="filters()[field]" (ngModelChange)="filter(field,$event)" /></label> }
-            @if (query() || from() || hasCategoryFilter()) { <button class="neutral" (click)="clear()">{{ c().reset }}</button> }
+            @if (query() || from() || playingEnvironment() || hasCategoryFilter()) { <button class="neutral" (click)="clear()">{{ c().reset }}</button> }
           </div>
         }
         @if(view()==='all' && !upcoming() && visible().length){
@@ -82,6 +84,12 @@ export class TournamentList {
   readonly fields = ['age','level','playingFormat','availability'] as const;
   readonly query = signal('');
   readonly from = signal('');
+  readonly playingEnvironment = signal('');
+  environmentLabel() { return this.i18n.language()==='da' ? 'Spillemiljø' : 'Playing environment'; }
+  environmentOptions() {
+    const da = this.i18n.language()==='da';
+    return [{value:'',label:da?'Alle spillemiljøer':'All environments'}, ...environmentOptions(da).slice(1)];
+  }
   readonly filters = signal({age:'', level:'', playingFormat:'', availability:''});
   private readonly http = inject(HttpClient);
   readonly retry = new Subject<void>();
@@ -93,7 +101,7 @@ export class TournamentList {
   }
   filter(field: typeof this.fields[number], value: string) { this.filters.update(filters => ({...filters,[field]:value})); }
   readonly hasCategoryFilter = computed(() => Object.values(this.filters()).some(Boolean));
-  clear() { this.query.set(''); this.from.set(''); this.filters.set({age:'',level:'',playingFormat:'',availability:''}); }
+  clear() { this.playingEnvironment.set(''); this.query.set(''); this.from.set(''); this.filters.set({age:'',level:'',playingFormat:'',availability:''}); }
   readonly visible = computed(() => {
     const list = this.result()?.list ?? [];
     if (this.upcoming()) return upcomingTournaments(list);
@@ -103,7 +111,7 @@ export class TournamentList {
     return list.filter(l => (this.view() === 'all' || this.view() === periodFor(l,today))
       && (!this.from() || Date.parse(l.endsUtc || l.tournamentDateUtc || '') >= new Date(this.from() + 'T00:00').getTime())
       && [l.title,l.venue,l.address].some(s => s?.toLocaleLowerCase(this.i18n.locale()).includes(query))
-      && (!selected.length || l.offerings.some(o => selected.every(f => o[f] === this.filters()[f]))))
+      && matchesOpportunity(l, this.playingEnvironment(), o => selected.every(f => o[f] === this.filters()[f]), !!selected.length))
       .sort((a,b) => (a.tournamentDateUtc ?? '').localeCompare(b.tournamentDateUtc ?? '') * (this.view() === 'past' ? -1 : 1));
   });
 }

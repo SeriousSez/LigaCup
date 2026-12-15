@@ -131,6 +131,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<DateTime?>("EndsUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Environment")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("LocationUrl")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -145,6 +148,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<int>("Publication")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("RequireSurface")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("ResultsOnly")
                         .HasColumnType("INTEGER");
 
@@ -157,6 +163,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<string>("Summary")
                         .HasMaxLength(320)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Surfaces")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("TournamentId")
                         .HasColumnType("INTEGER");
@@ -521,6 +530,9 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("Environment")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("FeeMinor")
                         .HasColumnType("INTEGER");
 
@@ -569,10 +581,16 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<int>("PricingModel")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("RequireSurface")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("SquadLimit")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Surfaces")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("WaitingLimit")

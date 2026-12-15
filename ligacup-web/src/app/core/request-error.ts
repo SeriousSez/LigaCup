@@ -18,6 +18,8 @@ export function requestError(failure: unknown, t: Strings, fallback: string): st
     rosterChanged:['Holdlisten er ændret. Gennemgå den igen.','The list has changed. Review it again.'],
     squadSize:['Tjek trupgrænsen og antallet af spillere.','Check squad limit and roster size.'],
     endsUtc:['Tilføj baner eller forlæng stævnet.','Add pitches or extend the event.'],
+    facilities:['Vælg en aktiv bane eller hal med bekræftet spillemiljø og krævet underlag, eller tilpas rækkens krav.','Select an active pitch or hall with a verified environment and required surface, or adjust the category requirements.'],
+    facility:['Vælg en egnet bane eller hal til kampen. Kontrollér spillemiljø og underlag.','Choose a suitable pitch or hall for the match. Check its environment and surface.'],
     pitches:['Vælg mindst én aktiv bane.','Select at least one active pitch.']
   };
   const error=response?.error;

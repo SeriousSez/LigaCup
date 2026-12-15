@@ -6,7 +6,7 @@ legend{font-weight:650;padding:0 .25rem}
 label{min-width:0}textarea{min-height:4.5rem}.checkbox{display:flex;align-items:center;gap:.55rem;margin:.35rem 0}
 details{border-block-start:1px solid var(--surface-line);padding-block:.45rem}summary{cursor:pointer;min-height:2.5rem;font-weight:650;line-height:1.45;padding:.4rem 0}
 .category,.terms{border:1px solid var(--surface-line);border-radius:.6rem;padding:.35rem .85rem}
-.category summary{display:flex;align-items:center;justify-content:space-between;gap:1rem}.category small,.terms small,.review-line span{display:block;color:var(--text-muted);font-weight:400}.edit-label{color:var(--forest)}
+.category summary{display:flex;align-items:center;justify-content:space-between;gap:1rem}.category small,.terms small,.review-line span{display:block;color:var(--text-muted);font-weight:400}.edit-label{color:var(--forest);white-space:nowrap;flex-shrink:0}
 .venue-summary,.inherited{padding:.75rem 1rem;border-left:3px solid var(--forest);background:#eff4ef;display:grid;gap:.2rem}.venue-summary button,.inherited button{justify-self:start}
 .actions,.review header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.actions{margin:1rem 0}.actions [role=status]{margin-inline-start:auto;font-size:.9rem}
 .review{align-items:stretch}.review section{min-width:0;background:#f8faf8;border:1px solid var(--surface-line);border-radius:.5rem;padding:.85rem 1rem}.review h3,.review p,.readiness p,.issues p{margin:.25rem 0}.review header{justify-content:space-between;border-bottom:1px solid var(--surface-line);margin-bottom:.55rem;flex-wrap:nowrap}

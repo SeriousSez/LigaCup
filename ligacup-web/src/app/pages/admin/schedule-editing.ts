@@ -178,6 +178,7 @@ export class ScheduleEditing {
       awayPlaceholder: match.awayTeamId === null ? match.awayTeamName : null,
       kickoffUtc: match.kickoffUtc,
       pitchNumber: match.pitchNumber,
+      pitchLabel: match.pitchLabel,
       venue: match.venue,
     }));
   }

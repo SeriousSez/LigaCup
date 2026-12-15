@@ -526,8 +526,11 @@ public class TournamentService(LigaCupContext dbContext)
     public Task<CommercialListing?> PlanningFor(int tournamentId, CancellationToken ct) =>
         dbContext.Listings.Include(l => l.Offerings).Include(l => l.VenueVersion)
             .Where(l => (dbContext.OrganizationScope == null || l.Tournament.OrganizationId == dbContext.OrganizationScope)
-                && (l.TournamentId == tournamentId || l.Offerings.Any(o => o.PreparedCompetition && o.CompetitionId == tournamentId)))
-            .OrderBy(l => l.TournamentId == tournamentId).FirstOrDefaultAsync(ct);
+                && (l.TournamentId == tournamentId || l.Offerings.Any(o => o.CompetitionId == tournamentId
+                    && (o.PreparedCompetition || l.WizardStep > 0))))
+            .OrderByDescending(l => l.Offerings.Any(o => o.PreparedCompetition && o.CompetitionId == tournamentId))
+            .ThenByDescending(l => l.WizardStep > 0).ThenByDescending(l => l.TournamentId == tournamentId)
+            .ThenBy(l => l.Id).FirstOrDefaultAsync(ct);
 
     public static string[] SelectedPitches(CommercialListing? plan) => plan?.SelectedPitches == null
         ? [] : System.Text.Json.JsonSerializer.Deserialize<string[]>(plan.SelectedPitches)!;
@@ -536,14 +539,17 @@ public class TournamentService(LigaCupContext dbContext)
     internal async Task ValidateScheduleAsync(int id, HashSet<int>? changed, CancellationToken ct)
     {
         var plan = await PlanningFor(id, ct);
-        if (plan is not { WizardStep: > 0 }) return;
-        var ids = plan.Offerings.Where(o => o.PreparedCompetition).Select(o => o.CompetitionId).Append(id).Append(plan.TournamentId).ToArray();
+        if (plan == null) return;
+        var pitches = new TournamentPitches(plan, id);
+        if (plan.WizardStep == 0 && !pitches.RequiresSelection) return;
+        var ids = plan.Offerings.Select(o => o.CompetitionId).Append(id).Append(plan.TournamentId).ToArray();
         var rows = await dbContext.Matches.AsNoTracking().Include(m => m.Tournament)
             .Where(m => ids.Contains(m.TournamentId) && m.KickoffUtc.HasValue).OrderBy(m => m.KickoffUtc).ToArrayAsync(ct);
         bool Check(Match m) => m.TournamentId == id && (changed == null || changed.Contains(m.Id));
         for (var i = 0; i < rows.Length; i++)
         {
             var a = rows[i];
+            if (Check(a)) pitches.Validate(a.PitchLabel, a.PitchNumber);
             if (Check(a) && a.KickoffUtc!.Value.AddMinutes(a.Tournament!.ScheduledMatchDurationMinutes) > plan.EndsUtc)
                 throw new RequestValidationException("endsUtc", "Extend the event or move the match.");
             var until = a.KickoffUtc!.Value.AddMinutes(FixtureSchedule.Occupancy(a.Tournament!));
@@ -573,6 +579,8 @@ public class TournamentService(LigaCupContext dbContext)
         tournament.FirstHomeTeamId = firstHomeTeamId;
 
         var plan = await PlanningFor(tournamentId, cancellationToken);
+        var pitches = new TournamentPitches(plan, tournamentId);
+        pitches.RequireAvailable();
         if (plan is { WizardStep: > 0 })
         {
             RequestValidation.Require(tournament.Teams.Count >= 2 && tournament.TournamentDateUtc.HasValue, "scheduleTeams", "Set a start and add at least two teams.");
@@ -663,19 +671,19 @@ public class TournamentService(LigaCupContext dbContext)
             || m.AwayScore != 0 || m.HomePenalties != null || m.AwayPenalties != null)
             || changed.Count > 0 && await dbContext.MatchEvents.AnyAsync(e => changed.Select(m => m.Id).Contains(e.MatchId), cancellationToken))
             throw new RequestConflictException("sportResults");
-        var selected = SelectedPitches(plan);
-        if (plan?.VenueVersion?.Read().Pitches.Any(p => p.Active) == true && selected.Length == 0)
-            throw new RequestValidationException("pitches", "Select the tournament pitches before generating fixtures.");
+        var selected = pitches.Labels;
         var reserved = tournament.Matches.Where(m => !removedPartialFixtures.Contains(m)
             && dbContext.Entry(m).State != EntityState.Deleted).Select(m => (m, FixtureSchedule.Occupancy(tournament))).ToList();
         if (plan != null && (selected.Length > 0 || plan.WizardStep > 0))
         {
-            var siblings = plan.Offerings.Where(o => o.PreparedCompetition).Select(o => o.CompetitionId).Append(plan.TournamentId).ToArray();
+            var siblings = plan.Offerings.Select(o => o.CompetitionId).Append(plan.TournamentId).ToArray();
             var other = await dbContext.Matches.Include(m => m.Tournament).Where(m => m.TournamentId != tournamentId
                 && siblings.Contains(m.TournamentId) && m.KickoffUtc != null).ToListAsync(cancellationToken);
             reserved.AddRange(other.Select(m => (m, FixtureSchedule.Occupancy(m.Tournament!))));
         }
-        FixtureSchedule.Assign(tournament, generated, selected, reserved);
+        foreach (var (match, _) in reserved.Where(r => r.m.TournamentId == tournamentId && r.m.KickoffUtc.HasValue))
+            pitches.Validate(match.PitchLabel, match.PitchNumber);
+        FixtureSchedule.Assign(tournament, generated, selected, reserved, pitches.Suitable);
 
         if (plan?.EndsUtc is DateTime end && generated.Any(m => m.KickoffUtc?.AddMinutes(tournament.ScheduledMatchDurationMinutes) > end))
             throw new RequestValidationException("endsUtc", "The matches exceed the event time. Add pitches or extend the event.");

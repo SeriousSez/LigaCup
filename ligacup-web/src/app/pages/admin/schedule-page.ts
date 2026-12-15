@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { catchError, of, startWith, switchMap } from 'rxjs';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { environment } from '../../../environments/environment';
+import type { Pitch } from '../../core/organizer';
+import { Conditions, conditionLabel, conditionText } from '../../core/playing-conditions';
 import { Match } from '../../core/models';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { CommonModule } from '@angular/common';
@@ -20,7 +22,7 @@ interface Booking {
   id:number; category:string; venue?:string|null; kickoffUtc:string|null; pitchLabel?:string|null; pitchNumber:number|null; minutes:number;
   homeTeamId:number|null; awayTeamId:number|null; homeTeamName:string|null; awayTeamName:string|null;
 }
-interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
+interface PitchPlan {pitches:string[];conditions:Conditions[];facilities:(Pick<Pitch,'name'|'environment'|'surface'>|null)[];suitable:number[];requiresSelection:boolean;eventSlug:string|null;bookings:Booking[]}
 
 @Component({
   imports: [RouterLink, CommonModule, FormsModule, SelectField, DateTimePicker, FontAwesomeModule],
@@ -52,8 +54,21 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           <h3>{{ t().setup.fixtures }}</h3>
           @if (!data.matches.length) { <ng-container *ngTemplateOutlet="generateSchedule" /> }
         </div>
-        @if(pitchPlan();as plan){@if(plan.eventSlug){<p>{{ t().setup.pitchNumber }} · {{ plan.pitches.join(', ') || '—' }} ·
-          <a [routerLink]="['/admin/org/plan',plan.eventSlug,'venue']">{{ workspace.i18n.language()==='da'?'Vælg baner':'Select pitches' }}</a></p>}}
+        @if(pitchPlan();as plan){@if(plan.eventSlug){<p>
+          @for(c of plan.conditions;track $index){
+            @if(conditionText(c,i18n.language()==='da');as text){<strong>{{ text }}</strong> · }
+          }
+          {{ workspace.tr('Egnede baner','Suitable pitches') }} · {{ suitableLabels(plan) || '—' }} ·
+          <a [routerLink]="['/admin/org/plan',plan.eventSlug,'venue']">{{ workspace.i18n.language()==='da'?'Vælg baner':'Select pitches' }}</a></p>
+          @if(plan.requiresSelection && !plan.suitable.length){
+            <p role="alert">{{ workspace.tr('Ingen egnet bane. Vælg en aktiv bane eller hal med bekræftet spillemiljø og eventuelt krævet underlag, eller tilpas rækkens krav.',
+              'No suitable pitch. Select an active pitch or hall with a verified environment and any required surface, or adjust the category requirements.') }}</p>
+          }
+          @if(needsReview(plan,data.matches)){
+            <p role="alert">{{ workspace.tr('Kontrollér de eksisterende kampe. Mindst én banetildeling passer ikke længere. Ingen kampe er flyttet.',
+              'Review existing fixtures. At least one pitch assignment no longer matches. No matches were moved.') }}</p>
+          }
+        }}
         <details class="fixture-tools" [open]="!data.matches.length"><summary>
           {{ data.matches.length ? t().setup.generate : workspace.tr('Indstillinger for kampprogram','Schedule settings') }}
         </summary>
@@ -226,6 +241,7 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           <span><strong>{{ teamName(match, true) }} · {{ teamName(match, false) }}</strong>
             <small>{{ match.groupName || t().stage[matchStage(match)] }} · {{ t().tournament.matchday }} {{ match.round }}</small></span>
           <span>{{ t().setup.pitchNumber }} {{ match.pitchLabel ?? match.pitchNumber ?? '·' }}
+            @if(pitchPlan();as plan){@if(incompatible(plan,match)){<small class="pitch-warning">{{ workspace.tr('Kontrollér bane','Review pitch') }}</small>}}
             @if (!workspace.settings.hideMatchAddresses) { <small>{{ match.venue || workspace.settings.location }}</small> }</span>
           <span>{{ t().matchStatus[matchStatus(match)] }}</span>
           <span class="edit-label">{{ workspace.schedule.hasScheduleChanges(match) ? t().workspace.unsaved : t().common.edit }}</span>
@@ -257,9 +273,9 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           </label>
           <label>
             {{ t().setup.pitchNumber }}
-            @if(pitchOptions().length>1){<app-select [label]="t().setup.pitchNumber" [options]="pitchOptions()" [ngModel]="match.pitchNumber"
+            @if(pitchPlan()?.requiresSelection){<app-select [label]="t().setup.pitchNumber" [options]="pitchOptions()" [ngModel]="currentPitch(match)"
               (ngModelChange)="match.pitchNumber=$event;match.pitchLabel=$event?pitchPlan()?.pitches?.[$event-1]:null" />}
-            @else{<input type="number" min="1" [(ngModel)]="match.pitchNumber" />}
+            @else{<input type="number" min="1" [ngModel]="match.pitchNumber" (ngModelChange)="match.pitchNumber=$event;match.pitchLabel=null" />}
           </label>
           @if (!workspace.settings.hideMatchAddresses) {
             <label>
@@ -402,7 +418,28 @@ export class SchedulePage {
   readonly pitchPlan=toSignal(toObservable(computed(()=>({detail:this.workspace.detail(),refresh:this.refreshBookings()}))).pipe(
     switchMap(({detail})=>detail?this.http.get<PitchPlan>(environment.apiBaseUrl+'/api/admin/organizer/competitions/'+detail.tournament.id+'/pitches')
       .pipe(startWith(undefined),catchError(()=>of(null))):of(undefined))));
-  readonly pitchOptions=computed(()=>[{value:null as number|null,label:'—'},...(this.pitchPlan()?.pitches??[]).map((label,i)=>({value:i+1,label}))]);
+  readonly conditionText=conditionText;
+  suitableLabels(plan:PitchPlan){return plan.suitable.map(n=>plan.pitches[n-1]).join(', ');}
+  currentPitch(m:Match){
+    return m.pitchNumber && this.pitchPlan()?.pitches[m.pitchNumber-1]===m.pitchLabel ? m.pitchNumber : null;
+  }
+  incompatible(plan:PitchPlan,m:Match){
+    return !!m.kickoffUtc && (plan.requiresSelection ? !plan.suitable.includes(this.currentPitch(m)??0) : !!m.pitchLabel);
+  }
+  needsReview(plan:PitchPlan,matches:Match[]){
+    return matches.some(m=>this.incompatible(plan,m));
+  }
+  readonly pitchOptions=computed(()=>{
+    const plan=this.pitchPlan();
+    if(!plan)return [];
+    const da=this.i18n.language()==='da';
+    return [{value:null as number|null,label:'—'},...plan.pitches.map((code,i)=>{
+      const p=plan.facilities[i];
+      const label=p ? [code,p.name===code?'':p.name,conditionLabel(p.environment,da),conditionLabel(p.surface,da)]
+        .filter(Boolean).join(' · ') : code;
+      return {value:i+1,label,disabled:!plan.suitable.includes(i+1)};
+    })];
+  });
   protected readonly i18n = this.workspace.i18n;
   protected readonly t = this.i18n.t;
   protected readonly faFloppyDisk = faFloppyDisk;

@@ -38,7 +38,7 @@ public static class OrganizerEndpoints
         {
             await RequestValidation.Tournament(db, id, ct);
             var plan = await service.PlanningFor(id, ct);
-            var relatedIds = plan?.Offerings.Where(o => o.PreparedCompetition && o.CompetitionId.HasValue)
+            var relatedIds = plan?.Offerings.Where(o => o.CompetitionId.HasValue)
                 .Select(o => o.CompetitionId!.Value).Append(plan.TournamentId).Distinct().ToArray() ?? [];
             var bookings = await db.Matches.AsNoTracking()
                 .Where(m => m.Tournament!.OrganizationId == db.OrganizationScope && m.TournamentId != id
@@ -49,7 +49,10 @@ public static class OrganizerEndpoints
                     minutes = m.Tournament.PeriodCount * m.Tournament.PeriodDurationMinutes
                         + (m.Tournament.PeriodCount - 1) * m.Tournament.BreakDurationMinutes + (m.Tournament.MatchIntervalMinutes ?? 0) })
                 .ToArrayAsync(ct);
-            return Results.Ok(new { pitches = TournamentService.SelectedPitches(plan), bookings,
+            var selection = new TournamentPitches(plan, id);
+            return Results.Ok(new { pitches = selection.Labels, selection.Suitable, selection.RequiresSelection, bookings,
+                facilities = selection.Facilities.Select(p => p == null ? null : new { p.Name, p.Environment, p.Surface }),
+                conditions = selection.Conditions.Select(c => ConditionsInput.From(c.Environment, c.Surfaces, c.RequireSurface)),
                 eventSlug = plan == null ? null : await db.Tournaments.Where(t => t.Id == plan.TournamentId)
                     .Select(t => t.Slug).SingleAsync(ct) });
         });
@@ -75,7 +78,9 @@ public static class OrganizerEndpoints
         RequestValidation.Require(d.Latitude is not (< -90 or > 90) && d.Longitude is not (< -180 or > 180)
             && d.Latitude.HasValue == d.Longitude.HasValue, "coordinates", "invalid");
         var pitches = d.Pitches ?? throw new RequestValidationException("pitches", "required");
+        RequestValidation.Require(Enum.IsDefined(d.Environment), "environment", "invalid");
         RequestValidation.Require(pitches.Length <= 100 && pitches.All(p => p != null && !string.IsNullOrWhiteSpace(p.Identifier)
+            && Enum.IsDefined(p.Environment) && p.Environment != PlayingEnvironment.Mixed && Enum.IsDefined(p.Surface)
             && p.Identifier == p.Identifier.Trim() && p.Identifier.Length <= 60 && !string.IsNullOrWhiteSpace(p.Name)
             && p.Name.Length <= 100 && (p.Description?.Length ?? 0) <= 500 && (p.Format?.Length ?? 0) <= 40)
             && pitches.Select(p => p.Identifier).Distinct(StringComparer.OrdinalIgnoreCase).Count() == pitches.Length, "pitches", "invalid");

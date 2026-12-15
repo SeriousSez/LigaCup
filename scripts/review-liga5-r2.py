@@ -11,7 +11,7 @@ spec = importlib.util.spec_from_file_location('review', Path(__file__).with_name
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 out = base.ROOT / 'artifacts/liga5-r2a'
-screens = base.ROOT / 'docs/reviews/LIGA5-R2A-screens'
+screens = Path(os.environ.get('LIGACUP_REVIEW_SCREENS', base.ROOT / 'docs/reviews/LIGA5-R2A-screens'))
 screens.mkdir(exist_ok=True)
 parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()

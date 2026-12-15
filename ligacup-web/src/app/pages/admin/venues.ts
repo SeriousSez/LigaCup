@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { conditionLabel } from '../../core/playing-conditions';
 import { Venue, emptyVenue } from '../../core/organizer';
 import { Confirmation } from '../../shared/confirmation';
 import { VenueDialog } from './venue-dialog';
@@ -17,12 +18,12 @@ import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
       <label class="checkbox"><input type="checkbox" [(ngModel)]="archived">{{ tr('Vis arkiverede','Show archived') }}</label></div>
     @for(v of visible();track v.id){<article>
       <div class="venue-main"><span class="pin"><fa-icon [icon]="pin" /></span><div><h2>{{ v.details.name || address(v) }}</h2>@if(v.details.name){<p>{{ address(v) }}</p>}
-        <small>{{ v.details.pitches.length }} {{ tr('baner','pitches') }} · {{ v.tournaments?.length || 0 }} {{ tr('stævner','tournaments') }}
+        <small>{{ label(v.details.environment,i.language()==='da') }} · {{ v.details.pitches.length }} {{ tr('baner','pitches') }} · {{ v.tournaments?.length || 0 }} {{ tr('stævner','tournaments') }}
           @if(v.archived){ · {{ tr('Arkiveret','Archived') }}}</small></div></div>
       <div class="row"><button class="outlined" [attr.aria-expanded]="shown===v.id" (click)="shown=shown===v.id?0:v.id">{{ shown===v.id?tr('Skjul','Hide'):tr('Vis','View') }}</button>
         <button class="outlined compact" (click)="edit(v)">{{ tr('Rediger','Edit') }}</button><button class="outlined" [class.danger]="!v.archived" [disabled]="saving()" (click)="archive(v)">{{ v.archived?tr('Genaktivér','Restore'):tr('Arkivér','Archive') }}</button></div>
       @if(shown===v.id){<div class="venue-details"><div><h3>{{ tr('Baner','Pitches') }}</h3>
-        @for(p of v.details.pitches;track p.identifier){<p>{{ p.name }} · {{ p.identifier }}</p>} @empty{—}</div>
+        @for(p of v.details.pitches;track p.identifier){<p>{{ p.name }} · {{ p.identifier }} · {{ label(p.environment,i.language()==='da') }} · {{ label(p.surface,i.language()==='da') }}</p>} @empty{—}</div>
         <div><h3>{{ tr('Tilknyttede stævner','Associated tournaments') }}</h3>
         @for(t of v.tournaments;track t.slug){<a [routerLink]="['/admin/tournaments',t.slug]">{{ t.name }} →</a>} @empty{—}</div>
         @if(v.details.parking){<div><h3>{{ tr('Parkering','Parking') }}</h3><p>{{ v.details.parking }}</p></div>}</div>}
@@ -40,6 +41,7 @@ export class Venues {
  readonly i=inject(I18nService);private http=inject(HttpClient);private confirm=inject(Confirmation);readonly blank=emptyVenue;
  readonly rows=signal<Venue[]>([]);readonly draft=signal<Venue|null>(null);readonly message=signal('');query='';archived=false;private baseline='';
  tr(da:string,en:string){return this.i.language()==='da'?da:en;}
+ readonly label=conditionLabel;
  readonly pin=faLocationDot;readonly saving=signal(false);shown=0;
  address(v:Venue){return [v.details.street,[v.details.postalCode,v.details.city].filter(Boolean).join(' '),v.details.country].filter(Boolean).join(', ');}
  async archive(v:Venue){

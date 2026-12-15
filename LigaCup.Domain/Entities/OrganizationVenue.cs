@@ -22,10 +22,11 @@ public sealed class VenueVersion
     public VenueDetails Read() => JsonSerializer.Deserialize<VenueDetails>(Content)!;
 }
 
-public record VenuePitch(string Identifier, string Name, string? Description, string? Format, bool Active);
+public record VenuePitch(string Identifier, string Name, string? Description, string? Format, bool Active,
+    PlayingEnvironment Environment = PlayingEnvironment.Unspecified, PlayingSurface Surface = PlayingSurface.Unspecified);
 public record VenueDetails(string? Name, string? Street, string? PostalCode, string? City, string? Country,
     decimal? Latitude, decimal? Longitude, string? PlaceId, string? Directions, string? Parking,
-    string? ParkingMap, string? Practical, VenuePitch[] Pitches)
+    string? ParkingMap, string? Practical, VenuePitch[] Pitches, PlayingEnvironment Environment = PlayingEnvironment.Unspecified)
 {
     public string Label() => string.IsNullOrWhiteSpace(Name) ? Address() : Name.Trim();
     public string Address() => string.Join(", ", new[] { Street, string.Join(" ", new[] { PostalCode, City }

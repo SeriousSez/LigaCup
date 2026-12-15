@@ -17,6 +17,9 @@ public sealed class CommercialListing
     public int? VenueVersionId { get; set; }
     public VenueVersion? VenueVersion { get; set; }
     public string? SelectedPitches { get; set; }
+    public PlayingEnvironment Environment { get; set; }
+    public PlayingSurface Surfaces { get; set; }
+    public bool RequireSurface { get; set; }
     public PricingModel DefaultPricingModel { get; set; }
     public int? DefaultSquadLimit { get; set; }
     public int DefaultFeeMinor { get; set; }
@@ -52,6 +55,10 @@ public sealed class ParticipationOffering
     [MaxLength(40)] public string? Age { get; set; }
     [MaxLength(60)] public string? Level { get; set; }
     [MaxLength(40)] public string? PlayingFormat { get; set; }
+    // Null inherits. An explicit zero clears the corresponding tournament default.
+    public PlayingEnvironment? Environment { get; set; }
+    public PlayingSurface? Surfaces { get; set; }
+    public bool RequireSurface { get; set; }
     public int? Capacity { get; set; }
     public bool InheritFee { get; set; }
     public bool InheritCapacity { get; set; }

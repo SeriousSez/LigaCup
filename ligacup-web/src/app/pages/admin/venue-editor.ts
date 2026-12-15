@@ -4,6 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { conditionLabel, environmentOptions, surfaces } from '../../core/playing-conditions';
 import { Pitch, Venue, playingFormats } from '../../core/organizer';
 import { ImageUpload } from '../../shared/image-upload';
 import { SelectField } from '../../shared/select-field';
@@ -28,10 +29,17 @@ import { VenueMap } from './venue-map';
       [busy]="busy()" (selected)="upload($event)" (remove)="d.parkingMap=''" />
   <details><summary>{{ tr('Link til parkeringskort','Parking map link') }}</summary><input type="url" [attr.aria-label]="tr('Link','Link')" [(ngModel)]="d.parkingMap"></details>
   <label>{{ tr('Praktisk information','Practical information') }}<textarea [(ngModel)]="d.practical"></textarea></label>
-  </details><h3>{{ tr('Baner','Pitches') }}</h3>
+  </details>
+  <label>{{ tr('Spillemiljø på spillestedet (valgfrit)','Venue environment (optional)') }}
+    <app-select [label]="tr('Spillemiljø på spillestedet','Venue environment')" [options]="environments()" [(ngModel)]="d.environment" /></label>
+  <h3>{{ tr('Baner og haller','Pitches and halls') }}</h3>
   @for(p of d.pitches;track p;let n=$index){<section class="pitch"><div class="form-grid">
     <label>{{ tr('Banenavn','Pitch name') }}<input [(ngModel)]="p.name"></label>
-    <label>{{ tr('Banenummer eller kode','Pitch number or code') }}<input [(ngModel)]="p.identifier"></label></div>
+    <label>{{ tr('Banenummer eller kode','Pitch number or code') }}<input [(ngModel)]="p.identifier"></label>
+    <label>{{ tr('Spillemiljø (valgfrit)','Playing environment (optional)') }}
+      <app-select [label]="tr('Spillemiljø','Playing environment')" [options]="environments(true)" [(ngModel)]="p.environment" /></label>
+    <label>{{ tr('Underlag (valgfrit)','Surface (optional)') }}
+      <app-select [label]="tr('Underlag','Surface')" [options]="surfaceOptions()" [(ngModel)]="p.surface" /></label></div>
     <details><summary>{{ tr('Indstillinger','Settings') }}</summary>
       <label>{{ tr('Beskrivelse','Description') }}<input [(ngModel)]="p.description"></label>
       <label>{{ i.t().commercial.playingFormat }}<app-select [label]="i.t().commercial.playingFormat"
@@ -41,11 +49,11 @@ import { VenueMap } from './venue-map';
       <button class="outlined" [disabled]="!n" (click)="d.pitches.splice(n-1,0,d.pitches.splice(n,1)[0])">↑ {{ tr('Flyt op','Move up') }}</button>
       <button class="danger" (click)="d.pitches.splice(n,1)">{{ i.t().commercial.remove }}</button>
     </details></section>}
-  <div><button class="outlined" (click)="d.pitches.push({name:'',identifier:'',description:'',format:'',active:true})">+ {{ tr('Tilføj bane','Add pitch') }}</button></div>
+  <div><button class="outlined" (click)="d.pitches.push({name:'',identifier:'',description:'',format:'',active:true,environment:'Unspecified',surface:'Unspecified'})">+ {{ tr('Tilføj bane','Add pitch') }}</button></div>
   @if(venue().id){<label class="checkbox"><input type="checkbox" [(ngModel)]="venue().archived">{{ tr('Arkiveret','Archived') }}</label>}
   <div class="row"><button class="primary" [disabled]="!!lookup || (!(d.name||'').trim() && !(d.street||'').trim())" (click)="save()">{{ tr('Gem spillested','Save venue') }}</button>
   <button class="neutral" (click)="cancel.emit()">{{ i.t().common.cancel }}</button></div>
-  @if(error()){<p role="alert">{{ error() }}</p>}</fieldset>`,styles:`.pitch{padding:.75rem;border:1px solid var(--surface-line);border-radius:.5rem}.pitch details{margin-top:.65rem}.pitch details>label{margin-block:.5rem}.lookup-review{border-left:3px solid var(--forest);padding-inline:1rem}`})
+  @if(error()){<p role="alert">{{ error() }}</p>}</fieldset>`,styles:`.pitch{padding:.75rem;border:1px solid var(--surface-line);border-radius:.5rem}.pitch .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:600px){.pitch .form-grid{grid-template-columns:minmax(0,1fr)}}.pitch details{margin-top:.65rem}.pitch details>label{margin-block:.5rem}.lookup-review{border-left:3px solid var(--forest);padding-inline:1rem}`})
 export class VenueEditor {
  readonly venue=input.required<Venue>();readonly saved=output<Venue>();readonly cancel=output<void>();
  readonly i=inject(I18nService);private http=inject(HttpClient);readonly busy=signal(false);readonly error=signal('');
@@ -72,6 +80,8 @@ export class VenueEditor {
    Object.assign(this.venue().details,this.lookup.fields,{placeId:this.lookup.id,latitude:null,longitude:null});
    this.lookup=null;void this.map?.showMarker();
  }
+ environments(pitch=false){return environmentOptions(this.i.language()==='da').filter(o=>!pitch||o.value!=='Mixed');}
+ surfaceOptions(){return (['Unspecified',...surfaces] as const).map(value=>({value,label:conditionLabel(value,this.i.language()==='da')}));}
  formatOptions(){return [{value:'',label:'—'},...playingFormats.map(value=>({value,label:value})),{value:'*',label:this.tr('Andet','Custom')}];}
  isCustom(p:Pitch){return this.customFormats.has(p)||!!p.format&&!playingFormats.includes(p.format);}
  chooseFormat(p:Pitch,value:string){this.customFormats.delete(p);if(value==='*')this.customFormats.add(p);p.format=value==='*'?'':value;}

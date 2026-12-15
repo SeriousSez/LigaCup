@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { listingConditions, conditionText } from '../../core/playing-conditions';
 import { unitPrice } from '../../core/commercial';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -17,7 +18,7 @@ import { environment } from '../../../environments/environment';
   <section class="event">
     @if (l.coverUrl) { <img [src]="base + l.coverUrl" alt=""> }
     <div><p class="date">{{ dates(l,i.locale()) }}</p>
-    <h1>{{ l.title }}</h1>@if(l.summary){<p class="lead">{{ l.summary }}</p>}
+    <h1>{{ l.title }}</h1>@if(conditions(l,i.language()==='da');as text){<strong>{{ text }}</strong>}@if(l.summary){<p class="lead">{{ l.summary }}</p>}
 
     @if(l.details){<p class="prose">{{ l.details }}</p>}
     @if(l.venue || l.address || l.locationUrl){<p class="venue-address">
@@ -32,7 +33,8 @@ import { environment } from '../../../environments/environment';
         <article class="card"><span class="availability" [attr.data-state]="o.availability === 'Open' && o.availableToNewTeams === 1 ? 'Limited' : o.availability">
           {{ o.canWait ? cap().wait : o.availability === 'Unavailable' && !l.registrationEnabled ? (i.language()==='da'?'Onlinetilmelding ikke tilgængelig':'Online registration unavailable') : o.availability === 'Full' ? cap().full : o.availability !== 'Open' ? c()[o.availability] :
               o.availableToNewTeams == null ? cap().unlimited : o.availableToNewTeams === 1 ? cap().onlyOne : o.availableToNewTeams + ' ' + cap().available }}</span><h3>{{ o.name }}</h3>
-        <p>{{ categoryDetails(o) }}</p><div class="fee"><strong class="price money">{{ unitPrice(o,i.locale()) }}</strong></div>
+        @if(categoryDetails(o);as details){<p>{{ details }}</p>}
+        @if(categoryConditions(o.conditions,i.language()==='da');as text){<p><strong>{{ text }}</strong></p>}<div class="fee"><strong class="price money">{{ unitPrice(o,i.locale()) }}</strong></div>
         @if(o.squadLimit){<p>{{ i.language()==='da'?'Maks. spillere pr. hold':'Maximum squad size' }} · {{ o.squadLimit }}</p>}
         <div class="occupancy">
           @if(o.capacity !== null){
@@ -91,5 +93,7 @@ export class ListingDetail {
  readonly registration=computed(()=>registrationText[this.i.language()]);
  readonly price=price; readonly base=environment.apiBaseUrl; readonly dates = dateRange;
  directions(){return this.i.language()==='da'?'Få rutevejledning':'Get directions';}
+ readonly conditions=listingConditions;
+ readonly categoryConditions=conditionText;
  categoryDetails(o:Offering){const words=o.name.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u); return [...new Set([o.age,o.playingFormat,o.level])].filter(v=>v && !words.includes(v.toLocaleLowerCase())).join(' · ');}
 }

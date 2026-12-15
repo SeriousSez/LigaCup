@@ -8,10 +8,11 @@ namespace LigaCup.API.Endpoints;
 
 public record OfferingInput(int Id, string Name, string? Age, string? Level, string? PlayingFormat, int? CompetitionId,
     int FeeMinor, string Currency, int? Capacity, DateTime? OpensUtc, DateTime? ClosesUtc, bool Active, bool ManuallyClosed, int SortOrder, bool InheritFee = false, bool InheritCapacity = false,
-    PricingModel? PricingModel = null, bool InheritSquadLimit = true, int? SquadLimit = null);
+    PricingModel? PricingModel = null, bool InheritSquadLimit = true, int? SquadLimit = null, ConditionsInput? Conditions = null);
 public record ListingInput(int Version, PublicationState Publication, bool ResultsOnly, string? PublicTitle, string? Summary,
     string? Details, string? Venue, string? Address, string? LocationUrl, string? CoverUrl, DateTime? EndsUtc,
-    DateTime? OpensUtc, DateTime? ClosesUtc, OfferingInput[] Offerings, int[] ContactIds, bool? ShowVenueMap = null);
+    DateTime? OpensUtc, DateTime? ClosesUtc, OfferingInput[] Offerings, int[] ContactIds, bool? ShowVenueMap = null,
+    ConditionsInput? Conditions = null);
 public record ContactInput(int Id, string? Revision, string Email, string? Label, ContactPurpose Purpose,
     bool Active, bool IsPublic, bool PrimaryPublic, bool Verified, bool? TournamentEligible = null, bool? TournamentDefault = null);
 
@@ -53,6 +54,8 @@ public static class CommercialEndpoints
             t.Id,
             t.Slug,
             title = l.PublicTitle ?? t.Name,
+            environment = PlayingConditions.Summary(l.Offerings.Where(o => !l.ResultsOnly && o.Active)
+                .Select(o => o.Environment ?? l.Environment).DefaultIfEmpty(l.Environment)),
             l.Summary,
             l.Details,
             l.ResultsOnly,
@@ -82,6 +85,7 @@ public static class CommercialEndpoints
                 o.Age,
                 o.Level,
                 o.PlayingFormat,
+                conditions = ConditionsInput.Effective(l, o),
                 startsUtc = t.TournamentDateUtc,
                 endsUtc = l.EndsUtc,
                 pricingModel = o.Pricing(l), squadLimit = o.MaxPlayers(l),
@@ -104,6 +108,7 @@ public static class CommercialEndpoints
     private static object Editor(CommercialListing l, OrganizationContact[] contacts, Dictionary<int, string> links, Dictionary<int, PlaceCounts> counts, DateTime now, object preparation, bool online) => new
     {
         preparation,
+        conditions = ConditionsInput.From(l.Environment, l.Surfaces, l.RequireSurface),
         l.Version,
         l.Publication,
         l.ResultsOnly,
@@ -124,7 +129,8 @@ public static class CommercialEndpoints
             venueSnapshot = l.VenueVersion?.Read(), pitches = TournamentService.SelectedPitches(l) },
         contactIds = l.Contacts.Select(c => c.ContactId),
         offerings = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new OfferingInput(o.Id, o.Name, o.Age, o.Level,
-            o.PlayingFormat, o.CompetitionId, o.FeeMinor, o.Currency, o.Capacity, o.OpensUtc, o.ClosesUtc, o.Active, o.ManuallyClosed, o.SortOrder, o.InheritFee, o.InheritCapacity, o.PricingModel, o.InheritSquadLimit, o.SquadLimit)),
+            o.PlayingFormat, o.CompetitionId, o.FeeMinor, o.Currency, o.Capacity, o.OpensUtc, o.ClosesUtc, o.Active, o.ManuallyClosed, o.SortOrder, o.InheritFee, o.InheritCapacity, o.PricingModel, o.InheritSquadLimit, o.SquadLimit,
+            ConditionsInput.From(o.Environment, o.Surfaces, o.RequireSurface))),
         contactOptions = contacts.Select(c => new { c.Id, c.Email, c.Label, c.TournamentDefault }),
         required = Required(l, contacts),
         preview = View(l, contacts, links, registrationEnabled: online, occupied: counts, asOf: now)
@@ -256,6 +262,12 @@ public static class CommercialEndpoints
         var contacts = await ContactsFor(db, ct);
         if (input.ContactIds.Except(l.Contacts.Select(c => c.ContactId)).Except(contacts.Select(c => c.Id)).Any()) throw new RequestValidationException("contacts", "invalid");
         l.PublicTitle = Limited(input.PublicTitle, 120, "publicTitle");
+        if (input.Conditions is { } defaults)
+        {
+            l.Surfaces = defaults.Validate() ?? PlayingSurface.Unspecified;
+            l.Environment = defaults.Environment ?? PlayingEnvironment.Unspecified;
+            l.RequireSurface = defaults.RequireSurface;
+        }
         l.Summary = Limited(input.Summary, 320, "summary");
         l.Details = Limited(input.Details, 4000, "details");
         l.Venue = Limited(input.Venue, 160, "venue");
@@ -289,6 +301,12 @@ public static class CommercialEndpoints
             o.Age = Limited(item.Age, 40, "age");
             o.Level = Limited(item.Level, 60, "level");
             o.PlayingFormat = Limited(item.PlayingFormat, 40, "playingFormat");
+            if (item.Conditions is { } conditions)
+            {
+                o.Surfaces = conditions.Validate();
+                o.Environment = conditions.Environment;
+                o.RequireSurface = conditions.RequireSurface;
+            }
             if (item.FeeMinor < 0 || item.Currency is not ("DKK" or "EUR" or "SEK") || item.Capacity < 0)
                 throw new RequestValidationException("priceCapacity", "invalid");
             o.PricingModel = ParticipationPricing.Validate(item.InheritFee ? null : item.PricingModel, item.FeeMinor);

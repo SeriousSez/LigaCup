@@ -63,5 +63,5 @@ export class EditDrafts<T extends { id: number; revision?: string }> {
   }
 }
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-export const scheduleFields = ['groupId', 'stage', 'round', 'sortOrder', 'homeTeamId', 'awayTeamId', 'kickoffUtc', 'pitchNumber', 'venue'];
+export const scheduleFields = ['groupId', 'stage', 'round', 'sortOrder', 'homeTeamId', 'awayTeamId', 'kickoffUtc', 'pitchNumber', 'pitchLabel', 'venue'];
 export const teamFields = ['name', 'squadSize', 'shortName', 'colorHex', 'logoUrl', 'manager', 'groupId', 'pointsAdjustment'];

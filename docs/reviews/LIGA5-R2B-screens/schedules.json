@@ -1,0 +1,295 @@
+{
+  "edge": "159.0.4402.55",
+  "events": {
+    "Vinterbold": [
+      {
+        "category": "U10",
+        "teams": [
+          3,
+          4
+        ],
+        "kickoffUtc": "2027-02-18T08:00:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          1,
+          2
+        ],
+        "kickoffUtc": "2027-02-18T08:00:00Z",
+        "pitchLabel": "H2"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          2,
+          3
+        ],
+        "kickoffUtc": "2027-02-18T08:15:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          4,
+          1
+        ],
+        "kickoffUtc": "2027-02-18T08:15:00Z",
+        "pitchLabel": "H2"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          3,
+          1
+        ],
+        "kickoffUtc": "2027-02-18T08:30:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          2,
+          4
+        ],
+        "kickoffUtc": "2027-02-18T08:30:00Z",
+        "pitchLabel": "H2"
+      }
+    ],
+    "Engby Cup": [
+      {
+        "category": "U10",
+        "teams": [
+          7,
+          8
+        ],
+        "kickoffUtc": "2027-02-18T08:00:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          5,
+          6
+        ],
+        "kickoffUtc": "2027-02-18T08:15:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          6,
+          7
+        ],
+        "kickoffUtc": "2027-02-18T08:30:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          8,
+          5
+        ],
+        "kickoffUtc": "2027-02-18T08:45:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          7,
+          5
+        ],
+        "kickoffUtc": "2027-02-18T09:00:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U10",
+        "teams": [
+          6,
+          8
+        ],
+        "kickoffUtc": "2027-02-18T10:00:00Z",
+        "pitchLabel": "A"
+      }
+    ],
+    "Fjordby Cup": [
+      {
+        "category": "U9 · 4v4 · A",
+        "teams": [
+          11,
+          12
+        ],
+        "kickoffUtc": "2027-01-17T09:00:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U9 · 4v4 · A",
+        "teams": [
+          9,
+          10
+        ],
+        "kickoffUtc": "2027-01-17T09:00:00Z",
+        "pitchLabel": "H2"
+      },
+      {
+        "category": "U9 · 4v4 · A",
+        "teams": [
+          10,
+          11
+        ],
+        "kickoffUtc": "2027-01-17T09:15:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U9 · 4v4 · A",
+        "teams": [
+          12,
+          9
+        ],
+        "kickoffUtc": "2027-01-17T09:15:00Z",
+        "pitchLabel": "H2"
+      },
+      {
+        "category": "U9 · 4v4 · A",
+        "teams": [
+          11,
+          9
+        ],
+        "kickoffUtc": "2027-01-17T09:30:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U9 · 4v4 · A",
+        "teams": [
+          10,
+          12
+        ],
+        "kickoffUtc": "2027-01-17T09:30:00Z",
+        "pitchLabel": "H2"
+      },
+      {
+        "category": "U11 · 7v7 · A",
+        "teams": [
+          15,
+          16
+        ],
+        "kickoffUtc": "2027-01-17T09:00:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U11 · 7v7 · A",
+        "teams": [
+          13,
+          14
+        ],
+        "kickoffUtc": "2027-01-17T09:15:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U11 · 7v7 · A",
+        "teams": [
+          14,
+          15
+        ],
+        "kickoffUtc": "2027-01-17T09:30:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U11 · 7v7 · A",
+        "teams": [
+          16,
+          13
+        ],
+        "kickoffUtc": "2027-01-17T09:45:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U11 · 7v7 · A",
+        "teams": [
+          15,
+          13
+        ],
+        "kickoffUtc": "2027-01-17T10:00:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U11 · 7v7 · A",
+        "teams": [
+          14,
+          16
+        ],
+        "kickoffUtc": "2027-01-17T10:15:00Z",
+        "pitchLabel": "A"
+      },
+      {
+        "category": "U13 · 5v5 · A",
+        "teams": [
+          19,
+          20
+        ],
+        "kickoffUtc": "2027-01-17T09:00:00Z",
+        "pitchLabel": "G"
+      },
+      {
+        "category": "U13 · 5v5 · A",
+        "teams": [
+          17,
+          18
+        ],
+        "kickoffUtc": "2027-01-17T09:15:00Z",
+        "pitchLabel": "G"
+      },
+      {
+        "category": "U13 · 5v5 · A",
+        "teams": [
+          18,
+          19
+        ],
+        "kickoffUtc": "2027-01-17T09:30:00Z",
+        "pitchLabel": "G"
+      },
+      {
+        "category": "U13 · 5v5 · A",
+        "teams": [
+          20,
+          17
+        ],
+        "kickoffUtc": "2027-01-17T09:45:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U13 · 5v5 · A",
+        "teams": [
+          19,
+          17
+        ],
+        "kickoffUtc": "2027-01-17T10:00:00Z",
+        "pitchLabel": "H1"
+      },
+      {
+        "category": "U13 · 5v5 · A",
+        "teams": [
+          18,
+          20
+        ],
+        "kickoffUtc": "2027-01-17T10:00:00Z",
+        "pitchLabel": "H2"
+      }
+    ],
+    "Skovby Cup": []
+  },
+  "outdoorManualEdit": {
+    "G": 400,
+    "A": 200
+  },
+  "rejection": {
+    "status": 400,
+    "errors": {
+      "facilities": [
+        "Select an active pitch or hall with a verified environment and surface matching the category, or change its requirements."
+      ]
+    },
+    "matches": 0
+  }
+}

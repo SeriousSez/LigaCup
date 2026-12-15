@@ -146,6 +146,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<DateTime?>("EndsUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("Environment")
+                        .HasColumnType("int");
+
                     b.Property<string>("LocationUrl")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)")
@@ -162,6 +165,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<int>("Publication")
                         .HasColumnType("int");
 
+                    b.Property<bool>("RequireSurface")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("ResultsOnly")
                         .HasColumnType("tinyint(1)");
 
@@ -176,6 +182,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasMaxLength(320)
                         .HasColumnType("varchar(320)")
                         .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<int>("Surfaces")
+                        .HasColumnType("int");
 
                     b.Property<int>("TournamentId")
                         .HasColumnType("int");
@@ -555,6 +564,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(3)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<int?>("Environment")
+                        .HasColumnType("int");
+
                     b.Property<int>("FeeMinor")
                         .HasColumnType("int");
 
@@ -606,10 +618,16 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<int>("PricingModel")
                         .HasColumnType("int");
 
+                    b.Property<bool>("RequireSurface")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<int?>("SquadLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Surfaces")
                         .HasColumnType("int");
 
                     b.Property<int?>("WaitingLimit")

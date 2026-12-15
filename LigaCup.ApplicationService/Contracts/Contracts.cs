@@ -206,7 +206,8 @@ public record SaveMatchRequest(
     DateTime? KickoffUtc,
     int? PitchNumber,
     string? Venue,
-    string? Revision = null);
+    string? Revision = null,
+    string? PitchLabel = null);
 
 public record UpdateScoreRequest(int HomeScore, int AwayScore, int? HomePenalties, int? AwayPenalties, string? Revision = null);
 

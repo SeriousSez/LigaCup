@@ -42,7 +42,9 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
             : await dbContext.Matches.FirstOrDefaultAsync(candidate => candidate.Id == matchId && candidate.TournamentId == tournamentId, cancellationToken)
               ?? throw new KeyNotFoundException($"Match {matchId} was not found.");
 
-        var changesSchedule = matchId == null || match.KickoffUtc != request.KickoffUtc || match.PitchNumber != request.PitchNumber;
+        var changesPitch = match.PitchNumber != request.PitchNumber
+            || request.PitchLabel != null && request.PitchLabel != match.PitchLabel;
+        var changesSchedule = matchId == null || match.KickoffUtc != request.KickoffUtc || changesPitch;
         var changesCompetition = matchId is not null && (match.HomeTeamId != request.HomeTeamId
             || match.AwayTeamId != request.AwayTeamId || match.Stage != request.Stage || match.GroupId != request.GroupId);
         if (changesCompetition && (match.Status != MatchStatus.Scheduled || match.HomeScore != 0 || match.AwayScore != 0
@@ -59,12 +61,15 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
         match.HomePlaceholder = request.HomePlaceholder;
         match.AwayPlaceholder = request.AwayPlaceholder;
         match.KickoffUtc = request.KickoffUtc;
-        if (match.PitchNumber != request.PitchNumber)
+        if (changesPitch || !match.KickoffUtc.HasValue && request.PitchNumber.HasValue)
         {
-            var pitches = TournamentService.SelectedPitches(await tournamentService.PlanningFor(tournamentId, cancellationToken));
-            if (pitches.Length > 0 && request.PitchNumber > pitches.Length)
-                throw new RequestValidationException("pitchNumber", "Select an available tournament pitch.");
-            match.PitchLabel = pitches.Length > 0 && request.PitchNumber is int pitch ? pitches[pitch - 1] : null;
+            var pitches = new TournamentPitches(await tournamentService.PlanningFor(tournamentId, cancellationToken), tournamentId);
+            if (changesPitch)
+            {
+                match.PitchLabel = request.PitchNumber is int pitch && pitch <= pitches.Labels.Length ? pitches.Labels[pitch - 1] : null;
+                RequestValidation.Require(request.PitchLabel == null || match.PitchLabel == request.PitchLabel, "facility", "Reload the pitch selection.");
+            }
+            if (request.PitchNumber.HasValue) pitches.Validate(match.PitchLabel, request.PitchNumber);
         }
         match.PitchNumber = request.PitchNumber is > 0 ? request.PitchNumber : null;
         match.Venue = request.Venue;

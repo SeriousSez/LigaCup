@@ -183,6 +183,7 @@ export class ApiService {
             awayPlaceholder: string | null;
             kickoffUtc: string | null;
             pitchNumber: number | null;
+            pitchLabel?: string | null;
             venue: string | null;
         },
     ) {

@@ -208,6 +208,22 @@ public class MigrationTests
     }
 
     [LocalDumpFact]
+    public async Task PlayingConditionsRestoreR2AAndUpgradeOnIndependentMySqlSchema()
+    {
+        using var source = new LocalMySqlDatabase();
+        using var restored = new LocalMySqlDatabase();
+        await using var old = Context(source);
+        await PlayingConditionsTests.SeedPreviousVersion(old);
+        using var fixture = new MigrationFixture();
+        var dump = Path.Combine(fixture.Root, "r2a.sql");
+        await LogicalDump(source, dump, restore:false);
+        await LogicalDump(restored, dump, restore:true);
+        await using var recovered = Context(restored);
+        await PlayingConditionsTests.VerifyUpgrade(recovered);
+        Assert.Equal("20261215121836_FlexibleParticipation", (await old.Database.GetAppliedMigrationsAsync()).Last());
+    }
+
+    [LocalDumpFact]
     public async Task MySqlLogicalBackupRestoresIntoIndependentSchema()
     {
         using var fixture = new MigrationFixture();

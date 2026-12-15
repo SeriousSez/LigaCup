@@ -9,7 +9,9 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Editor, Publication, PricingModel, unitPrice, price, selectedContacts } from '../../core/commercial';
-import { PlanEditor, Venue, venueLabel, playingFormats, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
+import { ConditionsEditor } from './conditions-editor';
+import { conditionLabel, conditionText, resolveConditions, suggestedEnvironment, suitable } from '../../core/playing-conditions';
+import { Pitch, PlanEditor, Venue, venueLabel, playingFormats, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
@@ -22,7 +24,7 @@ import { ContactEmails } from './contact-emails';
 type Category=Editor['offerings'][number];
 type Property='age'|'level'|'playingFormat';
 @Component({
- imports:[WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
+ imports:[ConditionsEditor,WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
  templateUrl:'./event-planner.html',
  styleUrl:'./event-planner.scss'
 })
@@ -90,6 +92,8 @@ export class CreateTournament {
      if(!slug){try{const raw=sessionStorage.getItem(this.pendingKey());if(raw){
        const pending=JSON.parse(raw);
        if(pending.key && pending.body && pending.draft?.planning){this.pendingCreate=pending;this.d=pending.draft;
+         this.d.conditions??=emptyPlan().conditions;
+         this.d.offerings.forEach(o=>o.conditions??=emptyCategory().conditions);
          this.message.set(this.tr('Kontrollér den seneste lagring.','Recover the last save.'));}}}catch{/* A fresh draft remains usable. */}}
      this.d.contactOptions=contacts;
      if(slug){const cup=await firstValueFrom(this.api.getTournament(slug,true));const state=await firstValueFrom(this.http.get<PlanEditor>(this.base+'/api/admin/commercial/'+cup.tournament.id));this.accept(state);}
@@ -112,7 +116,33 @@ export class CreateTournament {
  selectVenue(id:number){const v=this.venues().find(v=>v.versionId===id);if(!v)return;
    const available=v.details.pitches.filter(p=>p.active).map(p=>p.identifier);
    const pitches=this.d.planning.venueId===v.id?this.d.planning.pitches.filter(p=>available.includes(p)):available;
-   Object.assign(this.d.planning,{venueVersionId:id,venueId:v.id,venueSnapshot:v.details,pitches});}
+   Object.assign(this.d.planning,{venueVersionId:id,venueId:v.id,venueSnapshot:v.details,pitches});this.deriveEnvironment();}
+ environmentChosen=false;
+ selectedFacilities(){
+   const p=this.d.planning;
+   return p.venueSnapshot?.pitches.filter(f=>f.active && p.pitches.includes(f.identifier))??[];
+ }
+ private deriveEnvironment(){
+   if(!this.id && !this.environmentChosen)this.d.conditions.environment=suggestedEnvironment(this.selectedFacilities());
+ }
+ pitchInfo(p:Pitch){
+   const da=this.i.language()==='da';
+   return [p.name,p.identifier,conditionLabel(p.environment,da),conditionLabel(p.surface,da)].join(' · ');
+ }
+ conditions(o:Category){
+   return conditionText(resolveConditions(this.d.conditions,o.conditions),this.i.language()==='da');
+ }
+ facilityIssues(){
+   const selected=this.selectedFacilities();
+   const categories=this.d.offerings.length?this.d.offerings:[undefined];
+   const missing:string[]=[];
+   for(const o of categories){
+     const c=resolveConditions(this.d.conditions,o?.conditions);
+     if(!c.requireSurface && c.environment!=='Indoor' && c.environment!=='Outdoor' && !this.d.planning.venueSnapshot?.pitches.length)continue;
+     if(!selected.some(p=>suitable(p,c)))missing.push(o?.name||this.d.planning.name||this.t().commercial.venue);
+   }
+   return missing.join(', ');
+ }
  expanded:Category|null=null;
  parkingOverride=false;
  venueTrigger:HTMLElement|null=null;
@@ -166,9 +196,9 @@ export class CreateTournament {
    if(isNew)this.selectVenue(v.versionId);
  }
  newerVenue(){return this.venues().find(v=>v.id===this.d.planning.venueId && !v.archived && v.versionId!==this.d.planning.venueVersionId);}
- togglePitch(id:string){const p=this.d.planning;p.pitches=p.pitches.includes(id)?p.pitches.filter(v=>v!==id):[...p.pitches,id];}
+ togglePitch(id:string){const p=this.d.planning;p.pitches=p.pitches.includes(id)?p.pitches.filter(v=>v!==id):[...p.pitches,id];this.deriveEnvironment();}
  suggest(o:Category){return [o.age,o.playingFormat,o.level].filter(Boolean).join(' · ');}
- add(copy?:Category){const o=copy?{...copy,id:0,competitionId:null}:emptyCategory();o.name=copy?o.name:this.suggest(o);this.d.offerings.push(o);this.expanded=o;}
+ add(copy?:Category){const o=copy?{...structuredClone(copy),id:0,competitionId:null}:emptyCategory();o.name=copy?o.name:this.suggest(o);this.d.offerings.push(o);this.expanded=o;}
  async remove(o:Category){if(await this.confirm.ask(this.t().common.confirmDelete))this.d.offerings=this.d.offerings.filter(v=>v!==o);}
  options(key:Property){return [...this.standards[key].map(value=>({value,label:value})),{value:'*',label:this.tr('Andet','Custom')}];}
  isCustom(o:Category,key:Property){return !!this.custom.get(o)?.has(key)||!!o[key]&&!this.standards[key].includes(o[key]!);}

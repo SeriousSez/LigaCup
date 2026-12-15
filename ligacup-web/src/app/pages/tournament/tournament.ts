@@ -1,6 +1,7 @@
 import { PRIVATE_PREVIEW, PublicPage } from '../../core/public-page';
 import { TournamentContacts } from './tournament-contacts';
 import { ListingDetail } from './listing-detail';
+import { listingConditions } from '../../core/playing-conditions';
 import { Listing } from '../../core/commercial';
 import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
@@ -43,6 +44,9 @@ type FixtureView = 'rounds' | 'all';
         <div>
           @if (listing() && !listing()!.resultsOnly) { <h2>{{ t().commercial.sports }}</h2> } @else { <h1>{{ listing()?.title || data.tournament.name }}</h1> }
           <p class="muted">
+            @if (listing(); as event) {
+              @if (event.resultsOnly && conditions(event,locale().startsWith('da')); as text) { {{ text }} &middot; }
+            }
             {{ data.teams.length }} {{ t().common.teams }} &middot;
             {{ t().format[data.tournament.format] }}
             @if (data.tournament.tournamentDateUtc) {
@@ -400,6 +404,7 @@ export class Tournament {
   readonly listing = toSignal(toObservable(this.slug).pipe(switchMap(slug => this.http.get<Listing>(environment.apiBaseUrl + (this.privatePreview ? '/api/admin/commercial/preview/' : '/api/listings/') + encodeURIComponent(slug))
     .pipe(startWith(null), catchError(() => of(null))))));
   protected readonly faLocationDot = faLocationDot;
+  protected readonly conditions = listingConditions;
   protected readonly mapsUrl = mapsUrl;
 
   protected readonly store = inject(TournamentStore);

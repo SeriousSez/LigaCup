@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { toObservable,toSignal } from '@angular/core/rxjs-interop';
 import { catchError,of,startWith,switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { listingConditions } from '../../core/playing-conditions';
 import { PlanEditor } from '../../core/organizer';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
@@ -25,7 +26,8 @@ import { AdminSetup } from './admin-setup';
         </dl>
         <section class="panel stack daily">
           <h2>{{ tr('Stævneoverblik','Tournament overview') }}</h2>
-          <p>{{ event.preview.venue || data.tournament.location || '—' }} · {{ t().commercial[event.publication] }}</p>
+          <p>{{ event.preview.venue || data.tournament.location || '—' }} · {{ t().commercial[event.publication] }}
+            @if(conditions(event.preview,workspace.i18n.language()==='da');as text){ · {{ text }} }</p>
           @if(!event.resultsOnly){<p>{{ tr('Onlinetilmelding','Online registration') }} · {{ availability(event) }}</p>}
           @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
           @if(stats.warnings.length){<p role="alert">{{ tr('Kontrollér trupstørrelser','Check squad sizes') }} · {{ stats.warnings.join(', ') }}</p>}
@@ -103,6 +105,7 @@ export class TournamentOverview {
     if(e.publication!=='Published')return {path:plan+'publication',label:this.tr('Gennemgå stævnet','Review tournament')};
     return {path:'live',label:this.tr('Åbn live-resultater','Open live results')};
   }
+  protected readonly conditions=listingConditions;
   protected readonly hasGroups = computed(() => ['GroupsOnly','GroupsThenKnockout'].includes(this.detail()?.tournament.format ?? ''));
   protected readonly finished = computed(() => this.detail()?.matches.filter(m => m.status === 'Finished').length ?? 0);
   protected readonly active = this.workspace.store.liveMatches;
