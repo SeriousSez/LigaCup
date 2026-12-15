@@ -280,6 +280,7 @@ export interface BracketMatch {
 }
 
 export interface TournamentDetail {
+    rosterCapacity?: { occupied: number; reserved: number; limit: number | null; available: number | null };
     tournament: TournamentSummary;
     groups: Group[];
     teams: Team[];

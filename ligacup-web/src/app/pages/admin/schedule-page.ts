@@ -43,10 +43,20 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
           </div>
         </div></details>
         <section class="card stack" data-guide-target="admin-fixtures">
-        <h3>{{ t().setup.fixtures }}</h3>
+        <ng-template #generateSchedule>
+          <button class="primary" type="button" (click)="workspace.schedule.generate()" [disabled]="workspace.busy() || (workspace.schedule.generateGroups && data.teams.length >= 2 && !workspace.schedule.validSitOutCount(data.teams.length))">
+            {{ t().setup.generate }}
+          </button>
+        </ng-template>
+        <div class="spread">
+          <h3>{{ t().setup.fixtures }}</h3>
+          @if (!data.matches.length) { <ng-container *ngTemplateOutlet="generateSchedule" /> }
+        </div>
         @if(pitchPlan();as plan){@if(plan.eventSlug){<p>{{ t().setup.pitchNumber }} · {{ plan.pitches.join(', ') || '—' }} ·
           <a [routerLink]="['/admin/org/plan',plan.eventSlug,'venue']">{{ workspace.i18n.language()==='da'?'Vælg baner':'Select pitches' }}</a></p>}}
-        <details class="fixture-tools" [open]="!data.matches.length"><summary>{{ t().setup.generate }}</summary>
+        <details class="fixture-tools" [open]="!data.matches.length"><summary>
+          {{ data.matches.length ? t().setup.generate : workspace.tr('Indstillinger for kampprogram','Schedule settings') }}
+        </summary>
           <div class="form-grid"><label>{{ t().common.tournamentDateTime }}<app-date-time-picker [(ngModel)]="workspace.settings.tournamentDateUtc" /></label>
             <label>{{ t().setup.periodDuration }}<input type="number" min="1" max="90" [(ngModel)]="workspace.settings.periodDurationMinutes"></label>
             <label>{{ t().setup.matchInterval }}<input type="number" min="0" max="180" [(ngModel)]="workspace.settings.matchIntervalMinutes"></label>
@@ -60,10 +70,12 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
             <input type="checkbox" [disabled]="workspace.settings.format==='GroupsOnly'||workspace.settings.format==='League'" [(ngModel)]="workspace.schedule.generateKnockout" />
             {{ t().setup.knockoutBracket }}
           </label>
-          <label class="checkbox">
-            <input type="checkbox" [(ngModel)]="workspace.schedule.replaceExisting" />
-            {{ t().setup.replaceExisting }}
-          </label>
+          @if (data.matches.length) {
+            <label class="checkbox">
+              <input type="checkbox" [(ngModel)]="workspace.schedule.replaceExisting" />
+              {{ t().setup.replaceExisting }}
+            </label>
+          }
           @if (data.tournament.format === 'League' || data.groups.length === 0) {
             @if (data.teams.length >= 2) {
               <label class="first-home-control">
@@ -97,11 +109,9 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
             }
           </p>
         }
-        <div class="row">
-          <button class="primary" type="button" (click)="workspace.schedule.generate()" [disabled]="workspace.busy() || (workspace.schedule.generateGroups && data.teams.length >= 2 && !workspace.schedule.validSitOutCount(data.teams.length))">
-            {{ t().setup.generate }}
-          </button>
-        </div>
+        @if (data.matches.length) {
+          <div class="row"><ng-container *ngTemplateOutlet="generateSchedule" /></div>
+        }
         </details>
         <div class="row">
           <button class="outlined" type="button" (click)="workspace.schedule.addMatch()" [disabled]="workspace.busy()">

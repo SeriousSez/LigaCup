@@ -239,6 +239,8 @@ public record ScorerDto(int PlayerId, string PlayerName, int TeamId, string Team
 
 public record BracketMatchDto(MatchStage Stage, string StageName, MatchDto Match);
 
+public record RosterCapacityDto(int Occupied, int Reserved, int? Limit, int? Available);
+
 public record TournamentDetailDto(
     TournamentSummaryDto Tournament,
     IReadOnlyList<GroupDto> Groups,
@@ -247,7 +249,11 @@ public record TournamentDetailDto(
     IReadOnlyList<GroupTableDto> Tables,
     IReadOnlyList<BracketMatchDto> Bracket,
     IReadOnlyList<ScorerDto> TopScorers,
-    string? Rules);
+    string? Rules)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RosterCapacityDto? RosterCapacity { get; init; }
+}
 
 public record GenerateFixturesRequest(
     bool IncludeGroupStage,

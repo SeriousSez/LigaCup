@@ -199,7 +199,8 @@ export class ScheduleEditing {
       this.fixtureMessage.set(this.workspace.t().setup.invalidTeamsSittingOut);
       return;
     }
-    if (this.replaceExisting && data.matches.length && !replacementConfirmed) {
+    const replace = this.replaceExisting && data.matches.length > 0;
+    if (replace && !replacementConfirmed) {
       this.replaceFixturesConfirmation.set(true);
       return;
     }
@@ -217,7 +218,7 @@ export class ScheduleEditing {
           data.tournament.id,
           this.generateGroups,
           this.generateKnockout,
-          this.replaceExisting,
+          replace,
           this.selectedSitOutCount(data.teams.length) === 1 && this.byeRounds(data).length ? this.byeTeamIds : null,
           this.firstHomeTeamId,
           this.selectedSitOutCount(data.teams.length),

@@ -80,7 +80,7 @@ export const capacityText = {
     "Declined": "Declined",
     "CheckoutReserved": "Temporarily reserved",
     "consent": "I understand that the waiting-list teams shown have no guaranteed place. Their fee becomes due only if an offered place is accepted.",
-    "potential": "Fee if place accepted",
+    "potential": "Fee if the place is accepted",
     "noDue": "No fee is due now.",
     "capacity": "Capacity and waiting list",
     "config": "Settings",

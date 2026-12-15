@@ -66,7 +66,9 @@ public class OrganizationTests
 
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync("/api/admin/tournaments")).StatusCode);
         viewer.DefaultRequestHeaders.Add("X-Organization-Id", "1");
-        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync("/api/admin/tournaments/phase-one")).StatusCode);
+        const string tournament = "/api/admin/tournaments/phase-one";
+        Assert.DoesNotContain("rosterCapacity", await viewer.GetStringAsync(tournament));
+        Assert.Contains("rosterCapacity", await manager.GetStringAsync(tournament));
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync("/api/admin/tournaments/10")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await administrator.GetAsync("/api/admin/users")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SetMember(administrator, "administrator", "Owner", true)).StatusCode);

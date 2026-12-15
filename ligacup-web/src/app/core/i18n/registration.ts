@@ -88,7 +88,7 @@ export const registrationText = {
     next: "Continue",
     back: "Back",
     submit: "Submit registration",
-    total: "Total entry fee",
+    total: "Total participation fee",
     conditions: "Participation conditions",
     privacy: "The organizer uses these contact details to process your entry and contact you about the tournament. Enter adult contact details only.",
     payment: "Online payment is not available yet. Contact the organizer to arrange payment.",

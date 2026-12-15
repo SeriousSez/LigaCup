@@ -16,7 +16,7 @@ import { AdminSetup } from './admin-setup';
     @else if(plan();as event){
       @if(event.preparation;as stats){
         <dl class="metric-strip">
-          <div><dt>{{ tr('Sportshold','Sporting teams') }}</dt><dd>{{ stats.teams }}</dd></div>
+          <div><dt>{{ tr('Deltagende hold','Participating teams') }}</dt><dd>{{ stats.teams }}</dd></div>
           <div><dt>{{ tr('Tilmeldte hold','Registered teams') }}</dt><dd>{{ stats.registered }}</dd></div>
           <div><dt>{{ tr('Ledige pladser','Places available') }}</dt><dd>{{ stats.available ?? '∞' }}</dd></div>
           <div><dt>{{ t().workspace.groups }}</dt><dd>{{ stats.groups }}</dd></div>

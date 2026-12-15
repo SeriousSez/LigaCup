@@ -87,7 +87,7 @@ export class ApiService {
     }
 
     addTeams(id:number,names:string[],existingTeamIds:number[]){
-        return this.http.post(`${this.base}/api/admin/tournaments/${id}/teams/bulk`,{names,existingTeamIds});
+        return this.http.post<{added: number}>(`${this.base}/api/admin/tournaments/${id}/teams/bulk`,{names,existingTeamIds});
     }
     allocateGroups(id:number,count:number,teamIds:number[],revision?:string){
         return this.http.post(`${this.base}/api/admin/tournaments/${id}/groups/allocate`,{count,teamIds,revision});

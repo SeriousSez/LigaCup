@@ -118,7 +118,13 @@ public partial class RegistrationTests
         Assert.Equal(HttpStatusCode.Conflict, (await Add(" Home ", "Second")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Add("One", "Two", "Three")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(teams, new { name = "Too many", squadSize = 13 })).StatusCode);
-        (await Add(" One ", "Two")).EnsureSuccessStatusCode();
+        var saved = await Add(" One ", "Two");
+        saved.EnsureSuccessStatusCode();
+        Assert.Equal(2, (int)(await saved.Content.ReadFromJsonAsync<JsonObject>())!["added"]!);
+        var capacity = (await client.GetFromJsonAsync<JsonObject>("/api/admin/tournaments/phase-one"))!["rosterCapacity"]!;
+        Assert.Equal(5, (int)capacity["occupied"]!);
+        Assert.Equal(5, (int)capacity["limit"]!);
+        Assert.Equal(0, (int)capacity["available"]!);
         Assert.Equal(HttpStatusCode.Conflict, (await Add("Third")).StatusCode);
         await f.InDb(async db =>
         {
@@ -126,6 +132,60 @@ public partial class RegistrationTests
             Assert.Null((await db.Teams.SingleAsync(t => t.Name == "One")).SquadSize);
             Assert.Empty(await db.Registrations.ToArrayAsync());
         });
+    }
+
+    [Fact]
+    public async Task TeamPageSharesPlacesWithRegistrationsAndKeepsReservationsOutOfAvailableCount()
+    {
+        using var f = new Phase1ApiFactory();
+        await Seed(f);
+        using var owner = f.CreateClient();
+        using var guest = f.CreateClient();
+        await Phase1ApiFactory.Login(owner);
+        await f.InDb(async db =>
+        {
+            var listing = await db.Listings.Include(l => l.Offerings).SingleAsync(l => l.TournamentId == 10);
+            listing.DefaultCapacity = 5;
+            listing.Offerings.Single(o => o.Id == 91).CompetitionId = 10;
+            await db.SaveChangesAsync();
+        });
+        (await Submit(guest, await Quote(guest, 91), Guid.NewGuid(), 91)).EnsureSuccessStatusCode();
+        const string url = "/api/admin/tournaments/phase-one";
+        async Task AssertCapacity(int occupied, int reserved, int? available)
+        {
+            var places = (await owner.GetFromJsonAsync<JsonObject>(url))!["rosterCapacity"]!;
+            Assert.Equal(occupied, (int)places["occupied"]!);
+            Assert.Equal(reserved, (int)places["reserved"]!);
+            Assert.Equal(available, (int?)places["available"]);
+        }
+        await AssertCapacity(4, 0, 1);
+        await f.InDb(async db =>
+        {
+            var entry = await db.RegisteredTeams.SingleAsync();
+            entry.SportingTeamId = 10;
+            await db.SaveChangesAsync();
+        });
+        await AssertCapacity(3, 0, 2);
+        await f.InDb(async db =>
+        {
+            var entry = await db.RegisteredTeams.SingleAsync();
+            entry.SportingTeamId = null;
+            entry.Allocation = AllocationStatus.Offered;
+            entry.ReservedUtc = DateTime.UtcNow;
+            entry.ExpiresUtc = DateTime.UtcNow.AddHours(1);
+            await db.SaveChangesAsync();
+        });
+        await AssertCapacity(3, 1, 1);
+        await f.InDb(db => db.RegisteredTeams.ExecuteUpdateAsync(s => s
+            .SetProperty(e => e.Allocation, AllocationStatus.Waiting)
+            .SetProperty(e => e.ReservedUtc, (DateTime?)null)
+            .SetProperty(e => e.ExpiresUtc, (DateTime?)null)));
+        await AssertCapacity(3, 0, 1);
+        await f.InDb(db => db.Listings.Where(l => l.TournamentId == 10)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.DefaultCapacity, (int?)null)));
+        await AssertCapacity(3, 0, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(url)).StatusCode);
+        Assert.DoesNotContain("rosterCapacity", await guest.GetStringAsync("/api/tournaments/phase-one"));
     }
 
     [Fact]

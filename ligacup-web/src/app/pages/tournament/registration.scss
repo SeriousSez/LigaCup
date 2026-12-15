@@ -10,6 +10,7 @@ small,.reference,.address{display:block}.reference{letter-spacing:.08em}.notice{
 @media(max-width:480px){.registration{padding:0 .5rem}.actions button{flex-grow:1}}
 .line { flex-wrap: wrap; }
 .line > :first-child { flex: 1 1 10rem; min-width: 0; }
+.line .potential { display:inline; }
 .line .money { flex: none; margin-inline-start: auto; }
 .copy-status { margin-inline-start: .5rem; }
 .reference { user-select: all; }

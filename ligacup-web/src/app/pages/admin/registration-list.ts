@@ -97,19 +97,19 @@ export class RegistrationList implements OnDestroy {
   actionLabel(action:string|null,status:Allocation){
     const labels:Record<string,string>={manual:this.tr('Oprettet af arrangør','Added by organizer'),submitted:this.s().received,
       correct:this.tr('Oplysninger rettet','Information corrected'),transfer:this.tr('Flyttet til anden række','Category transferred'),
-      convert:this.tr('Sportshold oprettet','Sporting team created'),withdraw:this.tr('Sportshold trukket tilbage','Sporting team withdrawn'),
+      convert:this.tr('Hold overført til turneringen','Team transferred to tournament'),withdraw:this.tr('Hold trukket fra turneringen','Team withdrawn from tournament'),
       confirm:this.tr('Plads bekræftet af arrangør','Place confirmed by organizer'),cancel:this.c().cancelTeam,cancelAll:this.c().cancelAll,reject:this.tr('Hold afvist','Team rejected'),
       rejectAll:this.tr('Tilmelding afvist','Registration rejected')};
     return labels[action??'']??this.statusLabel(status);
   }
   issue(code:string){
-    const m:Record<string,string>={activeOffer:this.tr('Holdet har et aktivt tilbud. Afvent deltagerens svar eller svarfrist.','This team has an active offer. Wait for the participant’s response or the deadline.'),withdrawFirst:this.tr('Træk det tilknyttede sportshold tilbage først. Se sportsstatus i holddetaljerne.','Withdraw the linked sporting team first. Check sporting participation in team details.'),
+    const m:Record<string,string>={activeOffer:this.tr('Holdet har et aktivt tilbud. Afvent deltagerens svar eller svarfrist.','This team has an active offer. Wait for the participant’s response or the deadline.'),withdrawFirst:this.tr('Træk først holdet fra turneringen. Se sportsstatus i holddetaljerne.','Withdraw the team from the tournament first. Check sporting participation in team details.'),
       sportFixtures:this.tr('Kampen er planlagt. Håndter kampprogrammet i konkurrencen.','Scheduled fixtures protect this roster. Review the competition schedule.'),
-      sportResults:this.tr('Registrerede resultater beskytter sportsholdet.','Recorded results protect this sporting team.'),
+      sportResults:this.tr('Holdet har registrerede resultater og kan ikke trækkes.','This team has recorded results and cannot be withdrawn.'),
       sportActive:this.tr('Ændringer kræver en konkurrence i kladde.','Roster preparation requires a draft competition.'),
       sportGroup:this.tr('Fjern først holdet fra gruppen i konkurrencen.','Remove the group assignment in the competition first.'),
       sportRoster:this.tr('Spillere eller sportslige indstillinger beskytter holdet.','Players or sporting settings protect this team.'),
-      nameConflict:this.tr('Navnet bruges allerede. Ret holdnavnet før klargøring.','This team name is already in use. Correct the name before conversion.'),
+      nameConflict:this.tr('Navnet bruges allerede. Ret holdnavnet før overførsel.','This team name is already in use. Correct the name before transferring the team.'),
       Full:this.s().Full,Closed:this.s().Closed,NotYetOpen:this.s().NotYetOpen,Unavailable:this.s().Unavailable,
       staleRegistration:this.tr('Tilmeldingen er ændret. Genåbn detaljerne for at hente den nye version.','This registration changed. Reopen details to load the latest version.'),
       revision:this.tr('Indstillingerne er ændret. Opdater oversigten.','Settings changed. Refresh the overview.'),
@@ -196,7 +196,7 @@ export class RegistrationList implements OnDestroy {
     await this.post('/entries/'+d.id+'/decision',{revision:d.revision,action:this.decision,reason:this.reason});await this.saved(d.id);});}
   async withdraw(){
     const d=this.detail()!;
-    if(await this.confirm.ask(this.tr('Fjern det ubrugte sportshold fra konkurrencen? Den kommercielle plads bevares.','Remove the unused sporting team from the competition? The commercial place will be retained.')))
+    if(await this.confirm.ask(this.tr('Træk holdet fra turneringen? Holdet beholder sin tilmeldte plads.','Withdraw the team from the tournament? Its registered place will be retained.')))
       await this.task(async()=>{await this.post('/entries/'+d.id+'/withdraw',{revision:d.revision,action:'withdraw'});await this.saved(d.id);});
   }
   beginTransfer(){this.destination=null;this.transfer=null;this.acceptWaiting=false;this.mode.set('transfer');}

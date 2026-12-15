@@ -18,7 +18,7 @@
     @if(cat.limit){<progress [attr.aria-label]="c().occupied" [value]="cat.occupied+cat.reserved" [max]="cat.limit"></progress>}
     <small>{{ c().occupied }} {{ cat.occupied }} · {{ c().reservation }} {{ cat.reserved }} · {{ c().wait }} {{ cat.waiting }} · {{ tr('Tilbud','Offers') }} {{ cat.activeOffers }}</small>
     @if(cat.over){<small class="danger-text">{{ c().over }} · {{ cat.over }}</small>}
-    <button class="text-btn" (click)="previewConversion(cat.id)" [disabled]="busy()">{{ tr('Klargør hold','Prepare teams') }} →</button>
+    <button class="text-btn" (click)="previewConversion(cat.id)" [disabled]="busy()">{{ tr('Overfør til turnering','Transfer to tournament') }} →</button>
   </article>
  }</div>}</div>
 </section>
@@ -34,11 +34,11 @@
  <th [attr.aria-sort]="sort===col.value?(desc?'descending':'ascending'):'none'"><button (click)="order(col.value)">{{ col.label }} {{ sort===col.value?(desc?'↓':'↑'):'' }}</button></th>}<th><span class="sr-only">{{ tr('Handlinger','Actions') }}</span></th></tr></thead>
  <tbody>@for(row of result.rows;track row.id){<tr><td><button class="team-link" (click)="open(row.id)" [disabled]="busy()">{{ row.name }}</button>
  <small>{{ row.source==='Manual'?tr('Manuel','Manual'):'Online' }} @if(row.playerCount){ · {{ row.playerCount }} {{ tr('spillere','players') }} }</small>
- @if(row.sportingTeamId){<small class="linked">{{ tr('Sportshold tilknyttet','Sporting team linked') }}</small>}</td>
+ @if(row.sportingTeamId){<small class="linked">{{ tr('Deltager i turneringen','In tournament') }}</small>}</td>
  <td [attr.data-label]="s().club">{{ row.club }}</td><td [attr.data-label]="categoryLabel()">{{ row.category }}</td><td [attr.data-label]="s().country">{{ countryName(row.country,i.locale()) }}</td>
  <td data-label="Status"><span class="state" [attr.data-state]="row.allocation">{{ statusLabel(row.allocation) }}</span>
  @if(result.positions[row.id]){ <small>#{{ result.positions[row.id] }}</small>}</td>
- <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')" class="money">@if(row.allocation==='Waiting'){<small>{{ c().potential }}</small>}{{ row.pricingModel==='Free'?tr('Gratis','Free'):price(row,i.locale()) }}</td>
+ <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')">@if(row.allocation==='Waiting'){<small>{{ c().potential + ': ' }}</small>}<span class="money">{{ row.pricingModel==='Free'?tr('Gratis','Free'):price(row,i.locale()) }}</span></td>
  <td class="row-action"><button class="text-btn" (click)="open(row.id)" [attr.aria-label]="tr('Detaljer','Details')+' · '+row.name">•••</button></td></tr>}</tbody></table>
  @if(!result.rows.length){<p class="empty">{{ tr('Ingen hold matcher dine filtre.','No teams match these filters.') }}</p>}
  <div class="pager"><button class="outlined" [disabled]="page<=1" (click)="page=page-1;load()">← {{ tr('Forrige','Previous') }}</button>
@@ -47,7 +47,7 @@
 </section>}
 @if(mode();as panelMode){
 <dialog #panel aria-labelledby="registration-panel-title" (cancel)="$event.preventDefault();!busy() && close()">
- <div class="dialog-head"><h2 id="registration-panel-title" tabindex="-1">{{ panelMode==='policy'?c().config:panelMode==='convert'?tr('Klargør hold','Prepare teams'):
+ <div class="dialog-head"><h2 id="registration-panel-title" tabindex="-1">{{ panelMode==='policy'?c().config:panelMode==='convert'?tr('Overfør til turnering','Transfer to tournament'):
  panelMode==='transfer'?tr('Flyt til anden række','Transfer category'):panelMode==='correct'?tr('Ret oplysninger','Edit information'):
  panelMode==='decision'?decisionTitle():detail()?.name }}</h2>
  <button class="outlined" type="button" [disabled]="busy()" (click)="close()" [attr.aria-label]="tr('Luk','Close')">×</button></div>
@@ -77,9 +77,9 @@
  }</div>
  <h3>{{ tr('Sportslig deltagelse','Sporting participation') }}</h3>
  @if(d.sporting;as link){<p><b>{{ link.name }}</b> · {{ link.competition }}</p>
- @if(link.blocked){<p class="notice">{{ issue(link.blocked) }}</p>} @else{<button class="danger" (click)="withdraw()">{{ tr('Træk sportshold tilbage','Withdraw sporting team') }}</button>}}
- @else if(allocated(d.allocation) && d.offeringId){<button class="secondary" (click)="previewConversion(d.offeringId,d.id)">{{ tr('Opret sportshold','Create sporting team') }}</button>}
- @else{<p>{{ tr('Intet tilknyttet sportshold.','No linked sporting team.') }}</p>}
+ @if(link.blocked){<p class="notice">{{ issue(link.blocked) }}</p>} @else{<button class="danger" (click)="withdraw()">{{ tr('Træk hold fra turneringen','Withdraw team from tournament') }}</button>}}
+ @else if(allocated(d.allocation) && d.offeringId){<button class="secondary" (click)="previewConversion(d.offeringId,d.id)">{{ tr('Overfør til turnering','Transfer to tournament') }}</button>}
+ @else{<p>{{ tr('Holdet er ikke overført til turneringen.','This team has not been transferred to the tournament.') }}</p>}
  @if(!terminal(d.allocation) || hasActiveSiblings(d)){
  <section class="end-actions"><h3>{{ tr('Afslut deltagelse','End participation') }}</h3>
  @if(!terminal(d.allocation)){<h4>{{ tr('Dette hold','This team') }} · {{ d.name }}</h4><div class="actions">
@@ -126,7 +126,7 @@
  @if(panelMode==='convert' && conversion?.preview;as p){
  <h3>{{ p.category }}</h3><p>{{ p.create?tr('Ny konkurrence','New competition'):tr('Konkurrence','Competition') }} · <b>{{ p.competition }}</b></p>
  <ul class="conversion">@for(line of p.lines;track line.id){<li><strong>{{ line.name }}</strong><span>{{ line.blocked?issue(line.blocked):line.sportingTeamId?tr('Allerede tilknyttet','Already linked'):tr('Tilføjes','Will be added') }}</span></li>} @empty{<li>{{ tr('Ingen hold med tildelte pladser.','No teams with allocated places.') }}</li>}</ul>
- <button class="primary" (click)="applyConversion()" [disabled]="busy() || !canConvert()">{{ tr('Bekræft klargøring','Confirm conversion') }}</button>}
+ <button class="primary" (click)="applyConversion()" [disabled]="busy() || !canConvert()">{{ tr('Bekræft overførsel','Confirm transfer to tournament') }}</button>}
  @if(panelMode==='policy'){<form #formPolicy="ngForm" (ngSubmit)="savePolicy()"><h3>{{ policyId ? categoryName(policyId) : c().defaults }}</h3>
  <div class="fields"><label>{{ c().limit }}<input type="number" step="1" min="0" name="capacity" [disabled]="policy.inheritCapacity" [(ngModel)]="policy.capacity"></label>
  @if(policyId){<label class="check"><input type="checkbox" name="inheritCapacity" [(ngModel)]="policy.inheritCapacity">{{ c().inherit }}</label>}<small>{{ c().noLimit }}</small>

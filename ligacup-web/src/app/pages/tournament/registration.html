@@ -7,8 +7,8 @@
       <button class="outlined" type="button" (click)="copyReference()">{{ s().copy }}</button>
       <span class="copy-status" role="status">@if(copyStatus(); as status){ {{ s()[status] }} }</span>
       <h2>{{ saved.event.title }}</h2><p>{{ dates(saved.event,i.locale()) }} · {{ saved.event.venue }} {{ saved.event.address!==saved.event.venue?saved.event.address:'' }}</p>
-      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<small>{{ cap()[team.allocation] }}</small></span><span>@if(team.allocation === 'Waiting'){<small>{{ cap().potential }}</small>}<span class="money">{{ linePrice(team) }}</span></span></div>}
-      <app-registration-fees [lines]="saved.teams" [totals]="saved.totals" />
+      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<small>{{ cap()[team.allocation] }}</small></span><span>@if(team.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(team) }}</span></span></div>}
+      <app-registration-fees [manual]="manual" [lines]="saved.teams" [totals]="saved.totals" />
       @if(manual){
         <p>{{ manualNotice() }}</p>
         <a class="action secondary" [routerLink]="['/admin/tournaments',slug,'registrations']">{{ s().list }} →</a>
@@ -59,8 +59,8 @@
             @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}<small>{{ cap()[line.allocation] }}</small>
               @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'short':undefined:i.locale() }}</small>}
               @if(teams[$index].contact;as adult){<small>{{ adult.name }} · {{ adult.email }} · {{ adult.phone }}</small>}</div>
-              <span>@if(line.allocation === 'Waiting'){<small>{{ cap().potential }}</small>}<span class="money">{{ linePrice(line) }}</span></span></div>}
-            <app-registration-fees [lines]="q.lines" [totals]="q.totals" />
+              <span>@if(line.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(line) }}</span></span></div>}
+            <app-registration-fees [manual]="manual" [lines]="q.lines" [totals]="q.totals" />
             <h3>{{ s().details }}</h3><p>{{ club }} · {{ countryName(country,i.locale()) }}</p><p>{{ contact.name }}<br>{{ contact.email }} · {{ contact.phone }}</p>
             @if(notes){<p>{{ notes }}</p>}
             @if(q.event.conditions || q.event.rules){<h3>{{ s().conditions }}</h3><p>{{ q.event.conditions }}</p><div class="rules-content" [innerHTML]="q.event.rules"></div>}

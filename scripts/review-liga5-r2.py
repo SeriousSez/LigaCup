@@ -1,4 +1,4 @@
-"""Exercise LIGA5-R2 in real Microsoft Edge against the disposable local review API."""
+"""Exercise LIGA5-R2A in real Microsoft Edge against the disposable local review API."""
 import argparse
 import importlib.util
 import os
@@ -10,8 +10,8 @@ from playwright.sync_api import expect
 spec = importlib.util.spec_from_file_location('review', Path(__file__).with_name('review-liga4.py'))
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
-out = base.ROOT / 'artifacts/liga5-r2'
-screens = base.ROOT / 'docs/reviews/LIGA5-R2-screens'
+out = base.ROOT / 'artifacts/liga5-r2a'
+screens = base.ROOT / 'docs/reviews/LIGA5-R2A-screens'
 screens.mkdir(exist_ok=True)
 parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()
@@ -57,8 +57,14 @@ def review(pw,password,media):
             page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
             page.wait_for_timeout(240)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),name
-            if not args.owner:page.screenshot(path=screens/(name+'.png'),full_page=full,animations='disabled')
+            if not args.owner and name in {
+                '03-single','03-mobile','04-teams','05-allocation','05-groups','06-generator','06-schedule',
+                '11-quote','12-conversion','19-mixed'
+            }:
+                page.screenshot(path=screens/(name+'.png'),full_page=full,animations='disabled')
             print(name,flush=True)
+        def switch_language():
+            page.locator('button[appLanguage]:visible').first.click()
         def nav(key):
             page.locator('.work-side .event-nav a[href$="/'+key+'"]').click()
         def choose(host,label):
@@ -118,10 +124,19 @@ def review(pw,password,media):
             goto('/admin/tournaments/'+slug,'.metric-strip')
             return slug
         def generate(expected):
-            nav('schedule')
+            if expected==9:
+                page.get_by_role('link',name='Generer kampprogram').click()
+            else:
+                nav('schedule')
             page.locator('.fixture-generator').wait_for()
+            expect(page.locator('.fixture-tools')).not_to_contain_text('Erstat eksisterende')
+            if expected==9:
+                page.set_viewport_size(dict(width=390,height=844))
+                shot('06-generator-mobile')
+                page.set_viewport_size(dict(width=1440,height=1000))
+                shot('06-generator',True)
             with page.expect_response(lambda r:r.url.endswith('/fixtures') and r.request.method=='POST') as saved:
-                page.locator('.fixture-tools button.primary').click()
+                button('Generer kampprogram').click()
             assert saved.value.ok,saved.value.text()[:180]
             expect(page.locator('.fixture-summary')).to_have_count(expected)
             cup=load_cup(page.url.split('/')[-2])
@@ -139,11 +154,34 @@ def review(pw,password,media):
                 assert not errors,errors[:2]
                 return
             slug=create('Fjord Cup')
+            expect(page.locator('.metric-strip')).to_contain_text('Deltagende hold')
             shot('02-overview')
             nav('teams')
-            page.locator('.create-team input').first.fill('Nord IF')
-            page.locator('.create-team button.outlined').click()
+            expect(button('Tilføj hold')).to_have_class(re.compile('primary'))
+            expect(button('Tilføj flere hold')).to_have_class(re.compile('secondary'))
+            imported=page.get_by_role('link',name='Hent fra tilmeldinger')
+            expect(imported).to_have_class(re.compile('outlined'))
+            capacity=page.locator('.capacity strong')
+            expect(capacity).to_have_text(['0 / 9','9'])
+            button('Tilføj hold').click()
+            name_input=page.locator('.create-team input').first
+            expect(name_input).to_be_focused()
+            name_input.fill('  ')
+            expect(button('Gem hold')).to_be_disabled()
+            name_input.fill('Nord IF')
+            page.locator('.create-team input').last.fill('NIF')
+            name_input.press('Enter')
             expect(page.locator('.team-choice')).to_have_count(1)
+            expect(capacity).to_have_text(['1 / 9','8'])
+            button('Tilføj hold').click()
+            expect(name_input).to_have_value('')
+            name_input.fill('Fjord 1')
+            shot('03-single')
+            page.set_viewport_size(dict(width=390,height=844))
+            shot('03-mobile',True)
+            page.set_viewport_size(dict(width=1440,height=1000))
+            page.locator('.create-team button.neutral').click()
+            expect(button('Tilføj hold')).to_be_focused()
             button('Tilføj flere hold').click()
             page.locator('textarea').first.fill('Nord IF\n\n Fjord 1\nFjord 1 ')
             button('Gennemse listen').click()
@@ -153,16 +191,47 @@ def review(pw,password,media):
             shot('03-bulk',True)
             button('Gem alle hold').click()
             expect(page.locator('.team-choice')).to_have_count(9)
-            shot('04-teams')
+            expect(capacity).to_have_text(['9 / 9','0'])
+            expect(page.get_by_text('8 hold tilføjet',exact=True)).to_be_visible()
+            switch_language()
+            expect(page.get_by_text('8 teams added',exact=True)).to_be_visible()
+            switch_language()
+            shot('04-teams',True)
             nav('groups')
             choose(page.locator('[data-guide-target=admin-structure] app-select').first,'Kun puljespil')
             page.get_by_label('Antal puljer').fill('3')
-            button('Opret og fordel automatisk').click()
-            expect(page.locator('.group-card')).to_have_count(4)
+            page.set_viewport_size(dict(width=390,height=844))
+            shot('05-allocation-mobile')
+            page.set_viewport_size(dict(width=1440,height=1000))
+            shot('05-allocation',True)
+            button('Opret puljer og fordel hold automatisk').click()
+            cards=page.locator('.group-card')
+            expect(cards).to_have_count(3)
+            expect(cards.filter(has_text='Ingen pulje')).to_have_count(0)
+            first_group=cards.first.locator('h4').inner_text().split(' · ')[0]
+            choose(cards.first.locator('.group-team app-select').first,'Ingen pulje')
+            expect(cards).to_have_count(4)
+            unassigned=cards.filter(has_text='Ingen pulje')
+            expect(unassigned.locator('.group-team')).to_have_count(1)
+            choose(unassigned.locator('app-select'),first_group)
+            expect(cards).to_have_count(3)
+            for i in range(3):expect(cards.nth(i).locator('.group-team')).to_have_count(3)
             shot('05-groups',True)
+            page.set_viewport_size(dict(width=390,height=844))
+            shot('05-groups-mobile')
+            page.set_viewport_size(dict(width=1440,height=1000))
             cup=generate(9)
             assert len(cup['teams'])==9 and len(cup['groups'])==3
             shot('06-schedule',True)
+            expect(page.locator('.fixture-tools')).not_to_have_attribute('open','')
+            page.locator('.fixture-tools summary').click()
+            expect(page.get_by_label('Erstat eksisterende kampe')).not_to_be_checked()
+            page.locator('.fixture-tools summary').click()
+            nav('groups')
+            expect(page.locator('.group-card')).to_have_count(3)
+            expect(page.locator('.allocation')).to_have_count(0)
+            expect(page.get_by_role('link',name='Generer kampprogram')).to_have_count(0)
+            nav('schedule')
             page.locator('.fixture-summary').last.click()
             page.locator('.schedule-row input[type=time]').fill('11:00')
             with page.expect_response(lambda r:'/matches/' in r.url and r.request.method=='PUT') as edited:
@@ -217,6 +286,10 @@ def review(pw,password,media):
                 reg.locator('input[autocomplete='+field+']').fill(value)
             reg.locator('button.primary').click()
             expect(reg.locator('.total')).to_contain_text('900')
+            expect(reg.locator('.total')).to_contain_text('Samlet deltagergebyr')
+            switch_language()
+            expect(reg.locator('.total')).to_contain_text('Total participation fee')
+            switch_language()
             shot('11-quote',True)
             with page.expect_response(lambda r:r.url.endswith('/manual') and r.request.method=='POST') as result:
                 reg.locator('button.primary').click()
@@ -224,6 +297,7 @@ def review(pw,password,media):
             assert [r['feeMinor'] for r in receipt['teams']]==[40000,50000]
             assert receipt['totals']==[{'currency':'DKK','feeMinor':90000}]
             expect(reg.locator('.confirmation')).to_contain_text('Tilmelding gemt')
+            expect(reg.locator('.total')).to_contain_text('Samlet deltagergebyr')
             shot('11-receipt',True)
             nav('registrations')
             for name in ['Engby A','Engby B']:
@@ -233,18 +307,26 @@ def review(pw,password,media):
                 expect(page.locator('dialog[open] .state')).to_have_attribute('data-state','Accepted')
                 page.locator('dialog[open] .dialog-head button').click()
                 expect(page.locator('dialog[open]')).to_have_count(0)
-            if page.locator('.capacity-toggle').get_attribute('aria-expanded')=='false': page.locator('.capacity-toggle').click()
-            page.locator('.category .text-btn').last.click()
+            nav('teams')
+            expect(capacity).to_have_text(['2 / 2','0'])
+            expect(page.locator('.team-choice')).to_have_count(0)
+            imported.click()
             expect(page.locator('.conversion li')).to_have_count(2)
+            expect(page.locator('dialog[open] h2')).to_contain_text('Overfør til turnering')
             shot('12-conversion')
-            button('Bekræft klargøring').click()
+            button('Bekræft overførsel').click()
             expect(page.locator('tbody .linked')).to_have_count(2)
+            if page.locator('.capacity-toggle').get_attribute('aria-expanded')=='false': page.locator('.capacity-toggle').click()
+            switch_language()
             page.locator('.category .text-btn').last.click()
-            expect(button('Bekræft klargøring')).to_be_disabled()
+            expect(page.locator('dialog[open] h2')).to_contain_text('Transfer to tournament')
+            expect(button('Confirm transfer to tournament')).to_be_disabled()
             page.keyboard.press('Escape')
+            switch_language()
             shot('13-registered')
             nav('teams')
             expect(page.locator('.team-choice')).to_have_count(2)
+            expect(capacity).to_have_text(['2 / 2','0'])
             cup2=generate(2)
             assert sorted(t['squadSize'] for t in cup2['teams'])==[8,10]
             goto('/admin/org/plan/'+second+'/registration','fieldset.panel')
@@ -279,7 +361,13 @@ def review(pw,password,media):
             page.evaluate("localStorage.setItem('ligacup.language','en')")
             goto('/admin/tournaments/'+slug,'.metric-strip')
             expect(page.locator('.work-side .event-nav')).to_contain_text('Team registrations')
+            expect(page.locator('.metric-strip')).to_contain_text('Participating teams')
             shot('17-english')
+            nav('teams')
+            expect(button('Add team')).to_be_visible()
+            expect(button('Add multiple teams')).to_be_visible()
+            expect(page.get_by_role('link',name='Import from registrations')).to_be_visible()
+            expect(page.locator('.capacity')).to_contain_text('Available places')
             assert not errors,errors[:2]
             print('PASS A + B',flush=True)
             if args.owner:
@@ -350,11 +438,16 @@ def mixed(page,request,goto,shot):
     goto(work+'/registrations','.metrics')
     expect(page.locator('tbody .linked')).to_have_count(2)
     if page.locator('.capacity-toggle').get_attribute('aria-expanded')=='false': page.locator('.capacity-toggle').click()
+    expect(page.locator('tbody')).to_contain_text(re.compile(r'Gebyr ved accepteret plads:\s+500\s+kr'))
     shot('19-mixed',True)
+    page.locator('button[appLanguage]:visible').first.click()
+    expect(page.locator('tbody')).to_contain_text('Fee if the place is accepted: ')
+    page.locator('button[appLanguage]:visible').first.click()
     goto(work+'/teams','.category-selection')
     page.locator('.category-selection .trigger').click()
     page.get_by_role('option',name='U9',exact=True).click()
     expect(page.locator('.team-choice')).to_have_count(3)
+    expect(page.locator('.capacity strong')).to_have_text(['3 / 3','0'])
     shot('20-mixed-teams')
     side=page.locator('.work-side')
     side.locator('a[href$="/groups"]').click()

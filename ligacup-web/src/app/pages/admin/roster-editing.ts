@@ -40,15 +40,17 @@ export class RosterEditing {
   private pendingGroup: { name: string; sortOrder: number } | null = null;
 
   bulkNames = '';
-  async addList(names:string[],existingTeamIds:number[]){
+  async addList(names:string[],existingTeamIds:number[]):Promise<number|null>{
+    let added:number|null=null;
     await this.workspace.structuralCommand(async()=>{
       const data=this.workspace.detail()!;
-      await firstValueFrom(this.workspace.api.addTeams(data.tournament.id,names,existingTeamIds));
+      const result=await firstValueFrom(this.workspace.api.addTeams(data.tournament.id,names,existingTeamIds));
       this.bulkNames='';
       this.workspace.structuralFixtureChange.set(true);
       await this.workspace.store.reload();
-      this.workspace.message.set(this.workspace.t().common.saved+' · '+names.length);
+      added=result.added;
     });
+    return added;
   }
   async allocate(count:number){
     await this.workspace.structuralCommand(async()=>{
@@ -99,7 +101,14 @@ export class RosterEditing {
     this.workspace.requestConfirmation(groupName, () => this.removeGroup(groupId));
   }
 
-  async addTeam(): Promise<void> {
+  resetTeam(): void {
+    this.newTeamName = '';
+    this.newTeamShort = '';
+    this.newTeamGroupId = null;
+  }
+
+  async addTeam(): Promise<boolean> {
+    let saved = false;
     await this.workspace.structuralCommand(async () => {
       const data = this.workspace.detail();
       if (!data || !this.newTeamName.trim()) {
@@ -115,12 +124,12 @@ export class RosterEditing {
       );
 
       this.selectedTeamId.set(added.id);
-      this.newTeamName = '';
-      this.newTeamShort = '';
-      this.newTeamGroupId = null;
+      this.resetTeam();
       this.workspace.structuralFixtureChange.set(true);
       await this.workspace.store.reload();
+      saved = true;
     });
+    return saved;
   }
 
   async assignGroup(

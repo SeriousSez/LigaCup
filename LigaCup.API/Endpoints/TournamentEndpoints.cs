@@ -32,13 +32,18 @@ public static class TournamentEndpoints
 
         adminApi.MapGet("/", async (TournamentService service, CancellationToken ct) =>
             Results.Ok(await service.GetAllAsync(ct))).WithMetadata(new OrganizationPolicy(Permission.Read));
-        adminApi.MapGet("/{slug}", async (string slug, TournamentService service, LigaCup.Infrastructure.LigaCupContext db, CancellationToken ct) =>
+        adminApi.MapGet("/{slug}", async (string slug, TournamentService service, LigaCup.Infrastructure.LigaCupContext db, HttpContext http, CancellationToken ct) =>
         {
             var tournament = await service.LoadGraphAsync(slug, ct);
             if (tournament == null) return Results.NotFound();
             var detail = service.BuildDetail(tournament);
             var publication = await db.Listings.Where(l => l.TournamentId == tournament.Id).Select(l => l.Publication).FirstOrDefaultAsync(ct);
-            return Results.Ok(detail with { Tournament = detail.Tournament with { Publication = publication } });
+            return Results.Ok(detail with
+            {
+                Tournament = detail.Tournament with { Publication = publication },
+                RosterCapacity = http.Items[typeof(OrganizationRole)] is OrganizationRole role && role.CanEdit()
+                    ? await service.GetRosterCapacityAsync(tournament, ct) : null
+            });
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
 
         adminApi.MapPost("/", async (SaveTournamentRequest request, TournamentService service, CancellationToken cancellationToken) =>

@@ -288,6 +288,21 @@ public class TournamentService(LigaCupContext dbContext)
         return true;
     }
 
+    public async Task<RosterCapacityDto> GetRosterCapacityAsync(Tournament tournament, CancellationToken ct)
+    {
+        // Use the same category as RequirePlaces, even when several categories link to this competition.
+        var category = await (from o in CategoryCapacity.RosterCategories(dbContext)
+                              join l in dbContext.Listings on o.ListingId equals l.Id
+                              where o.CompetitionId == tournament.Id && l.Tournament.OrganizationId == tournament.OrganizationId
+                              select new { o.Id, Limit = o.InheritCapacity ? l.DefaultCapacity : o.Capacity })
+            .SingleOrDefaultAsync(ct);
+        if (category == null) return new(tournament.Teams.Count, 0, null, null);
+
+        var counts = await CategoryCapacity.Read(dbContext, [category.Id], dbContext.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        var places = counts.GetValueOrDefault(category.Id);
+        return new(places.Occupied, places.Reserved, category.Limit, places.AvailableToNewTeams(category.Limit));
+    }
+
     private async Task RequirePlaces(int tournamentId, int adding, CancellationToken ct)
     {
         var plans = await CompetitionListings(tournamentId, ct);

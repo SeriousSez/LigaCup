@@ -9,6 +9,9 @@ public enum Permission { Context, Platform, Read, Edit, Members, Settings }
 
 public static class AuthorizationPolicies
 {
+    public static bool CanEdit(this OrganizationRole role) =>
+        role is OrganizationRole.Owner or OrganizationRole.Administrator or OrganizationRole.TournamentManager;
+
     public static bool CanManage(this OrganizationRole actor, OrganizationRole target) =>
         actor == OrganizationRole.Owner || actor == OrganizationRole.Administrator &&
             target is OrganizationRole.TournamentManager or OrganizationRole.Viewer;
@@ -37,7 +40,7 @@ public static class AuthorizationPolicies
         return permission switch
         {
             Permission.Read => Enum.IsDefined(membership.Role),
-            Permission.Edit => membership.Role is OrganizationRole.Owner or OrganizationRole.Administrator or OrganizationRole.TournamentManager,
+            Permission.Edit => membership.Role.CanEdit(),
             Permission.Members => membership.Role is OrganizationRole.Owner or OrganizationRole.Administrator,
             Permission.Settings => membership.Role == OrganizationRole.Owner,
             _ => false

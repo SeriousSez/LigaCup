@@ -1753,7 +1753,7 @@ export const english: Strings = {
         groupStage: 'Group stage',
         knockoutBracket: 'Knockout bracket',
         replaceExisting: 'Replace existing fixtures',
-        generate: 'Generate fixtures',
+        generate: 'Generate schedule',
         seedKnockout: 'Seed knockout from tables',
         generated: 'Generated {count} fixtures.',
         generateBlocked: 'The fixtures could not be generated.',

@@ -42,17 +42,6 @@ app-admin-setup {
       width: 100%;
     }
 
-    .add-team {
-      display: grid;
-      grid-template-columns: 1fr 90px;
-      gap: 0.5rem;
-    }
-
-    .add-team button,
-    .add-team select {
-      grid-column: 1 / -1;
-    }
-
     .add-player {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
@@ -268,25 +257,6 @@ app-admin-setup {
 
       .narrow {
         max-width: 220px;
-      }
-
-      .add-team {
-        display: flex;
-        flex-wrap: wrap;
-      }
-
-      .add-team input,
-      .add-team select {
-        max-width: 220px;
-      }
-
-      .add-team .tiny-input {
-        max-width: 90px;
-      }
-
-      .add-team button,
-      .add-team select {
-        grid-column: auto;
       }
 
       .add-player {

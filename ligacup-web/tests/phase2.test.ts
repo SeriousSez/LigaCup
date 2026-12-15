@@ -46,6 +46,47 @@ function setup() {
     push: (match: any) => push({ slug: 'cup', match, tables: [], bracket: [], topScorers: [] }), reconnect: () => reconnect() };
 }
 
+test('an empty schedule cannot submit a stale replacement flag', async () => {
+  const x = setup();
+  x.server.matches = [];
+  await x.component.ngOnInit();
+  x.component.schedule.replaceExisting = true;
+  x.api.generateFixtures = (...args:unknown[]) => { x.calls.push(args); return of({generated:1}); };
+  await x.component.schedule.generate();
+  assert.equal(x.calls.length, 1);
+  assert.equal(x.calls[0][3], false);
+});
+
+test('bulk entry uses the server count and preserves the preview input on conflict', async () => {
+  const x = setup(); await x.component.ngOnInit();
+  const roster = x.component.roster;
+  roster.bulkNames = 'North\nSouth';
+  x.api.addTeams = () => throwError(() => new HttpErrorResponse({ status: 409 }));
+  assert.equal(await roster.addList(['North','South'],[1,2]), null);
+  assert.equal(roster.bulkNames, 'North\nSouth');
+  x.api.addTeams = (id:number, names:string[], existing:number[]) => {
+    assert.deepEqual([id, names, existing], [1, ['North','South'], [1,2]]);
+    return of({added:1});
+  };
+  assert.equal(await roster.addList(['North','South'],[1,2]), 1);
+  assert.equal(roster.bulkNames, '');
+});
+
+test('single entry retains a rejected draft and resets it after a successful save', async () => {
+  const x = setup(); await x.component.ngOnInit();
+  const roster = x.component.roster;
+  roster.newTeamName = 'North';
+  roster.newTeamShort = 'NOR';
+  roster.newTeamGroupId = 4;
+  x.api.saveTeam = () => throwError(() => new HttpErrorResponse({ status: 409 }));
+  assert.equal(await roster.addTeam(), false);
+  assert.deepEqual([roster.newTeamName, roster.newTeamShort, roster.newTeamGroupId], ['North','NOR',4]);
+  x.api.saveTeam = () => of({id:3});
+  assert.equal(await roster.addTeam(), true);
+  assert.equal(roster.selectedTeamId(), 3);
+  assert.deepEqual([roster.newTeamName, roster.newTeamShort, roster.newTeamGroupId], ['', '', null]);
+});
+
 test('actual setup drafts survive live scores, reconnect, membership reload and copy without mutating canonical store', async () => {
   const x = setup(); await x.component.ngOnInit();
   const draft = x.component.detail().matches[0]; draft.pitchNumber = 7;
