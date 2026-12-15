@@ -3,15 +3,20 @@
   @if (receipt(); as saved) {
     <section class="card confirmation">
       <p class="badge">{{ s()[saved.status] }}</p>
-      <h1>{{ s().received }}</h1><p>{{ s().reference }} <strong class="reference">{{ saved.reference }}</strong></p>
+      <h1>{{ manual ? (i.language()==='da'?'Tilmelding gemt':'Registration saved') : s().received }}</h1><p>{{ s().reference }} <strong class="reference">{{ saved.reference }}</strong></p>
       <button class="outlined" type="button" (click)="copyReference()">{{ s().copy }}</button>
       <span class="copy-status" role="status">@if(copyStatus(); as status){ {{ s()[status] }} }</span>
       <h2>{{ saved.event.title }}</h2><p>{{ dates(saved.event,i.locale()) }} · {{ saved.event.venue }} {{ saved.event.address!==saved.event.venue?saved.event.address:'' }}</p>
       @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<small>{{ cap()[team.allocation] }}</small></span><span>@if(team.allocation === 'Waiting'){<small>{{ cap().potential }}</small>}<span class="money">{{ linePrice(team) }}</span></span></div>}
       <app-registration-fees [lines]="saved.teams" [totals]="saved.totals" />
-      <p>{{ s().nextSteps }}</p>
-      @if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
-      @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
+      @if(manual){
+        <p>{{ manualNotice() }}</p>
+        <a class="action secondary" [routerLink]="['/admin/tournaments',slug,'registrations']">{{ s().list }} →</a>
+      } @else {
+        <p>{{ s().nextSteps }}</p>
+        @if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
+        @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
+      }
     </section>
   } @else {
     <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ manual ? (i.language()==='da'?'Manuel tilmelding':'Manual registration') : s().action }}</h1>
@@ -60,9 +65,9 @@
             @if(notes){<p>{{ notes }}</p>}
             @if(q.event.conditions || q.event.rules){<h3>{{ s().conditions }}</h3><p>{{ q.event.conditions }}</p><div class="rules-content" [innerHTML]="q.event.rules"></div>}
             @if(hasWaiting()){<label class="check"><input type="checkbox" [disabled]="busy() || ambiguous()" [(ngModel)]="acknowledgeWaiting">{{ cap().consent }}</label>}
-            @if(hasFee(q.totals)){<p>{{ s().payment }}</p>}
+            @if(manual){<p>{{ manualNotice() }}</p>} @else if(hasFee(q.totals)){<p>{{ s().payment }}</p>}
             <div class="actions"><button class="neutral" [disabled]="busy() || ambiguous()" (click)="go(1)">{{ s().back }}</button>
-              <button class="primary" [disabled]="busy() || (hasWaiting() && !acknowledgeWaiting)" (click)="submit()">{{ ambiguous()?s().retry:s().submit }}</button></div>
+              <button class="primary" [disabled]="busy() || (hasWaiting() && !acknowledgeWaiting)" (click)="submit()">{{ ambiguous()?s().retry:manual?(i.language()==='da'?'Gem tilmelding':'Save registration'):s().submit }}</button></div>
           }}
         }
       </section>

@@ -27,6 +27,9 @@ export class Registration {
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   readonly manual = !!this.route.snapshot.data['manualRegistration'];
+  readonly manualNotice = computed(()=>this.i.language()==='da'
+    ? 'Manuel tilmelding sender ingen mail og registrerer ingen betaling.'
+    : 'Manual registration sends no email and records no payment.');
   readonly categoryLabel=computed(()=>this.manual?(this.i.language()==='da'?'Række':'Category'):this.s().category);
   readonly slug = this.route.snapshot.paramMap.get('slug') ?? this.route.parent!.snapshot.paramMap.get('slug')!;
   private readonly url = environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(this.slug);
