@@ -1,8 +1,8 @@
 import type { Listing } from './commercial';
 
 export interface Adult { name: string; email: string; phone: string }
-export interface TeamEntry { name: string; offeringId: number; contact: Adult | null }
-export interface Fee { feeMinor: number; currency: string }
+export interface TeamEntry { name: string; offeringId: number; playerCount?:number|null; contact: Adult | null }
+export interface Fee { pricingModel?:import('./commercial').PricingModel; unitPriceMinor?:number; playerCount?:number|null; feeMinor: number; currency: string }
 export interface RegistrationEvent extends Pick<Listing,'title'|'venue'|'address'|'tournamentDateUtc'|'endsUtc'|'rules'> {
   conditions: string | null; contacts: string[];
 }

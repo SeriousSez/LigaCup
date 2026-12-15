@@ -12,7 +12,7 @@ namespace LigaCup.API.Endpoints;
 public record VenueEdit(int Version, bool Archived, VenueDetails Details);
 public record EventPlan(string Name, DateTime? TournamentDateUtc, string? Revision, int? VenueVersionId,
     string[] Pitches, int WizardStep, int DefaultFeeMinor, string DefaultCurrency, int? DefaultCapacity,
-    string? Rules, string? Parking, ListingInput Listing);
+    string? Rules, string? Parking, ListingInput Listing, PricingModel? DefaultPricingModel = null, int? DefaultSquadLimit = null);
 
 public static class OrganizerEndpoints
 {
@@ -47,7 +47,7 @@ public static class OrganizerEndpoints
                     m.HomeTeamId, m.AwayTeamId, homeTeamName = m.HomeTeam == null ? null : m.HomeTeam.Name,
                     awayTeamName = m.AwayTeam == null ? null : m.AwayTeam.Name,
                     minutes = m.Tournament.PeriodCount * m.Tournament.PeriodDurationMinutes
-                        + (m.Tournament.PeriodCount - 1) * m.Tournament.BreakDurationMinutes })
+                        + (m.Tournament.PeriodCount - 1) * m.Tournament.BreakDurationMinutes + (m.Tournament.MatchIntervalMinutes ?? 0) })
                 .ToArrayAsync(ct);
             return Results.Ok(new { pitches = TournamentService.SelectedPitches(plan), bookings,
                 eventSlug = plan == null ? null : await db.Tournaments.Where(t => t.Id == plan.TournamentId)
@@ -63,7 +63,9 @@ public static class OrganizerEndpoints
             : await db.Venues.SingleOrDefaultAsync(v => v.Id == id && v.OrganizationId == db.OrganizationScope, ct) ?? throw new KeyNotFoundException();
         if (venue.Version != input.Version) throw new RequestConflictException("revision");
         var d = input.Details ?? throw new RequestValidationException("venue", "required");
-        RequestValidation.Text(d.Name, "name", 160, required: true);
+        RequestValidation.Text(d.Name, "name", 160);
+        d = d with { Name = d.Name?.Trim() ?? "" };
+        RequestValidation.Require(d.Name.Length > 0 || !string.IsNullOrWhiteSpace(d.Street), "address", "required");
         RequestValidation.Text(d.PlaceId, "placeId", 255);
         foreach (var value in new[] { d.Street, d.PostalCode, d.City, d.Country }) RequestValidation.Text(value, "address", 200);
         foreach (var value in new[] { d.Parking, d.Practical }) RequestValidation.Text(value, "practical", 4000);
@@ -89,7 +91,13 @@ public static class OrganizerEndpoints
             TournamentFormat.GroupsThenKnockout, TournamentStatus.Draft, 3, 1, 0, 1, 2, false, false, false,
             PlayerRegistrationMode.NamesAndNumbers, false, 1, 10, 0, 5, 4, true, false, true, null);
 
-    private static async Task<IResult> SaveEvent(int id, EventPlan input, LigaCupContext db, TournamentService service, CancellationToken ct)
+    private static string? Location(CommercialListing l)
+    {
+        var label = l.Venue ?? l.VenueVersion?.Read().Label();
+        return label?.Length > 160 ? label[..160] : label;
+    }
+
+    private static async Task<IResult> SaveEvent(int id, EventPlan input, LigaCupContext db, TournamentService service, RegistrationLaunch launch, CancellationToken ct)
     {
         RequestValidation.Text(input.Name, "name", 120, required: true);
         RequestValidation.Text(input.Rules, "rules", 20000);
@@ -102,19 +110,22 @@ public static class OrganizerEndpoints
         var l = await CommercialEndpoints.Load(db, tournament.Id, ct);
         if (input.VenueVersionId != l.VenueVersionId)
         {
-            var priorVenueName = l.VenueVersion?.Read().Name;
+            var priorVenueName = l.VenueVersion?.Read().Label();
             l.VenueVersion = input.VenueVersionId == null ? null :
                 await db.VenueVersions.SingleOrDefaultAsync(v => v.Id == input.VenueVersionId
                     && v.Venue.OrganizationId == db.OrganizationScope && !v.Venue.Archived && v.Version == v.Venue.Version, ct)
                 ?? throw new RequestValidationException("venue", "unavailable");
             l.VenueVersionId = input.VenueVersionId;
             if (tournament.Location == null || tournament.Location == priorVenueName)
-                tournament.Location = l.VenueVersion?.Read().Name;
+                tournament.Location = Location(l);
         }
         var available = l.VenueVersion?.Read().Pitches.Where(p => p.Active).Select(p => p.Identifier) ?? [];
         RequestValidation.Require(input.Pitches != null && input.Pitches.Distinct().Count() == input.Pitches.Length
             && !input.Pitches.Except(available).Any(), "pitches", "invalid");
         l.SelectedPitches = JsonSerializer.Serialize(input.Pitches);
+        l.DefaultPricingModel = ParticipationPricing.Validate(input.DefaultPricingModel, input.DefaultFeeMinor);
+        RequestValidation.Require(input.DefaultSquadLimit is null or > 0, "squadLimit", "invalid");
+        l.DefaultSquadLimit = input.DefaultSquadLimit;
         l.DefaultFeeMinor = input.DefaultFeeMinor;
         l.DefaultCurrency = input.DefaultCurrency;
         l.DefaultCapacity = input.DefaultCapacity;
@@ -125,7 +136,7 @@ public static class OrganizerEndpoints
         tournament.Rules = RichHtml.Sanitize(input.Rules);
         tournament.Parking = RichHtml.Sanitize(input.Parking);
         tournament.UpdatedUtc = DateTime.UtcNow;
-        return await CommercialEndpoints.Apply(l, input.Listing!, db, ct);
+        return await CommercialEndpoints.Apply(l, input.Listing!, db, launch, ct);
     }
 
     private static async Task<IResult> Prepare(int id, int category, int version, LigaCupContext db, TournamentService service, CancellationToken ct)
@@ -144,7 +155,7 @@ public static class OrganizerEndpoints
             return await db.Tournaments.SingleAsync(t => t.Id == existing && t.OrganizationId == db.OrganizationScope, ct);
         var name = l.Tournament.Name + " · " + o.Name;
         var cup = await service.SaveTournamentAsync(null, NewTournament(name[..Math.Min(120, name.Length)], l.Tournament.TournamentDateUtc,
-            l.Venue ?? l.VenueVersion?.Read().Name ?? l.Tournament.Location), ct);
+            Location(l) ?? l.Tournament.Location), ct);
         o.CompetitionId = cup.Id;
         o.PreparedCompetition = true;
         l.Version++;

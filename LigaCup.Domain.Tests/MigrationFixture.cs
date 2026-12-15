@@ -101,7 +101,7 @@ internal sealed class MigrationFixture : IDisposable
             }
             await db.SaveChangesAsync();
             var commercial = db.Listings.Local.First(l => l.TournamentId == 100);
-            commercial.Offerings.Add(new ParticipationOffering { Name = "U9", CompetitionId = 100, Currency = "DKK", FeeMinor = 32000, Capacity = 8 });
+            commercial.Offerings.Add(new ParticipationOffering { Name = "U9", CompetitionId = 100, Currency = "DKK", PricingModel = PricingModel.PerTeam, FeeMinor = 32000, Capacity = 8 });
             var contact = new OrganizationContact { OrganizationId = 1, Email = "review@example.test", TournamentEligible = true, TournamentDefault = true, Verified = true, Purpose = ContactPurpose.Tournament };
             db.Contacts.Add(contact);
             await db.SaveChangesAsync();

@@ -42,7 +42,7 @@ import { AdminSetup } from './admin-setup';
         </div><h4>{{ t().setup.format }}</h4><div class="form-grid">
           <label>
             {{ t().setup.format }}
-            <app-select [label]="t().setup.format" [options]="workspace.formatOptions()" [(ngModel)]="workspace.settings.format" />
+            <app-select [label]="t().setup.format" [options]="workspace.formatOptions()" [ngModel]="workspace.settings.format" (ngModelChange)="workspace.changeFormat($event)" />
           </label>
         </div><h4>{{ t().workspace.scoring }}</h4><div class="form-grid">
           <label>

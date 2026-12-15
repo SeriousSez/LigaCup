@@ -7,7 +7,7 @@ import { routes } from './app.routes';
 
 class WorkspaceReuseStrategy extends BaseRouteReuseStrategy {
   override shouldReuseRoute(next: ActivatedRouteSnapshot, current: ActivatedRouteSnapshot): boolean {
-    if ((next.routeConfig?.data?.['tournamentWorkspace'] || next.routeConfig?.path === 'org/plan/:slug') && next.params['slug'] !== current.params['slug']) return false;
+    if ((next.routeConfig?.data?.['tournamentWorkspace'] || next.routeConfig?.path?.startsWith('org/plan/:slug')) && next.params['slug'] !== current.params['slug']) return false;
     return super.shouldReuseRoute(next, current);
   }
 }

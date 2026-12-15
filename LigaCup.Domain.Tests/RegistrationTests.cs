@@ -31,9 +31,10 @@ public partial class RegistrationTests
             l.DefaultCapacity = 1;
             l.DefaultCurrency = "EUR";
             l.DefaultFeeMinor = 2500;
+            l.DefaultPricingModel = PricingModel.PerTeam;
             l.Offerings.AddRange([
                 new() { Id = 91, Name = "Five", InheritCapacity = true, InheritFee = true },
-                new() { Id = 92, Name = "Seven", FeeMinor = 12500, Currency = "DKK" }
+                new() { Id = 92, Name = "Seven", PricingModel = PricingModel.PerTeam, FeeMinor = 12500, Currency = "DKK" }
             ]);
             db.AddRange(l.Offerings);
             await db.SaveChangesAsync();

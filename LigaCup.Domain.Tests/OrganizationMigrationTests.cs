@@ -44,8 +44,8 @@ public class OrganizationMigrationTests
         await Insert(new Tournament { Id = 40, Slug = "classic", Name = "Classic", Rules = "<p>Public rules</p>",
             FirstHomeTeamId = 50, Parking = "<img src='/uploads/rules/map.png'>" }, "OrganizationId");
         await Insert(new TournamentGroup { Id = 20, TournamentId = 40, Name = "A" });
-        await Insert(new Team { Id = 50, TournamentId = 40, GroupId = 20, Name = "Home" });
-        await Insert(new Team { Id = 51, TournamentId = 40, Name = "Away" });
+        await Insert(new Team { Id = 50, TournamentId = 40, GroupId = 20, Name = "Home" }, "SquadSize");
+        await Insert(new Team { Id = 51, TournamentId = 40, Name = "Away" }, "SquadSize");
         await Insert(new Player { Id = 70, TeamId = 50, Name = "Player" });
         await Insert(new Match { Id = 60, TournamentId = 40, GroupId = 20, HomeTeamId = 50, AwayTeamId = 51, HomeScore = 2 }, "PitchLabel");
         await Insert(new MatchEvent { Id = 80, MatchId = 60, TeamId = 50, PlayerId = 70, Minute = 12 }, "TournamentId");
@@ -183,6 +183,9 @@ public class OrganizationMigrationTests
 
     [LocalMigrationFact, Trait("Category", "Migration")]
     public Task AllocationBackupImportsThroughManagementUpgrade() => CheckVenueBackup("20261213030951_CategoryAllocation");
+
+    [LocalMigrationFact, Trait("Category", "Migration")]
+    public Task ManagementBackupImportsThroughPricingUpgrade() => CheckVenueBackup("20261213034231_OrganizerRegistrationManagement");
 
     private static async Task CheckVenueBackup(string baseline)
     {

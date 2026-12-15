@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, afterRenderEffect, viewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AdminSetup } from './admin-setup';
@@ -25,6 +25,7 @@ export class RegistrationList implements OnDestroy {
   readonly workspace=inject(AdminSetup);
   private readonly http=inject(HttpClient);
   private readonly confirm=inject(Confirmation);
+  private readonly route=inject(ActivatedRoute);
   private readonly router=inject(Router);
   readonly i=this.workspace.i18n;
   readonly s=computed(()=>registrationText[this.i.language()]);
@@ -114,6 +115,7 @@ export class RegistrationList implements OnDestroy {
       revision:this.tr('Indstillingerne er ændret. Opdater oversigten.','Settings changed. Refresh the overview.'),
       transferChanged:this.tr('Destinationen er ændret. Hent en ny forhåndsvisning.','Destination availability changed. Preview the transfer again.'),
       conversionChanged:this.tr('Holdlisten er ændret. Forhåndsvis igen.','The roster changed. Preview the selection again.'),
+      squadLimit:this.tr('Ret spillerantallet, så det passer til rækken.','Correct the player count for this category.'),
       ineligible:this.tr('Holdets aktuelle status tillader ikke denne handling.','The current entry status does not allow this action.')};
     return m[code]??this.c().failed;
   }
@@ -137,11 +139,13 @@ export class RegistrationList implements OnDestroy {
       return;
     }
     this.error.set(e instanceof HttpErrorResponse && e.status===404?
-      this.tr('Tilmeldingsstyring er ikke tilgængelig her.','Registration management is unavailable here.'):e instanceof HttpErrorResponse && e.status===400?this.s().invalid:this.issue(e instanceof HttpErrorResponse?e.error?.message:''));}
+      this.tr('Tilmeldinger er deaktiveret i dette miljø. Brug Hold til at tilføje deltagere direkte.','Registration is disabled in this environment. Use Teams to add participants directly.'):e instanceof HttpErrorResponse && e.status===400?this.s().invalid:this.issue(e instanceof HttpErrorResponse?e.error?.message:''));}
   private post<T>(path:string,body:unknown={}){return firstValueFrom(this.http.post<T>(this.url+path,body));}
   async refresh(){
     const scope=this.scope;this.error.set('');
-    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);await this.load();}
+    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);await this.load();
+      const id=Number(this.route.snapshot.queryParamMap.get('convert'));
+      if(id && !this.conversion && b.categories.some(c=>c.id===id))await this.previewConversion(id);}
     catch(e){if(scope===this.scope)this.failure(e);}
   }
   async load(){
@@ -173,7 +177,7 @@ export class RegistrationList implements OnDestroy {
   edit(){this.form=structuredClone(this.detail()!);this.mode.set('correct');}
   validCorrection(){const f=this.form;return f.name.trim() && f.club.trim() && f.country && validAdult(f.contact) && (!f.teamContact||validAdult(f.teamContact));}
   correct(){return this.task(async()=>{const f=this.form;await this.post('/entries/'+f.id+'/correct',{
-    revision:f.revision,name:f.name,club:f.club,country:f.country,clubIdentifier:f.clubIdentifier,notes:f.notes,contact:f.contact,teamContact:f.teamContact
+    revision:f.revision,playerCount:f.playerCount,name:f.name,club:f.club,country:f.country,clubIdentifier:f.clubIdentifier,notes:f.notes,contact:f.contact,teamContact:f.teamContact
   });await this.saved(f.id);});}
   terminal(s:Allocation){return s==='Cancelled'||s==='Declined'||s==='Expired';}
   allocated(s:Allocation){return s==='Submitted'||s==='Accepted';}

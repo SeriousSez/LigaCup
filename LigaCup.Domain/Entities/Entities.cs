@@ -122,6 +122,7 @@ public class TournamentGroup
 
 public class Team
 {
+    public int? SquadSize { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string Revision => EditRevision.For(this);
     public int Id { get; set; }

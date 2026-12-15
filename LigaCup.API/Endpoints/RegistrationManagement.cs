@@ -9,7 +9,7 @@ namespace LigaCup.API.Endpoints;
 
 public record EntrySearch(string? Q = null, int? Category = null, string? Status = null, string Sort = "date", bool Desc = true, int Page = 1, int Size = 25);
 public record EntryCorrection(string Revision, string Name, string Club, string Country, string? ClubIdentifier,
-    RegistrationContact Contact, RegistrationContact? TeamContact, string? Notes);
+    RegistrationContact Contact, RegistrationContact? TeamContact, string? Notes, int? PlayerCount = null);
 public record EntryDecision(string Revision, string Action, string? Reason);
 public record TransferRequest(int Destination, string Revision, string? Preview, bool AcceptWaiting);
 
@@ -69,7 +69,10 @@ internal static partial class RegistrationManagement
             e.Name,
             e.Category,
             e.OfferingId,
-            e.FeeMinor,
+            e.Registration.Source, e.PricingModel, e.UnitPriceMinor,
+            playerCount = e.CorrectedPlayerCount ?? e.PlayerCount,
+            FeeMinor = e.CorrectedPlayerCount != null && e.PricingModel == PricingModel.PerPlayer
+                ? e.UnitPriceMinor * e.CorrectedPlayerCount.Value : e.FeeMinor,
             e.Currency,
             e.SportingTeamId,
             e.Registration.Reference,
@@ -130,7 +133,10 @@ internal static partial class RegistrationManagement
             e.Name,
             e.Category,
             e.OfferingId,
-            e.FeeMinor,
+            e.Registration.Source, e.PricingModel, e.UnitPriceMinor,
+            playerCount = e.CorrectedPlayerCount ?? e.PlayerCount,
+            FeeMinor = e.CorrectedPlayerCount != null && e.PricingModel == PricingModel.PerPlayer
+                ? e.UnitPriceMinor * e.CorrectedPlayerCount.Value : e.FeeMinor,
             e.Currency,
             e.Allocation,
             e.SportingTeamId,
@@ -142,6 +148,9 @@ internal static partial class RegistrationManagement
             r.ClubIdentifier,
             r.CreatedUtc,
             r.Notes,
+            originalFeeMinor = e.FeeMinor, originalPlayerCount = e.PlayerCount,
+            totals = r.Entries.Where(Allocated).GroupBy(t => t.Currency).Select(g => new FeeTotal(g.Key, g.Sum(t => (long)t.CurrentFeeMinor))),
+            originalTotals = r.Entries.Where(t => !t.InitiallyWaiting).GroupBy(t => t.Currency).Select(g => new FeeTotal(g.Key, g.Sum(t => (long)t.FeeMinor))),
             revision = Revision(e),
             contact = new RegistrationContact(r.ContactName, r.Email, r.Phone),
             teamContact = e.ContactName == null ? null : new RegistrationContact(e.ContactName, e.Email!, e.Phone!),
@@ -172,6 +181,20 @@ internal static partial class RegistrationManagement
         (r.Club, r.Country, r.ClubIdentifier, r.Notes) = (club, country, identifier, notes);
         (r.ContactName, r.Email, r.Phone) = (contact.Name, contact.Email, contact.Phone);
         var local = new List<string>(shared);
+        if (input.PlayerCount is int players && players != e.CurrentPlayers)
+        {
+            if (Terminal(e) || e.Allocation == AllocationStatus.CheckoutReserved) throw new RequestConflictException("ineligible");
+            var category = l.Offerings.SingleOrDefault(o => o.Id == e.OfferingId) ?? throw new RequestConflictException("ineligible");
+            var amount = ParticipationPricing.Total(e.PricingModel, e.UnitPriceMinor, players, category.MaxPlayers(l));
+            if (e.SportingTeamId is int teamId)
+            {
+                var team = await db.Teams.SingleAsync(t => t.Id == teamId && t.TournamentId == category.CompetitionId, ct);
+                RequestValidation.Require(await db.Players.CountAsync(p => p.TeamId == teamId, ct) <= players, "playerCount", "roster");
+                team.SquadSize = players;
+            }
+            local.Add($"players {e.CurrentPlayers} → {players}, {e.Currency} (minor) {e.CurrentFeeMinor} → {amount}");
+            e.CorrectedPlayerCount = players;
+        }
         if (e.Name != name) { e.OriginalName ??= e.Name; e.Name = name; local.Add("teamName"); }
         if ((e.ContactName, e.Email, e.Phone) != (adult?.Name, adult?.Email, adult?.Phone)) local.Add("teamContact");
         (e.ContactName, e.Email, e.Phone) = (adult?.Name, adult?.Email, adult?.Phone);
@@ -223,11 +246,14 @@ internal static partial class RegistrationManagement
         await CategoryCapacity.Reconcile(db, l, now, ct);
         Check(e, input.Revision);
         var c = (await CategoryCapacity.Read(db, [dest.Id], now, ct)).GetValueOrDefault(dest.Id);
-        var (availability, canWait) = c.Next(dest, l, now);
+        var (availability, canWait) = c.Next(dest, l, now, manual: true);
         var result = canWait ? AllocationStatus.Waiting : e.Allocation == AllocationStatus.Accepted ? AllocationStatus.Accepted : AllocationStatus.Submitted;
-        var fee = dest.InheritFee ? l.DefaultFeeMinor : dest.FeeMinor;
+        var unit = dest.InheritFee ? l.DefaultFeeMinor : dest.FeeMinor;
+        var needsCount = dest.MaxPlayers(l) is int max && (e.CurrentPlayers == null || e.CurrentPlayers > max)
+            || dest.Pricing(l) == PricingModel.PerPlayer && e.CurrentPlayers == null;
+        var fee = needsCount ? (int?)null : ParticipationPricing.Total(dest.Pricing(l), unit, e.CurrentPlayers, dest.MaxPlayers(l));
         var currency = dest.InheritFee ? l.DefaultCurrency ?? "DKK" : dest.Currency;
-        var blocked = e.SportingTeamId.HasValue ? "withdrawFirst" : e.Allocation == AllocationStatus.Offered ? "activeOffer" : availability != RegistrationAvailability.Open && !canWait ? availability.ToString() : null;
+        var blocked = needsCount ? "squadLimit" : e.SportingTeamId.HasValue ? "withdrawFirst" : e.Allocation == AllocationStatus.Offered ? "activeOffer" : availability != RegistrationAvailability.Open && !canWait ? availability.ToString() : null;
         var preview = new
         {
             from = e.Category,
@@ -238,7 +264,7 @@ internal static partial class RegistrationManagement
             result,
             feeMinor = fee,
             currency,
-            originalFeeMinor = e.FeeMinor,
+            originalFeeMinor = e.CurrentFeeMinor,
             originalCurrency = e.Currency,
             e.SportingTeamId,
             blocked

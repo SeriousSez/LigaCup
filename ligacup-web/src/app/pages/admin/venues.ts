@@ -16,7 +16,7 @@ import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
     <div class="venue-filters"><label>{{ tr('Søg efter spillesteder eller adresser','Search venues or addresses') }}<input type="search" [(ngModel)]="query"></label>
       <label class="checkbox"><input type="checkbox" [(ngModel)]="archived">{{ tr('Vis arkiverede','Show archived') }}</label></div>
     @for(v of visible();track v.id){<article>
-      <div class="venue-main"><span class="pin"><fa-icon [icon]="pin" /></span><div><h2>{{ v.details.name }}</h2><p>{{ address(v) }}</p>
+      <div class="venue-main"><span class="pin"><fa-icon [icon]="pin" /></span><div><h2>{{ v.details.name || address(v) }}</h2>@if(v.details.name){<p>{{ address(v) }}</p>}
         <small>{{ v.details.pitches.length }} {{ tr('baner','pitches') }} · {{ v.tournaments?.length || 0 }} {{ tr('stævner','tournaments') }}
           @if(v.archived){ · {{ tr('Arkiveret','Archived') }}}</small></div></div>
       <div class="row"><button class="outlined" [attr.aria-expanded]="shown===v.id" (click)="shown=shown===v.id?0:v.id">{{ shown===v.id?tr('Skjul','Hide'):tr('Vis','View') }}</button>

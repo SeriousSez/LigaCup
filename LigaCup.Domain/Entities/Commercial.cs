@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LigaCup.Domain.Entities;
 
+public enum PricingModel { Free, PerTeam, PerPlayer }
 public enum PublicationState { Draft, Published, Unpublished }
 public enum RegistrationAvailability { NotYetOpen, Open, Full, Closed, Unavailable }
 public enum ContactPurpose { General, Tournament, Registration, Payment, Operational }
@@ -16,6 +17,8 @@ public sealed class CommercialListing
     public int? VenueVersionId { get; set; }
     public VenueVersion? VenueVersion { get; set; }
     public string? SelectedPitches { get; set; }
+    public PricingModel DefaultPricingModel { get; set; }
+    public int? DefaultSquadLimit { get; set; }
     public int DefaultFeeMinor { get; set; }
     [MaxLength(3)] public string? DefaultCurrency { get; set; }
     public int? DefaultCapacity { get; set; }
@@ -59,6 +62,11 @@ public sealed class ParticipationOffering
     public int? Limit(CommercialListing listing) => InheritCapacity ? listing.DefaultCapacity : Capacity;
     public int? QueueLimit(CommercialListing listing) => InheritWaitingLimit ? listing.DefaultWaitingLimit : WaitingLimit;
     public bool PreparedCompetition { get; set; }
+    public PricingModel PricingModel { get; set; }
+    public bool InheritSquadLimit { get; set; } = true;
+    public int? SquadLimit { get; set; }
+    public int? MaxPlayers(CommercialListing listing) => InheritSquadLimit ? listing.DefaultSquadLimit : SquadLimit;
+    public PricingModel Pricing(CommercialListing listing) => InheritFee ? listing.DefaultPricingModel : PricingModel;
     public int FeeMinor { get; set; }
     [MaxLength(3)] public string Currency { get; set; } = "DKK";
     public DateTime? OpensUtc { get; set; }

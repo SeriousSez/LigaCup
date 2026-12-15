@@ -14,7 +14,7 @@ public record OfferDecision(string Credential, string Action);
 
 internal static class CapacityEndpoints
 {
-    internal static void MapCapacityEndpoints(this RouteGroupBuilder app)
+    internal static void MapCapacityEndpoints(this RouteGroupBuilder app, bool offersEnabled)
     {
         var admin = app.MapGroup("/api/admin/registrations/{slug}").RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
@@ -25,6 +25,7 @@ internal static class CapacityEndpoints
         admin.MapPost("/{reference}/teams/{teamId:int}/cancel", (string slug, string reference, int teamId, LigaCupContext db, CancellationToken ct) =>
             Cancel(slug, reference, teamId, db, ct));
         // No editing receipt. The raw credential is disclosed once to the authorized local tester.
+        if (!offersEnabled) return;
         admin.MapPost("/teams/{teamId:int}/offer-access", Access);
         app.MapPost("/api/place-offers", Decide).WithMetadata(new RequestSizeLimitAttribute(2048)).RequireRateLimiting("registration");
     }
@@ -36,7 +37,7 @@ internal static class CapacityEndpoints
         System.Linq.Expressions.Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
         await source.SingleOrDefaultAsync(predicate, ct) ?? throw new KeyNotFoundException();
 
-    private static async Task<IResult> Dashboard(string slug, LigaCupContext db, CancellationToken ct, bool compact = false)
+    private static async Task<IResult> Dashboard(string slug, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct, bool compact = false)
     {
         var l = await Listing(slug, db, ct);
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
@@ -51,13 +52,13 @@ internal static class CapacityEndpoints
             .GroupBy(e => e.OfferingId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var metrics = new {
             registered = await entries.CountAsync(e => e.Allocation == AllocationStatus.Submitted || e.Allocation == AllocationStatus.Accepted, ct),
-            available = l.Offerings.Any(o=>o.Limit(l)==null) ? (long?)null : l.Offerings.Sum(o=>(long)(counts.GetValueOrDefault(o.Id).Remaining(o.Limit(l)) ?? 0)),
+            available = l.Offerings.Any(o=>o.Limit(l)==null) ? (long?)null : l.Offerings.Sum(o=>(long)(counts.GetValueOrDefault(o.Id).AvailableToNewTeams(o.Limit(l)) ?? 0)),
             waiting = counts.Values.Sum(c=>c.Waiting), offered = offers.Values.Sum(),
             occupied = counts.Values.Sum(c=>c.Occupied), reserved = counts.Values.Sum(c=>c.Reserved),
             cancelled = await registrations.CountAsync(r=>r.Status==RegistrationStatus.Cancelled,ct)
         };
         return Results.Ok(new {
-            metrics,l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
+            metrics, launch.OffersEnabled, l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
             categories = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => {
                 var c = counts.GetValueOrDefault(o.Id);
                 return new { o.Id, o.Name, o.InheritCapacity, o.Capacity, o.WaitingList, o.InheritWaitingLimit, o.WaitingLimit, o.OfferMinutes,
@@ -164,7 +165,7 @@ internal static class CapacityEndpoints
             await CategoryCapacity.Reconcile(db, l, now, ct);
         }
         await tx.CommitOwnedAsync(ct);
-        return Results.Ok(new { e.Name, e.Category, e.FeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept,
+        return Results.Ok(new { e.Name, e.Category, feeMinor = e.CurrentFeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept,
             tournament = l.PublicTitle ?? l.Tournament.Name, l.Tournament.TournamentDateUtc, venue = l.Venue ?? l.VenueVersion?.Read().Name ?? l.Tournament.Location });
     }
 }

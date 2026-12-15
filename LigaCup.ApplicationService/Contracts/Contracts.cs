@@ -120,7 +120,7 @@ public record TeamDto(
     int? GroupId,
     string? GroupName,
     int PointsAdjustment,
-    IReadOnlyList<PlayerDto> Players) { public string Revision { get; init; } = ""; }
+    IReadOnlyList<PlayerDto> Players) { public int? SquadSize { get; init; } public string Revision { get; init; } = ""; }
 
 public record SaveTeamRequest(
     string Name,
@@ -130,7 +130,10 @@ public record SaveTeamRequest(
     string? Manager,
     int? GroupId,
     int PointsAdjustment,
-    string? Revision = null);
+    string? Revision = null, int? SquadSize = null);
+
+public record BulkTeamsRequest(string[] Names, int[] ExistingTeamIds);
+public record AllocateGroupsRequest(int Count, int[] TeamIds, string Revision);
 
 public record PlayerDto(int Id, int TeamId, string Name, int? ShirtNumber, string? Position, bool IsActive) { public string Revision { get; init; } = ""; }
 

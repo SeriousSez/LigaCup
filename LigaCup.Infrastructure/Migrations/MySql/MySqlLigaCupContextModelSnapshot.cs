@@ -126,6 +126,12 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("int")
                         .HasDefaultValue(1440);
 
+                    b.Property<int>("DefaultPricingModel")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DefaultSquadLimit")
+                        .HasColumnType("int");
+
                     b.Property<int?>("DefaultWaitingLimit")
                         .HasColumnType("int");
 
@@ -558,6 +564,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<bool>("InheritFee")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("InheritSquadLimit")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<bool>("InheritWaitingLimit")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
@@ -594,7 +603,13 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                     b.Property<bool>("PreparedCompetition")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<int>("PricingModel")
+                        .HasColumnType("int");
+
                     b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SquadLimit")
                         .HasColumnType("int");
 
                     b.Property<int?>("WaitingLimit")
@@ -706,6 +721,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(120)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<int?>("CorrectedPlayerCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -755,6 +773,12 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(40)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<int?>("PlayerCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PricingModel")
+                        .HasColumnType("int");
+
                     b.Property<long?>("QueueTicket")
                         .HasColumnType("bigint");
 
@@ -765,6 +789,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("datetime(6)");
 
                     b.Property<int?>("SportingTeamId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnitPriceMinor")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -823,6 +850,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SquadSize")
                         .HasColumnType("int");
 
                     b.Property<int>("TournamentId")
@@ -915,6 +945,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)")
                         .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");

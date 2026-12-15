@@ -23,17 +23,18 @@ public sealed class VenueVersion
 }
 
 public record VenuePitch(string Identifier, string Name, string? Description, string? Format, bool Active);
-public record VenueDetails(string Name, string? Street, string? PostalCode, string? City, string? Country,
+public record VenueDetails(string? Name, string? Street, string? PostalCode, string? City, string? Country,
     decimal? Latitude, decimal? Longitude, string? PlaceId, string? Directions, string? Parking,
     string? ParkingMap, string? Practical, VenuePitch[] Pitches)
 {
+    public string Label() => string.IsNullOrWhiteSpace(Name) ? Address() : Name.Trim();
     public string Address() => string.Join(", ", new[] { Street, string.Join(" ", new[] { PostalCode, City }
         .Where(s => !string.IsNullOrWhiteSpace(s))), Country }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public string DirectionsLink()
     {
         if (!string.IsNullOrWhiteSpace(Directions)) return Directions;
         var destination = Latitude.HasValue && Longitude.HasValue
-            ? FormattableString.Invariant($"{Latitude},{Longitude}") : $"{Name}, {Address()}";
+            ? FormattableString.Invariant($"{Latitude},{Longitude}") : string.IsNullOrWhiteSpace(Name) ? Address() : $"{Name}, {Address()}";
         return "https://www.google.com/maps/dir/?api=1&destination=" + Uri.EscapeDataString(destination)
             + (Latitude.HasValue || string.IsNullOrWhiteSpace(PlaceId) ? "" : "&destination_place_id=" + Uri.EscapeDataString(PlaceId));
     }

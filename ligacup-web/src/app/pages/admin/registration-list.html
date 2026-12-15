@@ -1,4 +1,4 @@
-<header class="heading"><h2>{{ s().list }}</h2>@if(board()){<a class="action primary" [routerLink]="['/admin/tournaments',workspace.slug(),'registrations','new']">+ {{ tr('Tilføj hold','Add teams') }}</a>}</header>
+<header class="heading"><h2>{{ s().list }}</h2>@if(board()){<a class="action primary" [routerLink]="['/admin/tournaments',workspace.slug(),'registrations','new']">+ {{ tr('Opret manuel tilmelding','Create manual registration') }}</a>}</header>
 @if(!mode() && error()){<p role="alert" class="notice">{{ error() }} <button class="outlined" (click)="refresh()">{{ c().refresh }}</button></p>}
 @if(changed() && !mode()){<p role="status">{{ c().updated }}</p>}
 @if(board();as b){
@@ -33,11 +33,12 @@
  <table [attr.aria-busy]="loading()"><thead><tr>@for(col of sortOptions();track col.value){
  <th [attr.aria-sort]="sort===col.value?(desc?'descending':'ascending'):'none'"><button (click)="order(col.value)">{{ col.label }} {{ sort===col.value?(desc?'↓':'↑'):'' }}</button></th>}<th><span class="sr-only">{{ tr('Handlinger','Actions') }}</span></th></tr></thead>
  <tbody>@for(row of result.rows;track row.id){<tr><td><button class="team-link" (click)="open(row.id)" [disabled]="busy()">{{ row.name }}</button>
+ <small>{{ row.source==='Manual'?tr('Manuel','Manual'):'Online' }} @if(row.playerCount){ · {{ row.playerCount }} {{ tr('spillere','players') }} }</small>
  @if(row.sportingTeamId){<small class="linked">{{ tr('Sportshold tilknyttet','Sporting team linked') }}</small>}</td>
  <td [attr.data-label]="s().club">{{ row.club }}</td><td [attr.data-label]="categoryLabel()">{{ row.category }}</td><td [attr.data-label]="s().country">{{ countryName(row.country,i.locale()) }}</td>
  <td data-label="Status"><span class="state" [attr.data-state]="row.allocation">{{ statusLabel(row.allocation) }}</span>
  @if(result.positions[row.id]){ <small>#{{ result.positions[row.id] }}</small>}</td>
- <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')" class="money">{{ price(row,i.locale()) }}</td>
+ <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')" class="money">@if(row.allocation==='Waiting'){<small>{{ c().potential }}</small>}{{ row.pricingModel==='Free'?tr('Gratis','Free'):price(row,i.locale()) }}</td>
  <td class="row-action"><button class="text-btn" (click)="open(row.id)" [attr.aria-label]="tr('Detaljer','Details')+' · '+row.name">•••</button></td></tr>}</tbody></table>
  @if(!result.rows.length){<p class="empty">{{ tr('Ingen hold matcher dine filtre.','No teams match these filters.') }}</p>}
  <div class="pager"><button class="outlined" [disabled]="page<=1" (click)="page=page-1;load()">← {{ tr('Forrige','Previous') }}</button>
@@ -54,9 +55,11 @@
  @if(error()){<p class="notice" role="alert">{{ error() }}</p>}
  @if(changed()){<p role="status">{{ c().updated }}</p>}
  @if(panelMode==='detail' && detail();as d){
- <div class="bar"><span class="state" [attr.data-state]="d.allocation">{{ statusLabel(d.allocation) }}</span><span>{{ d.reference }}</span></div>
+ <div class="bar"><span class="state" [attr.data-state]="d.allocation">{{ statusLabel(d.allocation) }}</span><span>{{ d.source==='Manual'?tr('Manuel','Manual'):'Online' }} · {{ d.reference }}</span></div>
  <dl><dt>{{ s().club }}</dt><dd>{{ d.club }} · {{ countryName(d.country,i.locale()) }} {{ d.clubIdentifier }}</dd><dt>{{ categoryLabel() }}</dt><dd>{{ d.category }}</dd>
- <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price(d,i.locale()) }}</dd>
+ <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price({feeMinor:d.originalFeeMinor,currency:d.currency},i.locale()) }}</dd>
+ @if(d.playerCount){<dt>{{ tr('Antal spillere','Players') }}</dt><dd>{{ d.playerCount }} @if(d.pricingModel==='PerPlayer'){ × {{ price({feeMinor:d.unitPriceMinor!,currency:d.currency},i.locale()) }} = {{ price(d,i.locale()) }} }</dd>}
+ <dt>{{ tr('Tilmelding i alt · tildelte pladser','Registration total · allocated places') }}</dt><dd>@for(f of d.totals;track f.currency){ {{ price(f,i.locale()) }} }@empty{0}</dd>
  <dt>{{ tr('Tilmeldingsdato','Registration date') }}</dt><dd>{{ d.createdUtc|date:'medium':undefined:i.locale() }}</dd>
  @if(d.position){<dt>{{ c().position }}</dt><dd>#{{ d.position }}</dd>}
  @if(d.allocation==='Offered'){<dt>{{ c().offer }}</dt><dd>{{ d.reservedUtc|date:'short':undefined:i.locale() }} – {{ d.expiresUtc|date:'short':undefined:i.locale() }}</dd>}
@@ -69,7 +72,7 @@
  <button class="outlined" (click)="edit()">{{ tr('Ret oplysninger','Edit information') }}</button>
  @if(!terminal(d.allocation)){
  @if(d.allocation==='Submitted'){<button class="outlined" (click)="decide('confirm')">{{ tr('Bekræft plads','Confirm place') }}</button>}
- @if(d.allocation==='Offered'){<button class="secondary" (click)="openOffer()">{{ c().test }}</button>}
+ @if(d.allocation==='Offered' && board()?.offersEnabled){<button class="secondary" (click)="openOffer()">{{ c().test }}</button>}
  @if(d.allocation!=='CheckoutReserved'){<button class="outlined" (click)="beginTransfer()">{{ tr('Flyt til anden række','Transfer category') }}</button>}
  }</div>
  <h3>{{ tr('Sportslig deltagelse','Sporting participation') }}</h3>
@@ -91,6 +94,7 @@
  @if(h.detail){<p>{{ historyDetail(h.action,h.detail) }}</p>}</li>}</ol>
  }
  @if(panelMode==='correct'){<div class="fields">
+ <label>{{ tr('Antal spillere','Player count') }}<input type="number" min="1" step="1" [(ngModel)]="form.playerCount"></label>
  <label>{{ s().team }}<input [(ngModel)]="form.name" maxlength="120"></label><label>{{ s().club }}<input [(ngModel)]="form.club" maxlength="120"></label>
  <label>{{ s().country }}<app-select class="inline-options" [label]="s().country" [options]="countries()" [(ngModel)]="form.country"/></label>
  <label>{{ tr('Klub-ID','Club identifier') }}<input [(ngModel)]="form.clubIdentifier" maxlength="80"></label>
@@ -112,8 +116,8 @@
  <button class="outlined" [disabled]="busy()||!destination" (click)="previewTransfer()">{{ tr('Forhåndsvis flytning','Preview transfer') }}</button>
  @if(transfer?.preview;as p){<h3>{{ p.from }} → {{ p.to }}</h3>
  <p>{{ c().remaining }} · {{ p.remaining ?? '∞' }} @if(!p.blocked){ · {{ p.availability==='Open'?i.t().commercial.Open:c().full }} }</p>
- <p>{{ tr('Oprindeligt gebyr','Historical entry fee') }} · <b>{{ price(d,i.locale()) }}</b><br>{{ tr('Gebyr i ny række','Destination fee') }} · {{ price(p,i.locale()) }}
- @if(d.currency===p.currency){<br>{{ tr('Forskel','Difference') }} · {{ price({currency:d.currency,feeMinor:p.feeMinor-d.feeMinor},i.locale()) }} }</p>
+ <p>{{ tr('Nuværende gebyr','Current entry fee') }} · <b>{{ price(d,i.locale()) }}</b><br>{{ tr('Gebyr i ny række','Destination fee') }} · {{ p.feeMinor==null?'—':price(p,i.locale()) }}
+ @if(p.feeMinor!=null && d.currency===p.currency){<br>{{ tr('Forskel','Difference') }} · {{ price({currency:d.currency,feeMinor:p.feeMinor-d.feeMinor},i.locale()) }} }</p>
  <p>{{ tr('Det oprindelige gebyr bevares.','The original entry fee is retained.') }}</p>
  @if(p.blocked){<p role="alert" class="notice">{{ transferIssue(p.blocked) }}</p>} @else{
  <p>{{ tr('Ny status','Resulting status') }} · <b>{{ statusLabel(p.result) }}</b></p>

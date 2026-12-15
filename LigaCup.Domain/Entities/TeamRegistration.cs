@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LigaCup.Domain.Entities;
 
+public enum RegistrationSource { Online, Manual }
 public enum RegistrationStatus { Submitted, Accepted, Cancelled, Declined }
 
 public enum AllocationStatus { Submitted, Waiting, Offered, Accepted, Cancelled, Declined, Expired, CheckoutReserved }
@@ -34,6 +35,7 @@ public sealed class TeamRegistration
     [MaxLength(1000)] public string? Notes { get; set; }
     // Immutable public event information and organizer contact addresses shown at submission.
     public required string EventSnapshot { get; set; }
+    public RegistrationSource Source { get; set; }
     public RegistrationStatus Status { get; set; } = RegistrationStatus.Submitted;
     public DateTime CreatedUtc { get; set; }
     public DateTime ModifiedUtc { get; set; }
@@ -58,6 +60,14 @@ public sealed class RegisteredTeam
     public int? OfferingId { get; set; }
     [MaxLength(120)] public required string Category { get; set; }
     [MaxLength(120)] public required string Name { get; set; }
+    // Original receipt fields remain immutable, including on correction and transfer.
+    public PricingModel PricingModel { get; set; }
+    public int UnitPriceMinor { get; set; }
+    public int? PlayerCount { get; set; }
+    public int? CorrectedPlayerCount { get; set; }
+    public int? CurrentPlayers => CorrectedPlayerCount ?? PlayerCount;
+    public int CurrentFeeMinor => PricingModel == PricingModel.PerPlayer
+        ? checked(UnitPriceMinor * CurrentPlayers!.Value) : FeeMinor;
     public int FeeMinor { get; set; }
     [MaxLength(3)] public required string Currency { get; set; }
     [MaxLength(120)] public string? ContactName { get; set; }

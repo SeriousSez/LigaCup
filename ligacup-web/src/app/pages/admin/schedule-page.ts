@@ -45,14 +45,19 @@ interface PitchPlan {pitches:string[];eventSlug:string|null;bookings:Booking[]}
         <section class="card stack" data-guide-target="admin-fixtures">
         <h3>{{ t().setup.fixtures }}</h3>
         @if(pitchPlan();as plan){@if(plan.eventSlug){<p>{{ t().setup.pitchNumber }} · {{ plan.pitches.join(', ') || '—' }} ·
-          <a [routerLink]="['/admin/org/plan',plan.eventSlug]" [queryParams]="{step:1}">{{ workspace.i18n.language()==='da'?'Vælg baner':'Select pitches' }}</a></p>}}
-        <details class="fixture-tools"><summary>{{ t().setup.generate }}</summary><p class="muted">{{ t().setup.fixturesHelp }}</p><div class="row fixture-generator" data-guide-target="admin-fixture-generator">
+          <a [routerLink]="['/admin/org/plan',plan.eventSlug,'venue']">{{ workspace.i18n.language()==='da'?'Vælg baner':'Select pitches' }}</a></p>}}
+        <details class="fixture-tools" [open]="!data.matches.length"><summary>{{ t().setup.generate }}</summary>
+          <div class="form-grid"><label>{{ t().common.tournamentDateTime }}<app-date-time-picker [(ngModel)]="workspace.settings.tournamentDateUtc" /></label>
+            <label>{{ t().setup.periodDuration }}<input type="number" min="1" max="90" [(ngModel)]="workspace.settings.periodDurationMinutes"></label>
+            <label>{{ t().setup.matchInterval }}<input type="number" min="0" max="180" [(ngModel)]="workspace.settings.matchIntervalMinutes"></label>
+            <label>{{ t().setup.matchesPerTimeSlot }}<input type="number" min="1" max="16" [(ngModel)]="workspace.settings.matchesPerTimeSlot"></label></div>
+          <p class="muted">{{ t().setup.fixturesHelp }}</p><div class="row fixture-generator" data-guide-target="admin-fixture-generator">
           <label class="checkbox">
-            <input type="checkbox" [(ngModel)]="workspace.schedule.generateGroups" />
+            <input type="checkbox" [disabled]="workspace.settings.format==='KnockoutOnly'" [(ngModel)]="workspace.schedule.generateGroups" />
             {{ t().setup.groupStage }}
           </label>
           <label class="checkbox">
-            <input type="checkbox" [(ngModel)]="workspace.schedule.generateKnockout" />
+            <input type="checkbox" [disabled]="workspace.settings.format==='GroupsOnly'||workspace.settings.format==='League'" [(ngModel)]="workspace.schedule.generateKnockout" />
             {{ t().setup.knockoutBracket }}
           </label>
           <label class="checkbox">
@@ -311,7 +316,7 @@ export class SchedulePage {
     const data=this.workspace.detail();
     if(!data)return [];
     const settings=this.workspace.settings;
-    const minutes=settings.periodCount*settings.periodDurationMinutes+(settings.periodCount-1)*settings.breakDurationMinutes;
+    const minutes=settings.periodCount*settings.periodDurationMinutes+(settings.periodCount-1)*settings.breakDurationMinutes+(settings.matchIntervalMinutes??0);
     const rows=data.matches.map(m=>({...m,category:data.tournament.name,minutes,local:true}));
     const siblings=(this.pitchPlan()?.bookings??[]).map(b=>({...b,local:false}));
     const booked=[...rows,...siblings].filter(b=>b.kickoffUtc).sort((a,b)=>Date.parse(a.kickoffUtc!)-Date.parse(b.kickoffUtc!));
@@ -332,7 +337,7 @@ export class SchedulePage {
         const pitch=first.pitchLabel && other.pitchLabel ? first.pitchLabel.toLowerCase()===other.pitchLabel.toLowerCase()
           : first.pitchNumber!=null && first.pitchNumber===other.pitchNumber;
         const team=[first.homeTeamId,first.awayTeamId].some(id=>id!=null && (id===other.homeTeamId||id===other.awayTeamId));
-        const sameVenue=(first.venue??'').trim().toLowerCase()===(other.venue??'').trim().toLowerCase()
+        const sameVenue=!!(first.pitchLabel && other.pitchLabel) || (first.venue??'').trim().toLowerCase()===(other.venue??'').trim().toLowerCase()
           || (!first.venue || !other.venue) && [first.venue,other.venue].every(v=>!v || v.trim().toLowerCase()===data.tournament.location?.trim().toLowerCase());
         if((pitch && sameVenue)||team){
           const da=this.i18n.language()==='da';

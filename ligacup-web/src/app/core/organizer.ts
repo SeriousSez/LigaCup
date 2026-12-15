@@ -1,11 +1,14 @@
 import type { Editor } from './commercial';
 
-export const playingFormats = ['3v3','5v5','8v8','11v11'];
+export const playingFormats = ['3v3','5v5','7v7','8v8','11v11'];
 export interface Pitch { identifier: string; name: string; description: string; format: string; active: boolean }
 export interface VenueDetails {
   name: string; street: string; postalCode: string; city: string; country: string; placeId: string;
   latitude: number|null; longitude: number|null; directions: string; parking: string; parkingMap: string;
   practical: string; pitches: Pitch[];
+}
+export function venueLabel(v: VenueDetails | null) {
+  return v?.name?.trim() || (v ? [v.street,[v.postalCode,v.city].filter(Boolean).join(' '),v.country].filter(Boolean).join(', ') : '');
 }
 export interface Venue {
   id: number; version: number; versionId: number; archived: boolean; details: VenueDetails;
@@ -21,16 +24,18 @@ export interface Planning {
   wizardStep:number; venueVersionId:number|null; venueId:number|null; venueSnapshot:VenueDetails|null; pitches:string[];
 }
 export interface PlanEditor extends Editor {
+  defaultPricingModel:import('./commercial').PricingModel; defaultSquadLimit:number|null;
+  preparation?:{registered:number;unconverted:number;groups:number;matches:number;teams:number;available:number|null;warnings:string[];manual:boolean;online:boolean};
   planning:Planning; defaultFeeMinor:number; defaultCurrency:string; defaultCapacity:number|null;
 }
 export function emptyCategory(): Editor['offerings'][number] {
   return {id:0,name:'',age:'U9',level:'A',playingFormat:'5v5',competitionId:null,feeMinor:0,currency:'DKK',capacity:null,
-    inheritFee:true,inheritCapacity:true,opensUtc:null,closesUtc:null,active:true,manuallyClosed:false,sortOrder:0};
+    pricingModel:'Free',squadLimit:null,inheritSquadLimit:true,inheritFee:true,inheritCapacity:true,opensUtc:null,closesUtc:null,active:true,manuallyClosed:false,sortOrder:0};
 }
 export function emptyPlan(): PlanEditor {
   return {version:0,publication:'Draft',resultsOnly:false,publicTitle:null,summary:null,details:null,venue:null,address:null,
     showVenueMap:false,locationUrl:null,coverUrl:null,endsUtc:null,opensUtc:null,closesUtc:null,contactIds:[],contactOptions:[],required:[],
-    preview:null!,offerings:[],defaultFeeMinor:0,defaultCurrency:'DKK',defaultCapacity:null,
+    defaultPricingModel:'Free',defaultSquadLimit:null,preview:null!,offerings:[],defaultFeeMinor:0,defaultCurrency:'DKK',defaultCapacity:null,
     planning:{name:'',tournamentDateUtc:null,revision:null,location:null,rules:null,parking:null,wizardStep:1,
       venueVersionId:null,venueId:null,venueSnapshot:null,pitches:[]}};
 }

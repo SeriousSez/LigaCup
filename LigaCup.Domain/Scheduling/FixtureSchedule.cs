@@ -5,20 +5,30 @@ namespace LigaCup.Domain.Scheduling;
 
 public static class FixtureSchedule
 {
+    public static int Occupancy(Tournament cup) => cup.ScheduledMatchDurationMinutes + (cup.MatchIntervalMinutes ?? 0);
+
+    public static bool Conflict(Match a, Match b) =>
+        (a.PitchLabel != null && b.PitchLabel != null
+            ? string.Equals(a.PitchLabel, b.PitchLabel, StringComparison.OrdinalIgnoreCase)
+            : a.PitchNumber != null && a.PitchNumber == b.PitchNumber)
+        || a.HomeTeamId.HasValue && (a.HomeTeamId == b.HomeTeamId || a.HomeTeamId == b.AwayTeamId)
+        || a.AwayTeamId.HasValue && (a.AwayTeamId == b.HomeTeamId || a.AwayTeamId == b.AwayTeamId);
+
     public static void Assign(Tournament cup, IEnumerable<Match> matches, IReadOnlyList<string> labels,
         IEnumerable<(Match Match, int Minutes)> existing)
     {
         if (cup.TournamentDateUtc is not DateTime start) return;
-        var minutes = cup.ScheduledMatchDurationMinutes;
-        var interval = minutes + (cup.MatchIntervalMinutes ?? 0);
+        var interval = Occupancy(cup);
         var capacity = labels.Count == 0 ? Math.Max(1, cup.MatchesPerTimeSlot) : Math.Min(labels.Count, Math.Max(1, cup.MatchesPerTimeSlot));
         var reserved = existing.Where(r => r.Match.KickoffUtc.HasValue).ToList();
-        foreach (var round in matches.Where(m => m.Stage == MatchStage.Group).GroupBy(m => m.Round).OrderBy(g => g.Key))
+        // Each knockout stage starts after the preceding stage has cleared the pitches.
+        foreach (var round in matches.GroupBy(m => (m.Stage, Round: m.Stage == MatchStage.Group ? m.Round : 0))
+            .OrderBy(g => g.Key.Stage).ThenBy(g => g.Key.Round))
         {
             var remaining = round.ToList();
             while (remaining.Count > 0)
             {
-                var end = start.AddMinutes(minutes);
+                var end = start.AddMinutes(interval);
                 var busy = reserved.Where(r => r.Match.KickoffUtc < end && r.Match.KickoffUtc!.Value.AddMinutes(r.Minutes) > start)
                     .Select(r => r.Match).ToList();
                 foreach (var pitch in Enumerable.Range(1, capacity))
@@ -35,7 +45,7 @@ public static class FixtureSchedule
                     match.KickoffUtc = start;
                     remaining.Remove(match);
                     busy.Add(match);
-                    reserved.Add((match, minutes));
+                    reserved.Add((match, interval));
                 }
                 start = start.AddMinutes(interval);
             }

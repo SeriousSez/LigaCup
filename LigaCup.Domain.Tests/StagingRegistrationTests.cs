@@ -51,6 +51,25 @@ public partial class RegistrationTests
         Assert.Throws<InvalidOperationException>(()=>RegistrationLaunch.From(builder.Environment,config,TestRelease));
     }
 
+    [Fact]
+    public void ManagementOnlyScopeStillRequiresProtectedSwitchAndApprovedSyntheticEvent()
+    {
+        var env = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" }).Environment;
+        var config = StageConfiguration(10);
+        config["Registration:Public"] = "false";
+        config["Registration:Offers"] = "false";
+        var scoped = RegistrationLaunch.From(env, config, TestRelease);
+        Assert.True(scoped.Restricted && scoped.Allows(10));
+        Assert.False(scoped.Allows(18));
+        Assert.False(scoped.AllowsPublic(10));
+        Assert.False(scoped.OffersEnabled);
+        config["StagingRegistration:Enabled"] = "false";
+        config["Registration:Public"] = "true";
+        config["Registration:Offers"] = "true";
+        var closed = RegistrationLaunch.From(env, config, TestRelease);
+        Assert.False(closed.Enabled || closed.PublicEnabled || closed.OffersEnabled);
+    }
+
     // Exercise the real staging cookie and endpoint middleware on a disposable application database.
     // Hosted database identity and the release manifest are validated independently of this HTTP fixture.
     sealed class TesterGate(IConfiguration config) : IStartupFilter

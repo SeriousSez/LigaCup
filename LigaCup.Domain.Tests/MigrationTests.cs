@@ -234,9 +234,9 @@ public class MigrationTests
         }
         MigrationFixture.Success(await fixture.Run(source, ImportMode.Import));
         var dump = Path.Combine(fixture.Root, "rehearsal.sql");
-        await DockerDump(source, dump, restore: false);
+        await LogicalDump(source, dump, restore: false);
         Assert.True(new FileInfo(dump).Length > 0);
-        await DockerDump(restored, dump, restore: true);
+        await LogicalDump(restored, dump, restore: true);
         MigrationFixture.Success(await fixture.Run(restored, ImportMode.Verify));
         await using var target = Context(restored);
         var registration = await target.Registrations.Include(r=>r.Entries).SingleAsync();
@@ -264,8 +264,8 @@ public class MigrationTests
         await old.GetService<IMigrator>().MigrateAsync(baseline);
         var before = await HistoricalPublication.Inventory(old, "local", "https://example.test");
         var dump = Path.Combine(fixture.Root, "before-registration.sql");
-        await DockerDump(source, dump, restore:false);
-        await DockerDump(isolated, dump, restore:true);
+        await LogicalDump(source, dump, restore:false);
+        await LogicalDump(isolated, dump, restore:true);
         await using var recovered = Context(isolated);
         Assert.Equal(baseline, (await recovered.Database.GetAppliedMigrationsAsync()).Last());
         var candidate = await HistoricalPublication.Inventory(recovered, "local", "https://example.test");
@@ -279,20 +279,41 @@ public class MigrationTests
     {
         public LocalDumpFactAttribute()
         {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIGACUP_TEST_CONTAINER"))) Skip = "Set the isolated Compose integration container name for the dump rehearsal.";
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIGACUP_TEST_CONTAINER"))
+                && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIGACUP_TEST_MYSQL_BIN")))
+                Skip = "Supply the local test container or MySQL client directory for the dump rehearsal.";
         }
     }
 
-    private static async Task DockerDump(LocalMySqlDatabase db, string dump, bool restore)
+    private static async Task LogicalDump(LocalMySqlDatabase db, string dump, bool restore)
     {
-        var container = Environment.GetEnvironmentVariable("LIGACUP_TEST_CONTAINER")!;
-        var start = new ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardInput = restore, RedirectStandardError = true };
-        start.ArgumentList.Add("exec");
-        if (restore) start.ArgumentList.Add("-i");
-        foreach (var arg in new[] { container, "sh", "-c", restore
-            ? """MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$1" """
-            : """MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF -u"$MYSQL_USER" "$1" """,
-            "sh", MigrationFixture.DbName(db) }) start.ArgumentList.Add(arg);
+        var start = new ProcessStartInfo { RedirectStandardOutput = true, RedirectStandardInput = restore, RedirectStandardError = true };
+        var clients = Environment.GetEnvironmentVariable("LIGACUP_TEST_MYSQL_BIN");
+        if (!string.IsNullOrEmpty(clients))
+        {
+            var connection = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(db.ConnectionString);
+            var tool = restore ? "mysql" : "mysqldump";
+            start.FileName = Path.Combine(clients, OperatingSystem.IsWindows() ? tool + ".exe" : tool);
+            start.Environment["MYSQL_PWD"] = connection.Password;
+            foreach (var arg in new[] { "--no-defaults", "--host=127.0.0.1", "--port=" + connection.Port,
+                "--user=" + connection.UserID, "--ssl-mode=REQUIRED", "--default-character-set=utf8mb4" })
+                start.ArgumentList.Add(arg);
+            if (!restore)
+                foreach (var arg in new[] { "--single-transaction", "--no-tablespaces", "--set-gtid-purged=OFF" })
+                    start.ArgumentList.Add(arg);
+            start.ArgumentList.Add(MigrationFixture.DbName(db));
+        }
+        else
+        {
+            start.FileName = "docker";
+            var container = Environment.GetEnvironmentVariable("LIGACUP_TEST_CONTAINER")!;
+            start.ArgumentList.Add("exec");
+            if (restore) start.ArgumentList.Add("-i");
+            foreach (var arg in new[] { container, "sh", "-c", restore
+                ? """MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$1" """
+                : """MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF -u"$MYSQL_USER" "$1" """,
+                "sh", MigrationFixture.DbName(db) }) start.ArgumentList.Add(arg);
+        }
         using var process = Process.Start(start)!;
         var error = process.StandardError.ReadToEndAsync();
         await using var file = restore ? File.OpenRead(dump) : File.Create(dump);

@@ -163,6 +163,7 @@ public class TournamentService(LigaCupContext dbContext)
             : await dbContext.Tournaments.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
               ?? throw new KeyNotFoundException($"Tournament {id} was not found.");
 
+        var priorOccupancy = FixtureSchedule.Occupancy(tournament);
         tournament.Name = request.Name.Trim();
         var slug = Slugify(string.IsNullOrWhiteSpace(request.Slug) ? request.Name : request.Slug);
         if (id.HasValue && IsEditorialSlug(slug) && tournament.Slug != slug)
@@ -215,6 +216,8 @@ public class TournamentService(LigaCupContext dbContext)
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (id.HasValue && FixtureSchedule.Occupancy(tournament) > priorOccupancy)
+            await ValidateScheduleAsync(tournament.Id, null, cancellationToken);
         return tournament;
     }
 
@@ -285,6 +288,74 @@ public class TournamentService(LigaCupContext dbContext)
         return true;
     }
 
+    private async Task RequirePlaces(int tournamentId, int adding, CancellationToken ct)
+    {
+        var plans = await CompetitionListings(tournamentId, ct);
+        foreach (var listing in plans)
+            await CategoryCapacity.Reconcile(dbContext, listing, dbContext.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        var ids = await CategoryCapacity.RosterCategories(dbContext).Where(o => o.CompetitionId == tournamentId)
+            .Select(o => o.Id).ToArrayAsync(ct);
+        var counts = await CategoryCapacity.Read(dbContext, ids, dbContext.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        foreach (var listing in plans)
+        foreach (var o in listing.Offerings.Where(o => ids.Contains(o.Id)))
+        {
+            var c = counts.GetValueOrDefault(o.Id);
+            if (o.Limit(listing) is int max && adding > max - c.Used - c.Waiting)
+                throw new RequestConflictException("Full");
+        }
+    }
+
+    private async Task<int?> SquadLimit(int tournamentId, int? teamId, CancellationToken ct)
+    {
+        var linked = teamId == null ? null : await dbContext.RegisteredTeams
+            .Where(e => e.SportingTeamId == teamId).Select(e => e.OfferingId).SingleOrDefaultAsync(ct);
+        var owner = linked ?? await CategoryCapacity.RosterCategories(dbContext)
+            .Where(o => o.CompetitionId == tournamentId).Select(o => (int?)o.Id).SingleOrDefaultAsync(ct);
+        if (!owner.HasValue) return null;
+        return await dbContext.Listings.SelectMany(l => l.Offerings.Where(o => o.Id == owner),
+            (l, o) => o.InheritSquadLimit ? l.DefaultSquadLimit : o.SquadLimit).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<int> AddTeamsAsync(int id, BulkTeamsRequest request, CancellationToken ct)
+    {
+        await using var tx = await dbContext.BeginWriteAsync(ct);
+        await RequestValidation.Tournament(dbContext, id, ct);
+        if (request.Names is not { Length: > 0 and <= 100 } || request.Names.Any(n =>
+            string.IsNullOrWhiteSpace(n) || n.Trim().Length > 120 || n.Trim().Any(char.IsControl)))
+            throw new RequestValidationException("names", "invalid");
+        var existing = await dbContext.Teams.Where(t => t.TournamentId == id).Select(t => new { t.Id, t.Name }).ToListAsync(ct);
+        if (!existing.Select(t => t.Id).Order().SequenceEqual((request.ExistingTeamIds ?? []).Order()))
+            throw new RequestConflictException("rosterChanged");
+        var seen = existing.Select(t => t.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = request.Names.Select(n => n.Trim()).ToArray();
+        if (names.Any(n => !seen.Add(n))) throw new RequestConflictException("nameConflict");
+        await RequirePlaces(id, names.Length, ct);
+        dbContext.Teams.AddRange(names.Select((name, i) => new Team { TournamentId = id, Name = name, SortOrder = existing.Count + i }));
+        await dbContext.SaveChangesAsync(ct);
+        await tx.CommitOwnedAsync(ct);
+        return names.Length;
+    }
+
+    public async Task AllocateGroupsAsync(int id, AllocateGroupsRequest request, CancellationToken ct)
+    {
+        await using var tx = await dbContext.BeginWriteAsync(ct);
+        var cup = await dbContext.Tournaments.Include(t => t.Teams).SingleOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw new KeyNotFoundException();
+        if (cup.Revision != request.Revision || !cup.Teams.Select(t => t.Id).Order().SequenceEqual((request.TeamIds ?? []).Order())
+            || await dbContext.Groups.AnyAsync(g => g.TournamentId == id, ct)
+            || await dbContext.Matches.AnyAsync(m => m.TournamentId == id, ct) || cup.Status != TournamentStatus.Draft)
+            throw new RequestConflictException("rosterChanged");
+        RequestValidation.Require(cup.Format is TournamentFormat.GroupsOnly or TournamentFormat.GroupsThenKnockout
+            && request.Count >= 1 && request.Count <= cup.Teams.Count / 2, "groups", "invalid");
+        var groups = Enumerable.Range(1, request.Count).Select(n => new TournamentGroup
+            { TournamentId = id, Name = n <= 26 ? ((char)('A' + n - 1)).ToString() : n.ToString(), SortOrder = n }).ToArray();
+        dbContext.Groups.AddRange(groups);
+        foreach (var (i, team) in cup.Teams.OrderBy(t => t.SortOrder).ThenBy(t => t.Id).Index())
+            team.Group = groups[i % groups.Length];
+        await dbContext.SaveChangesAsync(ct);
+        await tx.CommitOwnedAsync(ct);
+    }
+
     public async Task<Team> SaveTeamAsync(int tournamentId, int? teamId, SaveTeamRequest request, CancellationToken cancellationToken = default)
     {
         await using var tx = await dbContext.BeginWriteAsync(cancellationToken);
@@ -300,6 +371,18 @@ public class TournamentService(LigaCupContext dbContext)
             : await dbContext.Teams.FirstOrDefaultAsync(candidate => candidate.Id == teamId && candidate.TournamentId == tournamentId, cancellationToken)
               ?? throw new KeyNotFoundException($"Team {teamId} was not found.");
 
+        if (request.SquadSize != team.SquadSize)
+        {
+            if (teamId != null && await dbContext.RegisteredTeams.AnyAsync(e => e.SportingTeamId == teamId, cancellationToken))
+                throw new RequestConflictException("correctRegistration");
+            if (request.SquadSize is int size)
+            {
+                var limit = await SquadLimit(tournamentId, teamId, cancellationToken);
+                RequestValidation.Require(size > 0 && !(size > limit) && (teamId == null ||
+                    await dbContext.Players.CountAsync(p => p.TeamId == teamId, cancellationToken) <= size), "squadSize", "invalid");
+            }
+            team.SquadSize = request.SquadSize;
+        }
         team.Name = request.Name.Trim();
         team.ShortName = request.ShortName?.Trim();
         team.ColorHex = request.ColorHex;
@@ -310,19 +393,7 @@ public class TournamentService(LigaCupContext dbContext)
 
         if (teamId is null)
         {
-            var plans = await CompetitionListings(tournamentId, cancellationToken);
-            foreach (var listing in plans)
-                await CategoryCapacity.Reconcile(dbContext, listing, dbContext.CapacityClock.GetUtcNow().UtcDateTime, cancellationToken);
-            var ids = await CategoryCapacity.RosterCategories(dbContext).Where(o => o.CompetitionId == tournamentId)
-                .Select(o => o.Id).ToArrayAsync(cancellationToken);
-            var counts = await CategoryCapacity.Read(dbContext, ids, dbContext.CapacityClock.GetUtcNow().UtcDateTime, cancellationToken);
-            foreach (var listing in plans)
-            foreach (var o in listing.Offerings.Where(o => ids.Contains(o.Id)))
-            {
-                var c = counts.GetValueOrDefault(o.Id);
-                if (o.Limit(listing) is int max && c.Used + c.Waiting >= max)
-                    throw new RequestConflictException("Full");
-            }
+            await RequirePlaces(tournamentId, 1, cancellationToken);
             dbContext.Teams.Add(team);
         }
 
@@ -355,6 +426,7 @@ public class TournamentService(LigaCupContext dbContext)
             return false;
         }
 
+        if (team.GroupId.HasValue) throw new RequestConflictException("sportGroup");
         if (await dbContext.RegisteredTeams.AnyAsync(e => e.SportingTeamId == teamId, cancellationToken))
             throw new RequestConflictException("withdrawFirst");
         var hasMatches = await dbContext.Matches
@@ -388,6 +460,12 @@ public class TournamentService(LigaCupContext dbContext)
             : await dbContext.Players.FirstOrDefaultAsync(candidate => candidate.Id == playerId, cancellationToken)
               ?? throw new KeyNotFoundException($"Player {playerId} was not found.");
 
+        if (playerId == null || player.TeamId != request.TeamId)
+        {
+            var limit = await SquadLimit(targetTeam!.TournamentId, request.TeamId, cancellationToken);
+            var count = await dbContext.Players.CountAsync(p => p.TeamId == request.TeamId, cancellationToken);
+            RequestValidation.Require(!(count >= limit) && !(count >= targetTeam.SquadSize), "squadSize", "invalid");
+        }
         if (playerId is not null && player.TeamId != request.TeamId)
         {
             var originalTournamentId = await dbContext.Teams.Where(t => t.Id == player.TeamId).Select(t => t.TournamentId).SingleAsync(cancellationToken);
@@ -439,6 +517,27 @@ public class TournamentService(LigaCupContext dbContext)
     public static string[] SelectedPitches(CommercialListing? plan) => plan?.SelectedPitches == null
         ? [] : System.Text.Json.JsonSerializer.Deserialize<string[]>(plan.SelectedPitches)!;
 
+    // Check the final state inside the editing transaction, so a bulk swap can move both matches.
+    internal async Task ValidateScheduleAsync(int id, HashSet<int>? changed, CancellationToken ct)
+    {
+        var plan = await PlanningFor(id, ct);
+        if (plan is not { WizardStep: > 0 }) return;
+        var ids = plan.Offerings.Where(o => o.PreparedCompetition).Select(o => o.CompetitionId).Append(id).Append(plan.TournamentId).ToArray();
+        var rows = await dbContext.Matches.AsNoTracking().Include(m => m.Tournament)
+            .Where(m => ids.Contains(m.TournamentId) && m.KickoffUtc.HasValue).OrderBy(m => m.KickoffUtc).ToArrayAsync(ct);
+        bool Check(Match m) => m.TournamentId == id && (changed == null || changed.Contains(m.Id));
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var a = rows[i];
+            if (Check(a) && a.KickoffUtc!.Value.AddMinutes(a.Tournament!.ScheduledMatchDurationMinutes) > plan.EndsUtc)
+                throw new RequestValidationException("endsUtc", "Extend the event or move the match.");
+            var until = a.KickoffUtc!.Value.AddMinutes(FixtureSchedule.Occupancy(a.Tournament!));
+            for (var j = i + 1; j < rows.Length && rows[j].KickoffUtc < until; j++)
+                if ((Check(a) || Check(rows[j])) && FixtureSchedule.Conflict(a, rows[j]))
+                    throw new RequestConflictException("scheduleOverlap");
+        }
+    }
+
     public async Task<int> GenerateFixturesAsync(int tournamentId, GenerateFixturesRequest request, CancellationToken cancellationToken = default)
     {
         var tournament = await dbContext.Tournaments
@@ -453,22 +552,21 @@ public class TournamentService(LigaCupContext dbContext)
         RequestValidation.Require(request.ByeTeamIds is null || request.ByeTeamIds.All(id => id is null || tournament.Teams.Any(t => t.Id == id)),
             "byeTeamIds", "Bye teams must belong to this tournament.");
 
-        if (request.ReplaceExisting)
-        {
-            var supportsKnockoutStage = tournament.Format is TournamentFormat.GroupsThenKnockout or TournamentFormat.KnockoutOnly;
-            var doomed = tournament.Matches
-                .Where(match => (request.IncludeGroupStage && match.Stage == MatchStage.Group)
-                    || ((request.IncludeKnockoutStage || !supportsKnockoutStage) && match.Stage != MatchStage.Group))
-                .ToList();
-
-            dbContext.Matches.RemoveRange(doomed);
-        }
-
         var firstHomeTeamId = request.FirstHomeTeamId is not null && tournament.Teams.Any(team => team.Id == request.FirstHomeTeamId)
             ? request.FirstHomeTeamId
             : null;
         tournament.FirstHomeTeamId = firstHomeTeamId;
 
+        var plan = await PlanningFor(tournamentId, cancellationToken);
+        if (plan is { WizardStep: > 0 })
+        {
+            RequestValidation.Require(tournament.Teams.Count >= 2 && tournament.TournamentDateUtc.HasValue, "scheduleTeams", "Set a start and add at least two teams.");
+            if (request.IncludeGroupStage && tournament.Groups.Count > 0 &&
+                tournament.Format is TournamentFormat.GroupsOnly or TournamentFormat.GroupsThenKnockout)
+                RequestValidation.Require(tournament.Teams.All(t => t.GroupId.HasValue)
+                    && tournament.Groups.All(g => tournament.Teams.Count(t => t.GroupId == g.Id) >= 2),
+                    "scheduleGroups", "Assign all teams and add at least two per group.");
+        }
         var generated = new List<Match>();
 
         List<Match> GenerateGroup(TournamentGroup group, IReadOnlyList<Team> teams)
@@ -521,6 +619,23 @@ public class TournamentService(LigaCupContext dbContext)
             generated.AddRange(FixtureGenerator.GenerateKnockoutBracket(tournament, slots));
         }
 
+        if (plan is { WizardStep: > 0 } && generated.Count == 0)
+            throw new RequestValidationException("scheduleFormat", "Select stages compatible with the competition format.");
+        if (request.ReplaceExisting)
+        {
+            var supportsKnockoutStage = tournament.Format is TournamentFormat.GroupsThenKnockout or TournamentFormat.KnockoutOnly;
+            var doomed = tournament.Matches
+                .Where(match => (request.IncludeGroupStage && match.Stage == MatchStage.Group)
+                    || ((request.IncludeKnockoutStage || !supportsKnockoutStage) && match.Stage != MatchStage.Group))
+                .ToList();
+
+            if (doomed.Any(m => m.Status != MatchStatus.Scheduled || m.StartedUtc != null || m.HomeScore != 0
+                || m.AwayScore != 0 || m.HomePenalties != null || m.AwayPenalties != null)
+                || await dbContext.MatchEvents.AnyAsync(e => doomed.Select(m => m.Id).Contains(e.MatchId), cancellationToken))
+                throw new RequestConflictException("sportResults");
+            dbContext.Matches.RemoveRange(doomed);
+        }
+
         var completedExisting = 0;
         var removedPartialFixtures = new List<Match>();
         if (!request.ReplaceExisting)
@@ -528,24 +643,31 @@ public class TournamentService(LigaCupContext dbContext)
             (generated, completedExisting, removedPartialFixtures) = MergeExistingGroupFixtures(tournament.Matches, generated);
         }
 
-        var plan = await PlanningFor(tournamentId, cancellationToken);
+        var changed = tournament.Matches.Where(m => dbContext.Entry(m).State == EntityState.Modified || removedPartialFixtures.Contains(m)).ToList();
+        if (changed.Any(m => m.Status != MatchStatus.Scheduled || m.StartedUtc != null || m.HomeScore != 0
+            || m.AwayScore != 0 || m.HomePenalties != null || m.AwayPenalties != null)
+            || changed.Count > 0 && await dbContext.MatchEvents.AnyAsync(e => changed.Select(m => m.Id).Contains(e.MatchId), cancellationToken))
+            throw new RequestConflictException("sportResults");
         var selected = SelectedPitches(plan);
         if (plan?.VenueVersion?.Read().Pitches.Any(p => p.Active) == true && selected.Length == 0)
             throw new RequestValidationException("pitches", "Select the tournament pitches before generating fixtures.");
         var reserved = tournament.Matches.Where(m => !removedPartialFixtures.Contains(m)
-            && dbContext.Entry(m).State != EntityState.Deleted).Select(m => (m, tournament.ScheduledMatchDurationMinutes)).ToList();
-        if (plan != null && selected.Length > 0)
+            && dbContext.Entry(m).State != EntityState.Deleted).Select(m => (m, FixtureSchedule.Occupancy(tournament))).ToList();
+        if (plan != null && (selected.Length > 0 || plan.WizardStep > 0))
         {
             var siblings = plan.Offerings.Where(o => o.PreparedCompetition).Select(o => o.CompetitionId).Append(plan.TournamentId).ToArray();
             var other = await dbContext.Matches.Include(m => m.Tournament).Where(m => m.TournamentId != tournamentId
                 && siblings.Contains(m.TournamentId) && m.KickoffUtc != null).ToListAsync(cancellationToken);
-            reserved.AddRange(other.Select(m => (m, m.Tournament!.ScheduledMatchDurationMinutes)));
+            reserved.AddRange(other.Select(m => (m, FixtureSchedule.Occupancy(m.Tournament!))));
         }
         FixtureSchedule.Assign(tournament, generated, selected, reserved);
 
+        if (plan?.EndsUtc is DateTime end && generated.Any(m => m.KickoffUtc?.AddMinutes(tournament.ScheduledMatchDurationMinutes) > end))
+            throw new RequestValidationException("endsUtc", "The matches exceed the event time. Add pitches or extend the event.");
         dbContext.Matches.RemoveRange(removedPartialFixtures);
         dbContext.Matches.AddRange(generated);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (completedExisting > 0) await ValidateScheduleAsync(tournamentId, changed.Select(m => m.Id).ToHashSet(), cancellationToken);
         return generated.Count + completedExisting;
     }
 

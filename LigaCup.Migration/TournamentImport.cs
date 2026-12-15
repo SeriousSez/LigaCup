@@ -78,9 +78,11 @@ public static class TournamentImport
         var contactsSchema = history.LastOrDefault() == "20261213003340_IndependentTournamentContacts" && history.SequenceEqual(known.Take(history.Length));
         var registrationSchema = history.LastOrDefault() == "20261213021043_PublicTeamRegistration" && history.SequenceEqual(known.Take(history.Length));
         var allocationSchema = history.LastOrDefault() == "20261213030951_CategoryAllocation" && history.SequenceEqual(known.Take(history.Length));
-        var upgrade = allocationSchema || registrationSchema || legacy || organizationSchema || commercialSchema || organizerSchema || venueMapSchema || contactsSchema;
-        if (upgrade && !allocationSchema) expectedSource.Remove("AllocationChange");
-        if (upgrade && !allocationSchema && !registrationSchema) expectedSource.ExceptWith(["Registrations", "RegisteredTeams"]);
+        var managementSchema = history.LastOrDefault() == "20261213034231_OrganizerRegistrationManagement" && history.SequenceEqual(known.Take(history.Length));
+        var hasAllocation = allocationSchema || managementSchema;
+        var upgrade = hasAllocation || registrationSchema || legacy || organizationSchema || commercialSchema || organizerSchema || venueMapSchema || contactsSchema;
+        if (upgrade && !hasAllocation) expectedSource.Remove("AllocationChange");
+        if (upgrade && !hasAllocation && !registrationSchema) expectedSource.ExceptWith(["Registrations", "RegisteredTeams"]);
         var predatesOrganizer = legacy || organizationSchema || commercialSchema;
         if (predatesOrganizer) expectedSource.ExceptWith(["Venues", "VenueVersions"]);
         if (legacy || organizationSchema)
@@ -106,13 +108,18 @@ public static class TournamentImport
                 var entity = source.Model.FindEntityType(type)!;
                 var columns = await Strings(source, $"SELECT name FROM pragma_table_info('{entity.GetTableName()}')");
                 var expectedColumns = entity.GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-                if (!allocationSchema && !registrationSchema && !contactsSchema && type == typeof(OrganizationContact)) expectedColumns.ExceptWith(["TournamentEligible", "TournamentDefault"]);
-                if (!allocationSchema && !registrationSchema && !venueMapSchema && !contactsSchema && type == typeof(CommercialListing)) expectedColumns.Remove("ShowVenueMap");
-                if (type == typeof(AllocationChange)) expectedColumns.ExceptWith(["ActorId", "Action", "Detail"]);
-                if (type == typeof(RegisteredTeam)) expectedColumns.ExceptWith(["QueueTicket", "OriginalName", "OriginalCategory"]);
-                if (!allocationSchema && type == typeof(RegisteredTeam)) expectedColumns.ExceptWith(["Allocation", "InitiallyWaiting", "SportingTeamId", "ReservedUtc", "ExpiresUtc", "OfferKeyHash"]);
-                if (!allocationSchema && type == typeof(CommercialListing)) expectedColumns.ExceptWith(["DefaultWaitingList", "DefaultWaitingLimit", "DefaultOfferMinutes"]);
-                if (!allocationSchema && type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["WaitingList", "InheritWaitingLimit", "WaitingLimit", "OfferMinutes"]);
+                if (!hasAllocation && !registrationSchema && !contactsSchema && type == typeof(OrganizationContact)) expectedColumns.ExceptWith(["TournamentEligible", "TournamentDefault"]);
+                if (!hasAllocation && !registrationSchema && !venueMapSchema && !contactsSchema && type == typeof(CommercialListing)) expectedColumns.Remove("ShowVenueMap");
+                if (type == typeof(Team)) expectedColumns.Remove("SquadSize");
+                if (type == typeof(CommercialListing)) expectedColumns.ExceptWith(["DefaultPricingModel", "DefaultSquadLimit"]);
+                if (type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["PricingModel", "InheritSquadLimit", "SquadLimit"]);
+                if (type == typeof(TeamRegistration)) expectedColumns.Remove("Source");
+                if (type == typeof(RegisteredTeam)) expectedColumns.ExceptWith(["PricingModel", "PlayerCount", "UnitPriceMinor", "CorrectedPlayerCount"]);
+                if (!managementSchema && type == typeof(AllocationChange)) expectedColumns.ExceptWith(["ActorId", "Action", "Detail"]);
+                if (!managementSchema && type == typeof(RegisteredTeam)) expectedColumns.ExceptWith(["QueueTicket", "OriginalName", "OriginalCategory"]);
+                if (!hasAllocation && type == typeof(RegisteredTeam)) expectedColumns.ExceptWith(["Allocation", "InitiallyWaiting", "SportingTeamId", "ReservedUtc", "ExpiresUtc", "OfferKeyHash"]);
+                if (!hasAllocation && type == typeof(CommercialListing)) expectedColumns.ExceptWith(["DefaultWaitingList", "DefaultWaitingLimit", "DefaultOfferMinutes"]);
+                if (!hasAllocation && type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["WaitingList", "InheritWaitingLimit", "WaitingLimit", "OfferMinutes"]);
                 if (predatesOrganizer && type == typeof(Match)) expectedColumns.Remove("PitchLabel");
                 if (predatesOrganizer && type == typeof(CommercialListing)) expectedColumns.ExceptWith(["VenueVersionId", "SelectedPitches", "DefaultFeeMinor", "DefaultCurrency", "DefaultCapacity", "WizardStep"]);
                 if (predatesOrganizer && type == typeof(ParticipationOffering)) expectedColumns.ExceptWith(["InheritFee", "InheritCapacity", "PreparedCompetition"]);
@@ -161,7 +168,10 @@ public static class TournamentImport
             report.Block("unexpected-target-routine-or-event", "target");
         if ((await Strings(target, "SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE()")).Count > 0)
             report.Block("unexpected-target-triggers", "target");
-        if (tables.Count > 0 && (!names.Append("__EFMigrationsHistory").Append("LigaCupWriteLock").ToHashSet().SetEquals(tables)
+        // MySQL on Windows normalizes table identifiers to lowercase. Keep exact checks on case-sensitive servers.
+        var comparer = (await Strings(target, "SELECT @@lower_case_table_names")).Single() == "1"
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        if (tables.Count > 0 && (!names.Append("__EFMigrationsHistory").Append("LigaCupWriteLock").ToHashSet(comparer).SetEquals(tables)
             || !target.Database.GetMigrations().SequenceEqual(await target.Database.GetAppliedMigrationsAsync())))
             report.Block("unexpected-target-schema", "target");
         if (report.ExitCode != 0) return;

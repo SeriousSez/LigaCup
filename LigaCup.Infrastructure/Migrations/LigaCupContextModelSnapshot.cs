@@ -112,6 +112,12 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(1440);
 
+                    b.Property<int>("DefaultPricingModel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DefaultSquadLimit")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("DefaultWaitingLimit")
                         .HasColumnType("INTEGER");
 
@@ -524,6 +530,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<bool>("InheritFee")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("InheritSquadLimit")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("InheritWaitingLimit")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -557,7 +566,13 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<bool>("PreparedCompetition")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("PricingModel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SquadLimit")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("WaitingLimit")
@@ -664,6 +679,9 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("CorrectedPlayerCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -706,6 +724,12 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PlayerCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PricingModel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("QueueTicket")
                         .HasColumnType("INTEGER");
 
@@ -716,6 +740,9 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("SportingTeamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UnitPriceMinor")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -769,6 +796,9 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SquadSize")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("TournamentId")
@@ -850,6 +880,9 @@ namespace LigaCup.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");

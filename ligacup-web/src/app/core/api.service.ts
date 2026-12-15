@@ -86,10 +86,21 @@ export class ApiService {
         );
     }
 
+    addTeams(id:number,names:string[],existingTeamIds:number[]){
+        return this.http.post(`${this.base}/api/admin/tournaments/${id}/teams/bulk`,{names,existingTeamIds});
+    }
+    allocateGroups(id:number,count:number,teamIds:number[],revision?:string){
+        return this.http.post(`${this.base}/api/admin/tournaments/${id}/groups/allocate`,{count,teamIds,revision});
+    }
+    eventPlan(id:number){return this.http.get<import('./organizer').PlanEditor>(this.base+'/api/admin/commercial/'+id);}
+    prepareCategory(id:number,category:number,version:number){
+        return this.http.post<{slug:string}>(this.base+'/api/admin/organizer/events/'+id+'/categories/'+category+'/prepare?version='+version,{});
+    }
     saveTeam(tournamentId: number, teamId: number | null, body: Partial<Team>) {
         const payload = {
             revision: body.revision,
             name: body.name,
+            squadSize: body.squadSize??null,
             shortName: body.shortName ?? null,
             colorHex: body.colorHex ?? null,
             logoUrl: body.logoUrl ?? null,

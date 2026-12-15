@@ -78,6 +78,14 @@ public static class TournamentEndpoints
         adminApi.MapDelete("/{id:int}/groups/{groupId:int}", async (int id, int groupId, TournamentService service, CancellationToken cancellationToken) =>
             await service.DeleteGroupAsync(id, groupId, cancellationToken) ? Results.NoContent() : Results.NotFound());
 
+        adminApi.MapPost("/{id:int}/teams/bulk", async (int id, BulkTeamsRequest request, TournamentService service, CancellationToken ct) =>
+            Results.Ok(new { added = await service.AddTeamsAsync(id, request, ct) }));
+        adminApi.MapPost("/{id:int}/groups/allocate", async (int id, AllocateGroupsRequest request, TournamentService service, CancellationToken ct) =>
+        {
+            await service.AllocateGroupsAsync(id, request, ct);
+            return Results.NoContent();
+        });
+
         adminApi.MapPost("/{id:int}/teams", async (int id, SaveTeamRequest request, TournamentService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.SaveTeamAsync(id, null, request, cancellationToken)));
 

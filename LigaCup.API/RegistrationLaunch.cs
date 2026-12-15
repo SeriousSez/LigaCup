@@ -7,12 +7,15 @@ public sealed class RegistrationLaunch
 {
     private readonly HashSet<int>? stagingEvents;
     public bool Enabled { get; }
+    public bool PublicEnabled { get; private init; }
+    public bool OffersEnabled { get; private init; }
+    public bool AllowsPublic(int id) => PublicEnabled && Allows(id);
     public bool Restricted => stagingEvents != null;
     public bool Allows(int eventId) => Enabled && (stagingEvents == null || stagingEvents.Contains(eventId));
 
     private RegistrationLaunch(bool enabled, HashSet<int>? events = null)
     {
-        Enabled = enabled;
+        Enabled = PublicEnabled = OffersEnabled = enabled;
         stagingEvents = events;
     }
 
@@ -20,7 +23,14 @@ public sealed class RegistrationLaunch
     {
         var settings = config.GetSection("StagingRegistration");
         if (!settings.GetValue<bool>("Enabled"))
-            return new(env.IsDevelopment() || env.IsEnvironment("Testing"));
+        {
+            var local = env.IsDevelopment() || env.IsEnvironment("Testing");
+            return new(local)
+            {
+                PublicEnabled = local && config.GetValue("Registration:Public", true),
+                OffersEnabled = local && config.GetValue("Registration:Offers", true)
+            };
+        }
 
         var site = HostedDatabase.For("Staging");
         var ids = settings.GetSection("TournamentIds").Get<int[]>();
@@ -33,6 +43,11 @@ public sealed class RegistrationLaunch
 
         // Validates provider, database name, server and TLS settings without opening a connection.
         site.Validate(config);
-        return new(true, ids.ToHashSet());
+        // These restrictions can only narrow an already approved, release-bound test window.
+        return new(true, ids.ToHashSet())
+        {
+            PublicEnabled = config.GetValue("Registration:Public", true),
+            OffersEnabled = config.GetValue("Registration:Offers", true)
+        };
     }
 }

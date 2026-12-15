@@ -14,13 +14,16 @@ using Microsoft.EntityFrameworkCore;
 namespace LigaCup.API.Endpoints;
 
 public record RegistrationContact(string Name, string Email, string Phone);
-public record TeamInput(string Name, int OfferingId, RegistrationContact? Contact);
+public record TeamInput(string Name, int OfferingId, RegistrationContact? Contact,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PlayerCount = null);
+public record QuoteInput(int OfferingId, int? PlayerCount);
 public record RegistrationInput(string Club, string Country, string? ClubIdentifier, RegistrationContact Contact,
     string? Notes, TeamInput[] Teams, string ReviewToken,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcknowledgeWaiting = false);
 public record RegistrationEvent(string Title, DateTime? TournamentDateUtc, DateTime? EndsUtc, string? Venue,
     string? Address, string? Rules, string? Conditions, string[] Contacts);
-public record QuotedCategory(int OfferingId, string Category, int FeeMinor, string Currency, DateTime? ClosesUtc, AllocationStatus Allocation);
+public record QuotedCategory(int OfferingId, string Category, int FeeMinor, string Currency, DateTime? ClosesUtc, AllocationStatus Allocation,
+    PricingModel PricingModel, int UnitPriceMinor, int? PlayerCount);
 public record FeeTotal(string Currency, long FeeMinor);
 public record RegistrationReview(RegistrationEvent Event, QuotedCategory[] Lines, FeeTotal[] Totals, string ReviewToken);
 
@@ -49,51 +52,75 @@ public static class RegistrationEndpoints
         routes.MapGet("/api/admin/registrations/{slug}", OrganizerList).RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
         if (!launch.Enabled) return;
-        routes.MapCapacityEndpoints();
+        routes.MapCapacityEndpoints(launch.OffersEnabled);
         routes.MapRegistrationManagement();
         var manual = routes.MapGroup("/api/admin/registrations/{slug}/manual").RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit), new RequestSizeLimitAttribute(65536));
+        manual.MapGet("/", async (string slug, LigaCupContext db, CancellationToken ct) =>
+        {
+            var listing = await CapacityEndpoints.Listing(slug, db, ct);
+            var now = db.CapacityClock.GetUtcNow().UtcDateTime;
+            return Results.Ok(CommercialEndpoints.View(listing, [], new Dictionary<int, string>(),
+                registrationEnabled: true, manual: true, asOf: now,
+                occupied: await CategoryCapacity.Read(db, listing.Offerings.Select(o => o.Id).ToArray(), now, ct)));
+        });
         manual.MapPost("/review", Review);
+        manual.MapPost("/quote", ReviewTeams);
         manual.MapPost("/", Submit);
+        if (!launch.PublicEnabled) return;
         var group = routes.MapGroup("/api/listings/{slug}/registration")
             .WithMetadata(new RequestSizeLimitAttribute(65536)).RequireRateLimiting("registration");
         group.MapPost("/review", Review);
+        group.MapPost("/quote", ReviewTeams);
         group.MapPost("/", Submit);
     }
 
     private static async Task<IResult> Review(string slug, int[] offeringIds, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct)
     {
-        var (_, review) = await Quote(db, launch, slug, offeringIds, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        return await ReviewTeams(slug, offeringIds.Select(id => new QuoteInput(id, null)).ToArray(), db, launch, ct);
+    }
+
+    private static async Task<IResult> ReviewTeams(string slug, QuoteInput[] teams, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct)
+    {
+        var (_, review) = await Quote(db, launch, slug, teams, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
         return Results.Ok(review);
     }
 
     private static async Task<(CommercialListing Listing, RegistrationReview Review)> Quote(
-        LigaCupContext db, RegistrationLaunch launch, string slug, int[] ids, DateTime now, CancellationToken ct)
+        LigaCupContext db, RegistrationLaunch launch, string slug, QuoteInput[] teams, DateTime now, CancellationToken ct)
     {
-        if (ids.Length is < 1 or > 20) throw Invalid("teams");
-        var l = await CommercialEndpoints.Listings(db).AsNoTracking().SingleOrDefaultAsync(l => !l.ResultsOnly
-            && db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct) ?? throw new KeyNotFoundException();
-        if (!launch.Allows(l.TournamentId)) throw new KeyNotFoundException();
+        if (teams.Length is < 1 or > 20 || teams.Any(t => t == null)) throw Invalid("teams");
+        var ids = teams.Select(t => t.OfferingId).ToArray();
+        // ActorId is set exclusively by the authenticated organization policy middleware.
+        var manual = db.ActorId.HasValue;
+        var query = CommercialEndpoints.Listings(db).AsNoTracking().Where(l => !l.ResultsOnly && l.Tournament.Slug == slug);
+        var l = await (manual ? query.Where(l => l.Tournament.OrganizationId == db.OrganizationScope)
+            : query.Where(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId))).SingleOrDefaultAsync(ct)
+            ?? throw new KeyNotFoundException();
+        if (!(manual ? launch.Allows(l.TournamentId) : launch.AllowsPublic(l.TournamentId))) throw new KeyNotFoundException();
         var counts = await CategoryCapacity.Read(db, ids.Distinct().ToArray(), now, ct);
         var categories = l.Offerings.ToDictionary(o => o.Id);
         var lines = new List<QuotedCategory>();
-        foreach (var id in ids)
+        foreach (var (id, players) in teams)
         {
             if (!categories.TryGetValue(id, out var o) || !o.Active)
                 throw new RequestConflictException("Unavailable");
             var count = counts.GetValueOrDefault(id);
-            var (state, canWait) = count.Next(o, l, now);
+            var (state, canWait) = count.Next(o, l, now, manual);
             if (state != RegistrationAvailability.Open && !canWait) throw new RequestConflictException(state.ToString());
             var allocation = canWait ? AllocationStatus.Waiting : AllocationStatus.Submitted;
             counts[id] = canWait ? count with { Waiting = count.Waiting + 1 } : count with { Occupied = count.Occupied + 1 };
-            lines.Add(new(o.Id, o.Name, o.InheritFee ? l.DefaultFeeMinor : o.FeeMinor,
-                o.InheritFee ? l.DefaultCurrency ?? "DKK" : o.Currency, o.ClosesUtc ?? l.ClosesUtc, allocation));
+            var unit = o.InheritFee ? l.DefaultFeeMinor : o.FeeMinor;
+            var model = o.Pricing(l);
+            var amount = ParticipationPricing.Total(model, unit, players, o.MaxPlayers(l));
+            lines.Add(new(o.Id, o.Name, amount, o.InheritFee ? l.DefaultCurrency ?? "DKK" : o.Currency,
+                manual ? null : o.ClosesUtc ?? l.ClosesUtc, allocation, model, unit, players));
         }
         var contacts = await CommercialEndpoints.ConfirmedContacts(db)
             .Where(c => c.TournamentEligible && c.OrganizationId == l.Tournament.OrganizationId).ToArrayAsync(ct);
         var venue = l.VenueVersion?.Read();
         var info = new RegistrationEvent(l.PublicTitle ?? l.Tournament.Name, l.Tournament.TournamentDateUtc, l.EndsUtc,
-            l.Venue ?? venue?.Name, l.Address ?? venue?.Address(), LigaCup.ApplicationService.Security.RichHtml.Sanitize(l.Tournament.Rules), l.Details,
+            l.Venue ?? venue?.Label(), l.Address ?? venue?.Address(), LigaCup.ApplicationService.Security.RichHtml.Sanitize(l.Tournament.Rules), l.Details,
             CommercialEndpoints.Assigned(l, contacts).Select(c => c.Email).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         var token = Hash(JsonSerializer.Serialize(new { l.TournamentId, info, lines }));
         return (l, new RegistrationReview(info, lines.ToArray(), Totals(lines.Where(o => o.Allocation != AllocationStatus.Waiting).Select(o => new FeeTotal(o.Currency, o.FeeMinor))), token));
@@ -140,7 +167,7 @@ public static class RegistrationEndpoints
             return saved.RequestHash == hash ? Results.Ok(Receipt(saved)) : Results.Conflict(new { message = "operation" });
 
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
-        var (listing, review) = await Quote(db, launch, slug, input.Teams.Select(t => t.OfferingId).ToArray(), now, ct);
+        var (listing, review) = await Quote(db, launch, slug, input.Teams.Select(t => new QuoteInput(t.OfferingId, t.PlayerCount)).ToArray(), now, ct);
         if (review.ReviewToken != input.ReviewToken) return Results.Conflict(new { message = "reviewChanged", review });
         if (review.Lines.Any(l => l.Allocation == AllocationStatus.Waiting) && !input.AcknowledgeWaiting)
             throw Invalid("acknowledgeWaiting");
@@ -158,6 +185,7 @@ public static class RegistrationEndpoints
         var registration = new TeamRegistration
         {
             TournamentId = listing.TournamentId, OrganizationId = listing.Tournament.OrganizationId,
+            Source = db.ActorId.HasValue ? RegistrationSource.Manual : RegistrationSource.Online,
             Reference = reference, OperationHash = operation, RequestHash = hash,
             Club = Text(input.Club, "club", 120)!, Country = country,
             ClubIdentifier = Text(input.ClubIdentifier, "clubIdentifier", 80, false), Notes = Text(input.Notes, "notes", 1000, false),
@@ -174,6 +202,7 @@ public static class RegistrationEndpoints
                 QueueTicket = line.Allocation == AllocationStatus.Waiting ? ticket++ : null,
                 History = [new AllocationChange { Status = line.Allocation, AtUtc = now, ActorId = db.ActorId,
                     Action = db.ActorId.HasValue ? "manual" : "submitted" }],
+                PricingModel = line.PricingModel, UnitPriceMinor = line.UnitPriceMinor, PlayerCount = line.PlayerCount,
                 OfferingId = line.OfferingId, Category = line.Category, FeeMinor = line.FeeMinor, Currency = line.Currency,
                 Name = Text(team.Name, "teamName", 120)!, ContactName = adult?.Name, Email = adult?.Email, Phone = adult?.Phone
             });
@@ -187,7 +216,7 @@ public static class RegistrationEndpoints
     private static object Receipt(TeamRegistration r) => new
     {
         r.Reference, status = RegistrationStatus.Submitted, r.CreatedUtc, @event = JsonSerializer.Deserialize<RegistrationEvent>(r.EventSnapshot),
-        teams = r.Entries.OrderBy(e => e.Id).Select(e => new { Name = e.OriginalName ?? e.Name, Category = e.OriginalCategory ?? e.Category, e.FeeMinor, e.Currency,
+        teams = r.Entries.OrderBy(e => e.Id).Select(e => new { Name = e.OriginalName ?? e.Name, Category = e.OriginalCategory ?? e.Category, e.PricingModel, e.UnitPriceMinor, e.PlayerCount, e.FeeMinor, e.Currency,
             allocation = e.InitiallyWaiting ? AllocationStatus.Waiting : AllocationStatus.Submitted }),
         totals = Totals(r.Entries.Where(e => !e.InitiallyWaiting).OrderBy(e => e.Id).Select(e => new FeeTotal(e.Currency, e.FeeMinor)))
     };
@@ -199,7 +228,7 @@ public static class RegistrationEndpoints
         var rows = await db.Registrations.AsNoTracking().Where(r => r.OrganizationId == db.OrganizationScope && r.TournamentId == id)
             .OrderByDescending(r => r.CreatedUtc).Select(r => new
             {
-                r.Reference, r.Club, r.Country, r.ClubIdentifier, r.CreatedUtc, r.Status, r.ContactName, r.Email, r.Phone, r.Notes,
+                r.Reference, r.Source, r.Club, r.Country, r.ClubIdentifier, r.CreatedUtc, r.Status, r.ContactName, r.Email, r.Phone, r.Notes,
                 teams = r.Entries.OrderBy(e => e.Id).Select(e => new { e.Id, e.OfferingId, e.Allocation, e.ExpiresUtc, e.Name, e.Category, e.ContactName, e.Email, e.Phone, e.FeeMinor, e.Currency })
             }).ToListAsync(ct);
         return Results.Ok(rows);

@@ -24,8 +24,9 @@ import { environment } from '../../../environments/environment';
         } @else {
           @if(event.summary){<p class="summary">{{ event.summary }}</p>}
           <div class="tags">@for(label of labels().slice(0,6);track label){<span>{{ label }}</span>} @if(labels().length > 6){<span>+{{ labels().length - 6 }}</span>}</div>
+          @if(squad()){<small>{{ i18n.language()==='da'?'Maks. spillere pr. hold':'Maximum squad size' }} · {{ squad() }}</small>}
           <div class="terms">
-            <span class="availability" [attr.data-state]="summary().state">{{ c()[summary().state] }}</span>
+            <span class="availability" [attr.data-state]="summary().state">{{ status() }}</span>
             <strong [class.money]="summary().price !== c().categoryPrices">{{ summary().price }}</strong>
           </div>
         }
@@ -59,6 +60,13 @@ export class TournamentCard {
   readonly dates = computed(() => dateRange(this.listing(), this.i18n.locale()));
   readonly labels = computed(() => [...new Set(['age','playingFormat'].flatMap(key =>
     this.listing().offerings.map(o => key === 'age' ? o.age : o.playingFormat)).filter(Boolean))]);
+  squad(){const limits=new Set(this.listing().offerings.map(o=>o.squadLimit));return limits.size===1?[...limits][0]:null;}
+  status(){
+    const state=this.summary().state, da=this.i18n.language()==='da';
+    if(state==='Unavailable' && !this.listing().registrationEnabled)return da?'Onlinetilmelding ikke tilgængelig':'Online registration unavailable';
+    if(state==='Full' && this.listing().offerings.some(o=>o.canWait))return da?'Venteliste åben':'Waiting list open';
+    return this.c()[state];
+  }
   readonly summary = computed(() => offeringSummary(this.listing().offerings, this.i18n.locale(), this.c()));
   readonly earlierActive = computed(() => this.listing().status === 'InProgress' &&
     Date.parse(this.listing().endsUtc || this.listing().tournamentDateUtc || '') < new Date().setHours(0,0,0,0));

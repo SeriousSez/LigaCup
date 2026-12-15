@@ -16,7 +16,7 @@ import { VenueMap } from './venue-map';
   <app-venue-map [details]="d" [confirmAddress]="!!lookup" (searching)="lookup=null" (selected)="selectPlace($event)"
     (moved)="d.latitude=$event.lat;d.longitude=$event.lng" />
   @let address=lookup?.fields ?? d;
-  <div class="form-grid">@for(field of fields;track field[0]){<label>{{ tr(field[1],field[2]) }}<input [ngModel]="address[field[0]]" (ngModelChange)="editAddress(field[0],$event)" [required]="field[0]==='name'"></label>}</div>
+  <div class="form-grid">@for(field of fields;track field[0]){<label>{{ tr(field[1],field[2]) }}<input [ngModel]="address[field[0]]" (ngModelChange)="editAddress(field[0],$event)" [required]="field[0]==='street' && !(address.name||'').trim()"></label>}</div>
   @if(lookup){<div class="lookup-review"><p>{{ tr('Kontrollér navn og adresse i klubbens egne oplysninger, før de gemmes til fremtidige stævner.',
     'Check the name and address against your own club records before saving them for future tournaments.') }}</p>
     <button class="outlined" type="button" (click)="confirmPlace()">{{ tr('Bekræftet i egne oplysninger','Confirmed against club records') }}</button>
@@ -43,14 +43,14 @@ import { VenueMap } from './venue-map';
     </details></section>}
   <div><button class="outlined" (click)="d.pitches.push({name:'',identifier:'',description:'',format:'',active:true})">+ {{ tr('Tilføj bane','Add pitch') }}</button></div>
   @if(venue().id){<label class="checkbox"><input type="checkbox" [(ngModel)]="venue().archived">{{ tr('Arkiveret','Archived') }}</label>}
-  <div class="row"><button class="primary" [disabled]="!!lookup || !d.name.trim()" (click)="save()">{{ tr('Gem spillested','Save venue') }}</button>
+  <div class="row"><button class="primary" [disabled]="!!lookup || (!(d.name||'').trim() && !(d.street||'').trim())" (click)="save()">{{ tr('Gem spillested','Save venue') }}</button>
   <button class="neutral" (click)="cancel.emit()">{{ i.t().common.cancel }}</button></div>
   @if(error()){<p role="alert">{{ error() }}</p>}</fieldset>`,styles:`.pitch{padding:.75rem;border:1px solid var(--surface-line);border-radius:.5rem}.pitch details{margin-top:.65rem}.pitch details>label{margin-block:.5rem}.lookup-review{border-left:3px solid var(--forest);padding-inline:1rem}`})
 export class VenueEditor {
  readonly venue=input.required<Venue>();readonly saved=output<Venue>();readonly cancel=output<void>();
  readonly i=inject(I18nService);private http=inject(HttpClient);readonly busy=signal(false);readonly error=signal('');
  tr(da:string,en:string){return this.i.language()==='da'?da:en;}
- readonly fields=[['name','Navn','Name'],['street','Vejadresse','Street address'],['postalCode','Postnummer','Postal code'],
+ readonly fields=[['name','Navn (valgfrit)','Name (optional)'],['street','Vejadresse','Street address'],['postalCode','Postnummer','Postal code'],
    ['city','By','City'],['country','Land','Country']] as const;
  @ViewChild(VenueMap) map?:VenueMap;
  lookup:{id:string;fields:ReturnType<typeof addressFields>}|null=null;

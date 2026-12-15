@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { unitPrice } from '../../core/commercial';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Listing, Offering, price, dateRange } from '../../core/commercial';
@@ -20,7 +21,7 @@ import { environment } from '../../../environments/environment';
 
     @if(l.details){<p class="prose">{{ l.details }}</p>}
     @if(l.venue || l.address || l.locationUrl){<p class="venue-address">
-      @if(l.venue && l.address){<strong>{{ l.venue }}</strong> }
+      @if(l.venue && l.address && l.venue!==l.address){<strong>{{ l.venue }}</strong> }
       @if(l.locationUrl){<a [href]="l.locationUrl" target="_blank" rel="noopener noreferrer">{{ l.address || l.venue || directions() }} ↗</a>}
       @else{ {{ l.address || l.venue }} }</p>}
     </div>
@@ -29,9 +30,10 @@ import { environment } from '../../../environments/environment';
     <section class="entries"><h2>{{ c().offerings }}</h2>
       <div class="options">@for(o of l.offerings; track o.id){
         <article class="card"><span class="availability" [attr.data-state]="o.availability === 'Open' && o.availableToNewTeams === 1 ? 'Limited' : o.availability">
-          {{ o.availability === 'Full' ? cap().full : o.availability !== 'Open' ? c()[o.availability] :
+          {{ o.canWait ? cap().wait : o.availability === 'Unavailable' && !l.registrationEnabled ? (i.language()==='da'?'Onlinetilmelding ikke tilgængelig':'Online registration unavailable') : o.availability === 'Full' ? cap().full : o.availability !== 'Open' ? c()[o.availability] :
               o.availableToNewTeams == null ? cap().unlimited : o.availableToNewTeams === 1 ? cap().onlyOne : o.availableToNewTeams + ' ' + cap().available }}</span><h3>{{ o.name }}</h3>
-        <p>{{ categoryDetails(o) }}</p><div class="fee"><small>{{ c().perTeam }}</small><strong class="price money">{{ price(o,i.locale()) }}</strong></div>
+        <p>{{ categoryDetails(o) }}</p><div class="fee"><strong class="price money">{{ unitPrice(o,i.locale()) }}</strong></div>
+        @if(o.squadLimit){<p>{{ i.language()==='da'?'Maks. spillere pr. hold':'Maximum squad size' }} · {{ o.squadLimit }}</p>}
         <div class="occupancy">
           @if(o.capacity !== null){
             <span>{{ (o.occupied ?? 0) + (o.reserved ?? 0) }} {{ cap().of }} {{ o.capacity }} {{ o.capacity === 1 ? cap().usedOne : cap().used }}</span>
@@ -82,6 +84,7 @@ import { environment } from '../../../environments/environment';
  dl{font-size:.89rem}dt,.note{color:var(--text-muted)}dd{margin:0 0 .5rem}.note{max-width:75ch}`
 })
 export class ListingDetail {
+  readonly unitPrice=unitPrice;
  readonly rules=input<string|null>(); readonly parking=input<string|null>();
  readonly listing=input.required<Listing>(); readonly i=inject(I18nService); readonly c=computed(()=>this.i.t().commercial);
  readonly cap=computed(()=>capacityText[this.i.language()]);

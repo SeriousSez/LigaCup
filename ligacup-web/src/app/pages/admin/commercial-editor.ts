@@ -64,7 +64,7 @@ import { AdminSetup } from './admin-setup';
         <label>{{ w.t().common.name }}<input maxlength="120" [(ngModel)]="o.name"></label>
         @for(key of categoryFields;track key){<label>{{ c()[key] }}<input [maxLength]="key==='level'?60:40" [(ngModel)]="o[key]"></label>}
         <label>{{ c().competition }}<app-select [label]="c().competition" [options]="competitions()" [ngModel]="o.competitionId || 0" (ngModelChange)="o.competitionId=$event || null" /></label>
-        <label>{{ c().feeMinor }}<input inputmode="decimal" [ngModel]="amountText(o)" (ngModelChange)="editAmount(o,$event)"></label>
+        <label>{{ o.pricingModel==='PerPlayer' ? (w.i18n.language()==='da'?'Gebyr pr. spiller':'Fee per player') : c().feeMinor }}<input inputmode="decimal" [ngModel]="amountText(o)" (ngModelChange)="editAmount(o,$event)"></label>
         <label>{{ c().currency }}<app-select [label]="c().currency" [options]="currencies" [(ngModel)]="o.currency" /></label>
         <label>{{ c().capacity }}<input type="number" step="1" min="0" [(ngModel)]="o.capacity"></label>
         <label>{{ c().order }}<input type="number" step="1" [(ngModel)]="o.sortOrder"></label>
@@ -75,7 +75,7 @@ import { AdminSetup } from './admin-setup';
       }
     }
     @case('contacts'){
-     <h3>{{ c().contacts }}</h3><a [routerLink]="['/admin/org/plan',w.slug()]" [queryParams]="{step:4}">{{ c().contacts }} ↗</a><p><strong>{{ d.contactIds.length ? c().customContacts : c().inheritedContacts }}</strong></p><p>{{ c().fallbackContacts }}</p>
+     <h3>{{ c().contacts }}</h3><a [routerLink]="['/admin/org/plan',w.slug(),'practical']">{{ c().contacts }} ↗</a><p><strong>{{ d.contactIds.length ? c().customContacts : c().inheritedContacts }}</strong></p><p>{{ c().fallbackContacts }}</p>
      @for(contact of d.contactOptions;track contact.id){<label class="row"><input type="checkbox" [checked]="d.contactIds.length ? d.contactIds.includes(contact.id) : contact.tournamentDefault"
        [disabled]="selected(d).length===1 && selected(d)[0].id===contact.id" (change)="toggle(contact.id)">{{ contact.label }} {{ contact.email }}</label>}
      @if(d.contactIds.length){<button class="outlined" (click)="d.contactIds=[]">{{ c().restoreContacts }}</button>}
@@ -107,7 +107,7 @@ export class CommercialEditor {
    const start = this.w.detail()?.tournament.tournamentDateUtc;
    const validWindow = (opens:string|null, closes:string|null) => !opens || !closes || Date.parse(closes) > Date.parse(opens);
    return [...rows, item('dates','presentation', !!start && (!d.endsUtc || Date.parse(d.endsUtc) >= Date.parse(start))),
-     item('venue','presentation',!!(d.venue?.trim() || (d as Partial<import('../../core/organizer').PlanEditor>).planning?.venueSnapshot?.name)),
+     item('venue','presentation',!!(d.venue?.trim() || (d as Partial<import('../../core/organizer').PlanEditor>).planning?.venueSnapshot)),
      item('offerings','offerings',d.offerings.some(o=>o.active) && d.offerings.every(o=>!!o.name.trim() && Number.isInteger(o.feeMinor) && o.feeMinor>=0 && (!o.currency ? false : ['DKK','EUR','SEK'].includes(o.currency)) && (o.capacity===null || (Number.isInteger(o.capacity) && o.capacity>=0)))),
      item('registration','registration',validWindow(d.opensUtc,d.closesUtc) && d.offerings.every(o=>validWindow(o.opensUtc??d.opensUtc,o.closesUtc??d.closesUtc))),
      item('contacts','contacts',selectedContacts(d).length > 0)];
@@ -115,7 +115,8 @@ export class CommercialEditor {
  ready(d:Editor){return this.readiness(d).every(item=>item.done);}
  private amounts = new WeakMap<Editor['offerings'][number],string>();
  amountText(o:Editor['offerings'][number]){return this.amounts.get(o)??moneyText(o.feeMinor,o.currency,this.w.i18n.language()==='da');}
- editAmount(o:Editor['offerings'][number],s:string){this.amounts.set(o,s);o.feeMinor=minorUnits(s,o.currency)??-1;o.inheritFee=false;}
+ editAmount(o:Editor['offerings'][number],s:string){this.amounts.set(o,s);o.feeMinor=minorUnits(s,o.currency)??-1;o.inheritFee=false;
+   o.pricingModel=o.feeMinor===0?'Free':o.pricingModel==='PerPlayer'?'PerPlayer':'PerTeam';}
  readonly windows=['opensUtc','closesUtc'] as const;
  readonly currencies = ['DKK','EUR','SEK'].map(value => ({value,label:value}));
  readonly categoryFields=['age','level','playingFormat'] as const;

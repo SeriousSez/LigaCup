@@ -27,6 +27,10 @@ export const workspaceRoutes: Routes = [{
     { path: '', pathMatch: 'full', data: title('overview'), loadComponent: () => import('./admin-home').then(m => m.AdminHome) },
     { path: 'org/tournaments', data: title('tournaments'), canActivate: [membership(a => !!a.organization())], loadComponent: () => import('./tournament-management').then(m => m.TournamentManagement) },
     { path: 'org/create', data: title('create'), canActivate: [membership(a => a.canEdit())], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./create-tournament').then(m => m.CreateTournament) },
+    ...['info','categories','registration','practical','publication','venue'].map((section,index)=>({
+      path:'org/plan/:slug/'+section, data:{editor:index+1}, canActivate:[tournamentAdminGuard],
+      canDeactivate:[unsavedChangesGuard], loadComponent:()=>import('./create-tournament').then(m=>m.CreateTournament)
+    })),
     { path:'org/plan/:slug',canActivate:[tournamentAdminGuard],canDeactivate:[unsavedChangesGuard],loadComponent:()=>import('./create-tournament').then(m=>m.CreateTournament) },
     { path: 'org/venues', canActivate:[membership(a=>a.canEdit())], canDeactivate:[unsavedChangesGuard], loadComponent:()=>import('./venues').then(m=>m.Venues) },
     { path: 'org/members', canDeactivate: [unsavedChangesGuard], canActivate: [membership(a => a.canManageMembers())], loadComponent: () => import('./organization-panel').then(m => m.MembersPage) },
@@ -41,7 +45,7 @@ export const workspaceRoutes: Routes = [{
       data: { tournamentWorkspace: true }, loadComponent: () => import('./admin-setup').then(m => m.AdminSetup),
       children: [
         { path: '', pathMatch: 'full', data: title('overview'), loadComponent: () => import('./tournament-overview').then(m => m.TournamentOverview) },
-        { path: 'registrations/new', data:{manualRegistration:true}, loadComponent: () => import('../tournament/registration').then(m=>m.Registration) },
+        { path: 'registrations/new', canDeactivate:[unsavedChangesGuard], data:{manualRegistration:true}, loadComponent: () => import('../tournament/registration').then(m=>m.Registration) },
         { path: 'registrations', loadComponent: () => import('./registration-list').then(m => m.RegistrationList) },
         { path: 'commercial', canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./commercial-editor').then(m => m.CommercialEditor) },
         { path: 'settings', data: title('settings'), loadComponent: () => import('./tournament-settings').then(m => m.TournamentSettings) },

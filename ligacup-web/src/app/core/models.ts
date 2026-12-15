@@ -167,6 +167,7 @@ export interface Player {
 }
 
 export interface Team {
+    squadSize?:number|null;
     revision?: string;
     id: number;
     name: string;

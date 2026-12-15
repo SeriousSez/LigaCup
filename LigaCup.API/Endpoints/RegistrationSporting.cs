@@ -61,9 +61,9 @@ internal static partial class RegistrationManagement
         {
             e.Id,
             e.Name,
-            e.SportingTeamId,
+            e.SportingTeamId, e.CurrentPlayers,
             blocked = !Allocated(e) ? "ineligible" :
-            e.SportingTeamId != null ? null : competitionBlock ?? (existing.Contains(e.Name) || duplicates.Contains(e.Name) ? "nameConflict" : null)
+            e.SportingTeamId != null ? null : e.CurrentPlayers > o.MaxPlayers(l) ? "squadLimit" : competitionBlock ?? (existing.Contains(e.Name) || duplicates.Contains(e.Name) ? "nameConflict" : null)
         }).ToArray();
         var preview = new { category = o.Name, competition = cup?.Name ?? l.Tournament.Name + " · " + o.Name, create = cup == null, lines };
         var token = Fingerprint(new { listingId = l.Id, offeringId = o.Id, o.CompetitionId, preview });
@@ -73,7 +73,7 @@ internal static partial class RegistrationManagement
         var conflict = lines.FirstOrDefault(e => e.blocked != null);
         if (conflict != null || entries.Length == 0) throw new RequestConflictException(conflict?.blocked ?? "ineligible");
         cup ??= await OrganizerEndpoints.EnsureCompetition(l, o, db, service, ct);
-        var pending = entries.Where(e => e.SportingTeamId == null).Select(e => (Entry: e, Team: new Team { TournamentId = cup.Id, Name = e.Name })).ToArray();
+        var pending = entries.Where(e => e.SportingTeamId == null).Select(e => (Entry: e, Team: new Team { TournamentId = cup.Id, Name = e.Name, SquadSize = e.CurrentPlayers })).ToArray();
         db.Teams.AddRange(pending.Select(p => p.Team));
         await db.SaveChangesAsync(ct);
         foreach (var p in pending)

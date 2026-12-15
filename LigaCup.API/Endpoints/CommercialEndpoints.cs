@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace LigaCup.API.Endpoints;
 
 public record OfferingInput(int Id, string Name, string? Age, string? Level, string? PlayingFormat, int? CompetitionId,
-    int FeeMinor, string Currency, int? Capacity, DateTime? OpensUtc, DateTime? ClosesUtc, bool Active, bool ManuallyClosed, int SortOrder, bool InheritFee = false, bool InheritCapacity = false);
+    int FeeMinor, string Currency, int? Capacity, DateTime? OpensUtc, DateTime? ClosesUtc, bool Active, bool ManuallyClosed, int SortOrder, bool InheritFee = false, bool InheritCapacity = false,
+    PricingModel? PricingModel = null, bool InheritSquadLimit = true, int? SquadLimit = null);
 public record ListingInput(int Version, PublicationState Publication, bool ResultsOnly, string? PublicTitle, string? Summary,
     string? Details, string? Venue, string? Address, string? LocationUrl, string? CoverUrl, DateTime? EndsUtc,
     DateTime? OpensUtc, DateTime? ClosesUtc, OfferingInput[] Offerings, int[] ContactIds, bool? ShowVenueMap = null);
@@ -28,19 +29,25 @@ public static class CommercialEndpoints
         contacts.Where(c => c.OrganizationId == l.Tournament.OrganizationId &&
             (l.Contacts.Count == 0 ? c.TournamentDefault : l.Contacts.Any(a => a.ContactId == c.Id)));
 
-    private static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks, int? teamCount = null, bool registrationEnabled = false, IReadOnlyDictionary<int, PlaceCounts>? occupied = null, DateTime? asOf = null)
+    internal static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks, int? teamCount = null, bool registrationEnabled = false, IReadOnlyDictionary<int, PlaceCounts>? occupied = null, DateTime? asOf = null, bool manual = false)
     {
         var t = l.Tournament;
         var savedVenue = l.VenueVersion?.Read();
         var now = asOf ?? DateTime.UtcNow;
-        var venue = l.Venue ?? savedVenue?.Name ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null);
+        var venue = l.Venue ?? (string.IsNullOrWhiteSpace(savedVenue?.Name) ? l.Address ?? savedVenue?.Address() : savedVenue.Name)
+            ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null);
         var address = l.Address ?? savedVenue?.Address();
-        var query = string.Join(", ", new[] { venue, address }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var query = string.Join(", ", new[] { venue, address }.Distinct().Where(s => !string.IsNullOrWhiteSpace(s)));
         // A public address override may describe a different site from the pinned venue.
         var pinned = l.Address == null ? savedVenue : null;
         var venueDirections = string.IsNullOrWhiteSpace(savedVenue?.Directions) ? null : savedVenue.Directions;
         var directions = l.LocationUrl ?? venueDirections ?? pinned?.DirectionsLink()
             ?? (query.Length > 0 ? "https://www.google.com/maps/dir/?api=1&destination=" + Uri.EscapeDataString(query) : null);
+        RegistrationAvailability Availability(ParticipationOffering o)
+        {
+            var state = (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now, manual).Status;
+            return !registrationEnabled && state == RegistrationAvailability.Open ? RegistrationAvailability.Unavailable : state;
+        }
         return new
         {
             t.Id,
@@ -77,6 +84,7 @@ public static class CommercialEndpoints
                 o.PlayingFormat,
                 startsUtc = t.TournamentDateUtc,
                 endsUtc = l.EndsUtc,
+                pricingModel = o.Pricing(l), squadLimit = o.MaxPlayers(l),
                 feeMinor = o.InheritFee ? l.DefaultFeeMinor : o.FeeMinor,
                 currency = o.InheritFee ? l.DefaultCurrency ?? "DKK" : o.Currency,
                 capacity = o.InheritCapacity ? l.DefaultCapacity : o.Capacity,
@@ -86,15 +94,16 @@ public static class CommercialEndpoints
                 reserved = occupied?.GetValueOrDefault(o.Id).Reserved ?? 0,
                 remaining = (occupied?.GetValueOrDefault(o.Id) ?? default).Remaining(o.Limit(l)),
                 availableToNewTeams = (occupied?.GetValueOrDefault(o.Id) ?? default).AvailableToNewTeams(o.Limit(l)),
-                availability = (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now).Status,
-                canWait = (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now).CanWait,
+                availability = Availability(o),
+                canWait = registrationEnabled && (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now, manual).CanWait,
                 competitionSlug = o.CompetitionId is int id ? competitionLinks.GetValueOrDefault(id) : null
             })
         };
     }
 
-    private static object Editor(CommercialListing l, OrganizationContact[] contacts, Dictionary<int, string> links, Dictionary<int, PlaceCounts> counts, DateTime now) => new
+    private static object Editor(CommercialListing l, OrganizationContact[] contacts, Dictionary<int, string> links, Dictionary<int, PlaceCounts> counts, DateTime now, object preparation, bool online) => new
     {
+        preparation,
         l.Version,
         l.Publication,
         l.ResultsOnly,
@@ -109,23 +118,48 @@ public static class CommercialEndpoints
         l.EndsUtc,
         l.OpensUtc,
         l.ClosesUtc,
-        l.DefaultFeeMinor, defaultCurrency = l.DefaultCurrency ?? "DKK", l.DefaultCapacity,
+        l.DefaultPricingModel, l.DefaultSquadLimit, l.DefaultFeeMinor, defaultCurrency = l.DefaultCurrency ?? "DKK", l.DefaultCapacity,
         planning = new { l.Tournament.Name, l.Tournament.TournamentDateUtc, l.Tournament.Revision, l.Tournament.Location,
             l.Tournament.Rules, l.Tournament.Parking, l.WizardStep, l.VenueVersionId, venueId = l.VenueVersion?.VenueId,
             venueSnapshot = l.VenueVersion?.Read(), pitches = TournamentService.SelectedPitches(l) },
         contactIds = l.Contacts.Select(c => c.ContactId),
         offerings = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new OfferingInput(o.Id, o.Name, o.Age, o.Level,
-            o.PlayingFormat, o.CompetitionId, o.FeeMinor, o.Currency, o.Capacity, o.OpensUtc, o.ClosesUtc, o.Active, o.ManuallyClosed, o.SortOrder, o.InheritFee, o.InheritCapacity)),
+            o.PlayingFormat, o.CompetitionId, o.FeeMinor, o.Currency, o.Capacity, o.OpensUtc, o.ClosesUtc, o.Active, o.ManuallyClosed, o.SortOrder, o.InheritFee, o.InheritCapacity, o.PricingModel, o.InheritSquadLimit, o.SquadLimit)),
         contactOptions = contacts.Select(c => new { c.Id, c.Email, c.Label, c.TournamentDefault }),
         required = Required(l, contacts),
-        preview = View(l, contacts, links, occupied: counts, asOf: now)
+        preview = View(l, contacts, links, registrationEnabled: online, occupied: counts, asOf: now)
     };
 
-    private static async Task<object> EditorView(LigaCupContext db, CommercialListing l, OrganizationContact[] contacts, CancellationToken ct)
+    private static async Task<object> EditorView(LigaCupContext db, CommercialListing l, OrganizationContact[] contacts, CancellationToken ct, RegistrationLaunch launch)
     {
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
         var counts = await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct);
-        return Editor(l, contacts, await Links(db, ct), counts, now);
+        var ids = l.Offerings.Select(o => o.CompetitionId).OfType<int>().Append(l.TournamentId).Distinct().ToArray();
+        var teams = await db.Teams.Where(t => ids.Contains(t.TournamentId))
+            .Select(t => new { t.TournamentId, t.Name, t.SquadSize, roster = t.Players.Count }).ToListAsync(ct);
+        var entries = await db.RegisteredTeams.Where(e => e.Registration.TournamentId == l.TournamentId
+            && (e.Allocation == AllocationStatus.Accepted || e.Allocation == AllocationStatus.Submitted || e.Allocation == AllocationStatus.Waiting))
+            .Select(e => new { e.OfferingId, e.Name, e.Allocation, e.SportingTeamId, players = e.CorrectedPlayerCount ?? e.PlayerCount }).ToListAsync(ct);
+        var warnings = new HashSet<string>();
+        foreach (var o in l.Offerings)
+        {
+            if (o.MaxPlayers(l) is not int limit) continue;
+            foreach (var team in teams.Where(t => t.TournamentId == o.CompetitionId && (t.SquadSize > limit || t.roster > limit)))
+                warnings.Add($"{o.Name} · {team.Name} ({Math.Max(team.SquadSize ?? 0, team.roster)} > {limit})");
+            foreach (var e in entries.Where(e => e.OfferingId == o.Id && e.players > limit))
+                warnings.Add($"{o.Name} · {e.Name} ({e.players} > {limit})");
+        }
+        var online = launch.AllowsPublic(l.TournamentId) == true && !l.ResultsOnly;
+        var preparation = new {
+            registered = entries.Count(e => e.Allocation != AllocationStatus.Waiting),
+            unconverted = entries.Count(e => e.Allocation != AllocationStatus.Waiting && e.SportingTeamId == null),
+            teams = teams.Count, warnings, online, manual = !l.ResultsOnly && launch.Allows(l.TournamentId) == true,
+            groups = await db.Groups.CountAsync(g => ids.Contains(g.TournamentId), ct),
+            matches = await db.Matches.CountAsync(m => ids.Contains(m.TournamentId) && m.KickoffUtc != null, ct),
+            available = l.Offerings.Any(o => o.Limit(l) == null) ? (long?)null :
+                l.Offerings.Sum(o => (long)(counts.GetValueOrDefault(o.Id).AvailableToNewTeams(o.Limit(l)) ?? 0))
+        };
+        return Editor(l, contacts, await Links(db, ct), counts, now, preparation, online);
     }
 
     private static List<string> Required(CommercialListing l, OrganizationContact[] contacts)
@@ -135,7 +169,7 @@ public static class CommercialEndpoints
         if (!l.ResultsOnly)
         {
             if (l.Tournament.TournamentDateUtc == null || l.EndsUtc < l.Tournament.TournamentDateUtc) required.Add("dates");
-            if (string.IsNullOrWhiteSpace(l.Venue ?? l.VenueVersion?.Read().Name)) required.Add("venue");
+            if (string.IsNullOrWhiteSpace(l.Venue ?? l.VenueVersion?.Read().Label())) required.Add("venue");
             if (!l.Offerings.Any(o => o.Active)) required.Add("offerings");
             if (!Assigned(l, contacts).Any()) required.Add("contacts");
         }
@@ -153,14 +187,14 @@ public static class CommercialEndpoints
             var counts = await db.Teams.Where(team => db.PublishedTournaments.Any(t => t.Id == team.TournamentId))
                 .GroupBy(team => team.TournamentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Id, g => g.Count, ct);
             var occupied = await CategoryCapacity.Read(db, listings.SelectMany(l => l.Offerings).Select(o => o.Id).ToArray(), now, ct);
-            return Results.Ok(listings.Select(l => View(l, [], links, counts.GetValueOrDefault(l.TournamentId), launch.Allows(l.TournamentId), occupied, now)));
+            return Results.Ok(listings.Select(l => View(l, [], links, counts.GetValueOrDefault(l.TournamentId), launch.AllowsPublic(l.TournamentId), occupied, now)));
         });
         app.MapGet("/api/listings/{slug}", async (string slug, LigaCupContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow().UtcDateTime;
             var l = await Listings(db).AsNoTracking().SingleOrDefaultAsync(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct);
             return l == null ? Results.NotFound() : Results.Ok(View(l, await ConfirmedContacts(db).Where(c => c.TournamentEligible && c.OrganizationId == l.Tournament.OrganizationId).ToArrayAsync(ct),
-                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct), launch.Allows(l.TournamentId),
+                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct), launch.AllowsPublic(l.TournamentId),
                 await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), now));
         });
         app.MapGet("/api/contact", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
@@ -171,7 +205,7 @@ public static class CommercialEndpoints
         admin.MapGet("/{id:int}", async (int id, LigaCupContext db, CancellationToken ct) =>
         {
             var l = await Load(db, id, ct);
-            return Results.Ok(await EditorView(db, l, await ContactsFor(db, ct), ct));
+            return Results.Ok(await EditorView(db, l, await ContactsFor(db, ct), ct, launch));
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
         admin.MapGet("/preview/{slug}", async (string slug, LigaCupContext db, CancellationToken ct) =>
         {
@@ -179,7 +213,7 @@ public static class CommercialEndpoints
                 .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
             var l = await Load(db, id, ct);
             var now = db.CapacityClock.GetUtcNow().UtcDateTime;
-            return Results.Ok(View(l, await ContactsFor(db, ct), await Links(db, ct), occupied:
+            return Results.Ok(View(l, await ContactsFor(db, ct), await Links(db, ct), registrationEnabled: launch.AllowsPublic(id), occupied:
                 await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), asOf: now));
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
         admin.MapPost("/{id:int}", SaveListing);
@@ -208,12 +242,12 @@ public static class CommercialEndpoints
         return string.IsNullOrEmpty(s) ? null : s;
     }
 
-    private static async Task<IResult> SaveListing(int id, ListingInput input, LigaCupContext db, CancellationToken ct)
+    private static async Task<IResult> SaveListing(int id, ListingInput input, LigaCupContext db, RegistrationLaunch launch, CancellationToken ct)
     {
-        return await Apply(await Load(db, id, ct), input, db, ct);
+        return await Apply(await Load(db, id, ct), input, db, launch, ct);
     }
 
-    internal static async Task<IResult> Apply(CommercialListing l, ListingInput input, LigaCupContext db, CancellationToken ct)
+    internal static async Task<IResult> Apply(CommercialListing l, ListingInput input, LigaCupContext db, RegistrationLaunch launch, CancellationToken ct)
     {
         var id = l.TournamentId;
         if (input.Version != l.Version) throw new RequestConflictException("revision");
@@ -257,6 +291,10 @@ public static class CommercialEndpoints
             o.PlayingFormat = Limited(item.PlayingFormat, 40, "playingFormat");
             if (item.FeeMinor < 0 || item.Currency is not ("DKK" or "EUR" or "SEK") || item.Capacity < 0)
                 throw new RequestValidationException("priceCapacity", "invalid");
+            o.PricingModel = ParticipationPricing.Validate(item.InheritFee ? null : item.PricingModel, item.FeeMinor);
+            RequestValidation.Require(item.SquadLimit is null or > 0, "squadLimit", "invalid");
+            o.InheritSquadLimit = item.InheritSquadLimit;
+            o.SquadLimit = item.SquadLimit;
             o.InheritFee = item.InheritFee;
             o.InheritCapacity = item.InheritCapacity;
             if (o.CompetitionId != item.CompetitionId)
@@ -290,7 +328,7 @@ public static class CommercialEndpoints
         l.Version++;
         await db.SaveChangesAsync(ct);
         await CategoryCapacity.Reconcile(db, l, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
-        return Results.Ok(await EditorView(db, l, contacts, ct));
+        return Results.Ok(await EditorView(db, l, contacts, ct, launch));
     }
 
     private static ContactInput ContactDto(OrganizationContact c) => new(c.Id, EditRevision.For(c), c.Email, c.Label, c.Purpose,

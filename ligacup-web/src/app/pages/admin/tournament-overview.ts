@@ -12,30 +12,50 @@ import { AdminSetup } from './admin-setup';
 @Component({
   imports: [RouterLink, DatePipe],
   template: `@if (workspace.store.detail(); as data) {
-    @if(context.eventFor(workspace.slug())!==workspace.slug()){<a class="action neutral" [routerLink]="['/admin/org/plan',context.eventFor(workspace.slug())]" [queryParams]="{step:2,workspace:'event'}">← {{ t().commercial.offerings }}</a>}
-    @else if(plan();as event){<section class="panel"><div class="page-head"><h2>{{ t().commercial.publication }}</h2><span class="badge">{{ t().commercial[event.publication] }}</span></div>
-      <p>{{ event.preview.venue || data.tournament.location }} · {{ data.tournament.tournamentDateUtc|date:'mediumDate':undefined:workspace.i18n.locale() }}</p>
-      <p>{{ t().commercial.offerings }} · @for(o of event.offerings;track o.id){<span>{{ o.name }} </span>} @empty{—}</p>
-      <p>{{ t().commercial.registration }} · {{ (event.opensUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }} – {{ (event.closesUtc|date:'short':undefined:workspace.i18n.locale()) || '—' }}</p>
-      @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
-      <a class="action primary" [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:nextStep(event),workspace:'event'}">{{ nextLabel(event) }}</a>
-      <a class="action secondary" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a>
-      @if(!event.resultsOnly){<a class="action neutral" routerLink="registrations">{{ workspace.i18n.language()==='da'?'Holdtilmeldinger':'Team registrations' }}</a>}
-    </section>}
+    @if(context.eventFor(workspace.slug())!==workspace.slug()){<a class="action neutral" [routerLink]="['/admin/org/plan',context.eventFor(workspace.slug()),'categories']">← {{ t().commercial.offerings }}</a>}
+    @else if(plan();as event){
+      @if(event.preparation;as stats){
+        <dl class="metric-strip">
+          <div><dt>{{ tr('Sportshold','Sporting teams') }}</dt><dd>{{ stats.teams }}</dd></div>
+          <div><dt>{{ tr('Tilmeldte hold','Registered teams') }}</dt><dd>{{ stats.registered }}</dd></div>
+          <div><dt>{{ tr('Ledige pladser','Places available') }}</dt><dd>{{ stats.available ?? '∞' }}</dd></div>
+          <div><dt>{{ t().workspace.groups }}</dt><dd>{{ stats.groups }}</dd></div>
+          <div><dt>{{ tr('Planlagte kampe','Scheduled matches') }}</dt><dd>{{ stats.matches }}</dd></div>
+          <div><dt>{{ tr('Baner','Pitches') }}</dt><dd>{{ event.planning.pitches.length }}</dd></div>
+        </dl>
+        <section class="panel stack daily">
+          <h2>{{ tr('Stævneoverblik','Tournament overview') }}</h2>
+          <p>{{ event.preview.venue || data.tournament.location || '—' }} · {{ t().commercial[event.publication] }}</p>
+          @if(!event.resultsOnly){<p>{{ tr('Onlinetilmelding','Online registration') }} · {{ availability(event) }}</p>}
+          @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
+          @if(stats.warnings.length){<p role="alert">{{ tr('Kontrollér trupstørrelser','Check squad sizes') }} · {{ stats.warnings.join(', ') }}</p>}
+          <div class="action-row">
+            @let next = nextAction(event);
+            <a class="action primary" [routerLink]="next.path">{{ next.label }}</a>
+            @if(stats.manual){
+              <a class="action secondary" routerLink="registrations/new">{{ tr('Opret manuel tilmelding','Create manual registration') }}</a>
+              @if(next.path!=='registrations'){<a class="action outlined" routerLink="registrations">{{ tr('Gennemgå tilmeldinger','Review registrations') }}</a>}
+            }
+            <a class="action neutral" [routerLink]="['/preview',data.tournament.slug]">{{ t().commercial.preview }}</a>
+          </div>
+        </section>
+      }
+    }
     @if(categoryEvent();as event){<section class="panel event-progress"><h2>{{ t().workspace.preparation }}</h2>
       @for(category of event.offerings;track category.id){<div class="work-row">
-        @if(competition(category.competitionId);as cup){<a [routerLink]="['/admin/tournaments',cup.slug]">{{ category.name }}</a>
+        @if(competition(category.competitionId);as cup){<a [routerLink]="['/admin/tournaments',cup.slug,'teams']">{{ category.name }}</a>
           <span>{{ cup.teamCount }} {{ t().setup.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</span>}
-        @else{<a [routerLink]="['/admin/org/plan',data.tournament.slug]" [queryParams]="{step:2,workspace:'event'}">{{ category.name }}</a>
-          <span>{{ category.competitionId ? t().workspace.done : t().workspace.pending }}</span>}
+        @else{<a routerLink="teams">{{ category.name }}</a>
+          <span>{{ t().workspace.pending }}</span>}
       </div>}</section>}
     @if(!categoryEvent() || data.teams.length || data.matches.length || data.groups.length){
+    @if(!plan()?.preparation || context.eventFor(workspace.slug())!==workspace.slug()){
     <dl class="metric-strip">
       <div><dt>{{ t().setup.teams }}</dt><dd>{{ data.teams.length }}</dd></div>
       @if (hasGroups()) { <div><dt>{{ t().workspace.groups }}</dt><dd>{{ data.groups.length }}</dd></div> }
       <div><dt>{{ t().common.matches }}</dt><dd>{{ data.matches.length }}</dd></div>
       <div><dt>{{ t().workspace.finished }}</dt><dd>{{ finished() }}</dd></div>
-    </dl>
+    </dl>}
     <div class="overview-grid"><section class="panel"><h2>{{ t().workspace.preparation }}</h2>
       @for (step of steps(); track step.path) { <div class="work-row"><a [routerLink]="step.path">{{ step.label }}</a><span>{{ step.done ? t().workspace.done : t().workspace.pending }}</span></div> }
     </section><div>
@@ -48,7 +68,7 @@ import { AdminSetup } from './admin-setup';
         </section> }
     </div></div>}
   }`,
-  styles: `.overview-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);gap:1rem;align-items:start;} @media(max-width:1000px){.overview-grid{display:block;}}`,
+  styles: `.daily p,.daily h2 {margin:0}.daily {gap:.85rem} .overview-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);gap:1rem;align-items:start;} @media(max-width:1000px){.overview-grid{display:block;}}`,
 })
 export class TournamentOverview {
   readonly context=inject(WorkspaceEvent);
@@ -65,9 +85,24 @@ export class TournamentOverview {
   });
   competition(id:number|null){return this.context.current()?.categories.find(c=>c.id===id);}
   missing(e:PlanEditor){const c=this.t().commercial;return e.required.map(key=>c[key as keyof typeof c]??key).join(', ');}
-  nextStep(e:PlanEditor){return e.required.includes('venue')||e.required.includes('dates')?1:e.required.includes('offerings')?2:e.required.includes('contacts')?4:e.publication==='Published' && this.categoryEvent()?2:5;}
-  nextLabel(e:PlanEditor){return e.publication==='Published' && this.nextStep(e)===2 ? (this.workspace.i18n.language()==='da'?'Åbn sportslig planlægning':'Prepare categories') : this.nextStep(e)===2?this.t().commercial.newOffer:this.nextStep(e)===4?this.t().commercial.contacts:
-    this.nextStep(e)===5?this.t().commercial.publication:this.t().workspace.settings;}
+  tr(da:string,en:string){return this.workspace.tr(da,en);}
+  availability(e:PlanEditor){
+    if(!e.preparation?.online)return this.tr('Ikke tilgængelig','Unavailable');
+    const offers=e.preview.offerings;
+    if(offers.some(o=>o.availability==='Open'))return this.t().commercial.Open;
+    if(offers.some(o=>o.canWait))return this.tr('Venteliste','Waiting list');
+    return this.t().commercial[offers[0]?.availability??'Closed'];
+  }
+  nextAction(e:PlanEditor){
+    const s=e.preparation!,plan='/admin/org/plan/'+e.preview.slug+'/';
+    if(!e.resultsOnly && !e.offerings.length)return {path:plan+'categories',label:this.t().commercial.newOffer};
+    if(s.manual && s.unconverted>0)return {path:'registrations',label:this.tr('Gennemgå tilmeldinger','Review registrations')};
+    if(s.teams<2)return {path:'teams',label:this.tr('Tilføj hold','Add teams')};
+    if(!s.groups && !s.matches)return {path:'groups',label:this.tr('Puljer og format','Groups and format')};
+    if(!s.matches)return {path:'schedule',label:this.tr('Generer kampprogram','Generate schedule')};
+    if(e.publication!=='Published')return {path:plan+'publication',label:this.tr('Gennemgå stævnet','Review tournament')};
+    return {path:'live',label:this.tr('Åbn live-resultater','Open live results')};
+  }
   protected readonly hasGroups = computed(() => ['GroupsOnly','GroupsThenKnockout'].includes(this.detail()?.tournament.format ?? ''));
   protected readonly finished = computed(() => this.detail()?.matches.filter(m => m.status === 'Finished').length ?? 0);
   protected readonly active = this.workspace.store.liveMatches;

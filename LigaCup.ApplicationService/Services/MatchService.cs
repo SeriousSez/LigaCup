@@ -16,7 +16,10 @@ namespace LigaCup.ApplicationService.Services;
 /// </summary>
 public class MatchService(LigaCupContext dbContext, TournamentService tournamentService, ILiveUpdateBroadcaster broadcaster)
 {
-    public async Task<MatchDto> SaveMatchAsync(int tournamentId, int? matchId, SaveMatchRequest request, CancellationToken cancellationToken = default)
+    public Task<MatchDto> SaveMatchAsync(int tournamentId, int? matchId, SaveMatchRequest request, CancellationToken cancellationToken = default)
+        => SaveMatchCoreAsync(tournamentId, matchId, request, false, cancellationToken);
+
+    private async Task<MatchDto> SaveMatchCoreAsync(int tournamentId, int? matchId, SaveMatchRequest request, bool bulk, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.BeginWriteAsync(cancellationToken);
         await RequestValidation.Tournament(dbContext, tournamentId, cancellationToken);
@@ -39,6 +42,7 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
             : await dbContext.Matches.FirstOrDefaultAsync(candidate => candidate.Id == matchId && candidate.TournamentId == tournamentId, cancellationToken)
               ?? throw new KeyNotFoundException($"Match {matchId} was not found.");
 
+        var changesSchedule = matchId == null || match.KickoffUtc != request.KickoffUtc || match.PitchNumber != request.PitchNumber;
         var changesCompetition = matchId is not null && (match.HomeTeamId != request.HomeTeamId
             || match.AwayTeamId != request.AwayTeamId || match.Stage != request.Stage || match.GroupId != request.GroupId);
         if (changesCompetition && (match.Status != MatchStatus.Scheduled || match.HomeScore != 0 || match.AwayScore != 0
@@ -72,6 +76,8 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (!bulk && match.KickoffUtc.HasValue && (changesSchedule || changesCompetition))
+            await tournamentService.ValidateScheduleAsync(tournamentId, [match.Id], cancellationToken);
         await transaction.CommitOwnedAsync(cancellationToken);
         return await PublishAsync(match.Id, cancellationToken);
     }
@@ -88,7 +94,8 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
             if (item.Revision != match.Revision) throw new RequestConflictException($"Match {item.Id} changed. Reload and resolve the preserved draft.");
         }
         var saved = new List<MatchDto>();
-        foreach (var item in request.Matches) saved.Add(await SaveMatchAsync(tournamentId, item.Id, item.Changes, cancellationToken));
+        foreach (var item in request.Matches) saved.Add(await SaveMatchCoreAsync(tournamentId, item.Id, item.Changes, true, cancellationToken));
+        await tournamentService.ValidateScheduleAsync(tournamentId, request.Matches.Select(m => m.Id).ToHashSet(), cancellationToken);
         await transaction.CommitOwnedAsync(cancellationToken);
         return saved;
     }
@@ -102,8 +109,9 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
         var source = await dbContext.Matches.AsNoTracking().Where(m => m.TournamentId == tournamentId && m.Stage == MatchStage.Group && m.Round == request.SourceRound).ToListAsync(cancellationToken);
         RequestValidation.Require(source.Count > 0, "round", "Source round is empty.");
         var result = new List<MatchDto>();
+        var planned = await tournamentService.PlanningFor(tournamentId, cancellationToken) is { WizardStep: > 0 };
         foreach (var m in source)
-            result.Add(await SaveMatchAsync(tournamentId, null, new SaveMatchRequest(m.GroupId, m.Stage, request.TargetRound, m.SortOrder, m.HomeTeamId, m.AwayTeamId, m.HomePlaceholder, m.AwayPlaceholder, m.KickoffUtc, m.PitchNumber, m.Venue), cancellationToken));
+            result.Add(await SaveMatchAsync(tournamentId, null, new SaveMatchRequest(m.GroupId, m.Stage, request.TargetRound, m.SortOrder, m.HomeTeamId, m.AwayTeamId, m.HomePlaceholder, m.AwayPlaceholder, planned ? null : m.KickoffUtc, m.PitchNumber, m.Venue), cancellationToken));
         await transaction.CommitOwnedAsync(cancellationToken);
         return result;
     }

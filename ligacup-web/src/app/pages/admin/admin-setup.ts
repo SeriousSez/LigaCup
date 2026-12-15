@@ -1,8 +1,9 @@
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { requestError } from '../../core/request-error';
 import { EditDrafts, scheduleFields, teamFields } from '../../core/edit-drafts';
+import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
+import { effect, untracked, Component, HostListener, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -10,7 +11,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { defaultTournamentRulesWithoutDate } from '../../core/default-rules';
 import { TournamentStore } from '../../core/tournament.store';
 import { FormSkeleton, HeadingSkeleton } from '../../shared/loading-skeletons';
-import { SelectOption } from '../../shared/select-field';
+import { PlanEditor } from '../../core/organizer';
+import { SelectField, SelectOption } from '../../shared/select-field';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { Match, SaveTournamentRequest, Team, TiebreakerRule, TournamentFormat, TournamentStatus } from '../../core/models';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
@@ -23,7 +25,7 @@ import { ScheduleEditing } from './schedule-editing';
 @Component({
   selector: 'app-admin-setup',
   providers: [TournamentStore, LiveService],
-  imports: [CommonModule, RouterLink, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
+  imports: [CommonModule, FormsModule, SelectField, RouterLink, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
   encapsulation: ViewEncapsulation.None,
   styles: `@use './tournament-workspace';`,
   template: `
@@ -33,11 +35,9 @@ import { ScheduleEditing } from './schedule-editing';
       <header class="page-head"><div><h1>{{ data.tournament.name }}</h1><div class="cup-meta">
         <time>{{ data.tournament.tournamentDateUtc | date:'d MMM y, HH:mm':undefined:i18n.locale() }}</time>
         <span>{{ auth?.organization()?.name }}</span><span>{{ data.tournament.location }}</span><span class="badge">{{ t().commercial.progress }} · {{ t().tournamentStatus[data.tournament.status] }}</span></div></div>
-        <div class="row">@if(data.tournament.publication === 'Published'){<a class="action secondary" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>}
+        @if(!needsCategory()){<div class="row">@if(data.tournament.publication === 'Published'){<a class="action secondary" [routerLink]="['/',slug()]">{{ t().setup.publicPage }} ↗</a>}
         @else{<a class="action secondary" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
-        @if(eventContext?.current()?.event?.hasParticipationCategories && !eventContext?.current()?.parent && !data.teams.length && !data.matches.length){
-          <a class="action outlined" [routerLink]="['/admin/org/plan',slug()]" [queryParams]="{step:2,workspace:'event'}">{{ t().commercial.offerings }}</a>
-        } @else{<a class="action secondary" routerLink="live">{{ t().workspace.live }}</a>}</div>
+        <a class="action secondary" routerLink="live">{{ t().workspace.live }}</a></div>}
       </header>
     @if (currentSection() !== '' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
     <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
@@ -83,7 +83,22 @@ import { ScheduleEditing } from './schedule-editing';
 
       @if (message()) { <p class="feedback" role="status">{{ feedback() }}</p> }
       @if (busy()) { <p role="status">{{ t().workspace.saving }}</p> }
-      <router-outlet />
+      @if(isSport() && needsCategory()){
+        @if(plan();as event){
+          <div class="action-row category-selection">
+            @if(categories().length>1){
+              <label>{{ tr('Række','Category') }}
+                <app-select #picker [label]="tr('Række','Category')" [placeholder]="tr('Vælg række','Select category')" [options]="categories()"
+                  [ngModel]="category()?.id??null" (ngModelChange)="picker.writeValue(category()?.id??null);openCategory($event)"/></label>
+            } @else if(category();as selected){<strong>{{ selected.name }}</strong>}
+            @if(category() && squadLimit()){<span>{{ tr('Maks. spillere pr. hold','Maximum squad size') }} · {{ squadLimit() }}</span>}
+            @if(!category() && categories().length===1){<button class="primary" (click)="openCategory(categories()[0].value)">{{ tr('Åbn','Open') }} {{ categories()[0].label }}</button>}
+            @if(!categories().length){<a [routerLink]="['/admin/org/plan',event.preview.slug,'categories']">{{ tr('Tilføj en aktiv række','Add an active category') }}</a>}
+          </div>
+          @if(event.preparation?.warnings?.length){<p class="notice">{{ tr('Ret spillerantallet eller hæv trupgrænsen','Correct player counts or raise the squad limit') }} · {{ event.preparation?.warnings?.join(', ') }}</p>}
+        }
+      }
+      @if(!isSport() || !needsCategory() || category()){<router-outlet />}
       <app-confirm-dialog
         [open]="schedule.replaceFixturesConfirmation()"
         [title]="t().setup.replaceExisting"
@@ -148,6 +163,41 @@ export class AdminSetup {
     return this.route?.snapshot.firstChild?.routeConfig?.path ?? '';
   });
   readonly slug = input.required<string>();
+  readonly plan=signal<PlanEditor|null>(null);
+  private readonly selectSingle=this.eventContext && effect(()=>{
+    const choices=this.categories();
+    if(this.settingsLoaded() && this.isSport() && this.needsCategory() && !this.category() && choices.length===1)
+      untracked(()=>void this.openCategory(choices[0].value,true));
+  });
+  readonly isSport=computed(()=>['teams','groups','schedule','live','settings'].includes(this.currentSection()));
+  readonly needsCategory=computed(()=>{
+    const ctx=this.eventContext?.current();
+    return !!ctx?.parent || !!ctx?.event.hasParticipationCategories && !ctx.event.teamCount && !ctx.event.matchCount;
+  });
+  readonly category=computed(()=>this.plan()?.offerings.find(o=>o.competitionId===this.store.detail()?.tournament.id));
+  readonly categories=computed(()=>this.plan()?.offerings.filter(o=>o.active||o.competitionId).map(o=>({value:o.id,label:o.name}))??[]);
+  readonly squadLimit=computed(()=>this.category()?.inheritSquadLimit?this.plan()?.defaultSquadLimit:this.category()?.squadLimit);
+  tr(da:string,en:string){return this.i18n.language()==='da'?da:en;}
+  async openCategory(id:number,replaceUrl=false){
+    const event=this.plan(),section=this.currentSection();
+    if(!event || !this.isSport() || this.busy() || this.category()?.id===id)return;
+    const offering=event.offerings.find(o=>o.id===id);
+    if(!offering)return;
+    let slug=this.eventContext?.current()?.categories.find(c=>c.id===offering.competitionId)?.slug;
+    if(!slug){
+      this.busy.set(true);
+      try{
+        const latest=await firstValueFrom(this.api.eventPlan(event.preview.id));
+        const target=latest.offerings.find(o=>o.id===id);
+        if(!target || !target.active && !target.competitionId)throw new Error('category');
+        slug=(await firstValueFrom(this.api.prepareCategory(event.preview.id,id,latest.version))).slug;
+      }
+      catch{this.message.set(this.t().commercial.conflict);return;}
+      finally{this.busy.set(false);}
+    }
+    if(this.currentSection()===section && this.eventContext?.current()?.slug===this.slug())
+      await this.router?.navigate(['/admin/tournaments',slug,section],{replaceUrl});
+  }
 
   readonly api = inject(ApiService);
   readonly i18n = inject(I18nService);
@@ -318,6 +368,7 @@ export class AdminSetup {
       return;
     }
 
+    this.syncStages(data.tournament.format);
     this.schedule.byeTeamIds = this.schedule.byeRounds(data).map(() => null);
     this.schedule.firstHomeTeamId = data.tournament.firstHomeTeamId;
 
@@ -361,6 +412,10 @@ export class AdminSetup {
     this.tiebreakers.set(data.tournament.tiebreakers);
     this.settingsSnapshot = this.settingsState();
     this.schedule.generatorSnapshot = this.schedule.generationState();
+    if(this.needsCategory()){
+      try{this.plan.set(await firstValueFrom(this.api.eventPlan(this.eventContext!.current()!.event.id)));}
+      catch{this.message.set(this.t().workspace.loadFailed);}
+    }
     this.settingsLoaded.set(true);
   }
 
@@ -422,11 +477,11 @@ export class AdminSetup {
     return this.hasUnsavedSettingsChanges() || this.schedule.hasUnsavedScheduleChanges() || this.teamDrafts.dirty()
       || (this.schedule.generatorSnapshot !== null && this.schedule.generatorSnapshot !== this.schedule.generationState())
       || Object.keys(this.roster.playerEdits).length > 0
-      || !!(this.roster.newGroupName || this.roster.newTeamName || this.roster.newTeamShort || this.roster.newTeamGroupId !== null || Object.values(this.roster.playerDrafts).some(Boolean) || Object.values(this.roster.playerNumberDrafts).some(Boolean));
+      || !!(this.roster.bulkNames || this.roster.newGroupName || this.roster.newTeamName || this.roster.newTeamShort || this.roster.newTeamGroupId !== null || Object.values(this.roster.playerDrafts).some(Boolean) || Object.values(this.roster.playerNumberDrafts).some(Boolean));
   }
 
   fixturesNeedReview(): boolean {
-    if (this.structuralFixtureChange()) return true;
+    if (this.structuralFixtureChange() && this.detail()?.matches.length) return true;
 
     const data = this.detail();
     const groupMatches = data?.matches.filter((match) => match.stage === 'Group') ?? [];
@@ -449,6 +504,17 @@ export class AdminSetup {
     return JSON.stringify({ ...this.settings, tiebreakers: this.tiebreakers() });
   }
 
+
+  private syncStages(format:TournamentFormat) {
+    const clean=this.schedule.generatorSnapshot===this.schedule.generationState();
+    this.schedule.generateGroups=format!=='KnockoutOnly';
+    this.schedule.generateKnockout=['KnockoutOnly','GroupsThenKnockout'].includes(format);
+    if(clean)this.schedule.generatorSnapshot=this.schedule.generationState();
+  }
+  changeFormat(format:TournamentFormat) {
+    this.settings.format=format;
+    this.syncStages(format);
+  }
 
   async saveSettingsRequest(tournamentId: number) {
     const submitted = structuredClone({ ...this.settings, tiebreakers: this.tiebreakers() });

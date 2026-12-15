@@ -39,6 +39,27 @@ export class RosterEditing {
 
   private pendingGroup: { name: string; sortOrder: number } | null = null;
 
+  bulkNames = '';
+  async addList(names:string[],existingTeamIds:number[]){
+    await this.workspace.structuralCommand(async()=>{
+      const data=this.workspace.detail()!;
+      await firstValueFrom(this.workspace.api.addTeams(data.tournament.id,names,existingTeamIds));
+      this.bulkNames='';
+      this.workspace.structuralFixtureChange.set(true);
+      await this.workspace.store.reload();
+      this.workspace.message.set(this.workspace.t().common.saved+' · '+names.length);
+    });
+  }
+  async allocate(count:number){
+    await this.workspace.structuralCommand(async()=>{
+      const w=this.workspace,data=w.detail()!;
+      if(w.settingsConflict()){w.message.set(w.t().editing.settingsConflict);return;}
+      if(w.hasUnsavedSettingsChanges())await w.saveSettingsRequest(data.tournament.id);
+      await firstValueFrom(w.api.allocateGroups(data.tournament.id,count,data.teams.map(t=>t.id),w.settings.revision));
+      await w.store.reload();
+      w.message.set(w.t().common.saved);
+    });
+  }
   newGroupName = '';
   newTeamName = '';
   newTeamShort = '';

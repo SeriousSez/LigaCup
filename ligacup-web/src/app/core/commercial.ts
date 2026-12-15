@@ -1,11 +1,13 @@
 import type { TournamentStatus, TournamentFormat } from './models';
 
+export type PricingModel = 'Free'|'PerTeam'|'PerPlayer';
 export type Availability = 'Open' | 'Closed' | 'NotYetOpen' | 'Full' | 'Unavailable';
 export type Publication = 'Draft' | 'Published' | 'Unpublished';
 export type Purpose = 'General' | 'Tournament' | 'Registration' | 'Payment' | 'Operational';
 export interface Contact { email: string; label: string | null; primaryPublic: boolean; }
 export interface Offering {
   id: number; name: string; age: string | null; level: string | null; playingFormat: string | null;
+  pricingModel?:PricingModel; squadLimit?:number|null; inheritSquadLimit?:boolean;
   feeMinor: number; currency: string; capacity: number | null; opensUtc: string | null; closesUtc: string | null;
 }
 export interface Listing {
@@ -32,9 +34,20 @@ export function selectedContacts(editor: Pick<Editor, 'contactOptions' | 'contac
 }
 
 export function price(offer: Pick<Offering, 'feeMinor'|'currency'>, locale: string): string {
+  const minor = BigInt(offer.feeMinor);
+  const fraction = String((minor < 0n ? -minor : minor) % 100n).padStart(2,'0');
   const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: offer.currency,
-    minimumFractionDigits: offer.feeMinor % 100 ? 2 : 0, maximumFractionDigits: 2 });
-  return formatter.format(offer.feeMinor / 100);
+    minimumFractionDigits: minor % 100n ? 2 : 0, maximumFractionDigits: 2 });
+  const whole = minor / 100n;
+  return formatter.formatToParts(whole === 0n && minor < 0n ? -0 : whole)
+    .map(p => p.type === 'fraction' ? fraction : p.value).join('');
+}
+
+export function unitPrice(o:Pick<Offering,'feeMinor'|'currency'|'pricingModel'>,locale:string){
+  const da=locale.startsWith('da');
+  if(o.pricingModel==='Free')return da?'Gratis':'Free';
+  const unit=o.pricingModel==='PerPlayer'?(da?' pr. spiller':' per player'):o.pricingModel==='PerTeam'?(da?' pr. hold':' per team'):'';
+  return price(o,locale)+unit;
 }
 
 export function dateRange(event: Pick<Listing,'tournamentDateUtc' | 'endsUtc'>, locale: string): string {
@@ -48,9 +61,9 @@ export function offeringSummary(offers: Listing['offerings'], locale: string, la
   const priority: Availability[] = ['Open','NotYetOpen','Full','Unavailable','Closed'];
   const state = priority.find(value => offers.some(o => o.availability === value)) ?? 'Closed';
   const eligible = offers.filter(o => o.availability === state);
-  if (!['Open','NotYetOpen'].includes(state) || !eligible.length) return {state,price:''};
-  if (new Set(eligible.map(o => o.currency)).size > 1) return {state,price:labels.categoryPrices};
+  if (!eligible.length || !['Open','NotYetOpen'].includes(state) && !eligible[0].pricingModel) return {state,price:''};
+  if (new Set(eligible.map(o => o.pricingModel==='Free'?'Free':o.currency+o.pricingModel)).size > 1) return {state,price:labels.categoryPrices};
   const lowest = eligible.reduce((a,b) => a.feeMinor <= b.feeMinor ? a : b);
   const from = eligible.some(o => o.feeMinor !== lowest.feeMinor) ? labels.feeFrom + ' ' : '';
-  return {state,price:from + price(lowest,locale)};
+  return {state,price:from + unitPrice(lowest,locale)};
 }

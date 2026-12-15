@@ -15,8 +15,8 @@ export class RegistrationFees {
   readonly i=inject(I18nService); readonly da=computed(()=>this.i.language()==='da');
   readonly price=price; readonly lines=input.required<(Fee & {allocation:Allocation})[]>(); readonly totals=input.required<Fee[]>();
   readonly waiting=computed(()=>{
-    const sums=new Map<string,number>();
-    for(const f of this.lines()) if(f.allocation==='Waiting') sums.set(f.currency,(sums.get(f.currency)??0)+f.feeMinor);
-    return [...sums].map(([currency,feeMinor])=>({currency,feeMinor}));
+    const sums=new Map<string,bigint>();
+    for(const f of this.lines()) if(f.allocation==='Waiting') sums.set(f.currency,(sums.get(f.currency)??0n)+BigInt(f.feeMinor));
+    return [...sums].map(([currency,feeMinor])=>({currency,feeMinor:Number(feeMinor)}));
   });
 }

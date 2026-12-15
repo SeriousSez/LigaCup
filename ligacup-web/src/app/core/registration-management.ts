@@ -1,9 +1,11 @@
 import type { Adult, Allocation, Fee } from './registration';
 export interface ManagedEntry extends Fee {
+  source:'Manual'|'Online';
   id:number; name:string; category:string; offeringId:number|null; allocation:Allocation; sportingTeamId:number|null;
   reference:string; club:string; country:string; createdUtc:string;
 }
 export interface EntryDetail extends ManagedEntry {
+  originalFeeMinor:number; totals:Fee[];originalTotals:Fee[];
   revision:string; clubIdentifier:string|null; notes:string|null; contact:Adult; teamContact:Adult|null;
   reservedUtc:string|null; expiresUtc:string|null; position:number;
   sporting:{id:number;name:string;competition:string;slug:string;blocked:string|null}|null;
@@ -19,6 +21,7 @@ export interface Category extends Policy {
   remaining:number|null; over:number; activeOffers:number;
 }
 export interface CapacityBoard {
+  offersEnabled:boolean;
   version:number; defaultCapacity:number|null; defaultWaitingList:boolean; defaultWaitingLimit:number|null;
   defaultOfferMinutes:number; categories:Category[];
   metrics:{registered:number;available:number|null;waiting:number;offered:number;occupied:number;reserved:number;cancelled:number};

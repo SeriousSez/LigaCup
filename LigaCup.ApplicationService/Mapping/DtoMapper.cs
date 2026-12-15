@@ -61,7 +61,7 @@ public static class DtoMapper
         team.GroupId,
         team.Group?.Name,
         team.PointsAdjustment,
-        team.Players.OrderBy(player => player.ShirtNumber ?? int.MaxValue).ThenBy(player => player.Name).Select(ToDto).ToList()) { Revision = team.Revision };
+        team.Players.OrderBy(player => player.ShirtNumber ?? int.MaxValue).ThenBy(player => player.Name).Select(ToDto).ToList()) { SquadSize = team.SquadSize, Revision = team.Revision };
 
     public static MatchDto ToDto(Match match, Tournament tournament, DateTime? atUtc = null)
     {

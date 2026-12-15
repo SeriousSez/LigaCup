@@ -12,9 +12,12 @@ public readonly record struct PlaceCounts(int Occupied, int Reserved, int Waitin
     public int? AvailableToNewTeams(int? limit) => Remaining(limit) is int remaining ? Math.Max(0, remaining - Waiting) : null;
 
     // Older queued entries have first claim even between an expiry and the next reconciliation.
-    public (RegistrationAvailability Status, bool CanWait) Next(ParticipationOffering o, CommercialListing l, DateTime now)
+    public (RegistrationAvailability Status, bool CanWait) Next(ParticipationOffering o, CommercialListing l, DateTime now, bool manual = false)
     {
-        var state = o.Availability(l, true, now, Used + Waiting);
+        // Organizer entry ignores the public calendar and publication, never the queue or capacity.
+        var state = manual && o.Active && !l.ResultsOnly
+            ? AvailableToNewTeams(o.Limit(l)) == 0 ? RegistrationAvailability.Full : RegistrationAvailability.Open
+            : o.Availability(l, true, now, Used + Waiting);
         var queueAfterOffers = Math.Max(0, Waiting - (Remaining(o.Limit(l)) ?? Waiting));
         return (state, state == RegistrationAvailability.Full && (o.WaitingList ?? l.DefaultWaitingList)
             && (o.QueueLimit(l) is not int max || queueAfterOffers < max));

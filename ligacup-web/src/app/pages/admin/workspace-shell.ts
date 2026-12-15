@@ -11,7 +11,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faCircleUser, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faArrowUpRightFromSquare, faCircleInfo, faLayerGroup, faLocationDot, faClipboardList, faAddressBook, faSliders, faTableCells, faStopwatch, faEye, faGlobe, faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faCircleUser, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
@@ -39,22 +39,21 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <nav class="work-nav event-nav" [attr.aria-label]="ctx.event.name">
             <a class="back-link" routerLink="/admin/org/tournaments">← {{ t().workspace.all }}</a>
             <div class="event-context"><strong>{{ ctx.event.name }}</strong>
-              <time>{{ ctx.event.tournamentDateUtc|date:'mediumDate':undefined:i18n.locale() }}</time></div>
-            <a [routerLink]="['/admin/tournaments',ctx.event.slug]" routerLinkActive="current" [routerLinkActiveOptions]="{exact:true}">{{ t().workspace.overview }}</a>
-            <a [routerLink]="['/admin/tournaments',ctx.event.slug,'registrations']" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members"/>{{ tr('Holdtilmeldinger','Team registrations') }}</a>
-            <small>{{ tr('Planlægning','Planning') }}</small>
-            @for(link of planningLinks();track link.step){<a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:link.step,workspace:'event'}" routerLinkActive="current">{{ link.label }}</a>}
-            <small>{{ tr('Konkurrence','Competition') }}</small>
-            @if(ctx.categories.length){<label>{{ tr('Sportslig kategori','Sporting category') }}<app-select #categories [label]="tr('Sportslig kategori','Sporting category')"
-              [placeholder]="tr('Vælg kategori','Select category')" [options]="categoryOptions()" [ngModel]="ctx.parent ? ctx.slug : null"
-              (ngModelChange)="switchCategory($event,categories)"/></label>}
-            @if(ctx.parent || !ctx.event.hasParticipationCategories || ctx.event.teamCount || ctx.event.matchCount){
-              @for(path of competitionLinks;track path){<a [routerLink]="['/admin/tournaments',ctx.slug,path]" routerLinkActive="current">{{ path==='settings'?tr('Turneringsindstillinger','Competition settings'):t().workspace[path] }}</a>}
-            } @else {<a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:2,workspace:'event'}">{{ tr('Klargør kategorier','Prepare categories') }}</a>}
-            <small>{{ tr('Forhåndsvisning og udgivelse','Preview and publication') }}</small>
-            <a [routerLink]="['/preview',ctx.event.slug]">{{ t().commercial.preview }}</a>
-            <a [routerLink]="['/admin/org/plan',ctx.event.slug]" [queryParams]="{step:5,workspace:'event'}" routerLinkActive="current">{{ t().commercial.publication }}</a>
-            <details><summary>{{ tr('Flere indstillinger','More settings') }}</summary>@for(link of advancedLinks();track link.path){<a [routerLink]="['/admin/tournaments',ctx.slug,link.path]">{{ link.label }}</a>}</details>
+              <time>{{ ctx.event.tournamentDateUtc|date:'mediumDate':undefined:i18n.locale() }} · {{ t().commercial[ctx.event.publication || 'Draft'] }}</time></div>
+            <a [routerLink]="['/admin/tournaments',ctx.event.slug]" [class.current]="active()==='overview'" [attr.aria-current]="active()==='overview'?'page':null"><fa-icon [icon]="icons.overview"/>{{ t().workspace.overview }}</a>
+            @for(group of sections();track group.key){
+              <section [class.active-group]="containsActive(group)">
+                <button class="section-toggle" type="button" [attr.aria-expanded]="expanded(group)" (click)="toggle(group.key)">
+                  {{ group.title }}<fa-icon [icon]="icons.expand" /></button>
+                @if(expanded(group)){
+                  @for(link of group.links;track link.key){
+                    <a [routerLink]="link.path" [class.current]="active()===link.key" [attr.aria-current]="active()===link.key?'page':null">
+                      <fa-icon [icon]="link.icon"/>{{ link.label }}</a>
+                  }
+                }
+              </section>
+            }
+            @if(ctx.event.publication==='Published'){<a class="public-link" [routerLink]="['/',ctx.event.slug]"><fa-icon [icon]="icons.external"/>{{ tr('Offentlig stævneside','Public tournament page') }}</a>}
           </nav>
         } @else{
         <div class="work-context">
@@ -99,12 +98,13 @@ export class WorkspaceShell {
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly orgOptions = computed(() => this.auth.organizations().map(org => ({value:org.id, label:org.name})));
-  protected readonly icons = { menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield, account: faCircleUser };
+  protected readonly icons = { expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield, account: faCircleUser };
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
   private readonly account = viewChild<ActionMenu>('account');
   constructor() {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       if (this.drawer()?.nativeElement.open) { this.drawer()!.nativeElement.close(); document.getElementById('content')?.focus(); }
+      this.foldedHere.set(null);
       this.account()?.close();
     });
   }
@@ -114,26 +114,58 @@ export class WorkspaceShell {
   protected tournamentContext(){
     const url=this.router.parseUrl(this.router.url),segments=url.root.children['primary']?.segments??[];
     const slug=segments[1]?.path==='tournaments'?segments[2]?.path:
-      segments[2]?.path==='plan' && url.queryParams['workspace']==='event'?segments[3]?.path:null;
+      segments[2]?.path==='plan'?segments[3]?.path:null;
     const ctx=this.context.current();
     return ctx && ctx.slug===slug && this.auth.canEdit()?ctx:null;
   }
-  categoryOptions(){
-    const ctx=this.tournamentContext();
-    return (ctx?.categories??[]).map(c=>({value:c.slug,label:c.name.replace((ctx?.event.name??'')+' · ','')}));
+  private readonly preferences='ligacup.workspace.sections.'+this.auth.user()?.username;
+  private readCollapsed():string[]{
+    try{const keys=JSON.parse(localStorage.getItem(this.preferences)??'[]');return Array.isArray(keys)?keys:[];}
+    catch{return [];}
   }
-  async switchCategory(slug:string,select:SelectField<string>){
-    const ctx=this.tournamentContext();
-    if(!ctx?.categories.some(c=>c.slug===slug))return;
-    select.writeValue(ctx.parent?ctx.slug:null);
-    const section=this.router.parseUrl(this.router.url).root.children['primary']?.segments[3]?.path;
-    await this.router.navigate(['/admin/tournaments',slug,section && this.competitionLinks.some(p=>p===section)?section:'teams']);
+  readonly collapsed=signal(this.readCollapsed());
+  readonly foldedHere=signal<string|null>(null);
+  toggle(key:string){
+    this.collapsed.update(keys=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]);
+    this.foldedHere.set(this.collapsed().includes(key)?key:null);
+    try{localStorage.setItem(this.preferences,JSON.stringify(this.collapsed()));}catch{}
   }
-  protected readonly competitionLinks=['teams','groups','schedule','settings','live'] as const;
-  protected planningLinks(){return [{step:1,label:this.i18n.language()==='da'?'Stævneoplysninger':'Tournament information'},{step:2,label:this.t().commercial.offerings},
-    {step:3,label:this.t().commercial.registration},{step:4,label:this.i18n.language()==='da'?'Praktisk information':'Practical information'}];}
-  protected advancedLinks(){return [{path:'rules',label:this.t().setup.rules},
-    {path:'parking',label:this.t().setup.parking},{path:'commercial',label:this.t().commercial.presentation}];}
+  active(){
+    const url=this.router.parseUrl(this.router.url),s=url.root.children['primary']?.segments??[];
+    if(s[2]?.path==='plan')return s[4]?.path??['','info','categories','registration','practical','publication'][+url.queryParams['step']||1];
+    if(['rules','parking'].includes(s[3]?.path))return 'practical';
+    return s[3]?.path??'overview';
+  }
+  containsActive(group:{links:{key:string}[]}){return group.links.some(link=>link.key===this.active());}
+  expanded(group:{key:string;links:{key:string}[]}){
+    return this.containsActive(group)?this.foldedHere()!==group.key:!this.collapsed().includes(group.key);
+  }
+  sections(){
+    const ctx=this.tournamentContext()!,event=ctx.event.slug, sport=ctx.parent?ctx.slug:event;
+    const plan=(key:string,label:string,icon:typeof faGear)=>({key,label,icon,path:['/admin/org/plan',event,key]});
+    const page=(key:string,label:string,icon:typeof faGear,slug=sport)=>({key,label,icon,path:['/admin/tournaments',slug,key]});
+    const tr=(da:string,en:string)=>this.tr(da,en);
+    return [
+      {key:'event',title:tr('Stævne','Event'),links:[
+        plan('info',tr('Stævneoplysninger','Tournament details'),faCircleInfo),
+        plan('categories',tr('Rækker','Categories'),faLayerGroup),
+        plan('venue',tr('Spillested og baner','Venue and pitches'),faLocationDot),
+        plan('practical',tr('Praktisk information','Practical information'),faClipboardList)]},
+      {key:'people',title:tr('Deltagere','Participants'),links:[
+        page('teams',tr('Hold','Teams'),faUsers),
+        page('registrations',tr('Holdtilmeldinger','Team registrations'),faAddressBook,event),
+        plan('registration',tr('Tilmeldingsindstillinger','Registration settings'),faSliders)]},
+      {key:'sport',title:tr('Turnering','Competition'),links:[
+        page('groups',tr('Puljer og format','Groups and format'),faTableCells),
+        page('schedule',tr('Kampprogram','Schedule'),faCalendarDays),
+        page('live',tr('Live-resultater','Live results'),faStopwatch),
+        page('settings',tr('Kampindstillinger','Match settings'),faGear)]},
+      {key:'publish',title:tr('Udgivelse','Publication'),links:[
+        {key:'preview',label:this.t().commercial.preview,icon:faEye,path:['/preview',event]},
+        plan('publication',tr('Offentliggørelse','Publication'),faGlobe),
+        ...(ctx.event.hasParticipationCategories?[]:[page('commercial',this.t().commercial.presentation,faCircleInfo,event)])]}
+    ];
+  }
   protected inTournaments(): boolean {
     return ['/admin/org/tournaments', '/admin/tournaments/', '/admin/org/create'].some(path => this.router.url.startsWith(path));
   }

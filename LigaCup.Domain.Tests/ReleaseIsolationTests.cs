@@ -16,8 +16,8 @@ namespace LigaCup.Domain.Tests;
 public class ReleaseIsolationTests
 {
     [Theory]
-    [InlineData("Development",2)]
-    [InlineData("Testing",2)]
+    [InlineData("Development",3)]
+    [InlineData("Testing",3)]
     [InlineData("Staging",0)]
     [InlineData("Production",0)]
     public async Task PublicRegistrationRoutesFollowCommercialLaunchBoundary(string environment, int expected)

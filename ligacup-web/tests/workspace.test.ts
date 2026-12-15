@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
-import { emptyPlan, minorUnits, moneyText } from '../src/app/core/organizer';
+import { unitPrice, offeringSummary } from '../src/app/core/commercial';
+import { emptyPlan, emptyVenue, venueLabel, minorUnits, moneyText } from '../src/app/core/organizer';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { english, danish } from '../src/app/core/i18n/strings';
@@ -20,6 +21,22 @@ const { ApiService } = await import('../src/app/core/api.service');
 const { I18nService } = await import('../src/app/core/i18n/i18n.service');
 const { CreateTournament } = await import('../src/app/pages/admin/create-tournament');
 const { workspaceRoutes } = await import('../src/app/pages/admin/workspace.routes');
+
+test('address-only venues and mixed fee units stay unambiguous in both languages', () => {
+  const v=emptyVenue().details;
+  Object.assign(v,{street:'Parkvej 8',postalCode:'8000',city:'Aarhus'});
+  assert.equal(venueLabel(v),'Parkvej 8, 8000 Aarhus, Danmark');
+  v.name='Club Park';
+  assert.equal(venueLabel(v),'Club Park');
+  const player={feeMinor:5001,currency:'DKK',pricingModel:'PerPlayer' as const,availability:'Open'};
+  const team={...player,pricingModel:'PerTeam' as const};
+  assert.match(unitPrice(player,'da-DK'),/50,01.*pr. spiller/);
+  assert.match(unitPrice(team,'en-GB'),/50\.01.*per team/);
+  assert.equal(unitPrice({...player,pricingModel:'Free',feeMinor:0},'da-DK'),'Gratis');
+  assert.equal(offeringSummary([player,team] as any,'en-GB',{feeFrom:'From',categoryPrices:'Varies'}).price,'Varies');
+  assert.equal(minorUnits('21474836,47','DKK'),2147483647);
+  assert.equal(minorUnits('21474836,48','DKK'),null);
+});
 
 test('planner validates, guards duplicate submissions, preserves edits on conflict and resumes the saved event', async () => {
   const acknowledgement = new Subject<any>();
@@ -36,7 +53,7 @@ test('planner validates, guards duplicate submissions, preserves edits on confli
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(await page.save(),false);
   assert.equal(writes.length,0);
-  page.d.planning.name='Fjord Cup';await page.go(3);page.amount('default','150');
+  page.d.planning.name='Fjord Cup';await page.go(3);page.model('default','PerTeam');page.amount('default','150');
   const pending=page.save();
   assert.equal(await page.save(),false);assert.equal(await page.canDeactivate(),false);
   assert.equal(writes.length,1);assert.equal(writes[0].defaultFeeMinor,15000);
