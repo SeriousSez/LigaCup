@@ -42,7 +42,7 @@ jobs:
           dotnet restore LigaCup.slnx -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
           dotnet list LigaCup.slnx package --vulnerable --include-transitive
           dotnet build LigaCup.slnx -c Release --no-restore
-          dotnet test LigaCup.Domain.Tests -c Release --no-build
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'LegacyImport!=true'
       - name: Run real MySQL suites and recovery rehearsal
         run: |
           export LIGACUP_MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
@@ -53,10 +53,11 @@ jobs:
           "${compose[@]}" up -d --wait integration
           LIGACUP_TEST_CONTAINER=$("${compose[@]}" ps -q integration)
           export LIGACUP_TEST_CONTAINER
+          # Only the historical SQLite importer is retired. Serialize independent schema migrations.
           # Connector/NET shares mutable TLS state across independent schema connections in a testhost.
           # Transaction tests still exercise simultaneous writers within each test.
-          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'Category=DatabaseIntegration&Provider!=SQLite' -- xUnit.ParallelizeTestCollections=false
-          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter Category=Migration -- xUnit.ParallelizeTestCollections=false
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'Category=DatabaseIntegration&Provider!=SQLite&LegacyImport!=true' -- xUnit.ParallelizeTestCollections=false
+          dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'Category=Migration&LegacyImport!=true' -- xUnit.ParallelizeTestCollections=false
           TEST_RECOVERY_DATABASE=1 python -m unittest discover -s scripts/release -p test_recovery.py -v
       - name: Audit, test and build frontend
         working-directory: ligacup-web
@@ -68,6 +69,7 @@ jobs:
           test "$status" -le 1
           python ../scripts/release/audit.py "$RUNNER_TEMP/npm.json"
           npm test
+          npm run build -- --configuration development
           npm run build -- --configuration production
       - name: Package immutable release
         id: pack

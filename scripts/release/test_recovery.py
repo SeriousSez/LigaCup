@@ -1,4 +1,5 @@
 """Exercise the release dump verifier with two independent local MySQL 8.4 instances."""
+import json
 import os
 import subprocess
 import tempfile
@@ -72,6 +73,96 @@ class RegistrationFixtureTests(unittest.TestCase):
                 (api / CONFIG).write_text("{}")
                 with self.assertRaisesRegex(ValueError, "closed staging window"):
                     file_inventory(target, {}, release)
+
+
+class ParticipationUpgradeTests(unittest.TestCase):
+    def test_only_exact_prefix_and_both_pending_migrations_are_accepted(self):
+        from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
+        plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
+        validate_plan(plan)
+        for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS[::-1]),
+                         dict(pending=MIGRATIONS[1:]), dict(applied=PREFIX + ["extra"])):
+            with self.assertRaises(ValueError):
+                validate_plan(dict(plan, **override))
+
+    def test_history_and_every_business_check_must_pass(self):
+        from registration_rehearsal import check_upgrade, HISTORY
+        def verify(failure=None):
+            def query(sql):
+                if "MigrationId" in sql:
+                    return "\n".join(HISTORY if failure != "history" else HISTORY[1:]).encode()
+                return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
+            check_upgrade(query)
+        verify()
+        for name in ("history", "Listings", "ParticipationOffering", "Teams", "RegisteredTeams", "Registrations"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                verify(name)
+
+
+class ManagementTests(unittest.TestCase):
+    def setUp(self):
+        self.release = "a"*40 + "-42-1"
+        self.approval = dict(release=self.release, ids=[33, 35], operator="operator",
+                             startUtc="2020-01-01T00:00:00Z", endUtc="2099-01-01T00:00:00Z")
+        self.env = dict(GITHUB_SHA="a"*40, FIXTURE_ID="[33,35]", REGISTRATION_BASELINE='{"ids":[18,25]}',
+                        GITHUB_ACTOR="operator", GITHUB_TRIGGERING_ACTOR="operator", GITHUB_RUN_ID="42",
+                        MANAGEMENT_APPROVAL=json.dumps(self.approval))
+
+    def test_separate_approval_cannot_be_replayed_or_widened(self):
+        from staging_registration_ops import management_policy
+        for override in (dict(operator="other"), dict(release="a"*40+"-42-2"), dict(ids=[33]),
+                         dict(endUtc="2020-01-02T00:00:00Z")):
+            env = dict(self.env, MANAGEMENT_APPROVAL=json.dumps(dict(self.approval, **override)))
+            with self.assertRaises(ValueError):
+                management_policy(env, self.release, True)
+        for ids in ([18], [25], [0], [], [33, 33]):
+            env = dict(self.env, FIXTURE_ID=json.dumps(ids),
+                       MANAGEMENT_APPROVAL=json.dumps(dict(self.approval, ids=ids)))
+            with self.assertRaises(ValueError):
+                management_policy(env, self.release, True)
+
+    def test_window_opens_both_sections_rolls_back_failure_and_preserves_unowned_files(self):
+        from unittest.mock import patch
+        from staging_registration_ops import management_window, CONFIG
+        from test_release import LocalFiles
+        from transport import Target
+        target = Target("Staging")
+        with tempfile.TemporaryDirectory() as tmp:
+            remote = LocalFiles(Path(tmp))
+            for part in ("web", "api"):
+                folder = remote.local(target.roots[part])
+                folder.mkdir()
+                (folder / "ligacup-target.txt").write_text(target.marker(part))
+                (folder / "release-id.txt").write_text(self.release)
+                (folder / "ligacup-files.json").write_text(json.dumps(dict(target=target.marker(part),
+                                                                          release=self.release, files={})))
+            settings = folder / CONFIG
+            def offline(*args):
+                return 503, (folder / "app_offline.htm").read_bytes(), {}
+            with patch("staging_registration_ops.Remote", return_value=remote), \
+                 patch("staging_registration_ops.verify_parents", return_value=["liga5-int-42-cup"]), \
+                 patch("staging_registration_ops.get", side_effect=offline), \
+                 patch("staging_registration_ops.wait_for", side_effect=lambda check: self.assertTrue(check())), \
+                 patch("staging_registration_ops.check_management", return_value=True) as boundary:
+                def window(opening):
+                    return management_window(target, self.env, self.release, opening)
+                window(True)
+                doc = json.loads(settings.read_bytes())
+                self.assertEqual(doc["Registration"], {"Public": False, "Offers": False})
+                self.assertEqual(doc["StagingRegistration"]["TournamentIds"], [33, 35])
+                window(False)
+                self.assertFalse(settings.exists())
+                boundary.side_effect = [True, ValueError("unexpected route"), True]
+                with self.assertRaisesRegex(ValueError, "unexpected route"):
+                    window(True)
+                self.assertFalse(settings.exists())
+                self.assertFalse((folder / "app_offline.htm").exists())
+                boundary.side_effect = None
+                settings.write_text("owner")
+                for opening in (True, False):
+                    with self.assertRaises(ValueError):
+                        window(opening)
+                    self.assertEqual(settings.read_text(), "owner")
 
 
 class DumpComparisonTests(unittest.TestCase):

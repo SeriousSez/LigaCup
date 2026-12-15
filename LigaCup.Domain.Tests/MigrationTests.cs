@@ -23,7 +23,7 @@ public class MigrationTests
     private static MySqlLigaCupContext Context(LocalMySqlDatabase db) =>
         new(new DbContextOptionsBuilder<MySqlLigaCupContext>().UseMySQL(db.ConnectionString).Options);
 
-    [LocalMigrationFact]
+    [LocalMigrationFact, Trait("LegacyImport", "true")]
     public async Task CliProducesJsonAndGuardsTheDatabaseName()
     {
         using var fixture = new MigrationFixture();
@@ -56,7 +56,7 @@ public class MigrationTests
         }
     }
 
-    [LocalMigrationFact]
+    [LocalMigrationFact, Trait("LegacyImport", "true")]
     public async Task BackupImportAuthenticationRollbackAndReconciliation()
     {
         using var fixture = new MigrationFixture();
@@ -115,7 +115,7 @@ public class MigrationTests
         Assert.Equal(digest, SHA256.HashData(File.ReadAllBytes(fixture.Backup)));
     }
 
-    [LocalMigrationFact]
+    [LocalMigrationFact, Trait("LegacyImport", "true")]
     public async Task MidImportFailureRollsBackAndRetryReusesOnlyMatchingMedia()
     {
         using var fixture = new MigrationFixture();
@@ -147,7 +147,7 @@ public class MigrationTests
         Assert.Contains((await fixture.Run(mysql, ImportMode.Verify)).Findings, f => f.Code == "media-checksum-mismatch");
     }
 
-    [LocalMigrationFact]
+    [LocalMigrationFact, Trait("LegacyImport", "true")]
     public async Task InvalidHistoricalRelationshipsIdentifiersMediaAndSchemaBlockBeforeWriting()
     {
         using var fixture = new MigrationFixture();
@@ -176,7 +176,7 @@ public class MigrationTests
         Assert.Contains((await fixture.Run(mysql, ImportMode.Import)).Findings, f => f.Code == "unsupported-sqlite-schema");
     }
 
-    [LocalMigrationFact]
+    [LocalMigrationFact, Trait("LegacyImport", "true")]
     public async Task PreflightRejectsUnsafePathsInvalidDatesOversizedFieldsAndOrphans()
     {
         using var fixture = new MigrationFixture();
@@ -208,6 +208,47 @@ public class MigrationTests
     }
 
     [LocalDumpFact]
+    public async Task ManagementBackupUpgradesBothMigrationsWithoutRepricingOrClassifyingExistingEvents()
+    {
+        const string baseline = "20261213034310_OrganizerRegistrationManagement";
+        using var source = new LocalMySqlDatabase();
+        using var restored = new LocalMySqlDatabase();
+        using var fixture = new MigrationFixture();
+        await using var old = Context(source);
+        await PlayingConditionsTests.SeedPreviousVersion(old);
+        await old.GetService<IMigrator>().MigrateAsync(baseline);
+        await old.Database.ExecuteSqlRawAsync("UPDATE ParticipationOffering SET FeeMinor=12000");
+        await old.Database.ExecuteSqlRawAsync("UPDATE Listings SET DefaultFeeMinor=15000");
+        var before = await HistoricalPublication.Inventory(old, "local", "https://example.test");
+        var dump = Path.Combine(fixture.Root, "management.sql");
+        await LogicalDump(source, dump, restore:false);
+        await LogicalDump(restored, dump, restore:true);
+        await using var recovered = Context(restored);
+        Assert.Equal(await old.Database.GetAppliedMigrationsAsync(), await recovered.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(new[] { "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions" },
+            await recovered.Database.GetPendingMigrationsAsync());
+        await recovered.Database.MigrateAsync();
+        Assert.Equal(recovered.Database.GetMigrations(), await recovered.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(baseline, (await old.Database.GetAppliedMigrationsAsync()).Last());
+        var after = await HistoricalPublication.Inventory(recovered, "local", "https://example.test");
+        Assert.Equal(before.Tournaments.ToArray(), after.Tournaments.ToArray());
+        var listing = await recovered.Listings.Include(l => l.VenueVersion).Include(l => l.Offerings).SingleAsync();
+        Assert.Equal((39, PricingModel.PerTeam, 15000, PlayingEnvironment.Unspecified),
+            (listing.VenueVersionId, listing.DefaultPricingModel, listing.DefaultFeeMinor, listing.Environment));
+        Assert.Equal(PlayingEnvironment.Unspecified, Assert.Single(listing.VenueVersion!.Read().Pitches).Environment);
+        var category = Assert.Single(listing.Offerings);
+        Assert.Equal((57, 12000, PricingModel.PerTeam), (category.Id, category.FeeMinor, category.PricingModel));
+        Assert.Null(category.Environment);
+        Assert.Null(category.Surfaces);
+        var entry = await recovered.RegisteredTeams.SingleAsync();
+        Assert.Equal((57, 61, 40000, 40000, PricingModel.PerTeam),
+            (entry.OfferingId, entry.SportingTeamId, entry.FeeMinor, entry.UnitPriceMinor, entry.PricingModel));
+        Assert.Null(entry.PlayerCount);
+        var match = await recovered.Matches.SingleAsync();
+        Assert.Equal((77, 52, 61, 62, 3, 1), (match.Id, match.GroupId, match.HomeTeamId, match.AwayTeamId, match.HomeScore, match.AwayScore));
+    }
+
+    [LocalDumpFact]
     public async Task PlayingConditionsRestoreR2AAndUpgradeOnIndependentMySqlSchema()
     {
         using var source = new LocalMySqlDatabase();
@@ -227,14 +268,13 @@ public class MigrationTests
     public async Task MySqlLogicalBackupRestoresIntoIndependentSchema()
     {
         using var fixture = new MigrationFixture();
-        await fixture.Seed();
         using var source = new LocalMySqlDatabase();
         using var restored = new LocalMySqlDatabase();
-        await using (var sqlite = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>()
-            .UseSqlite(MigrationFixture.Sqlite(fixture.Backup)).Options))
+        await using (var original = Context(source))
         {
-            var category = await sqlite.Set<ParticipationOffering>().SingleAsync();
-            sqlite.Registrations.Add(new TeamRegistration {
+            await fixture.SeedGraph(original);
+            var category = await original.Set<ParticipationOffering>().SingleAsync();
+            original.Registrations.Add(new TeamRegistration {
                 OrganizationId=1, TournamentId=100, Reference="C00FFEE0", OperationHash=new string('A',64),
                 RequestHash=new string('B',64), Club="Synthetic IF", Country="DK", ContactName="Test Coach",
                 Email="coach@example.test", Phone="12345678", EventSnapshot="{}", CreatedUtc=DateTime.UtcNow, ModifiedUtc=DateTime.UtcNow,
@@ -245,16 +285,19 @@ public class MigrationTests
                     History=[new() { Status=AllocationStatus.Waiting, AtUtc=DateTime.UtcNow.AddHours(-1), ActorId=1, Action="transfer", Detail="Previous category → Synthetic" },
                         new() { Status=AllocationStatus.Offered, AtUtc=DateTime.UtcNow }] }]
             });
-            await sqlite.SaveChangesAsync();
-            await sqlite.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE");
+            await original.SaveChangesAsync();
+            original.ChangeTracker.Clear();
+            Assert.Equal("Previous category → Synthetic", (await original.Set<AllocationChange>()
+                .SingleAsync(h => h.Action == "transfer")).Detail);
         }
-        MigrationFixture.Success(await fixture.Run(source, ImportMode.Import));
         var dump = Path.Combine(fixture.Root, "rehearsal.sql");
         await LogicalDump(source, dump, restore: false);
         Assert.True(new FileInfo(dump).Length > 0);
         await LogicalDump(restored, dump, restore: true);
-        MigrationFixture.Success(await fixture.Run(restored, ImportMode.Verify));
         await using var target = Context(restored);
+        Assert.Equal(target.Database.GetMigrations(), await target.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(3, await target.Tournaments.CountAsync());
+        Assert.Equal(5, await target.Matches.CountAsync());
         var registration = await target.Registrations.Include(r=>r.Entries).SingleAsync();
         Assert.Equal("coach@example.test",registration.Email);
         var entry = Assert.Single(registration.Entries);
@@ -272,11 +315,10 @@ public class MigrationTests
     {
         const string baseline = "20261213003352_IndependentTournamentContacts";
         using var fixture = new MigrationFixture();
-        await fixture.Seed();
         using var source = new LocalMySqlDatabase();
         using var isolated = new LocalMySqlDatabase();
-        MigrationFixture.Success(await fixture.Run(source, ImportMode.Import));
         await using var old = Context(source);
+        await fixture.SeedGraph(old);
         await old.GetService<IMigrator>().MigrateAsync(baseline);
         var before = await HistoricalPublication.Inventory(old, "local", "https://example.test");
         var dump = Path.Combine(fixture.Root, "before-registration.sql");
@@ -287,7 +329,9 @@ public class MigrationTests
         var candidate = await HistoricalPublication.Inventory(recovered, "local", "https://example.test");
         Assert.Equal(before.Tournaments.ToArray(), candidate.Tournaments.ToArray());
         await recovered.Database.MigrateAsync();
-        MigrationFixture.Success(await fixture.Run(isolated, ImportMode.Verify));
+        Assert.Equal(recovered.Database.GetMigrations(), await recovered.Database.GetAppliedMigrationsAsync());
+        var upgraded = await HistoricalPublication.Inventory(recovered, "local", "https://example.test");
+        Assert.Equal(before.Tournaments.ToArray(), upgraded.Tournaments.ToArray());
         Assert.Empty(await recovered.Registrations.ToListAsync());
     }
 
@@ -326,8 +370,8 @@ public class MigrationTests
             start.ArgumentList.Add("exec");
             if (restore) start.ArgumentList.Add("-i");
             foreach (var arg in new[] { container, "sh", "-c", restore
-                ? """MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$1" """
-                : """MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF -u"$MYSQL_USER" "$1" """,
+                ? """MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" "$1" """
+                : """MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --default-character-set=utf8mb4 --single-transaction --no-tablespaces --set-gtid-purged=OFF -u"$MYSQL_USER" "$1" """,
                 "sh", MigrationFixture.DbName(db) }) start.ArgumentList.Add(arg);
         }
         using var process = Process.Start(start)!;

@@ -8,9 +8,16 @@ from pathlib import Path
 from bundle import digest, require
 from recovery import run
 
-BASELINE = "20261213003352_IndependentTournamentContacts"
-MIGRATIONS = ["20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation",
-              "20261213034310_OrganizerRegistrationManagement"]
+PREFIX = [
+    "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation",
+    "20261212064836_CommercialFoundation", "20261212184734_OrganizerPlanning",
+    "20261212204102_TournamentVenueMap", "20261213003352_IndependentTournamentContacts",
+    "20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation",
+    "20261213034310_OrganizerRegistrationManagement",
+]
+BASELINE = PREFIX[-1]
+MIGRATIONS = ["20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions"]
+HISTORY = PREFIX + MIGRATIONS
 DATABASE = "ligacupfodbold_dk_db_staging"
 
 
@@ -49,6 +56,42 @@ def migration_history(query):
     return query("SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId").decode().splitlines()
 
 
+def validate_plan(plan):
+    require(plan["database"] == DATABASE and plan["applied"] == PREFIX and plan["pending"] == MIGRATIONS,
+            "Unexpected staging database or migration range")
+
+
+def check_upgrade(query):
+    require(migration_history(query) == HISTORY, "Unexpected upgraded migration history")
+    # Old amounts are per team. Never derive a historical price from a current offering.
+    checks = {
+        "Listings": "Environment<>0 OR Surfaces<>0 OR RequireSurface<>0 OR DefaultSquadLimit IS NOT NULL "
+                    "OR DefaultPricingModel<>IF(DefaultFeeMinor>0,1,0)",
+        "ParticipationOffering": "Environment IS NOT NULL OR Surfaces IS NOT NULL OR RequireSurface<>0 "
+                                 "OR SquadLimit IS NOT NULL OR InheritSquadLimit<>1 OR PricingModel<>IF(FeeMinor>0,1,0)",
+        "Teams": "SquadSize IS NOT NULL",
+        "RegisteredTeams": "PlayerCount IS NOT NULL OR CorrectedPlayerCount IS NOT NULL "
+                           "OR PricingModel<>IF(FeeMinor>0,1,0) OR UnitPriceMinor<>IF(FeeMinor>0,FeeMinor,0)",
+        "Registrations": "Source<>EXISTS(SELECT 1 FROM RegisteredTeams e JOIN AllocationChange h "
+                         "ON h.RegisteredTeamId=e.Id WHERE e.RegistrationId=Registrations.Id AND h.Action='manual')",
+    }
+    for table, condition in checks.items():
+        require(query(f"SELECT COUNT(*) FROM `{table}` WHERE {condition}").strip() == b"0",
+                f"Unexpected historical values in {table}")
+
+
+def verify_live(cnf, proof, upgraded):
+    from registration_fixture_cleanup import mysql_session
+    with mysql_session(cnf) as query:
+        query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
+        if upgraded:
+            check_upgrade(query)
+        else:
+            require(migration_history(query) == PREFIX, "Source migration history changed")
+        require(inventory(query, catalog(query)) == proof["upgradedTables" if upgraded else "preservedTables"],
+                "Live data differs from isolated restore")
+
+
 def rehearse(name, base, env, database, folder, executable):
     require(database == DATABASE and name.startswith("ligacup-restore-"), "Unexpected rehearsal target")
     network = subprocess.check_output(["docker", "inspect", "-f", "{{.HostConfig.NetworkMode}}", name]).strip()
@@ -59,7 +102,7 @@ def rehearse(name, base, env, database, folder, executable):
                    env=env, stdout=subprocess.PIPE).stdout
 
     before = migration_history(query)
-    require(before and before[-1] == BASELINE, "Unexpected pre-registration migration history")
+    require(before == PREFIX, "Unexpected pre-registration migration history")
     tables = catalog(query)
     preserved = inventory(query, tables)
     executable = Path(executable).resolve(strict=True)
@@ -71,13 +114,12 @@ def rehearse(name, base, env, database, folder, executable):
          "-e", "DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY=0",
          "-e", "DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp/ligacup-bundle", name,
          "/tmp/ligacup-migrate", MIGRATIONS[-1], "--connection", connection], stdout=subprocess.DEVNULL)
-    require(migration_history(query) == before + MIGRATIONS, "Isolated migration history mismatch")
+    check_upgrade(query)
+    upgraded = catalog(query)
+    require(set(upgraded) == set(tables), "Unexpected table inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
-    added = set(catalog(query)) - set(tables)
-    require(added == {"Registrations", "RegisteredTeams", "AllocationChange"}, "Unexpected added tables")
-    require(all(query(f"SELECT COUNT(*) FROM `{t}`").strip() == b"0" for t in added),
-            "Rehearsal created unexpected registrations")
-    proof = {"network": "none", "from": BASELINE, "applied": MIGRATIONS, "bundleSha256": digest(executable),
-             "preservedTables": preserved, "newEmptyTables": sorted(added), "afterMigration": business_inventory(query)}
+    proof = {"network": "none", "from": BASELINE, "prefix": before, "applied": MIGRATIONS,
+             "bundleSha256": digest(executable), "preservedTables": preserved,
+             "upgradedTables": inventory(query, upgraded), "afterMigration": business_inventory(query)}
     (folder / "registration-rehearsal.json").write_text(json.dumps(proof, indent=2))
     print(f"Registration migration rehearsal preserved {len(preserved)} table inventories.", flush=True)

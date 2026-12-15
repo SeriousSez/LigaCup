@@ -166,25 +166,25 @@ public class OrganizationMigrationTests
         Assert.Equal(expected, Assert.Single(after.Tournaments));
     }
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public Task PreviousOrganizerBackupRetainsPinnedVenueWhenImported() =>
         CheckVenueBackup("20261212184720_OrganizerPlanning");
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public Task PreviousVenueMapBackupPreservesContactVisibilityWhenImported() =>
         CheckVenueBackup("20261212204051_TournamentVenueMap");
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public Task PreviousContactBackupImportsThroughRegistrationUpgrade() =>
         CheckVenueBackup("20261213003340_IndependentTournamentContacts");
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public Task RegistrationBackupImportsThroughAllocationUpgrade() => CheckVenueBackup("20261213021043_PublicTeamRegistration");
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public Task AllocationBackupImportsThroughManagementUpgrade() => CheckVenueBackup("20261213030951_CategoryAllocation");
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public Task ManagementBackupImportsThroughPricingUpgrade() => CheckVenueBackup("20261213034231_OrganizerRegistrationManagement");
 
     private static async Task CheckVenueBackup(string baseline)
@@ -221,7 +221,7 @@ public class OrganizationMigrationTests
         Assert.Equal(selected.Id, (await target.Set<ListingContact>().SingleAsync()).ContactId);
     }
 
-    [LocalMigrationFact, Trait("Category", "Migration")]
+    [LocalMigrationFact, Trait("Category", "Migration"), Trait("LegacyImport", "true")]
     public async Task LegacyBackupIsUpgradedInMemoryAndStillReconcilesOnVerify()
     {
         using var fixture = new MigrationFixture();

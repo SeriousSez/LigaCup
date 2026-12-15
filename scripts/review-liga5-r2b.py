@@ -12,7 +12,7 @@ base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 base.OUT = base.ROOT / 'artifacts/liga5-r2b'
 base.OUT.mkdir(exist_ok=True, parents=True)
-screens = base.ROOT / 'docs/reviews/LIGA5-R2B-screens'
+screens = Path(os.environ.get('LIGACUP_REVIEW_SCREENS', base.ROOT / 'docs/reviews/LIGA5-R2B-screens'))
 screens.mkdir(exist_ok=True)
 base.WEB = 'http://127.0.0.1:42894'
 base.API = 'http://127.0.0.1:52894'

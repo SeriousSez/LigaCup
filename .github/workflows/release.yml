@@ -11,13 +11,13 @@ on:
       registration_operation:
         description: Protected staging registration operation
         type: choice
-        options: [preflight, open, close, compare, cleanup, files]
+        options: [preflight, open, close, management-open, management-close, compare, cleanup, files]
         default: preflight
       installed_release:
-        description: Exact currently installed staging release for registration maintenance
+        description: Exact installed release for staging upgrade or registration maintenance
         type: string
       fixture_id:
-        description: Newly created synthetic registration tournament ID for open or close
+        description: Synthetic parent ID for open or close, JSON array of approved IDs for management
         type: string
       fixture_ledger:
         description: Exact synthetic organization, event and user IDs for cleanup
@@ -131,7 +131,7 @@ jobs:
           MIGRATION: ${{ vars.APPROVED_MIGRATION }}
         run: |
           test "$GITHUB_SHA" = "$APPROVED"
-          test "$MIGRATION" = '20261213034310_OrganizerRegistrationManagement'
+          test "$MIGRATION" = '20261215133607_PlayingConditions'
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
@@ -139,14 +139,14 @@ jobs:
         with:
           global-json-file: global.json
       - name: Build the verified database tool
-        if: inputs.registration_operation == 'preflight' || inputs.registration_operation == 'compare' || inputs.registration_operation == 'cleanup'
+        if: contains(fromJSON('["preflight","compare","cleanup","management-open"]'), inputs.registration_operation)
         run: dotnet publish LigaCup.ReleaseDb -c Release -o "$RUNNER_TEMP/registration-tools/db"
       - name: Build preflight tools
         if: inputs.registration_operation == 'preflight'
         run: |
           bash scripts/release/build-registration-rehearsal.sh
           sudo apt-get update -qq && sudo apt-get install -y age
-      - name: Verify the inventory and rehearse all three migrations
+      - name: Verify the inventory and rehearse both participation and playing conditions migrations
         if: inputs.registration_operation == 'preflight'
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
@@ -170,6 +170,23 @@ jobs:
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
           DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+        run: python scripts/release/staging_registration_ops.py
+      - name: Apply or restore separately approved management-only staging configuration
+        if: inputs.registration_operation == 'management-open' || inputs.registration_operation == 'management-close'
+        env:
+          INSTALLED_RELEASE: ${{ inputs.installed_release }}
+          REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
+          FIXTURE_ID: ${{ inputs.fixture_id }}
+          REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
+          MANAGEMENT_APPROVAL: ${{ vars.STAGING_MANAGEMENT_APPROVAL }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
         run: python scripts/release/staging_registration_ops.py
       - name: Operate the synthetic registration window or verify staged files
         if: inputs.registration_operation == 'open' || inputs.registration_operation == 'close' || inputs.registration_operation == 'files'
@@ -249,7 +266,8 @@ jobs:
           STAGING_PUBLICATION_PLAN: ${{ secrets.STAGING_PUBLICATION_PLAN }}
           STAGING_REVIEW_MEDIA_ROOT: ${{ vars.STAGING_REVIEW_MEDIA_ROOT }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
-          REHEARSE_REGISTRATION: ${{ vars.APPROVED_MIGRATION == '20261213034310_OrganizerRegistrationManagement' }}
+          REHEARSED_RELEASE: ${{ inputs.installed_release }}
+          REGISTRATION_DATA_DIGEST: ${{ vars.STAGING_REGISTRATION_DATA_DIGEST }}
           INITIALIZE_STAGING_MARKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'staging' && inputs.initialize_staging_markers }}
           INITIAL_STAGING_FILES: ${{ vars.INITIAL_STAGING_FILES }}
       - name: Bind successful staging evidence to the candidate

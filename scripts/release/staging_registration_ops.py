@@ -13,7 +13,7 @@ from xml.etree import ElementTree
 import recovery
 from bundle import RELEASE, digest, require
 from deploy import db_command, get, marker, wait_for
-from registration_rehearsal import BASELINE, DATABASE, MIGRATIONS, rehearse
+from registration_rehearsal import BASELINE, DATABASE, HISTORY, MIGRATIONS, rehearse, validate_plan
 from transport import Directory, Remote, Target
 
 
@@ -69,8 +69,7 @@ def preflight(target, env, release, work):
         folder = Path(tmp)
         env["MYSQL_OPTION_FILE"] = str(folder / "client.cnf")
         plan = db_command("plan", env, target, {"migrations": MIGRATIONS}, tree)
-        require(plan["database"] == DATABASE and plan["applied"][-1:] == [BASELINE] and
-                plan["pending"] == MIGRATIONS, "Unexpected preflight migration range")
+        validate_plan(plan)
         utility = tree / "db/LigaCup.ReleaseDb.dll"
         inventory = json.loads(subprocess.check_output(["dotnet", str(utility), "inventory", "Staging"], env=env))
         require(inventory["target"] == DATABASE, "Inventory target mismatch")
@@ -107,6 +106,99 @@ def change_window(api, target, env, payload, opening):
             require(api.kind(CONFIG) is None, "Staging registration file still present")
     finally:
         api.remove_marker("app_offline.htm", offline)
+
+
+def management_policy(env, release, opening):
+    from datetime import datetime, timezone
+    from registration_fixture_cleanup import ids
+    approval = json.loads(env["MANAGEMENT_APPROVAL"])
+    events = json.loads(env["FIXTURE_ID"])
+    protected = json.loads(env["REGISTRATION_BASELINE"])["ids"]
+    require(ids(events) and ids(protected) and min(events) > max(protected) and 18 not in events,
+            "Only new synthetic parent IDs are permitted")
+    require(release.split("-")[0] == env["GITHUB_SHA"] and approval["release"] == release and
+            ids(approval["ids"]) == ids(events) and approval["operator"] == env["GITHUB_ACTOR"] ==
+            env["GITHUB_TRIGGERING_ACTOR"] and approval["operator"], "Management approval mismatch")
+    start, end = [datetime.strptime(approval[k], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                  for k in ("startUtc", "endUtc")]
+    require(start < end and (not opening or start <= datetime.now(timezone.utc) < end),
+            "Outside approved management interval")
+    payload = {"StagingRegistration": {"Enabled": True, "ManagementOnly": True,
+               "ApprovedRelease": release, "TournamentIds": sorted(events), "ExpiresUtc": approval["endUtc"]},
+               "Registration": {"Public": False, "Offers": False}}
+    return sorted(events), json.dumps(payload, indent=2).encode()
+
+
+def verify_parents(target, env, release, events):
+    from registration_fixture_cleanup import ids, mysql_session
+    with tempfile.TemporaryDirectory() as tmp:
+        env["MYSQL_OPTION_FILE"] = str(Path(tmp) / "client.cnf")
+        plan = db_command("plan", env, target, {"migrations": HISTORY}, Path(env["RUNNER_TEMP"]) / "registration-tools")
+        require(plan["database"] == DATABASE and not plan["pending"] and plan["applied"] == HISTORY,
+                "Unexpected management database")
+        with mysql_session(Path(env["MYSQL_OPTION_FILE"])) as query:
+            # Reject retained events and child competitions, including a child with its own listing.
+            tag = "liga5-int-" + release.split("-")[1]
+            rows = query("SELECT t.Id,t.Slug FROM Tournaments t JOIN Listings l ON t.Id=l.TournamentId "
+                         f"WHERE t.Id IN ({ids(events)}) AND NOT EXISTS (SELECT 1 FROM ParticipationOffering p "
+                         "WHERE p.CompetitionId=t.Id AND p.ListingId<>l.Id) ORDER BY t.Id")
+            parents = [line.split("\t") for line in rows.decode("ascii").splitlines()]
+            require([int(i) for i, _ in parents] == events and
+                    all(re.fullmatch(tag + "-[a-z0-9-]+", slug) for _, slug in parents),
+                    "Synthetic parent tournament mismatch")
+            return [slug for _, slug in parents]
+
+
+def check_management(target, env, release, slugs, opening):
+    gate = env["STAGING_GATE_KEY"]
+    verify_ready(target, env, release, MIGRATIONS[-1])
+    require(get(target.api, "/api/ready")[0] == 403, "Missing tester gate")
+    for slug in slugs:
+        manual = "/api/admin/registrations/" + slug + "/manual/"
+        require(get(target.api, manual)[0] == 403 and
+                get(target.api, manual, gate)[0] == (401 if opening else 404),
+                "Unexpected management authorization boundary")
+        # A registered POST route would return 405 for GET. No participant request is submitted.
+        for path in ("/api/listings/" + slug + "/registration/review", "/api/place-offers",
+                     "/api/admin/registrations/" + slug + "/teams/1/offer-access"):
+            require(get(target.api, path, gate)[0] == 404, "Participant or offer route present")
+    return True
+
+
+def management_window(target, env, release, opening):
+    events, payload = management_policy(env, release, opening)
+    slugs = verify_parents(target, env, release, events) if opening else ["closed-window-check"]
+    if opening:
+        check_management(target, env, release, slugs, False)
+    remote = Remote(env)
+    try:
+        for part in ("web", "api"):
+            site = RegistrationSettings(remote, target, part)
+            record = json.loads(site.read("ligacup-files.json"))
+            require(record["target"] == target.marker(part) and record["release"] == release and
+                    site.read("release-id.txt").decode().strip() == release and CONFIG not in record["files"],
+                    "Installed management release mismatch")
+        api = site
+        require(all(api.kind(name) is None for name in ("app_offline.htm", "release-readonly.flag")),
+                "Maintenance already active")
+        kind = api.kind(CONFIG)
+        require(kind is None or (not opening and kind == "file" and api.read(CONFIG) == payload),
+                "Unowned staging configuration")
+        try:
+            if opening or kind is not None:
+                change_window(api, target, env, payload, opening)
+            wait_for(lambda: check_management(target, env, release, slugs, opening))
+            if opening:
+                management_policy(env, release, True)
+        except Exception:
+            if opening and api.kind(CONFIG) == "file" and api.read(CONFIG) == payload and api.kind("app_offline.htm") is None:
+                change_window(api, target, env, payload, False)
+                wait_for(lambda: check_management(target, env, release, slugs, False))
+            raise
+        return {"release": release, "parents": events, "managementOnly": opening,
+                "public": False, "offers": False, "operator": env["GITHUB_ACTOR"]}
+    finally:
+        remote.close()
 
 
 def set_window(target, env, release, opening):
@@ -195,7 +287,7 @@ def database_checks(target, env, release, work, cleanup_requested):
     with tempfile.TemporaryDirectory() as tmp:
         env["MYSQL_OPTION_FILE"] = str(Path(tmp) / "client.cnf")
         plan = db_command("plan", env, target, {"migrations": MIGRATIONS}, Path(env["RUNNER_TEMP"]) / "registration-tools")
-        require(plan["database"] == DATABASE and not plan["pending"] and plan["applied"][-3:] == MIGRATIONS,
+        require(plan["database"] == DATABASE and not plan["pending"] and plan["applied"] == HISTORY,
                 "Unexpected schema for fixture verification")
         with mysql_session(Path(env["MYSQL_OPTION_FILE"])) as query:
             if cleanup_requested:
@@ -220,6 +312,8 @@ def main():
         proof = file_inventory(target, env, release)
     elif op in ("compare", "cleanup"):
         proof = database_checks(target, env, release, work, op == "cleanup")
+    elif op in ("management-open", "management-close"):
+        proof = management_window(target, env, release, op == "management-open")
     elif op in ("open", "close"):
         proof = set_window(target, env, release, op == "open")
     else:

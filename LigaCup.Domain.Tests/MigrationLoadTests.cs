@@ -2,7 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Json;
 using LigaCup.ApplicationService.Contracts;
-using LigaCup.Migration;
+using LigaCup.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using MySql.Data.MySqlClient;
 using Xunit.Abstractions;
 
@@ -22,9 +23,10 @@ public class MigrationLoadTests(ITestOutputHelper output)
     public async Task ConcurrentScoresReadsAndSignIns()
     {
         using var fixture = new MigrationFixture();
-        await fixture.Seed();
         using var mysql = new LocalMySqlDatabase();
-        MigrationFixture.Success(await fixture.Run(mysql, ImportMode.Import));
+        await using (var db = new MySqlLigaCupContext(new DbContextOptionsBuilder<MySqlLigaCupContext>()
+            .UseMySQL(mysql.ConnectionString).Options))
+            await fixture.SeedGraph(db);
         using var app = new MigrationHost("MySql", mysql.ConnectionString, fixture.Key);
         using var client = app.CreateClient();
         using var anonymous = app.CreateClient();
@@ -69,7 +71,7 @@ public class MigrationLoadTests(ITestOutputHelper output)
         foreach (var id in ids)
         {
             var cup = (await anonymous.GetFromJsonAsync<TournamentDetailDto>($"/api/tournaments/cup-{id}", Phase1ApiFactory.Json))!;
-            Assert.Equal((id == 100 ? 3 : 2) + 12, cup.Matches.Single(m => m.Id == id).HomeScore);
+            Assert.Equal(2 + 12, cup.Matches.Single(m => m.Id == id).HomeScore);
         }
     }
 

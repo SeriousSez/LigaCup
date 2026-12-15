@@ -21,6 +21,7 @@ internal sealed class LocalMySqlDatabase : IDisposable
             Database = "ligacup_test",
             UserID = "ligacup_test",
             Password = password,
+            CharacterSet = "utf8mb4", // Match the API client even on legacy latin1 database defaults.
             Pooling = false,
             SslMode = MySqlSslMode.Required
         };

@@ -6,7 +6,9 @@ namespace LigaCup.API;
 public sealed class RegistrationLaunch
 {
     private readonly HashSet<int>? stagingEvents;
-    public bool Enabled { get; }
+    private DateTimeOffset? expiresUtc;
+    private readonly bool enabled;
+    public bool Enabled => enabled && (expiresUtc == null || DateTimeOffset.UtcNow < expiresUtc);
     public bool PublicEnabled { get; private init; }
     public bool OffersEnabled { get; private init; }
     public bool AllowsPublic(int id) => PublicEnabled && Allows(id);
@@ -15,11 +17,53 @@ public sealed class RegistrationLaunch
 
     private RegistrationLaunch(bool enabled, HashSet<int>? events = null)
     {
-        Enabled = PublicEnabled = OffersEnabled = enabled;
+        this.enabled = PublicEnabled = OffersEnabled = enabled;
         stagingEvents = events;
     }
 
     public static RegistrationLaunch From(IHostEnvironment env, IConfiguration config, string? verifiedRelease)
+    {
+        if (env.IsStaging())
+        {
+            // Validate the private approval independently of environment, command-line and array overrides.
+            var path = Path.Combine(env.ContentRootPath, "appsettings.Staging.json");
+            if (File.Exists(path))
+            {
+                using var input = File.OpenRead(path);
+                using var file = new ConfigurationManager();
+                file.AddJsonStream(input);
+                if (file.GetValue<bool>("StagingRegistration:ManagementOnly"))
+                    return Management(env, config, verifiedRelease, file);
+            }
+            if (config.GetValue<bool>("StagingRegistration:ManagementOnly"))
+                throw new InvalidOperationException("Management approval file missing.");
+        }
+        return Configure(env, config, verifiedRelease);
+    }
+
+    private static RegistrationLaunch Management(IHostEnvironment env, IConfiguration config, string? verifiedRelease,
+        IConfiguration approval)
+    {
+        const string prefix = "StagingRegistration:";
+        var approvedIds = approval.GetSection(prefix + "TournamentIds").Get<int[]>();
+        var launch = Configure(env, config, verifiedRelease);
+        if (!launch.Restricted || launch.PublicEnabled || launch.OffersEnabled ||
+            !approval.GetValue<bool>(prefix + "ManagementOnly") || !approval.GetValue<bool>(prefix + "Enabled") ||
+            !config.GetValue<bool>(prefix + "ManagementOnly") ||
+            approval.GetValue("Registration:Public", true) || approval.GetValue("Registration:Offers", true) ||
+            approval[prefix + "ApprovedRelease"] != verifiedRelease ||
+            approvedIds is not { Length: > 0 } || approvedIds.Distinct().Count() != approvedIds.Length ||
+            !approvedIds.SequenceEqual(config.GetSection(prefix + "TournamentIds").Get<int[]>() ?? []) ||
+            config[prefix + "ExpiresUtc"] != approval[prefix + "ExpiresUtc"] ||
+            !DateTimeOffset.TryParseExact(approval[prefix + "ExpiresUtc"], "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var end) ||
+            config.GetValue<bool>("Payments:Enabled") || config.GetValue<bool>("Email:ExternalDelivery"))
+            throw new InvalidOperationException("Invalid effective staging management policy.");
+        launch.expiresUtc = end;
+        return launch;
+    }
+
+    private static RegistrationLaunch Configure(IHostEnvironment env, IConfiguration config, string? verifiedRelease)
     {
         var settings = config.GetSection("StagingRegistration");
         if (!settings.GetValue<bool>("Enabled"))

@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 import bundle
 import deploy
 import policy
+import registration_rehearsal as rehearsal
 from transport import Directory, Target, listing_entries, replace_staging_file, verify_staging_replace
 
 
@@ -202,6 +203,9 @@ class CandidateTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
 
+    def test_candidate_has_the_reviewed_mysql_history(self):
+        self.assertEqual(self.manifest["migrations"], rehearsal.HISTORY)
+
     def test_modified_archives_manifest_commit_and_affected_runtime_are_rejected(self):
         bad = self.root / "candidate"
         bad.mkdir()
@@ -251,6 +255,9 @@ class CandidateTests(unittest.TestCase):
                        GITHUB_STEP_SUMMARY=str(self.root / "summary"))
             if target.env == "Staging":
                 env["STAGING_GATE_KEY"] = "b"*64
+                env["REGISTRATION_DATA_DIGEST"] = "b"*64
+                env["REHEARSED_RELEASE"] = "a"*40 + "-1-1"
+                (self.root / "ligacup-registration-migrate").touch()
             api = fs.local(target.roots["api"])
             web = fs.local(target.roots["web"])
             changes = []
@@ -261,10 +268,15 @@ class CandidateTests(unittest.TestCase):
                     self.assertTrue((api / "app_offline.htm").exists())
                     self.assertTrue((api / "release-readonly.flag").exists())
                     self.assertEqual("C"*64 if target.env=="Staging" else None,values.get("BACKED_UP_PUBLICATION_DIGEST"))
-                return dict(database=site.database, existing=True, applied=[], pending=manifest["migrations"],
+                return dict(database=site.database, existing=True, applied=rehearsal.PREFIX if site.env == "Staging" else [],
+                            pending=rehearsal.MIGRATIONS if site.env == "Staging" else manifest["migrations"],
                             publicationDigest="C"*64 if target.env=="Staging" else None,
                             charset="utf8mb4", collation="utf8mb4_0900_bin")
-            def snapshot(cnf, name, directory, charset, collation):
+            def snapshot(cnf, name, directory, charset, collation, on_restore=None):
+                if target.env == "Staging":
+                    self.assertIs(on_restore.func, rehearsal.rehearse)
+                    (directory / "registration-rehearsal.json").write_text(json.dumps({
+                        "afterMigration": {"digest": env["REGISTRATION_DATA_DIGEST"]}}))
                 self.assertEqual(target.database, name)
                 path = directory / "database.sql"
                 path.write_bytes(b"synthetic database snapshot")
@@ -296,7 +308,8 @@ class CandidateTests(unittest.TestCase):
             def verified(path, checksum, commit, dest):
                 return original(self.candidate, checksum, commit, dest)
             original = bundle.verify
-            with patch.dict(os.environ, env, clear=True), patch.object(deploy, "Remote", return_value=fs), \
+            with patch.object(rehearsal, "verify_live") as verify_live, \
+                 patch.dict(os.environ, env, clear=True), patch.object(deploy, "Remote", return_value=fs), \
                  patch.object(deploy, "verify", side_effect=verified), patch.object(deploy, "db_command", side_effect=database), \
                  patch.object(deploy.recovery, "snapshot", side_effect=snapshot), patch.object(deploy, "get", side_effect=http):
                 deploy.execute("prepare", target.env)
@@ -304,7 +317,12 @@ class CandidateTests(unittest.TestCase):
                     deploy.execute("apply", target.env)
                 os.environ["RECOVERY_ARTIFACT_ID"] = "101"
                 deploy.execute("apply", target.env)
-            self.assertEqual(changes, ["plan", "apply"])
+            if target.env == "Staging":
+                self.assertEqual(changes, ["plan", "plan", "apply"])
+                self.assertEqual([call.kwargs["upgraded"] for call in verify_live.call_args_list], [False, True])
+            else:
+                self.assertEqual(changes, ["plan", "apply"])
+                verify_live.assert_not_called()
             work = self.root / ("ligacup-" + target.env)
             archive = work / "test-recovered.tar.gz"
             subprocess.run(["age", "-d", "-i", str(key), "-o", str(archive), str(work / "recovery.age")], check=True)

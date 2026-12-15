@@ -1,5 +1,14 @@
 # Product backlog
 
+## LIGA5-ACCOUNTS · agreed scope, awaiting explicit start
+
+- Public website signup includes a team creation step. The backend must enforce creation of at least one team for this workflow. Initial team creation requires no individual children's personal information.
+- Identity is independent of team ownership. An account can have zero, one or multiple team memberships. Organization memberships are independent. Existing organizers and invitation-based accounts need no team.
+- Keep the minimum-team rule in the public signup workflow. Future signup paths must be possible without changing authentication or the database structure.
+- Participants can manage multiple reusable teams. Preserve a historical team snapshot with each tournament registration so profile edits leave prior entries intact.
+- Include email verification and password reset in LIGA5-ACCOUNTS. Retain manual organizer registration and direct sporting team entry.
+- LIGA5-ACCOUNTS and LIGA6A both require a separate instruction to start.
+
 ## Public and organizer presentation
 
 Deferred at LIGA4 integration on 12 December 2026. These items can be scheduled independently of team registration.

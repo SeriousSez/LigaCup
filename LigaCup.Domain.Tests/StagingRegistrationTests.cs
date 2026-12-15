@@ -70,6 +70,37 @@ public partial class RegistrationTests
         Assert.False(closed.Enabled || closed.PublicEnabled || closed.OffersEnabled);
     }
 
+    [Theory]
+    [InlineData("Registration:Public", "true")]
+    [InlineData("Registration:Offers", "true")]
+    [InlineData("StagingRegistration:TournamentIds:0", "18")]
+    [InlineData("StagingRegistration:TournamentIds:1", "18")]
+    [InlineData("StagingRegistration:ManagementOnly", "false")]
+    [InlineData("StagingRegistration:ExpiresUtc", "2099-12-31T23:59:59Z")]
+    [InlineData("Payments:Enabled", "true")]
+    [InlineData("Email:ExternalDelivery", "true")]
+    public void ManagementApprovalCannotBeBroadenedByHigherPrioritySettings(string path, string value)
+    {
+        using var fixture = new MigrationFixture();
+        var env = WebApplication.CreateBuilder(new WebApplicationOptions
+            { EnvironmentName = "Staging", ContentRootPath = fixture.Root }).Environment;
+        var file = System.IO.Path.Combine(fixture.Root, "appsettings.Staging.json");
+        var approval = new
+        {
+            StagingRegistration = new { Enabled = true, ManagementOnly = true, ApprovedRelease = TestRelease,
+                TournamentIds = new[] { 10 }, ExpiresUtc = "2099-01-01T00:00:00Z" },
+            Registration = new { Public = false, Offers = false }
+        };
+        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(approval));
+        using var config = StageConfiguration(10);
+        config.AddJsonFile(file).AddInMemoryCollection();
+        var launch = RegistrationLaunch.From(env, config, TestRelease);
+        Assert.True(launch.Allows(10));
+        Assert.False(launch.Allows(18) || launch.PublicEnabled || launch.OffersEnabled);
+        config[path] = value;
+        Assert.Throws<InvalidOperationException>(() => RegistrationLaunch.From(env, config, TestRelease));
+    }
+
     // Exercise the real staging cookie and endpoint middleware on a disposable application database.
     // Hosted database identity and the release manifest are validated independently of this HTTP fixture.
     sealed class TesterGate(IConfiguration config) : IStartupFilter
@@ -82,13 +113,18 @@ public partial class RegistrationTests
         };
     }
 
-    static WebApplicationFactory<Program> StageFixture(Phase1ApiFactory f,int id,string release=TestRelease,TimeProvider? sessionClock=null)
+    static WebApplicationFactory<Program> StageFixture(Phase1ApiFactory f,int id,string release=TestRelease,TimeProvider? sessionClock=null, bool managementOnly=false)
     {
         var environment=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Staging"}).Environment;
         var gateConfig=StageConfiguration(id);
         gateConfig["StagingAccess:PasswordHash"]=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(TestGatePassword)));
         gateConfig["Release:Id"]=release;
         gateConfig["StagingRegistration:ApprovedRelease"]=release;
+        if (managementOnly)
+        {
+            gateConfig["Registration:Public"] = "false";
+            gateConfig["Registration:Offers"] = "false";
+        }
         var launch=RegistrationLaunch.From(environment,gateConfig,release);
         return f.WithWebHostBuilder(b=>b.ConfigureTestServices(services=>{
             services.AddSingleton(launch);
@@ -113,6 +149,25 @@ public partial class RegistrationTests
         var response=await client.PostAsync("/staging-access",form);
         response.EnsureSuccessStatusCode();
         client.DefaultRequestHeaders.Add("Cookie",Assert.Single(response.Headers.GetValues("Set-Cookie")).Split(';')[0]);
+    }
+
+    [Fact]
+    public async Task ManagementOnlyRequiresTesterAndOrganizerAndBlocksPublicAndOfferRoutes()
+    {
+        using var f = new Phase1ApiFactory();
+        await Seed(f);
+        using var host = StageFixture(f, 10, managementOnly: true);
+        using var client = Tester(host);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Admin + "/manual/")).StatusCode);
+        await Unlock(client);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Admin + "/manual/")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Path + "/review", new[] { 91 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/place-offers", new {})).StatusCode);
+        await Phase1ApiFactory.Login(client);
+        (await client.GetAsync(Admin + "/manual/")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Admin + "-other/manual/")).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Organization-Id", "999");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Admin + "/manual/")).StatusCode);
     }
 
     [Fact]

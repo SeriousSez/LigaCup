@@ -14,7 +14,7 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 | `LigaCup.Infrastructure`     | EF Core context, migrations and the database provider configuration.                                                        |
 | `LigaCup.ApplicationService` | Services, DTOs, JWT auth and password hashing.                                                                              |
 | `LigaCup.API`                | Minimal API endpoints and the SignalR hub.                                                                                  |
-| `LigaCup.Migration`          | Standalone SQLite backup import and reconciliation against MySQL 8.4. |
+| `LigaCup.Migration`          | Legacy SQLite import utility. Historical reference only, outside release acceptance. |
 | `LigaCup.Domain.Tests`       | xUnit tests for the football rules.                                                                                         |
 | `ligacup-web`                | The Angular client.                                                                                                         |
 
@@ -50,7 +50,7 @@ For an upgrade, identify the two designated active account IDs in a trusted, rea
 
 The migration assigns historical tournaments and memberships to LigaCup Fodbold. Legacy viewers, editors and administrators become organization viewers, tournament managers and organization administrators respectively. The platform account role `Admin` is reserved for explicitly authorized platform account management. Organization access comes from active membership. In administration, choose an organization if prompted. Owners can change settings and assign another owner before relinquishing their own membership. Organization administrators can manage viewers and tournament managers. Platform administrators can manage organizations and staff accounts from the users page.
 
-Public tournament URLs retain their global slugs. The importer accepts both the LIGA3B backup schema and the organization schema. It upgrades a historical backup in memory, excludes its sessions, and reconciles the MySQL data and public media before cutover. The review includes the exact staging settings and local evidence. [LIGA3D organization foundation](docs/reviews/LIGA3D-organization-foundation.md)
+Public tournament URLs retain their global slugs. Hosted upgrades preserve the existing MySQL database and use native MySQL recovery points. The review includes the exact staging settings and local evidence. [LIGA3D organization foundation](docs/reviews/LIGA3D-organization-foundation.md)
 
 ## Language
 
@@ -148,14 +148,19 @@ dotnet run --project LigaCup.API
 Open another PowerShell window at the repository root to run the regression suites. The MySQL test fixture always targets loopback, uses its own test account, and creates a fresh schema for each API host.
 
 ```powershell
-dotnet test LigaCup.Domain.Tests -c Release
+dotnet test LigaCup.Domain.Tests -c Release --filter "LegacyImport!=true"
 $localDb = Get-Content -Raw .env.ligacup-mysql | ConvertFrom-StringData
 $env:LIGACUP_MYSQL_TEST_PASSWORD = $localDb.LIGACUP_MYSQL_TEST_PASSWORD
 $env:LIGACUP_TEST_MYSQL = '1'
 try {
-    dotnet test LigaCup.Domain.Tests -c Release --filter "Category=DatabaseIntegration&Provider!=SQLite"
+    $env:LIGACUP_TEST_CONTAINER = docker compose --env-file .env.ligacup-mysql -f compose.mysql.yml --profile test ps -q integration
+    if (!$env:LIGACUP_TEST_CONTAINER) { throw 'Start the isolated integration container first' }
+    dotnet test LigaCup.Domain.Tests -c Release --filter "Category=DatabaseIntegration&Provider!=SQLite&LegacyImport!=true" -- xUnit.ParallelizeTestCollections=false
+    if ($LASTEXITCODE) { throw 'Provider regressions failed' }
+    dotnet test LigaCup.Domain.Tests -c Release --filter "Category=Migration&LegacyImport!=true" -- xUnit.ParallelizeTestCollections=false
+    if ($LASTEXITCODE) { throw 'Native recovery regressions failed' }
 } finally {
-    Remove-Item Env:LIGACUP_TEST_MYSQL,Env:LIGACUP_MYSQL_TEST_PASSWORD
+    Remove-Item Env:LIGACUP_TEST_MYSQL,Env:LIGACUP_MYSQL_TEST_PASSWORD,Env:LIGACUP_TEST_CONTAINER
 }
 ```
 
@@ -165,7 +170,9 @@ Stop the API with Ctrl+C. The following command removes the two containers, disc
 docker compose --env-file .env.ligacup-mysql -f compose.mysql.yml --profile dev --profile test down
 ```
 
-## Migrating a local SQLite backup
+## Legacy SQLite importer
+
+Historical reference only. Compatibility with current schemas is unmaintained. Keep original databases and backups intact. The optional procedures below apply only to disposable copies. Twelve tests tagged `LegacyImport=true` cover the retired path. Keep SQLite development and regression tests, MySQL migrations, native dump and restore, readiness, authorization and isolation in every release. [Current staging and recovery procedure](docs/reviews/LIGA5-R2-INT.md).
 
 Freeze application writes and uploads together. Take a consistent SQLite online backup and a matching copy of the API's `wwwroot/uploads/rules` tree. Use an empty, dedicated local MySQL 8.4 database and a separate destination upload directory. Keep the API stopped until verification finishes. The migration utility runs independently of the API.
 

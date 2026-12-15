@@ -359,9 +359,17 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
                         {"ligacup-target.txt", "wwwroot", "logs", *initial.get("api", {})},
                         "Initial API target contains unmanaged application files")
     rehearsal = None
-    if target.env == "Staging" and env.get("REHEARSE_REGISTRATION") == "true" and plan["pending"]:
-        require(plan["pending"] == registration_rehearsal.MIGRATIONS and plan["applied"][-1:] == [registration_rehearsal.BASELINE],
-                "Unexpected registration migration range")
+    if target.env == "Staging":
+        require(dirs["api"].entry(dirs["api"].root, "appsettings.Staging.json") is None,
+                "Close staging maintenance before deployment")
+    if target.env == "Staging" and plan["pending"]:
+        registration_rehearsal.validate_plan(plan)
+        require(manifest["migrations"] == registration_rehearsal.HISTORY and
+                re.fullmatch("[0-9a-f]{64}", env.get("REGISTRATION_DATA_DIGEST", "")),
+                "Missing approved staging rehearsal")
+        source = env["REHEARSED_RELEASE"]
+        require(RELEASE.fullmatch(source) and all((backup / p / "release-id.txt").read_text().strip() == source
+                                                 for p in ("api", "web")), "Rehearsed release changed")
         executable = Path(env["RUNNER_TEMP"]) / "ligacup-registration-migrate"
         require(executable.is_file(), "Missing registration migration bundle")
         from functools import partial
@@ -384,7 +392,10 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
                    publicationDigest=plan.get("publicationDigest"), bootstrapOwnerId=plan.get("bootstrapOwnerId"), bootstrapPlatformId=plan.get("bootstrapPlatformId"),
                    database=plan["database"], previous=plan["applied"], pending=plan["pending"], verifiedDump=sql_hash)
     if rehearsal:
-        receipt["registrationRehearsal"] = json.loads((backup / "registration-rehearsal.json").read_text())
+        proof = json.loads((backup / "registration-rehearsal.json").read_text())
+        require(proof["afterMigration"]["digest"] == env["REGISTRATION_DATA_DIGEST"],
+                "Frozen data differs from approved rehearsal")
+        receipt["registrationRehearsal"] = proof
     (backup / "recovery.json").write_text(json.dumps(receipt))
     tar = tree.parent / "recovery.tar.gz"
     with tarfile.open(tar, "w:gz") as archive:
@@ -452,7 +463,17 @@ def run_step(mode, target, env, work, private):
         for key, setting in (("bootstrapOwnerId", "BOOTSTRAP_OWNER_USER_ID"), ("bootstrapPlatformId", "BOOTSTRAP_PLATFORM_ADMIN_USER_ID")):
             if receipt.get(key) is not None:
                 require(receipt[key] == env.get(setting), "Bootstrap designation changed after backup")
+        if stage == "Staging" and receipt["pending"]:
+            proof = receipt["registrationRehearsal"]
+            require(proof["afterMigration"]["digest"] == env["REGISTRATION_DATA_DIGEST"],
+                    "Staging rehearsal approval changed")
+            plan = db_command("plan", env, target, manifest, tree)
+            registration_rehearsal.validate_plan(plan)
+            registration_rehearsal.verify_live(Path(env["MYSQL_OPTION_FILE"]), proof, upgraded=False)
         db_command("apply", env, target, manifest, tree)
+        if stage == "Staging" and receipt["pending"]:
+            registration_rehearsal.verify_live(Path(env["MYSQL_OPTION_FILE"]), proof, upgraded=True)
+            receipt["verifiedHistory"] = registration_rehearsal.HISTORY
         deploy_files(dirs["api"], "api", target, tree / "api", manifest["release"], owned.get("api"),
                      first_policy="api" in receipt.get("initialFiles", {}))
         dirs["api"].remove_marker("app_offline.htm", offline)
