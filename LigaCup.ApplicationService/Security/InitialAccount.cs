@@ -27,6 +27,7 @@ public static class InitialAccount
             return;
         }
 
+        NewPasswordPolicy.Require(password);
         dbContext.Users.Add(new User
         {
             Username = username,

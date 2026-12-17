@@ -114,8 +114,7 @@ public static class AccountEndpoints
 
     private static string Password(string? password, string? confirmation)
     {
-        if (string.IsNullOrWhiteSpace(password) || password.Length is < UserService.MinimumPasswordLength or > 256 ||
-            password != confirmation) throw Invalid("password");
+        if (!NewPasswordPolicy.Accepts(password) || password != confirmation) throw Invalid("password");
         return PasswordHasher.Hash(password);
     }
 

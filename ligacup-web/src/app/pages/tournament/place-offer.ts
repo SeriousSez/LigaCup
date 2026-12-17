@@ -1,3 +1,4 @@
+import { RegistrationStatus } from '../../shared/registration-status';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -13,17 +14,17 @@ import { Allocation, Fee } from '../../core/registration';
 interface Offer extends Fee { tournament:string; tournamentDateUtc:string|null; venue:string|null; name: string; category: string; allocation: Allocation; expiresUtc: string; canAccept:boolean }
 
 @Component({
-  imports:[DatePipe, FormsModule],
+  imports:[RegistrationStatus, DatePipe, FormsModule],
   template:`<section class="offer-card"><header><h1>{{ s().offer }}</h1>
     @if(offer(); as o){<h2>{{ o.tournament }}</h2><p>{{ o.tournamentDateUtc|date:'longDate':undefined:i.locale() }} @if(o.venue){ · {{ o.venue }} }</p>}
     </header><div class="body">
     @if(message(); as m){<p role="status">{{ m==='expired' ? tr('Tilbuddet er udløbet. Fristen for at svare er passeret.','This offer has expired. Its response deadline has passed.') :
       m==='invalid' ? tr('Tilbuddet er ikke længere tilgængeligt.','This offer is no longer available.') : s()[m] }}</p>}
     @if(offer();as o){
-      <strong class="badge">{{ s()[o.allocation] }}</strong><h2>{{ o.name }}</h2>
+      <app-registration-status [state]="o.allocation"/><h2>{{ o.name }}</h2>
       <dl><dt>{{ tr('Deltagerkategori','Participation category') }}</dt><dd>{{ o.category }}</dd>
         <dt>{{ tr('Deltagergebyr','Entry fee') }}</dt><dd class="money">{{ price(o,i.locale()) }}</dd>
-        <dt>{{ s().expiry }}</dt><dd>{{ o.expiresUtc|date:'medium':undefined:i.locale() }}</dd></dl>
+        <dt>{{ s().expiry }}</dt><dd [class.deadline]="o.allocation==='Offered'">{{ o.expiresUtc|date:'mediumDate':undefined:i.locale() }} · {{ o.expiresUtc|date:'shortTime':undefined:i.locale() }}</dd></dl>
       @if(o.allocation==='Offered'){
         <p>{{ tr('Pladsen er reserveret til holdet frem til svarfristen. Accepter for at sikre pladsen til det viste gebyr. Afslår du, tilbydes pladsen til næste hold på ventelisten.',
           'This place is reserved for your team until the deadline. Accept to take the place at the fee shown. Declining releases it to the next team on the waiting list.') }}</p>
@@ -39,7 +40,7 @@ interface Offer extends Fee { tournament:string; tournamentDateUtc:string|null; 
     }</div></section>`,
   styles:`.offer-card{max-width:38rem;margin:clamp(1rem,5vw,4rem) auto;background:white;border:1px solid var(--surface-line);border-radius:.7rem;overflow:hidden}
   header,.body{padding:clamp(1rem,4vw,2rem)}header{background:var(--forest);color:white;border-bottom:4px solid var(--lime,#c2f542)}header h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:0 0 .75rem}header h2,header p{margin:.25rem 0}
-  dl{display:grid;grid-template-columns:1fr 1.4fr;gap:.65rem;border-block:1px solid var(--surface-line);padding:1rem 0}dd{margin:0;font-weight:650}p{line-height:1.55}form,label{display:grid;gap:.6rem}button{justify-self:start}.actions{display:flex;flex-wrap:wrap;gap:.7rem}`
+  .deadline{background:#fff1ce;color:#653d0e;border-radius:var(--control-radius);padding:.5rem}dl{display:grid;grid-template-columns:1fr 1.4fr;gap:.65rem;border-block:1px solid var(--surface-line);padding:1rem 0}dd{margin:0;font-weight:650}p{line-height:1.55}form,label{display:grid;gap:.6rem}button{justify-self:start}.actions{display:flex;flex-wrap:wrap;gap:.7rem}`
 })
 export class PlaceOffer {
   readonly i = inject(I18nService);

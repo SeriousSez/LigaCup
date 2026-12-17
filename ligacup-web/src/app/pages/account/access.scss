@@ -3,7 +3,7 @@
 .banner{position:relative;overflow:hidden;padding:clamp(1.3rem,4vw,2.4rem);background:var(--forest);border-radius:var(--radius) var(--radius) 0 0}
 .pitch-art{--pitch-rotation:24deg;--pitch-scale:1.5;--pitch-opacity:.28;--pitch-mask:linear-gradient(to left,white,transparent 70%)}
 h1{position:relative;color:white;font-size:clamp(1.85rem,4vw,2.65rem);margin:0;outline:none}
-form{padding:clamp(1.1rem,4vw,2.4rem);gap:1.35rem}
+form{overflow-wrap:anywhere;padding:clamp(1.1rem,4vw,2.4rem);gap:1.35rem}
 p{margin:0;line-height:1.6}
 .spread,.actions{border-top:1px solid var(--surface-line);padding-top:1.25rem}
 @media(max-width:550px){.spread>*{width:100%;text-align:center}}

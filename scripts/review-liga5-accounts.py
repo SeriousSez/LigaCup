@@ -15,7 +15,7 @@ base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 base.OUT = base.ROOT / 'artifacts/accounts'
 base.OUT.mkdir(exist_ok=True, parents=True)
-screens = base.ROOT / 'docs/reviews/LIGA5-ACCOUNTS-screens'
+screens = base.ROOT / 'docs/reviews/LIGA5-ACCOUNTS-R1-screens'
 screens.mkdir(exist_ok=True)
 base.WEB = 'http://127.0.0.1:42901'
 base.API = 'http://127.0.0.1:52901'
@@ -79,13 +79,30 @@ def review(pw, password, site):
             page.locator('input[name=username]').fill(user)
             page.locator('#password').fill(secret)
             page.locator('form .primary').click()
-        def team(name):
-            fields=page.locator('app-team-fields input')
-            for n,value in enumerate(['Fjordby IF',name,'2017','5v5','B','8']):
-                fields.nth(n).fill(value)
+        def team(name,optional=True):
+            box=page.locator('app-team-fields')
+            fields=box.locator('input')
+            fields.first.fill('Fjordby IF')
+            fields.nth(1).fill(name)
+            selects=box.locator('app-select')
+            expect(selects).to_have_count(4)
+            year=selects.first.locator('.trigger')
+            year.press('Enter')
+            search=selects.first.locator('input[type=search]')
+            expect(search).to_be_focused()
+            search.fill('2017')
+            search.press('Enter')
+            expect(year).to_be_focused()
+            expect(year).to_contain_text('2017')
+            if optional:
+                choose(selects.nth(2),'^5v5$')
+                choose(selects.nth(3),'^B$')
+                fields.last.fill('8')
         def save(name):
             button('+ Nyt hold').click()
-            team(name)
+            team(name,name!='Fjordby Hvid')
+            if name=='Fjordby Hvid':
+                shot('07-add-optional')
             button('Gem hold').click()
             expect(page.locator('article').filter(has_text=name)).to_be_visible()
         def credentials():
@@ -112,12 +129,38 @@ def review(pw, password, site):
             page.wait_for_url(base.WEB+'/')
             goto('/signup','app-person-fields')
             account='maja@example.test'
-            secret=secrets.token_hex(14)
+            secret=secrets.token_hex(48)
             person=page.locator('app-person-fields input')
             for idx,value in enumerate(['Maja','Lund',account,'+45 1234 5678']):
                 person.nth(idx).fill(value)
-            page.locator('#new-password').fill(secret)
-            page.locator('#confirmation').fill(secret)
+            new=page.locator('#new-password')
+            repeat=page.locator('#confirmation')
+            for length in (14,257):
+                candidate='x'*length
+                new.fill(candidate)
+                repeat.fill(candidate)
+                assert len(new.input_value())==length
+                button('Næste →').click()
+                expect(page.get_by_role('alert')).to_contain_text('15–256')
+            for field in [new,repeat]:
+                field.fill('')
+                page.keyboard.insert_text(secret)
+                assert field.input_value()==secret
+                reveal=field.locator('..').locator('.reveal')
+                reveal.click()
+                expect(field).to_have_attribute('type','text')
+                reveal.click()
+                expect(field).to_have_attribute('type','password')
+                expect(field).to_be_focused()
+                r,f=reveal.bounding_box(),field.bounding_box()
+                assert abs(r['y']+r['height']/2-f['y']-f['height']/2)<2
+            evidence['signupPassword']='14 and 257 rejected, 96 inserted intact, reveal and focus verified'
+            page.reload()
+            expect(person.first).to_be_visible()
+            for idx,value in enumerate(['Maja','Lund',account,'+45 1234 5678']):
+                person.nth(idx).fill(value)
+            new.fill(secret)
+            repeat.fill(secret)
             page.locator('#confirmation').press('Tab')
             assert page.evaluate("document.activeElement.tagName==='BUTTON'")
             shot('02-create-account',True)
@@ -129,7 +172,7 @@ def review(pw, password, site):
             expect(person.first).to_have_value('Maja')
             button('Næste →').click()
             expect(page.locator('app-team-fields input').nth(1)).to_have_value('Fjordby Grøn')
-            picker=page.locator('app-select .trigger')
+            picker=page.locator('app-select .trigger').nth(1)
             picker.focus()
             picker.press('Enter')
             expect(picker).to_have_attribute('aria-expanded','true')
@@ -137,9 +180,15 @@ def review(pw, password, site):
             expect(picker).to_be_focused()
             shot('03-create-team',True)
             button('Gennemse').click()
+            expect(page.locator('[aria-current=step]')).to_have_attribute('aria-label',re.compile('3 · Gennemse'))
+            expect(page.locator('#access-title')).to_be_focused()
             shot('04-review')
+            page.locator('.steps button').nth(1).click()
+            expect(page.locator('app-select .trigger').first).to_contain_text('2017')
+            button('Gennemse').click()
             button('Opret konto').click()
             expect(button('Send igen')).to_be_visible()
+            expect(page.locator('[aria-current=step]')).to_have_attribute('aria-label',re.compile('4 · Bekræft'))
             shot('05-check-email')
             button('Send igen').click()
             expect(page.locator('.access .note')).to_be_visible()
@@ -153,7 +202,10 @@ def review(pw, password, site):
             expect(page.locator('button.shortcut')).to_have_count(1)
             participant=credentials()
             button('Mine hold').click()
+            expect(page.locator('#participant-title')).to_be_focused()
             save('Fjordby Hvid')
+            white=next(t for t in request('/api/account/teams',account=participant) if t['name']=='Fjordby Hvid')
+            assert all(white.get(k) is None for k in ['level','playingFormat','squadSize'])
             save('Fjordby Blå')
             card=page.locator('article').filter(has_text='Fjordby Blå')
             card.get_by_text('Redigér',exact=True).click()
@@ -177,6 +229,12 @@ def review(pw, password, site):
             button('Tilføj et hold').click()
             fields.last.get_by_text('+ Nyt hold').click()
             team('Fjordby Gul')
+            shot('09-inline-team')
+            club=page.locator('app-team-fields input').first
+            club.fill('Other Club')
+            button('Gem hold').click()
+            expect(page.get_by_role('alert')).to_contain_text('samme klub og land')
+            club.fill('Fjordby IF')
             button('Gem hold').click()
             expect(fields.last.locator('legend')).to_contain_text('Fjordby Gul')
             expect(fields.first.locator('legend')).to_contain_text('Fjordby Grøn')
@@ -187,10 +245,19 @@ def review(pw, password, site):
             shot('10-contact')
             button('Gennemse tilmelding').click()
             expect(button('Send tilmelding')).to_be_visible()
+            expect(page.locator('.total')).to_contain_text(re.compile(r'Samlet deltagergebyr\s*700\s*kr'))
             shot('11-fees')
             button('Send tilmelding').click()
             expect(page.locator('.reference')).to_be_visible()
+            expect(button('Kopiér reference')).to_be_visible()
             shot('12-receipt')
+            page.get_by_role('link',name='Se mine tilmeldinger').click()
+            expect(page.locator('.workspace article')).to_have_count(2)
+            expect(page.locator('[data-state=Submitted]')).to_have_count(2)
+            assert page.url.endswith('/account?view=registrations')
+            page.get_by_role('link',name='Se stævne').first.click()
+            expect(page.locator('app-listing-detail')).to_be_visible()
+            assert page.url.endswith('/'+slug)
             entries=request('/api/account/entries',account=participant)
             assert len(entries)==2 and all(e['feeMinor']==35000 for e in entries)
             entry=next(e['id'] for e in entries if e['name']=='Fjordby Grøn')
@@ -229,18 +296,20 @@ def review(pw, password, site):
             button('Gennemse tilmelding').click()
             expect(button('Send tilmelding')).to_be_disabled()
             page.locator('.registration .check input').check()
+            expect(page.locator('app-registration-fees')).to_contain_text('intet gebyr nu')
             shot('19-waiting-price')
             button('Send tilmelding').click()
             expect(page.locator('.reference')).to_be_visible()
-            goto('/account','.numbers')
-            button('Mine tilmeldinger').click()
+            shot('19-waiting-receipt')
+            page.get_by_role('link',name='Se mine tilmeldinger').click()
             red=page.locator('article').filter(has_text='Fjordby Rød')
             expect(red).to_contain_text('venteliste')
             shot('20-waiting-list')
             capacity(3)
             goto('/account','.numbers')
             expect(button('Acceptér plads')).to_be_visible()
-            shot('21-offer')
+            expect(page.locator('.deadline')).to_contain_text('Svar inden')
+            shot('21-offer',True)
             button('Acceptér plads').click()
             page.locator('dialog .confirm-action').click()
             expect(red).to_contain_text('Bekræftet')
@@ -248,8 +317,83 @@ def review(pw, password, site):
             red.get_by_text('Annullér tilmelding').click()
             page.locator('dialog .confirm-action').click()
             expect(red).to_contain_text('Annulleret')
+            shot('22-cancelled')
             assert request(admin+'/capacity',{})['metrics']['occupied']==2
             evidence['waiting']='two occupied, conditional fee, offer accepted, cancelled, two occupied'
+            # A second disposable event exercises a mixed allocation and actual offer expiry.
+            venue=request('/api/admin/organizer/venues/0',dict(version=0,archived=False,details=dict(
+                street='Parkvej 8',postalCode='8000',city='Aarhus',pitches=[dict(identifier='A',name='A',active=True)])))
+            cup=request('/api/admin/organizer/events/0',dict(name='Park Cup',
+                tournamentDateUtc=(base.datetime.now(base.timezone.utc)+base.timedelta(days=90)).isoformat(),
+                venueVersionId=venue['versionId'],pitches=['A'],wizardStep=5,defaultFeeMinor=5000,
+                defaultCurrency='DKK',defaultPricingModel='PerPlayer',defaultSquadLimit=12,defaultCapacity=1,
+                listing=dict(version=0,publication='Published',contactIds=[],offerings=[
+                    dict(name='U9',active=True,inheritFee=True,inheritCapacity=True,currency='DKK'),
+                    dict(name='U11',active=True,pricingModel='Free',feeMinor=0,currency='DKK',
+                         capacity=12,inheritSquadLimit=False,sortOrder=1)])))
+            park=cup['preview']['slug']
+            reg='/api/admin/registrations/'+park
+            paid,free=request('/api/listings/'+park)['offerings']
+            def park_limit(limit):
+                state=request(reg+'/capacity',{})
+                request(reg+'/settings',dict(version=state['version'],capacity=limit,waitingList=True,offerMinutes=1))
+            park_limit(1)
+            goto('/'+park+'/registration?category='+str(paid['id']),'.registration fieldset')
+            for n,name in enumerate(['Fjordby Lime','Fjordby Rød','Fjordby Gul']):
+                if n:
+                    button('Tilføj et hold').click()
+                    choose(fields.last.locator('app-select').last,'U9')
+                choose(fields.last.locator('app-select').first,name)
+            button('Fortsæt').click()
+            button('Gennemse tilmelding').click()
+            expect(button('Send tilmelding')).to_be_disabled()
+            page.locator('.registration .check input').check()
+            def check_mixed():
+                fees=page.locator('app-registration-fees')
+                expect(fees).to_contain_text(re.compile(r'Gebyr for tildelte pladser\s*400\s*kr'))
+                expect(fees).to_contain_text(re.compile(r'Muligt gebyr ved tilbud om plads\s*800\s*kr'))
+                expect(page.locator('[data-state=Waiting]')).to_have_count(2)
+                expect(page.locator('[data-state=Submitted]')).to_have_count(1)
+            check_mixed()
+            shot('23-mixed-review',True)
+            button('Send tilmelding').click()
+            expect(page.locator('.reference')).to_be_visible()
+            check_mixed()
+            shot('24-mixed-receipt')
+            park_limit(3)
+            expiry_timeout=time.monotonic()+70
+            goto('/account','.numbers')
+            expect(button('Afslå')).to_have_count(2)
+            button('Afslå').first.click()
+            page.locator('dialog .confirm-action').click()
+            expect(button('Afslå')).to_have_count(1)
+            button('Mine tilmeldinger').click()
+            expect(page.locator('[data-state=Declined]')).to_have_count(1)
+            shot('25-declined')
+
+            participant_page=page
+            page=browser.new_page(locale='da-DK',timezone_id='Europe/Copenhagen')
+            page.on('pageerror', lambda error: errors.append(type(error).__name__))
+            page.set_default_timeout(8000)
+            page.add_init_script("localStorage.setItem('ligacup-guide-hint-dismissed','true')")
+            goto('/'+park+'/registration?category='+str(free['id']),'.registration fieldset')
+            expect(page.locator('fieldset app-select')).to_have_count(1)
+            page.locator('fieldset input[maxlength="120"]').fill('Park IF')
+            button('Fortsæt').click()
+            page.locator('input[autocomplete=organization]').fill('Park IF')
+            for index,value in enumerate(['Anne Dahl','guest@example.test','+45 4444 0001']):
+                page.locator('app-adult-fields input').nth(index).fill(value)
+            button('Gennemse tilmelding').click()
+            expect(page.locator('.total')).to_contain_text(re.compile(r'0\s*kr'))
+            button('Send tilmelding').click()
+            expect(page.locator('.reference')).to_be_visible()
+            expect(page.locator('.total')).to_contain_text(re.compile(r'0\s*kr'))
+            expect(button('Kopiér reference')).to_be_visible()
+            expect(page.get_by_role('link',name='Se mine tilmeldinger')).to_have_count(0)
+            shot('26-guest-free')
+            page.close()
+            page=participant_page
+            evidence['fees']='DKK 700 allocated, 350 conditional, mixed 400 allocated plus 800 conditional, guest DKK 0'
             request('/api/admin/organization/members',dict(username=participant['username'],role='TournamentManager',isActive=True),'PUT')
             goto('/account','.numbers')
             expect(page.locator('#site-nav a[href="/admin"]')).to_be_visible()
@@ -302,13 +446,26 @@ def review(pw, password, site):
             button('My teams').click()
             expect(page.locator('article').filter(has_text='Fjordby Lime')).to_be_visible()
             evidence['email']='English confirmation, new login address, same teams and organization'
+            page.locator('button[appLanguage]:visible').first.click()
+            while time.monotonic()<expiry_timeout:
+                entries=request('/api/account/entries',account=credentials())
+                if any(e['status']=='Expired' for e in entries):
+                    break
+                time.sleep(2)
+            goto('/account?view=registrations','.workspace article')
+            for state in ['Submitted','Accepted','Expired','Declined','Cancelled']:
+                expect(page.locator(f'[data-state={state}]').first).to_be_visible()
+            expect(button('Afslå')).to_have_count(0)
+            expect(page.locator('.workspace article').filter(has_text='Tidligere oplyst gebyr')).to_have_count(3)
+            shot('27-expired')
+            evidence['decisions']='one real offer declined, another expired after the one-minute response window'
             assert not errors,errors
             evidence['screenshots']=len(shots)
             (screens/'evidence.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
             cards=''.join(f'<figure><a href="{s}"><img loading="lazy" src="{s}" alt="{html.escape(s)}"></a><figcaption>{s[:-4]}</figcaption></figure>' for s in shots)
             (screens/'index.html').write_text("""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LIGA CUP participant review</title>
 <style>body{background:#f4f6f3;color:#123326;font:16px system-ui;margin:3vw}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1rem}figure{background:white;margin:0;padding:1rem}img{object-fit:contain;object-position:top;width:100%;height:19rem}figcaption{margin-top:1rem}</style>
-<h1>LIGA CUP · Participant accounts</h1><p>Microsoft Edge on loopback with synthetic data. Select an image for full size.</p><main>"""+cards+"</main></html>",encoding='utf-8')
+<h1>LIGA CUP · Participant accounts R1</h1><p>Microsoft Edge on loopback with synthetic data. Select an image for full size.</p><main>"""+cards+"</main></html>",encoding='utf-8')
         except Exception:
             page.screenshot(path=base.OUT/'failure.jpg',full_page=True)
             raise

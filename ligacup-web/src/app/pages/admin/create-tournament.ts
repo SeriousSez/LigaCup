@@ -11,7 +11,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { Editor, Publication, PricingModel, unitPrice, price, selectedContacts } from '../../core/commercial';
 import { ConditionsEditor } from './conditions-editor';
 import { conditionLabel, conditionText, resolveConditions, suggestedEnvironment, suitable } from '../../core/playing-conditions';
-import { Pitch, PlanEditor, Venue, venueLabel, playingFormats, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
+import { Pitch, PlanEditor, Venue, venueLabel, playingFormats, playingLevels, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { Confirmation } from '../../shared/confirmation';
 import { DateTimePicker } from '../../shared/date-time-picker';
@@ -50,7 +50,7 @@ export class CreateTournament {
  readonly venueOnly=this.editor===6;
  readonly currencies=['DKK','EUR','SEK'].map(value=>({value,label:value}));
  readonly props:Property[]=['age','playingFormat','level'];
- readonly standards:Record<Property,string[]>={age:Array.from({length:15},(_,i)=>'U'+(i+5)),playingFormat:[...playingFormats],level:['A','B','C','D']};
+ readonly standards:Record<Property,string[]>={age:Array.from({length:15},(_,i)=>'U'+(i+5)),playingFormat:[...playingFormats],level:[...playingLevels]};
  private presetKey(){return 'ligacup.categoryPresets.'+this.auth.user()?.username+'.'+this.auth.organization()?.id;}
  private loadPresets(){
    try{

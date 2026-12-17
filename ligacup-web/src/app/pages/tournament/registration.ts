@@ -14,6 +14,7 @@ import { countryName, countryOptions } from '../../core/countries';
 import { Confirmation } from '../../shared/confirmation';
 import { WizardSteps } from '../../shared/wizard-steps';
 import { SelectField } from '../../shared/select-field';
+import { RegistrationStatus } from '../../shared/registration-status';
 import { RegistrationFees } from './registration-fees';
 import { AuthService } from '../../core/auth.service';
 import { Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
@@ -21,7 +22,7 @@ import { TeamFields } from '../account/fields';
 import { AdultFields } from './adult-fields';
 
 @Component({
-  imports:[TeamFields,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[RegistrationStatus,TeamFields,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -94,7 +95,6 @@ export class Registration {
   ifGuestClearCount(team:TeamEntry){if(!this.linked())team.playerCount=null;}
   needsCount(team:TeamEntry){const o=this.category(team);return !!team.managedTeamId||o?.pricingModel==='PerPlayer'||!!o?.squadLimit;}
   linePrice(line:Fee){
-    if(line.pricingModel==='Free')return this.i.language()==='da'?'Gratis':'Free';
     return (line.pricingModel==='PerPlayer'?line.playerCount+' × '+price({feeMinor:line.unitPriceMinor!,currency:line.currency},this.i.locale())+' = ':'')+price(line,this.i.locale());
   }
   private fieldIssue(): string | null {

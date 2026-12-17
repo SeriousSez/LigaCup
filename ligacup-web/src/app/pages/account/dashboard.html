@@ -5,12 +5,13 @@
     <nav [attr.aria-label]="da()?'Min konto':'My account'">
       <div class="identity"><b>{{user.firstName || user.username}}</b><small>{{da()?'Min konto':'My account'}}</small></div>
       @for(tab of tabs();track $index){
-        <button [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">{{tab}}</button>
+        <button [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">
+          <fa-icon aria-hidden="true" [icon]="icons[$index]"/>{{tab}}</button>
       }
     </nav>
     <section class="stack">
       <div class="spread">
-        <h1>{{tabs()[panel()]}}</h1>
+        <h1 id="participant-title" tabindex="-1">{{tabs()[panel()]}}</h1>
         @if(panel()===1 && !edit()){<button class="primary" (click)="start()">+ {{da()?'Nyt hold':'New team'}}</button>}
         @if(panel()===0 || panel()===3){<a class="action primary" routerLink="/staevner/oversigt">{{da()?'Find stævner':'Find tournaments'}} →</a>}
       </div>
@@ -19,7 +20,7 @@
           <div class="numbers">
             @for(metric of [upcoming(),pending(),waiting()];track $index){
               <button class="card" (click)="show($index===0?3:2)"><b>{{$index===0?eventCount():metric.length}}</b>
-                {{(da()?['Kommende stævner','Afventer svar','På venteliste']:['Upcoming events','Pending','On waiting list'])[$index]}}</button>
+                {{(da()?['Kommende stævner','Afventer bekræftelse','På venteliste']:['Upcoming events','Pending confirmation','On waiting list'])[$index]}}</button>
             }
           </div>
           @if(offers().length){<h2>{{da()?'Svar på tilbud':'Respond to offers'}}</h2>
@@ -46,7 +47,7 @@
                 <article class="card stack" [class.archived]="!!t.archivedUtc">
                   <div><small>{{t.club}} · {{country(t.country,a.i.locale())}}</small>
                     <h2>{{t.name}}</h2>
-                    <p>{{t.birthYear}} {{t.playingFormat}} {{t.level}} @if(t.squadSize){ · {{t.squadSize}} {{da()?'spillere':'players'}}}</p></div>
+                    <p>{{t.birthYear}} @if(t.playingFormat){ · {{t.playingFormat}}} @if(t.level){ · {{t.level}}} @if(t.squadSize){ · {{t.squadSize}} {{da()?'spillere':'players'}}}</p></div>
                   <div class="members">
                     @for(m of t.members;track m.userId){
                       <p>{{m.name}} · {{m.role==='Owner'?(da()?'Ejer':'Owner'):(da()?'Holdleder':'Manager')}}
@@ -57,7 +58,7 @@
                     }
                   </div>
                   <div class="row">
-                    @if(t.archivedUtc){<strong>{{da()?'Arkiveret':'Archived'}}</strong>}
+                    @if(t.archivedUtc){<strong class="archive-label">{{da()?'Arkiveret':'Archived'}}</strong>}
                     @else{
                       <button class="outlined" (click)="start(t)">{{da()?'Redigér':'Edit'}}</button>
                       @if(t.role==='Owner'){<button class="neutral" (click)="archive(t)">{{da()?'Arkivér':'Archive'}}</button>}
@@ -114,16 +115,18 @@
 
 <ng-template #rows let-items>
   @for(e of items;track e.id){
-    <article class="card stack">
-      <div class="spread"><h3>{{e.title}}</h3>
-        <strong class="status">{{e.status==='Submitted'?(da()?'Afventer bekræftelse':'Pending confirmation'):e.status==='Accepted'?(da()?'Bekræftet':'Confirmed'):statusLabel(e)}}</strong></div>
-      <p>{{e.name}} · {{e.category}} · {{e.tournamentDateUtc|date:'mediumDate':undefined:a.i.locale()}}</p>
+    <article class="card stack" [class.offer]="e.canDecide">
+      <div class="spread"><h3>{{e.title}}</h3><app-registration-status [state]="e.status"/></div>
+      <p><strong class="team-name">{{e.name}}</strong> · {{e.category}} @if(e.tournamentDateUtc){ · {{e.tournamentDateUtc|date:'mediumDate':undefined:a.i.locale()}}}</p>
+      @if(e.status==='Offered' && e.expiresUtc){
+        <strong class="deadline">{{cap().expiry}} {{e.expiresUtc|date:'mediumDate':undefined:a.i.locale()}} · {{e.expiresUtc|date:'shortTime':undefined:a.i.locale()}}</strong>
+      }
       @if(panel()===2 || e.canDecide){
-        <p>{{['Waiting','Offered'].includes(e.status)?cap().potential:(da()?'Deltagergebyr':'Participation fee')}} · {{price(e,a.i.locale())}}</p>
+        <p>{{feeLabel(e)}} · {{price(e,a.i.locale())}}
+          @if(e.status==='Waiting'){<br>{{cap().noDue}}}</p>
         <small>{{e.reference}} · {{da()?'Tilmeldt':'Registered'}} {{e.createdUtc|date:'mediumDate':undefined:a.i.locale()}}</small>
       }
       @if(e.canDecide){
-        <p>{{da()?'Svar inden':'Reply by'}} {{e.expiresUtc|date:'short':undefined:a.i.locale()}}</p>
         <div class="row"><button class="primary" (click)="decide(e,'accept',da()?'Acceptér plads':'Accept place')">{{da()?'Acceptér plads':'Accept place'}}</button>
           <button class="outlined" (click)="decide(e,'decline',da()?'Afslå':'Decline')">{{da()?'Afslå':'Decline'}}</button></div>
       }

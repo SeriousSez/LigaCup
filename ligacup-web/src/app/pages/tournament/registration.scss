@@ -8,9 +8,10 @@ legend{font-weight:bold;padding:0 .4rem}label{display:grid;gap:.4rem}input:not([
 .total,.line{justify-content:space-between;padding:.8rem 0;border-bottom:1px solid var(--surface-line)}.total{flex-wrap:wrap;color:var(--forest);font-size:1.1rem}
 small,.reference,.address{display:block}.reference{letter-spacing:.08em}.notice{padding:.8rem 1rem;border-inline-start:4px solid #986618;background:#fff3dc;color:#49300d}
 @media(max-width:480px){.registration{padding:0 .5rem}.actions button{flex-grow:1}}
+app-registration-status{margin-block:.45rem}
 .line { flex-wrap: wrap; }
 .line > :first-child { flex: 1 1 10rem; min-width: 0; }
 .line .potential { display:inline; }
-.line .money { flex: none; margin-inline-start: auto; }
+.line .money { margin-inline-start: auto; white-space: normal; font-weight:650 }
 .copy-status { margin-inline-start: .5rem; }
 .reference { user-select: all; }

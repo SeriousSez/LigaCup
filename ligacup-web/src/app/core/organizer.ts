@@ -1,7 +1,9 @@
 import type { Editor } from './commercial';
 import { defaultConditions, PlayingEnvironment, Surface } from './playing-conditions';
 
-export const playingFormats = ['3v3','4v4','5v5','7v7','8v8','11v11'];
+import playingOptions from './playing-options.json';
+
+export const { playingFormats, playingLevels } = playingOptions;
 export interface Pitch { identifier: string; name: string; description: string; format: string; active: boolean;
   environment: Exclude<PlayingEnvironment,'Mixed'>; surface: Surface | 'Unspecified' }
 export interface VenueDetails {

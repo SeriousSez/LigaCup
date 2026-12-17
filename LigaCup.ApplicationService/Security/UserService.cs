@@ -13,8 +13,6 @@ namespace LigaCup.ApplicationService.Security;
 /// </summary>
 public class UserService(LigaCupContext dbContext)
 {
-    public const int MinimumPasswordLength = 8;
-
     public async Task<IReadOnlyList<UserDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var users = await dbContext.Users
@@ -35,10 +33,7 @@ public class UserService(LigaCupContext dbContext)
             throw new InvalidOperationException("A username is required.");
         }
 
-        if ((request.Password ?? string.Empty).Length < MinimumPasswordLength)
-        {
-            throw new InvalidOperationException($"The password must be at least {MinimumPasswordLength} characters.");
-        }
+        NewPasswordPolicy.Require(request.Password);
 
         var normalized = username.ToLower();
         if (await dbContext.Users.AnyAsync(user => user.Username.ToLower() == normalized || user.Email != null && user.Email.ToLower() == normalized, cancellationToken))
@@ -63,7 +58,7 @@ public class UserService(LigaCupContext dbContext)
             EmailKey = email?.ToLowerInvariant(),
             Role = request.Role,
             IsActive = true,
-            PasswordHash = PasswordHasher.Hash(request.Password!)
+            PasswordHash = PasswordHasher.Hash(request.Password)
         };
 
         dbContext.Users.Add(created);
@@ -114,16 +109,13 @@ public class UserService(LigaCupContext dbContext)
 
     public async Task ResetPasswordAsync(int id, string password, CancellationToken cancellationToken = default)
     {
-        if ((password ?? string.Empty).Length < MinimumPasswordLength)
-        {
-            throw new InvalidOperationException($"The password must be at least {MinimumPasswordLength} characters.");
-        }
+        NewPasswordPolicy.Require(password);
 
         await using var transaction = await dbContext.BeginWriteAsync(cancellationToken);
         var user = await dbContext.Users.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"User {id} was not found.");
 
-        user.PasswordHash = PasswordHasher.Hash(password!);
+        user.PasswordHash = PasswordHasher.Hash(password);
         await RevokeSessionsAsync(user.Id, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitOwnedAsync(cancellationToken);

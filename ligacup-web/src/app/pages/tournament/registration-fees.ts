@@ -5,19 +5,22 @@ import { price } from '../../core/commercial';
 import { registrationText } from '../../core/i18n/registration';
 
 @Component({selector:'app-registration-fees',template:`
-  @if(waiting().length){
-    <div>{{ da()?'Gebyr for tildelte pladser':'Fees for allocated places' }} <span>@for(f of totals(); track f.currency){<b class="money">{{ price(f,i.locale()) }}</b>} @empty{0}</span></div>
-    <div>{{ da()?'Muligt gebyr ved tilbud om plads':'Potential waiting-list fees' }} <span>@for(f of waiting();track f.currency){<b class="money">{{ price(f,i.locale()) }}</b>}</span></div>
+  @if(totals().length){
+    <div class="total"><strong>{{ waiting().length ? (da()?'Gebyr for tildelte pladser':'Fee for allocated places') : totalLabel() }}</strong>
+      <span>@for(f of totals(); track f.currency){<strong class="money">{{ price(f,i.locale()) }}</strong>}</span></div>
   }
-  <div class="total"><strong>{{ totalLabel() }}</strong><span>@for(f of totals(); track f.currency){<strong class="money">{{ price(f,i.locale()) }}</strong>} @empty{<strong>0</strong>}</span></div>`,
-  styles:':host{display:block;border-block:1px solid var(--surface-line);padding:.55rem 0}div{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0}span{display:grid;text-align:end}.total{font-weight:700}'
+  @if(waiting().length){
+    <div>{{ da()?'Muligt gebyr ved tilbud om plads':'Potential fee if offered a place' }}
+      <span>@for(f of waiting();track f.currency){<b class="money">{{ price(f,i.locale()) }}</b>}</span></div>
+    @if(!totals().length){
+      <p>{{ da()?'Der er intet gebyr nu. Gebyret gælder først, hvis I accepterer en tilbudt plads.':'No fee is due now. The fee applies only if you accept an offered place.' }}</p>
+    }
+  }`,
+  styles:':host{display:block;border-block:1px solid var(--surface-line);padding:.55rem 0}div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.45rem;padding:.45rem 0}span{display:grid;text-align:end;margin-inline-start:auto}p{margin:.5rem 0;line-height:1.55}.total{font-weight:700}'
 })
 export class RegistrationFees {
   readonly i=inject(I18nService); readonly da=computed(()=>this.i.language()==='da');
-  readonly manual=input(false);
-  readonly totalLabel=computed(()=>this.manual()
-    ? registrationText[this.i.language()].total
-    : (this.da()?'Beløb til betaling nu':'Amount currently due'));
+  readonly totalLabel=computed(()=>registrationText[this.i.language()].total);
   readonly price=price; readonly lines=input.required<(Fee & {allocation:Allocation})[]>(); readonly totals=input.required<Fee[]>();
   readonly waiting=computed(()=>{
     const sums=new Map<string,bigint>();

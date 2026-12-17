@@ -2,18 +2,22 @@
   <a [routerLink]="manual ? ['/admin/tournaments',slug,'registrations'] : ['/',slug]">← {{ manual ? s().list : s().returned }}</a>
   @if (receipt(); as saved) {
     <section class="card confirmation">
-      <p class="badge">{{ s()[saved.status] }}</p>
-      <h1>{{ manual ? (i.language()==='da'?'Tilmelding gemt':'Registration saved') : s().received }}</h1><p>{{ s().reference }} <strong class="reference">{{ saved.reference }}</strong></p>
+      <h1>{{ manual ? (i.language()==='da'?'Tilmelding gemt':'Registration saved') : s().received }}</h1>
+      @if(linked()){
+        <p>{{accounts.da()?'Du kan altid finde tilmeldingen på din konto.':'You can find this registration in your account.'}}</p>
+        <a class="action primary" routerLink="/account" [queryParams]="{view:'registrations'}">{{accounts.da()?'Se mine tilmeldinger':'View my registrations'}}</a>
+      }
+      <p>{{ s().reference }} <strong class="reference">{{ saved.reference }}</strong></p>
       <button class="outlined" type="button" (click)="copyReference()">{{ s().copy }}</button>
       <span class="copy-status" role="status">@if(copyStatus(); as status){ {{ s()[status] }} }</span>
       <h2>{{ saved.event.title }}</h2><p>{{ dates(saved.event,i.locale()) }} · {{ saved.event.venue }} {{ saved.event.address!==saved.event.venue?saved.event.address:'' }}</p>
-      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<small>{{ cap()[team.allocation] }}</small></span><span>@if(team.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(team) }}</span></span></div>}
-      <app-registration-fees [manual]="manual" [lines]="saved.teams" [totals]="saved.totals" />
+      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<app-registration-status [state]="team.allocation"/></span><span>@if(team.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(team) }}</span></span></div>}
+      <app-registration-fees [lines]="saved.teams" [totals]="saved.totals" />
       @if(manual){
         <p>{{ manualNotice() }}</p>
         <a class="action secondary" [routerLink]="['/admin/tournaments',slug,'registrations']">{{ s().list }} →</a>
       } @else {
-        <p>{{ s().nextSteps }}</p>
+        <p>{{ linked()?(accounts.da()?'Oplys referencen, når du kontakter arrangøren.':'Include the reference when contacting the organizer.'):s().nextSteps }}</p>
         @if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
         @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
       }
@@ -76,12 +80,12 @@
           }
           @case(2){@if(review();as q){
             <h2>{{ s().review }}</h2><h3>{{ q.event.title }}</h3><p>{{ dates(q.event,i.locale()) }} · {{ q.event.venue }} {{ q.event.address!==q.event.venue?q.event.address:'' }}</p>
-            @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}@if(teams[$index].managedTeamId){ · {{line.playerCount}} {{accounts.da()?'spillere':'players'}}}<small>{{ cap()[line.allocation] }}</small>
-              @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'short':undefined:i.locale() }}</small>}
-              @if(teams[$index].contact;as adult){<small>{{ adult.name }} · {{ adult.email }} · {{ adult.phone }}</small>}</div>
+            @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}@if(teams[$index].managedTeamId){ · {{line.playerCount}} {{accounts.da()?'spillere':'players'}}}<app-registration-status [state]="line.allocation"/>
+              @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'mediumDate':undefined:i.locale() }} · {{ line.closesUtc|date:'shortTime':undefined:i.locale() }}</small>}
+              @if(teams[$index].contact;as adult){<small>{{ adult.name }}<br>{{ adult.email }}<br>{{ adult.phone }}</small>}</div>
               <span>@if(line.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(line) }}</span></span></div>}
-            <app-registration-fees [manual]="manual" [lines]="q.lines" [totals]="q.totals" />
-            <h3>{{ s().details }}</h3><p>{{ club }} · {{ countryName(country,i.locale()) }}</p><p>{{ contact.name }}<br>{{ contact.email }} · {{ contact.phone }}</p>
+            <app-registration-fees [lines]="q.lines" [totals]="q.totals" />
+            <h3>{{ s().details }}</h3><p>{{ club }} · {{ countryName(country,i.locale()) }}</p><p>{{ contact.name }}<br>{{ contact.email }}<br>{{ contact.phone }}</p>
             @if(notes){<p>{{ notes }}</p>}
             @if(q.event.conditions || q.event.rules){<h3>{{ s().conditions }}</h3><p>{{ q.event.conditions }}</p><div class="rules-content" [innerHTML]="q.event.rules"></div>}
             @if(hasWaiting()){<label class="check"><input type="checkbox" [disabled]="busy() || ambiguous()" [(ngModel)]="acknowledgeWaiting">{{ cap().consent }}</label>}

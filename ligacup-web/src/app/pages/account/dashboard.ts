@@ -1,8 +1,12 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { Account, Accounts, Entry, ManagedTeam, newProfile, Profile, validEmail, validPassword } from '../../core/accounts';
+import { RegistrationStatus } from '../../shared/registration-status';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear } from '@fortawesome/free-solid-svg-icons';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Account, Accounts, Entry, ManagedTeam, newProfile, Profile, validEmail } from '../../core/accounts';
+import { validPassword } from '../../core/password-policy';
 import { AuthService } from '../../core/auth.service';
 import { countryName } from '../../core/countries';
 import { price } from '../../core/commercial';
@@ -13,7 +17,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
-  imports:[RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  imports:[RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
   templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {
@@ -37,7 +41,9 @@ export class Dashboard {
   readonly previous=computed(()=>this.current().filter(e=>this.past(e)&&e.status==='Accepted'));
   readonly filter=signal<number|null>(null);
   readonly filtered=computed(()=>this.entries().filter(e=>!this.filter()||e.managedTeamId===this.filter()));
-  readonly panel=signal(0);
+  readonly icons=[faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear];
+  private readonly route=inject(ActivatedRoute);
+  readonly panel=signal(this.route.snapshot.queryParamMap.get('view')==='registrations'?2:0);
   readonly tabs=computed(()=>this.da()?['Overblik','Mine hold','Mine tilmeldinger','Mine stævner','Kontoindstillinger']:
     ['Overview','My teams','My registrations','My tournaments','Account settings']);
   readonly edit=signal<Profile|null>(null);
@@ -62,7 +68,12 @@ export class Dashboard {
     });
     void this.run(()=>this.load());
   }
-  statusLabel(e:Entry){return this.cap()[e.status];}
+  feeLabel(e:Entry){
+    if(e.status==='Waiting' || e.status==='Offered')return this.cap().potential;
+    if(['Cancelled','Expired','Declined'].includes(e.status))
+      return this.da()?'Tidligere oplyst gebyr':'Previously quoted fee';
+    return this.da()?'Deltagergebyr':'Participation fee';
+  }
   private past(e:Entry){
     if(e.endsUtc)return Date.parse(e.endsUtc)<Date.now();
     if(!e.tournamentDateUtc)return false;
@@ -86,9 +97,12 @@ export class Dashboard {
     finally{this.busy.set(false);}
   }
   show(n:number,id:number|null=null){
+    if(n===2 || this.route.snapshot.queryParamMap.has('view'))
+      void this.router.navigate([], {relativeTo:this.route,queryParams:n===2?{view:'registrations'}:{},replaceUrl:true});
     this.panel.set(n);this.filter.set(id);this.edit.set(null);this.feedback.set('');this.error.set('');
     this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';
     window.scrollTo(0,0);
+    setTimeout(()=>document.getElementById('participant-title')?.focus({preventScroll:true}));
   }
   start(t?:ManagedTeam){
     this.editId=t?.id??0;this.key=crypto.randomUUID();
@@ -122,7 +136,7 @@ export class Dashboard {
   settings(kind:'profile'|'email'|'password'|'resend'){
     const u=this.account()!, da=this.da();
     const {password,confirmation}=this.passwords;
-    if(kind==='password'&&!validPassword(password,confirmation))return this.error.set(da?'Gentag samme adgangskode på mindst 8 tegn.':'Repeat the same password of at least 8 characters.');
+    if(kind==='password'&&!validPassword(password,confirmation))return this.error.set(this.a.i.t().users.passwordHint+(da?' Gentag den samme adgangskode.':' Repeat the same password.'));
     if(kind==='profile'&&!PersonFields.valid(u) || kind==='email'&&!validEmail(this.email))
       return this.error.set(da?'Kontrollér oplysningerne.':'Check the details.');
     return this.run(async()=>{

@@ -12,7 +12,7 @@ export interface Person {
 export interface Account extends Person { verifiedUtc:string|null; username:string }
 export interface Profile {
   club:string; name:string; country:string; birthYear:number|null;
-  squadSize:number|null; level:string; playingFormat:string;
+  squadSize:number|null; level:string|null; playingFormat:string|null;
 }
 export interface ManagedTeam extends Profile {
   id:number; version:number; archivedUtc:string|null; role:'Owner'|'Manager';
@@ -25,7 +25,6 @@ export interface Entry extends Fee {
 }
 export const newProfile = ():Profile => ({club:'',name:'',country:'DK',birthYear:null,squadSize:null,level:'',playingFormat:''});
 export const validEmail = (s:string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
-export const validPassword = (p:string,confirm:string) => !!p.trim() && p.length>=8 && p===confirm;
 
 @Injectable({providedIn:'root'})
 export class Accounts {

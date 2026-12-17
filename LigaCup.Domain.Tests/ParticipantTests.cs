@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using LigaCup.API;
+using LigaCup.ApplicationService.Security;
 using LigaCup.API.Endpoints;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
@@ -60,6 +61,100 @@ public partial class RegistrationTests
         config["Email:ExternalDelivery"] = "false";
         config["Accounts:ExpiresUtc"] = "2099-02-01T00:00:00Z";
         Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
+    }
+
+    [Fact, Trait("Provider", "SQLite")]
+    public async Task InitialProvisioningEnforcesPolicyOnlyOnEmptyDatabase()
+    {
+        await using var db = new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        await db.Database.OpenConnectionAsync();
+        await db.Database.MigrateAsync();
+        var log = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => InitialAccount.CreateAsync(db, "owner", "too short", null, log));
+        Assert.False(await db.Users.AnyAsync());
+        await InitialAccount.CreateAsync(db, "owner", Secret, null, log);
+        await InitialAccount.CreateAsync(db, "owner", "too short", null, log);
+        Assert.True(PasswordHasher.Verify(Secret, (await db.Users.AsNoTracking().SingleAsync()).PasswordHash));
+    }
+
+    [Fact]
+    public async Task NewPasswordsProtectEveryWriteAndStillAllowLegacyLogin()
+    {
+        const string shortValue = "abcdefghijklmn";
+        const string minimum = shortValue + "o";
+        var longValue = new string('a', 254) + "🔑 ";
+        Assert.True(NewPasswordPolicy.Accepts(minimum));
+        Assert.False(NewPasswordPolicy.Accepts(new string(' ', 15)));
+        Assert.False(NewPasswordPolicy.Accepts(shortValue[..13] + "🔑"));
+        Assert.True(NewPasswordPolicy.Accepts(longValue));
+        Assert.False(NewPasswordPolicy.Accepts(longValue + "a"));
+
+        var mail = new Capture();
+        using var f = new Phase1ApiFactory { AccountCapture = mail };
+        using var admin = f.CreateClient();
+        using var c = f.CreateClient();
+        await Phase1ApiFactory.Login(admin);
+        var signup = SignupFor(Coach);
+        foreach (var password in new[] { shortValue, longValue + "a" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/signup",
+                signup with { Password = password, Confirmation = password })).StatusCode);
+            var staff = new { username = "agent", password, role = "Viewer" };
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/users", staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/organization/staff", staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/users/1/password", new { password })).StatusCode);
+        }
+        Assert.Empty(mail.Messages);
+        await Join(c, mail);
+        (await c.PostAsJsonAsync(Account + "/forgot", new { email = Coach, language = "en" })).EnsureSuccessStatusCode();
+        var reset = new { token = mail.Token, password = shortValue, confirmation = shortValue };
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/reset", reset)).StatusCode);
+        (await c.PostAsJsonAsync(Account + "/reset", reset with { password = minimum, confirmation = minimum })).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, Coach, minimum);
+        var change = new { password = minimum, newPassword = shortValue, confirmation = shortValue };
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/password", change)).StatusCode);
+        (await c.PostAsJsonAsync(Account + "/password", change with { newPassword = longValue, confirmation = longValue })).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, Coach, longValue);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync("/api/auth/login",
+            new { username = Coach, password = longValue.TrimEnd() })).StatusCode);
+
+        var legacyHash = PasswordHasher.Hash(shortValue);
+        await f.InDb(db => db.Users.Where(u => u.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, legacyHash)));
+        await Phase1ApiFactory.Login(admin, "phase1-admin", shortValue);
+        await f.InDb(async db => Assert.Equal(legacyHash, (await db.Users.SingleAsync(u => u.Id == 1)).PasswordHash));
+    }
+
+    [Fact]
+    public async Task TeamOptionsAreOptionalAndOnlyExistingCustomValuesSurviveEdits()
+    {
+        var mail = new Capture();
+        using var f = new Phase1ApiFactory { AccountCapture = mail };
+        using var c = f.CreateClient();
+        var signup = SignupFor(Coach);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/signup",
+            signup with { Team = Profile with { PlayingFormat = "custom" } })).StatusCode);
+        await Join(c, mail);
+        var teams = Account + "/teams";
+        c.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var custom = Profile with { PlayingFormat = "Old format", Level = "Old level", Version = 1 };
+        foreach (var bad in new[] { Profile with { Level = "custom" }, Profile with { SquadSize = 0 }, custom })
+            Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(teams, bad)).StatusCode);
+        await f.InDb(db => db.ManagedTeams.ExecuteUpdateAsync(s => s.SetProperty(t => t.Level, custom.Level)
+            .SetProperty(t => t.PlayingFormat, custom.PlayingFormat)));
+        var path = teams + "/" + (int)(await c.GetFromJsonAsync<JsonArray>(teams))![0]!["id"]!;
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync(path, custom with { Level = "other" })).StatusCode);
+        (await c.PutAsJsonAsync(path, custom with { Name = "Renamed" })).EnsureSuccessStatusCode();
+        await f.InDb(async db =>
+        {
+            var original = await db.ManagedTeams.SingleAsync();
+            Assert.Equal(("Old format", "Old level"), (original.PlayingFormat, original.Level));
+        });
+        var optional = Profile with { PlayingFormat = null, Level = "", SquadSize = null, Version = 2 };
+        (await c.PutAsJsonAsync(path, optional)).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync(teams, optional with { Name = "Second" })).EnsureSuccessStatusCode();
+        await f.InDb(async db => Assert.Equal(2, await db.ManagedTeams.CountAsync(t =>
+            t.PlayingFormat == null && t.Level == null && t.SquadSize == null)));
     }
 
     [Fact]

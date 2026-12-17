@@ -1,3 +1,4 @@
+import { validNewPassword } from '../../core/password-policy';
 import { requestError } from '../../core/request-error';
 import { Confirmation } from '../../shared/confirmation';
 import { EditDrafts } from '../../core/edit-drafts';
@@ -123,6 +124,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
               <div class="reset">
                 <div class="field"><label for="reset-password">{{ t().users.newPassword }}</label>
                   <app-password-input><input id="reset-password" appPassword type="password" [(ngModel)]="newPassword" autocomplete="new-password" /></app-password-input>
+                  <small>{{ t().users.passwordHint }}</small>
                 </div>
                 <div class="align-end">
                   <button class="primary" type="button" (click)="confirmReset(user.id)">
@@ -313,6 +315,7 @@ export class AdminUsers {
   }
 
   async create(): Promise<void> {
+    if (!validNewPassword(this.draft.password)) return this.error.set(this.t().users.passwordHint);
     this.busy.set(true);
     this.message.set(null);
     this.error.set(null);
@@ -370,6 +373,7 @@ export class AdminUsers {
   }
 
   async confirmReset(userId: number): Promise<void> {
+    if (!validNewPassword(this.newPassword)) return this.error.set(this.t().users.passwordHint);
     this.busy.set(true);
     this.message.set(null);
     this.error.set(null);

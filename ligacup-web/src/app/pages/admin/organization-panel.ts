@@ -1,3 +1,4 @@
+import { validNewPassword } from '../../core/password-policy';
 import { Confirmation } from '../../shared/confirmation';
 import { SelectField } from '../../shared/select-field';
 import { PasswordControl, PasswordInput } from '../../shared/password-input';
@@ -47,7 +48,8 @@ interface Member {
         </fieldset></section><section class="panel"><fieldset [disabled]="busy()" class="stack"><details><summary>{{ t().organization.createStaff }}</summary>
           <label>{{ t().organization.newUsername }} <input [(ngModel)]="staffName" autocomplete="off" /></label>
           <div class="stack"><label for="staff-password">{{ t().organization.initialPassword }}</label>
-            <app-password-input><input id="staff-password" appPassword type="password" [(ngModel)]="staffPassword" autocomplete="new-password" /></app-password-input></div>
+            <app-password-input><input id="staff-password" appPassword type="password" [(ngModel)]="staffPassword" autocomplete="new-password" /></app-password-input>
+            <small>{{ t().users.passwordHint }}</small></div>
           <label>{{ t().organization.role }} <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="staffRole" /></label>
           <button class="primary" type="button" (click)="createStaff()">{{ t().organization.createAccount }}</button>
         </details>
@@ -135,7 +137,8 @@ export class OrganizationPanel implements OnChanges {
   }
 
   protected async createStaff(): Promise<void> {
-    if (this.busy() || !this.staffName.trim() || !this.staffPassword) return;
+    if (this.busy() || !this.staffName.trim()) return;
+    if (!validNewPassword(this.staffPassword)) return this.error.set(this.t().users.passwordHint);
     if (!await this.confirmation.ask([this.t().organization.createStaff, this.staffName, this.t().organization[this.staffRole]].join(' · '), false)) return;
     this.busy.set(true);
     this.error.set(''); this.message.set('');

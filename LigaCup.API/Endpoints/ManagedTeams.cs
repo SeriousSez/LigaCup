@@ -36,6 +36,24 @@ internal static class ManagedTeams
         return team;
     }
 
+    private static readonly Dictionary<string, string[]> Options = LoadOptions();
+
+    private static Dictionary<string, string[]> LoadOptions()
+    {
+        using var stream = typeof(ManagedTeams).Assembly.GetManifestResourceStream("LigaCup.PlayingOptions")!;
+        return JsonSerializer.Deserialize<Dictionary<string, string[]>>(stream)!;
+    }
+
+    private static string? Option(string? input, string? original, string field, int length, string catalogue)
+    {
+        // Pre-catalogue values may survive an unrelated edit, but cannot be introduced anew.
+        if (input == original) return original;
+        var value = Text(input, field, length, false);
+        if (value != null && !Options[catalogue].Contains(value))
+            throw new RequestValidationException(field, "invalid");
+        return value;
+    }
+
     private static void Apply(ManagedTeam team, TeamProfile? input, DateTime now)
     {
         if (input == null) throw new RequestValidationException("team", "required");
@@ -46,8 +64,8 @@ internal static class ManagedTeams
         if (input.SquadSize is <= 0) throw new RequestValidationException("squadSize", "invalid");
         team.BirthYear = input.BirthYear;
         team.SquadSize = input.SquadSize;
-        team.Level = Text(input.Level, "level", 60, false);
-        team.PlayingFormat = Text(input.PlayingFormat, "playingFormat", 40, false);
+        team.Level = Option(input.Level, team.Level, "level", 60, "playingLevels");
+        team.PlayingFormat = Option(input.PlayingFormat, team.PlayingFormat, "playingFormat", 40, "playingFormats");
     }
 
     internal static string Snapshot(ManagedTeam t) => JsonSerializer.Serialize(new

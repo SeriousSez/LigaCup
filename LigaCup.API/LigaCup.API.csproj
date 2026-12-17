@@ -23,6 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../ligacup-web/src/app/core/playing-options.json" LogicalName="LigaCup.PlayingOptions" />
     <EmbeddedResource Include="../ligacup-web/src/app/core/iso-3166-alpha2.json" LogicalName="LigaCup.CountryCodes" />
     <AssemblyMetadata Include="LigaCupRelease" Value="$(LigaCupRelease)" Condition="'$(LigaCupRelease)' != ''" />
     <Content Update="appsettings.Development.json;wwwroot/uploads/**/*;App_Data/**/*;appsettings.Production.json;appsettings.Staging.json" CopyToPublishDirectory="Never" />
