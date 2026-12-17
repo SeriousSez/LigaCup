@@ -60,6 +60,7 @@ public class UserService(LigaCupContext dbContext)
         {
             Username = username,
             Email = email,
+            EmailKey = email?.ToLowerInvariant(),
             Role = request.Role,
             IsActive = true,
             PasswordHash = PasswordHasher.Hash(request.Password!)
@@ -93,6 +94,15 @@ public class UserService(LigaCupContext dbContext)
         if (user.Role != request.Role || user.IsActive != request.IsActive || user.Email != email)
             await RevokeSessionsAsync(user.Id, cancellationToken);
         if (!request.IsActive) await ProtectOrganizationOwners(user.Id, cancellationToken);
+        if (user.Email != email)
+        {
+            var key = email?.ToLowerInvariant();
+            if (key != null && await dbContext.Users.AnyAsync(u => u.Id != id &&
+                (u.Username.ToLower() == key || u.Email != null && u.Email.ToLower() == key), cancellationToken))
+                throw new InvalidOperationException("That email address is already in use.");
+            user.VerifiedUtc = null;
+            user.EmailKey = key;
+        }
         user.Email = email;
         user.Role = request.Role;
         user.IsActive = request.IsActive;
@@ -139,6 +149,10 @@ public class UserService(LigaCupContext dbContext)
         }
 
         await ProtectOrganizationOwners(user.Id, cancellationToken);
+        if (await dbContext.TeamMemberships.AnyAsync(m => m.UserId == id, cancellationToken)
+            || await dbContext.ProfileRevisions.AnyAsync(r => r.ActorId == id, cancellationToken)
+            || await dbContext.RegisteredTeams.AnyAsync(e => e.SubmittedById == id, cancellationToken))
+            throw new InvalidOperationException("Review participant history before deleting this account.");
         dbContext.Users.Remove(user);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitOwnedAsync(cancellationToken);
@@ -147,15 +161,23 @@ public class UserService(LigaCupContext dbContext)
 
     private async Task ProtectOrganizationOwners(int userId, CancellationToken ct)
     {
+        var teams = dbContext.TeamMemberships.Where(m => m.Role == TeamRole.Owner && m.User.IsActive && m.Team.ArchivedUtc == null);
+        if (await teams.AnyAsync(m => m.UserId == userId &&
+            !teams.Any(other => other.ManagedTeamId == m.ManagedTeamId && other.UserId != userId), ct))
+            throw new InvalidOperationException("Assign another active team owner first.");
         var owners = dbContext.OrganizationMemberships.Where(m => m.Role == OrganizationRole.Owner && m.IsActive && m.User.IsActive);
         if (await owners.AnyAsync(m => m.UserId == userId &&
             !owners.Any(other => other.OrganizationId == m.OrganizationId && other.UserId != userId), ct))
             throw new InvalidOperationException("Assign another active organization owner first.");
     }
 
-    private Task<int> RevokeSessionsAsync(int userId, CancellationToken cancellationToken) =>
-        dbContext.RefreshTokens.Where(token => token.UserId == userId && token.RevokedUtc == null)
+    private async Task RevokeSessionsAsync(int userId, CancellationToken cancellationToken)
+    {
+        await dbContext.AccountTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.RefreshTokens.Where(token => token.UserId == userId && token.RevokedUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedUtc, DateTime.UtcNow), cancellationToken);
+
+    }
 
     private async Task<bool> IsLastActiveAdminAsync(int excludingUserId, CancellationToken cancellationToken) =>
         !await dbContext.Users.AnyAsync(

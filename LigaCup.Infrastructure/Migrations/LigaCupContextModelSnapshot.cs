@@ -17,6 +17,36 @@ namespace LigaCup.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.12");
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.AccountToken", b =>
+                {
+                    b.Property<string>("Digest")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("IssuedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Digest");
+
+                    b.HasIndex("UserId", "Purpose", "IssuedUtc");
+
+                    b.ToTable("AccountTokens");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.AllocationChange", b =>
                 {
                     b.Property<int>("Id")
@@ -213,6 +243,67 @@ namespace LigaCup.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("ListingContact");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.ManagedTeam", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ArchivedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BirthYear")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Club")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreationKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifiedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlayingFormat")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SquadSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreationKey")
+                        .IsUnique();
+
+                    b.ToTable("ManagedTeams");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.Match", b =>
@@ -646,6 +737,31 @@ namespace LigaCup.Infrastructure.Migrations
                     b.ToTable("Players");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.ProfileRevision", b =>
+                {
+                    b.Property<int>("ManagedTeamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ActorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ManagedTeamId", "Version");
+
+                    b.HasIndex("ActorId");
+
+                    b.ToTable("ProfileRevisions");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -685,6 +801,10 @@ namespace LigaCup.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ActiveTeamCategory")
+                        .HasMaxLength(48)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Allocation")
                         .HasColumnType("INTEGER");
 
@@ -718,6 +838,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<bool>("InitiallyWaiting")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ManagedTeamId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -748,6 +871,9 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<int>("PricingModel")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ProfileSnapshot")
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("QueueTicket")
                         .HasColumnType("INTEGER");
 
@@ -760,10 +886,18 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Property<int?>("SportingTeamId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("SubmittedById")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("UnitPriceMinor")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActiveTeamCategory")
+                        .IsUnique();
+
+                    b.HasIndex("ManagedTeamId");
 
                     b.HasIndex("OfferKeyHash")
                         .IsUnique();
@@ -774,6 +908,8 @@ namespace LigaCup.Infrastructure.Migrations
 
                     b.HasIndex("SportingTeamId")
                         .IsUnique();
+
+                    b.HasIndex("SubmittedById");
 
                     b.HasIndex("OfferingId", "Allocation", "ExpiresUtc");
 
@@ -830,6 +966,27 @@ namespace LigaCup.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Teams");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.TeamMembership", b =>
+                {
+                    b.Property<int>("ManagedTeamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("JoinedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ManagedTeamId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TeamMemberships");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.TeamRegistration", b =>
@@ -1097,15 +1254,31 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EmailKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FirstName")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("LastLoginUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LastName")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Role")
@@ -1116,7 +1289,13 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("VerifiedUtc")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("EmailKey")
+                        .IsUnique();
 
                     b.HasIndex("Username")
                         .IsUnique();
@@ -1146,6 +1325,17 @@ namespace LigaCup.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("VenueVersions");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.AccountToken", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.AllocationChange", b =>
@@ -1336,6 +1526,21 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.ProfileRevision", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LigaCup.Domain.Entities.ManagedTeam", null)
+                        .WithMany("History")
+                        .HasForeignKey("ManagedTeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("LigaCup.Domain.Entities.User", "User")
@@ -1349,6 +1554,11 @@ namespace LigaCup.Infrastructure.Migrations
 
             modelBuilder.Entity("LigaCup.Domain.Entities.RegisteredTeam", b =>
                 {
+                    b.HasOne("LigaCup.Domain.Entities.ManagedTeam", null)
+                        .WithMany()
+                        .HasForeignKey("ManagedTeamId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LigaCup.Domain.Entities.ParticipationOffering", null)
                         .WithMany()
                         .HasForeignKey("OfferingId")
@@ -1364,6 +1574,11 @@ namespace LigaCup.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("SportingTeamId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("LigaCup.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedById")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Registration");
                 });
@@ -1390,6 +1605,25 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("Tournament");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.TeamMembership", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.ManagedTeam", "Team")
+                        .WithMany("Members")
+                        .HasForeignKey("ManagedTeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LigaCup.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.TeamRegistration", b =>
@@ -1449,6 +1683,13 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Navigation("Contacts");
 
                     b.Navigation("Offerings");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.ManagedTeam", b =>
+                {
+                    b.Navigation("History");
+
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.Match", b =>

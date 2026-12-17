@@ -29,6 +29,7 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
         Converters = { new JsonStringEnumConverter() }
     };
 
+    public LigaCup.API.IAccountMail? AccountCapture { get; init; }
     public bool FailNotifications { get; init; }
     public Func<LiveUpdateDto, Task>? ObserveNotification { get; init; }
 
@@ -53,6 +54,11 @@ public sealed class Phase1ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        if (AccountCapture != null)
+        {
+            builder.UseSetting("Accounts:Enabled", "true");
+            builder.ConfigureServices(s => s.AddSingleton(AccountCapture));
+        }
         if (mysql is null) builder.UseSetting("ConnectionStrings:LigaCupSqlite", connection!.ConnectionString);
         else builder.UseSetting("ConnectionStrings:LigaCupMySql", mysql.ConnectionString);
         builder.UseSetting("Database:Provider", mysql is null ? "Sqlite" : "MySql");

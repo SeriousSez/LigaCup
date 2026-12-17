@@ -45,6 +45,11 @@ public sealed class TeamRegistration
 public sealed class RegisteredTeam
 {
     public int Id { get; set; }
+    public int? ManagedTeamId { get; set; }
+    public int? SubmittedById { get; set; }
+    public string? ProfileSnapshot { get; set; }
+    // Null on terminal entries so a new application can follow cancellation.
+    [MaxLength(48)] public string? ActiveTeamCategory { get; set; }
     public int RegistrationId { get; set; }
     public TeamRegistration Registration { get; set; } = null!;
     public AllocationStatus Allocation { get; set; }

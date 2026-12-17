@@ -21,32 +21,52 @@
   } @else {
     <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ manual ? (i.language()==='da'?'Manuel tilmelding':'Manual registration') : s().action }}</h1>
     @if (warning(); as message){<p class="notice" role="alert">{{ message }}</p>}
-    @if (listing()?.registrationEnabled) {
+    @if (listing()?.registrationEnabled && !checking()) {
       <app-wizard-steps [steps]="steps()" [current]="step()+1" [label]="s().action"
         [completeLabel]="i.t().commercial.complete" (selected)="go($event-1)" />
       <section class="card">
         @switch(step()){
           @case(0){
             <h2>{{ s().teams }}</h2>
+            @if(participantError()){<p role="alert" class="notice">{{participantError()}}</p>}
+            @if(verified() && !linked()){
+              <p>{{accounts.da()?'Du kan tilmelde som gæst eller gemme et hold på din konto.':'You can enter as a guest or save a team to your account.'}}</p>
+              <button class="outlined" (click)="useProfile()">+ {{accounts.da()?'Nyt hold':'New team'}}</button>
+            }
+            @if(linked()){<p>{{accounts.da()?'Vælg hold fra samme klub og land. Kontrollér årgangen mod arrangørens regler.':'Select teams from the same club and country. Check the birth year against the organiser’s rules.'}}</p>}
             @for(team of teams; track team; let idx=$index){
               <fieldset><legend>{{ idx+1 }} · {{ team.name || s().team }}</legend>
-                <label>{{ categoryLabel() }}<app-select [label]="categoryLabel()" [placeholder]="categoryLabel()" [options]="options()" [ngModel]="team.offeringId" (ngModelChange)="team.offeringId=$event;team.playerCount=null" /></label>
+                @if(linked()){
+                  @if(managed().length){<label>{{accounts.da()?'Mit hold':'My team'}}
+                    <app-select [label]="accounts.da()?'Mit hold':'My team'" [placeholder]="accounts.da()?'Vælg hold':'Select team'"
+                      [options]="choices(team)" [ngModel]="team.managedTeamId" (ngModelChange)="select(team,$event)"/></label>}
+                  @if(creating()===idx){
+                    <app-team-fields [team]="draft"/>
+                    <div class="row"><button class="outlined" [disabled]="busy()" (click)="cancelCreate()">{{s().back}}</button>
+                      <button class="secondary" [disabled]="busy()" (click)="saveTeam(idx)">{{accounts.da()?'Gem hold':'Save team'}}</button></div>
+                  }@else if(creating()===null){
+                    <button class="outlined" (click)="startTeam(idx)">+ {{accounts.da()?'Nyt hold':'New team'}}</button>
+                  }
+                }
+                <label>{{ categoryLabel() }}<app-select [label]="categoryLabel()" [placeholder]="categoryLabel()" [options]="options()" [ngModel]="team.offeringId" (ngModelChange)="team.offeringId=$event;ifGuestClearCount(team)" /></label>
+                @if(linked() && category(team);as c){<small>{{c.age}} {{c.level}} {{c.playingFormat}}</small>}
                 @if(needsCount(team)){<label>{{ i.language()==='da'?'Antal spillere':'Player count' }}
                   @if(category(team)?.squadLimit;as max){ (1–{{ max }}) }
                   <input required type="number" min="1" step="1" [attr.max]="category(team)?.squadLimit" [(ngModel)]="team.playerCount"></label>}
-                <label>{{ s().team }}<input required maxlength="120" [(ngModel)]="team.name"></label>
+                @if(!linked()){<label>{{ s().team }}<input required maxlength="120" [(ngModel)]="team.name"></label>}
                 <label class="check"><input type="checkbox" [checked]="team.contact!==null" (change)="team.contact=team.contact?null:blankAdult()">{{ s().own }}</label>
                 @if(team.contact; as adult){<app-adult-fields [adult]="adult" />}
-                @if(teams.length>1){<button class="neutral" (click)="teams.splice(idx,1)">{{ s().remove }}</button>}
+                @if(teams.length>1 && creating()===null){<button class="neutral" (click)="teams.splice(idx,1)">{{ s().remove }}</button>}
               </fieldset>
             }
             <div class="actions">@if(teams.length<20){<button class="secondary" (click)="addTeam()">{{ s().another }}</button>}
-              <button class="primary" (click)="details()">{{ s().next }}</button></div>
+              <button class="primary" [disabled]="creating()!==null" (click)="details()">{{ s().next }}</button></div>
           }
           @case(1){
             <h2>{{ s().details }}</h2><div class="fields">
+              @if(linked()){<p>{{club}} · {{countryName(country,i.locale())}}</p>}@else{
               <label>{{ s().club }}<input required maxlength="120" autocomplete="organization" [(ngModel)]="club"></label>
-              <label>{{ s().country }}<app-select [label]="s().country" [options]="countries()" [(ngModel)]="country" /></label>
+              <label>{{ s().country }}<app-select [label]="s().country" [options]="countries()" [(ngModel)]="country" /></label>}
               <h3>{{ s().adult }}</h3><app-adult-fields [adult]="contact" />
               <label>{{ s().notes }}<textarea rows="3" maxlength="1000" [(ngModel)]="notes"></textarea></label>
               <p class="muted">{{ s().privacy }}</p>
@@ -56,7 +76,7 @@
           }
           @case(2){@if(review();as q){
             <h2>{{ s().review }}</h2><h3>{{ q.event.title }}</h3><p>{{ dates(q.event,i.locale()) }} · {{ q.event.venue }} {{ q.event.address!==q.event.venue?q.event.address:'' }}</p>
-            @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}<small>{{ cap()[line.allocation] }}</small>
+            @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}@if(teams[$index].managedTeamId){ · {{line.playerCount}} {{accounts.da()?'spillere':'players'}}}<small>{{ cap()[line.allocation] }}</small>
               @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'short':undefined:i.locale() }}</small>}
               @if(teams[$index].contact;as adult){<small>{{ adult.name }} · {{ adult.email }} · {{ adult.phone }}</small>}</div>
               <span>@if(line.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(line) }}</span></span></div>}

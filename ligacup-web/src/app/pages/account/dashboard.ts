@@ -1,0 +1,142 @@
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { Account, Accounts, Entry, ManagedTeam, newProfile, Profile, validEmail, validPassword } from '../../core/accounts';
+import { AuthService } from '../../core/auth.service';
+import { countryName } from '../../core/countries';
+import { price } from '../../core/commercial';
+import { capacityText } from '../../core/i18n/capacity';
+import { PasswordControl, PasswordInput } from '../../shared/password-input';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { Confirmation } from '../../shared/confirmation';
+import { TeamFields, PersonFields, NewPassword } from './fields';
+
+@Component({
+  imports:[RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
+})
+export class Dashboard {
+  readonly a=inject(Accounts);
+  readonly da=this.a.da;
+  readonly auth=inject(AuthService);
+  readonly confirm=inject(Confirmation);
+  private readonly router=inject(Router);
+  private readonly identity=this.auth.user()?.username;
+  readonly account=signal<Account|null>(null);
+  readonly teams=signal<ManagedTeam[]>([]);
+  readonly entries=signal<Entry[]>([]);
+  readonly active=computed(()=>this.teams().filter(t=>!t.archivedUtc));
+  readonly current=computed(()=>this.entries().filter(e=>!['Cancelled','Declined','Expired'].includes(e.status)));
+  readonly pending=computed(()=>this.current().filter(e=>e.status==='Submitted'));
+  readonly waiting=computed(()=>this.current().filter(e=>e.status==='Waiting'));
+  readonly offers=computed(()=>this.current().filter(e=>e.canDecide));
+  readonly upcoming=computed(()=>this.current().filter(e=>!this.past(e)&&e.status==='Accepted')
+      .sort((a,b)=>(a.tournamentDateUtc??'~').localeCompare(b.tournamentDateUtc??'~')));
+  readonly eventCount=computed(()=>new Set(this.upcoming().map(e=>e.tournamentId)).size);
+  readonly previous=computed(()=>this.current().filter(e=>this.past(e)&&e.status==='Accepted'));
+  readonly filter=signal<number|null>(null);
+  readonly filtered=computed(()=>this.entries().filter(e=>!this.filter()||e.managedTeamId===this.filter()));
+  readonly panel=signal(0);
+  readonly tabs=computed(()=>this.da()?['Overblik','Mine hold','Mine tilmeldinger','Mine stævner','Kontoindstillinger']:
+    ['Overview','My teams','My registrations','My tournaments','Account settings']);
+  readonly edit=signal<Profile|null>(null);
+  private editId=0;
+  private key=crypto.randomUUID();
+  readonly busy=signal(false);
+  readonly error=signal('');
+  readonly feedback=signal('');
+  readonly cap=computed(()=>capacityText[this.a.i.language()]);
+  readonly price=price;
+  readonly country=countryName;
+  email=''; currentPassword=''; emailPassword='';
+  passwords={password:'',confirmation:''};
+
+  constructor(){
+    this.a.watchSession();
+    effect(()=>{
+      if(!this.identity || this.auth.user()?.username!==this.identity){
+        this.account.set(null);this.teams.set([]);this.entries.set([]);this.edit.set(null);
+        void this.router.navigateByUrl('/login?returnUrl=/account');
+      }
+    });
+    void this.run(()=>this.load());
+  }
+  statusLabel(e:Entry){return this.cap()[e.status];}
+  private past(e:Entry){
+    if(e.endsUtc)return Date.parse(e.endsUtc)<Date.now();
+    if(!e.tournamentDateUtc)return false;
+    const day=new Date(e.tournamentDateUtc);
+    return day.setHours(23,59,59,999)<Date.now();
+  }
+  private async load(){
+    const profile=await this.a.get<Account>('');
+    if(this.identity!==this.auth.user()?.username)return;
+    if(profile.verifiedUtc){
+      const [teams,entries]=await Promise.all([this.a.get<ManagedTeam[]>('/teams'),this.a.get<Entry[]>('/entries')]);
+      if(this.identity!==this.auth.user()?.username)return;
+      this.teams.set(teams);this.entries.set(entries);
+    }else this.panel.set(4);
+    this.account.set(profile);
+  }
+  private async run(task:()=>Promise<void>){
+    if(this.busy())return;
+    this.error.set('');this.feedback.set('');this.busy.set(true);
+    try{await task();}catch(e){this.error.set(this.a.failure(e));}
+    finally{this.busy.set(false);}
+  }
+  show(n:number,id:number|null=null){
+    this.panel.set(n);this.filter.set(id);this.edit.set(null);this.feedback.set('');this.error.set('');
+    this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';
+    window.scrollTo(0,0);
+  }
+  start(t?:ManagedTeam){
+    this.editId=t?.id??0;this.key=crypto.randomUUID();
+    this.edit.set(t?{...t}:newProfile());this.error.set('');
+    setTimeout(()=>document.querySelector<HTMLInputElement>('app-team-fields input')?.focus());
+  }
+  async save(){
+    const t=this.edit();
+    if(!t||!TeamFields.valid(t))return this.error.set(this.da()?'Kontrollér klub, hold, årgang og antal spillere.':'Check club, team, birth year and squad size.');
+    await this.run(async()=>{
+      if(this.editId)await this.a.put('/teams/'+this.editId,t);
+      else await this.a.create(t,this.key);
+      this.edit.set(null);await this.load();
+    });
+  }
+  async remove(team:ManagedTeam,id:number,name:string){
+    if(await this.confirm.ask((this.da()?'Fjern holdleder ':'Remove manager ')+name+'?'))
+      await this.run(async()=>{
+        await this.a.post('/teams/'+team.id+'/members/'+id+'/remove',{version:team.version});
+        await this.load();
+      });
+  }
+  async archive(team:ManagedTeam){
+    if(await this.confirm.ask(this.da()?'Arkivér '+team.name+'? Tilmeldinger bevares.':'Archive '+team.name+'? Registrations are retained.'))
+      await this.run(async()=>{await this.a.post('/teams/'+team.id+'/archive',{version:team.version});await this.load();});
+  }
+  async decide(e:Entry,action:string,label:string){
+    if(await this.confirm.ask(label+' · '+e.name+' · '+e.category+'?',action!=='accept'))
+      await this.run(async()=>{await this.a.post('/entries/'+e.id,{action,expected:e.status});await this.load();});
+  }
+  settings(kind:'profile'|'email'|'password'|'resend'){
+    const u=this.account()!, da=this.da();
+    const {password,confirmation}=this.passwords;
+    if(kind==='password'&&!validPassword(password,confirmation))return this.error.set(da?'Gentag samme adgangskode på mindst 8 tegn.':'Repeat the same password of at least 8 characters.');
+    if(kind==='profile'&&!PersonFields.valid(u) || kind==='email'&&!validEmail(this.email))
+      return this.error.set(da?'Kontrollér oplysningerne.':'Check the details.');
+    return this.run(async()=>{
+      if(kind==='profile'){
+        await this.a.put('/profile',u);
+        this.feedback.set(da?'Oplysninger gemt.':'Details saved.');
+      }else if(kind==='password'){
+        await this.a.post('/password',{password:this.currentPassword,newPassword:password,confirmation});
+        this.auth.forget();
+      }else{
+        await this.a.post('/'+kind,{email:kind==='email'?this.email:u.email,language:this.a.i.language(),password:kind==='email'?this.emailPassword:undefined});
+        this.emailPassword='';
+        this.feedback.set(da?'Hvis adressen kan bruges, sender vi et link. Tjek din indbakke.':'If the address is eligible, we will send a link. Check your inbox.');
+      }
+    });
+  }
+}

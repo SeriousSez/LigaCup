@@ -15,7 +15,9 @@ namespace LigaCup.API.Endpoints;
 
 public record RegistrationContact(string Name, string Email, string Phone);
 public record TeamInput(string Name, int OfferingId, RegistrationContact? Contact,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PlayerCount = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PlayerCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ManagedTeamId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ProfileVersion = null);
 public record QuoteInput(int OfferingId, int? PlayerCount);
 public record RegistrationInput(string Club, string Country, string? ClubIdentifier, RegistrationContact Contact,
     string? Notes, TeamInput[] Teams, string ReviewToken,
@@ -40,6 +42,12 @@ public static class RegistrationEndpoints
     public static void AddRegistrationLimits(this IServiceCollection services) => services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy("sign-in", http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        options.AddPolicy("account", http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         options.AddPolicy("registration", http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -158,9 +166,27 @@ public static class RegistrationEndpoints
         if (!Guid.TryParseExact(http.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty)
             throw Invalid("operation");
         if (input.Teams is not { Length: >= 1 and <= 20 } || input.Teams.Any(t => t == null)) throw Invalid("teams");
-        var operation = Hash(db.ActorId.HasValue ? $"manual/{db.OrganizationScope}/{db.ActorId}/{key:D}" : key.ToString("D"));
+        var linked = input.Teams.Any(t => t.ManagedTeamId.HasValue);
+        if (linked && (db.ActorId.HasValue || input.Teams.Any(t => !t.ManagedTeamId.HasValue))) throw Invalid("teams");
+        var context = http.HttpContext;
+        if (linked && !context.RequestServices.GetRequiredService<AccountLaunch>().Allows(context)) return Results.NotFound();
+        if (linked && context.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
+        int? participant = linked ? context.AccountId() : null;
+        var operation = Hash(db.ActorId.HasValue ? $"manual/{db.OrganizationScope}/{db.ActorId}/{key:D}" :
+            linked ? $"participant/{participant}/{key:D}" : key.ToString("D"));
         var hash = Hash(JsonSerializer.Serialize(new { slug, input }));
         await using var tx = await db.BeginWriteAsync(ct);
+        var profiles = new Dictionary<int, ManagedTeam>();
+        if (participant is int actor)
+        {
+            if (!await context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>()
+                .IsSessionValidAsync(context.User, ct)) return Results.Unauthorized();
+            var ids = input.Teams.Select(t => t.ManagedTeamId!.Value).Distinct().ToArray();
+            profiles = await ManagedTeams.Memberships(db, actor)
+                .Where(m => m.User.VerifiedUtc != null && ids.Contains(m.ManagedTeamId))
+                .Select(m => m.Team).ToDictionaryAsync(t => t.Id, ct);
+            if (profiles.Count != ids.Length) return Results.NotFound();
+        }
         var saved = await db.Registrations.Include(r => r.Entries).SingleOrDefaultAsync(r => r.OperationHash == operation, ct);
         if (saved != null && !launch.Allows(saved.TournamentId)) throw new KeyNotFoundException();
         if (saved != null)
@@ -192,15 +218,30 @@ public static class RegistrationEndpoints
             ContactName = contact.Name, Email = contact.Email, Phone = contact.Phone,
             EventSnapshot = JsonSerializer.Serialize(review.Event), CreatedUtc = now, ModifiedUtc = now,
         };
+        var keys = new HashSet<string>();
         var ticket = review.Lines.Any(l => l.Allocation == AllocationStatus.Waiting) ? await CategoryCapacity.NextTicket(db, ct) : 0;
         foreach (var (team, line) in input.Teams.Zip(review.Lines))
         {
+            string? categoryKey = null;
+            ManagedTeam? profile = null;
+            if (team.ManagedTeamId is int teamId)
+            {
+                profile = profiles[teamId];
+                if (profile.ArchivedUtc.HasValue || profile.Version != team.ProfileVersion || profile.Name != team.Name ||
+                    profile.Club != registration.Club || profile.Country != registration.Country)
+                    throw new RequestConflictException("profileChanged");
+                categoryKey = $"{teamId}/{line.OfferingId}";
+                if (!keys.Add(categoryKey) || await db.RegisteredTeams.AnyAsync(t => t.ActiveTeamCategory == categoryKey, ct))
+                    throw new RequestConflictException("duplicateTeam");
+            }
             var adult = team.Contact == null ? null : Contact(team.Contact, $"teams[{registration.Entries.Count}].");
             registration.Entries.Add(new RegisteredTeam
             {
+                ManagedTeamId = profile?.Id, SubmittedById = participant, ActiveTeamCategory = categoryKey,
+                ProfileSnapshot = profile == null ? null : ManagedTeams.Snapshot(profile),
                 Allocation = line.Allocation, InitiallyWaiting = line.Allocation == AllocationStatus.Waiting,
                 QueueTicket = line.Allocation == AllocationStatus.Waiting ? ticket++ : null,
-                History = [new AllocationChange { Status = line.Allocation, AtUtc = now, ActorId = db.ActorId,
+                History = [new AllocationChange { Status = line.Allocation, AtUtc = now, ActorId = db.ActorId ?? participant,
                     Action = db.ActorId.HasValue ? "manual" : "submitted" }],
                 PricingModel = line.PricingModel, UnitPriceMinor = line.UnitPriceMinor, PlayerCount = line.PlayerCount,
                 OfferingId = line.OfferingId, Category = line.Category, FeeMinor = line.FeeMinor, Currency = line.Currency,

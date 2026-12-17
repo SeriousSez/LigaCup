@@ -71,6 +71,8 @@ public static class CategoryCapacity
 
     public static void Transition(RegisteredTeam entry, AllocationStatus state, DateTime now, string? action = null, int? actor = null, string? detail = null)
     {
+        if (state is AllocationStatus.Expired or AllocationStatus.Cancelled or AllocationStatus.Declined)
+            entry.ActiveTeamCategory = null;
         entry.Allocation = state;
         entry.OfferKeyHash = null;
         Record(entry, now, action, actor, detail);

@@ -27,7 +27,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
             <fa-icon [icon]="faArrowLeft" aria-hidden="true" />
             {{ t().matchPage.back }}
           </a>
-          @if (auth.isLoggedIn()) {
+          @if (auth.canEdit()) {
             <a
               class="action secondary"
               [routerLink]="['/admin', data.tournament.slug, 'live']"

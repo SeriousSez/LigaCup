@@ -9,7 +9,7 @@ import { toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { switchMap, catchError, of, startWith } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, effect, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '../../core/auth.service';
@@ -82,7 +82,7 @@ type FixtureView = 'rounds' | 'all';
             }
           </span>
           }
-          @if (auth.isLoggedIn()) {
+          @if (auth.canEdit()) {
             <a class="action outlined" [routerLink]="['/admin', data.tournament.slug]">{{ t().tournament.setup }}</a>
             <a class="action secondary" [routerLink]="['/admin', data.tournament.slug, 'live']">
               {{ t().tournament.liveConsole }}
@@ -412,7 +412,7 @@ export class Tournament {
   private readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly locale = this.i18n.locale;
-  protected readonly tab = signal<Tab>('tables');
+  protected readonly tab = signal<Tab>(inject(ActivatedRoute).snapshot.queryParamMap.get('view')==='fixtures'?'fixtures':'tables');
   protected readonly fixtureView = signal<FixtureView>('rounds');
   protected readonly tabs = computed<{ id: Tab; label: string }[]>(() => {
     const labels = this.t().tournament.tabs;

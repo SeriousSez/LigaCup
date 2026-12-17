@@ -1,0 +1,73 @@
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { I18nService } from './i18n/i18n.service';
+import { AuthService } from './auth.service';
+import type { Allocation, Fee } from './registration';
+
+export interface Person {
+  firstName:string; lastName:string; phone:string; email:string;
+}
+export interface Account extends Person { verifiedUtc:string|null; username:string }
+export interface Profile {
+  club:string; name:string; country:string; birthYear:number|null;
+  squadSize:number|null; level:string; playingFormat:string;
+}
+export interface ManagedTeam extends Profile {
+  id:number; version:number; archivedUtc:string|null; role:'Owner'|'Manager';
+  members:{name:string; userId:number; role:'Owner'|'Manager'}[];
+}
+export interface Entry extends Fee {
+  id:number; tournamentId:number; managedTeamId:number; name:string; category:string; title:string; reference:string;
+  createdUtc:string; tournamentDateUtc:string|null; endsUtc:string|null; expiresUtc:string|null;
+  slug:string|null; competition:string|null; schedule:string|null; status:Allocation; canCancel:boolean; canDecide:boolean;
+}
+export const newProfile = ():Profile => ({club:'',name:'',country:'DK',birthYear:null,squadSize:null,level:'',playingFormat:''});
+export const validEmail = (s:string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+export const validPassword = (p:string,confirm:string) => !!p.trim() && p.length>=8 && p===confirm;
+
+@Injectable({providedIn:'root'})
+export class Accounts {
+  readonly i=inject(I18nService);
+  readonly da=computed(()=>this.i.language()==='da');
+  private readonly http=inject(HttpClient);
+  private readonly url=environment.apiBaseUrl+'/api/account';
+  readonly enabled=signal(false);
+  readonly ready=this.get<{enabled:boolean}>('/availability').then(r=>this.enabled.set(r.enabled)).catch(()=>{});
+  // Component-scoped checks keep private data out of an expired or switched session.
+  watchSession() {
+    const auth=inject(AuthService);
+    const destroy=inject(DestroyRef);
+    const check=()=>{
+      if(this.enabled() && auth.isLoggedIn()) void this.get<Account>('').catch(e=>{
+        if(e instanceof HttpErrorResponse && e.status===404)this.enabled.set(false);
+      });
+    };
+    window.addEventListener('focus',check);
+    destroy.onDestroy(()=>window.removeEventListener('focus',check));
+    effect(cleanup=>{
+      const session=auth.user();
+      if(!session || !this.enabled())return;
+      const timer=setTimeout(check,Math.max(1000,Date.parse(session.expiresUtc)-Date.now()));
+      cleanup(()=>clearTimeout(timer));
+    });
+  }
+  get<T>(path:string){ return firstValueFrom(this.http.get<T>(this.url+path)); }
+  post<T=void>(path:string,body:unknown,operation?:string){
+    return firstValueFrom(this.http.post<T>(this.url+path, body,operation ? {headers:{'Idempotency-Key':operation}} : {}));
+  }
+  put(path:string,body:unknown){return firstValueFrom(this.http.put<void>(this.url+path,body));}
+  create(team:Profile,key:string){return this.post<{id:number}>('/teams',team,key);}
+  failure(e:unknown){
+    const da=this.da();
+    if(e instanceof HttpErrorResponse){
+      if(e.status===429)return da?'Vent et øjeblik, og prøv igen.':'Please wait and try again.';
+      if(e.status===409)return da?'Oplysningerne er ændret. Genindlæs siden.':'Details have changed. Reload the page.';
+      if(e.error?.errors?.token)return da?'Linket er udløbet eller ugyldigt. Bed om et nyt link.':'Invalid or expired link. Request a new one.';
+      if(e.error?.errors?.currentPassword)return da?'Kontrollér din nuværende adgangskode.':'Check your current password.';
+      if(e.status===400)return da?'Kontrollér de indtastede oplysninger.':'Check the details you entered.';
+    }
+    return da?'Det lykkedes ikke. Prøv igen.':'Something went wrong. Please try again.';
+  }
+}

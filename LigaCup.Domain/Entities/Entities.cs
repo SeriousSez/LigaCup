@@ -276,6 +276,11 @@ public class User
     public int Id { get; set; }
     public string Username { get; set; } = string.Empty;
     public string? Email { get; set; }
+    public string? EmailKey { get; set; }
+    public DateTime? VerifiedUtc { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public string? Phone { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
     public UserRole Role { get; set; } = UserRole.Viewer;
     public bool IsActive { get; set; } = true;

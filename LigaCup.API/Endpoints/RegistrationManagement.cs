@@ -254,6 +254,9 @@ internal static partial class RegistrationManagement
         var fee = needsCount ? (int?)null : ParticipationPricing.Total(dest.Pricing(l), unit, e.CurrentPlayers, dest.MaxPlayers(l));
         var currency = dest.InheritFee ? l.DefaultCurrency ?? "DKK" : dest.Currency;
         var blocked = needsCount ? "squadLimit" : e.SportingTeamId.HasValue ? "withdrawFirst" : e.Allocation == AllocationStatus.Offered ? "activeOffer" : availability != RegistrationAvailability.Open && !canWait ? availability.ToString() : null;
+        var targetKey = e.ManagedTeamId.HasValue ? $"{e.ManagedTeamId}/{dest.Id}" : null;
+        if (targetKey != null && await db.RegisteredTeams.AnyAsync(t => t.ActiveTeamCategory == targetKey, ct))
+            blocked = "ineligible";
         var preview = new
         {
             from = e.Category,
@@ -275,6 +278,7 @@ internal static partial class RegistrationManagement
             throw new RequestConflictException(blocked ?? "transferChanged");
         var from = e.Category;
         e.OriginalCategory ??= from;
+        e.ActiveTeamCategory = targetKey;
         e.OfferingId = dest.Id; e.Category = dest.Name;
         e.QueueTicket = canWait ? await CategoryCapacity.NextTicket(db, ct) : null;
         CategoryCapacity.Transition(e, result, now, "transfer", db.ActorId, $"{from} → {dest.Name}");

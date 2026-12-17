@@ -104,6 +104,12 @@ internal static class CapacityEndpoints
         var l = await Listing(slug, db, ct);
         var r = await db.Registrations.Include(r => r.Entries).SingleAsyncOrMissing(r => r.TournamentId == l.TournamentId
             && r.OrganizationId == db.OrganizationScope && r.Reference == reference, ct);
+        await CancelEntries(l, r, id, db, db.ActorId, ct);
+        return Results.NoContent();
+    }
+
+    internal static async Task CancelEntries(CommercialListing l, TeamRegistration r, int? id, LigaCupContext db, int? actor, CancellationToken ct)
+    {
         if (id.HasValue && !r.Entries.Any(e => e.Id == id)) throw new KeyNotFoundException();
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
         if (r.Entries.Any(e => (id == null || e.Id == id) && e.SportingTeamId != null)) throw new RequestConflictException("withdrawFirst");
@@ -111,13 +117,12 @@ internal static class CapacityEndpoints
         {
             if (e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired) continue;
             var expired = e.Allocation is AllocationStatus.CheckoutReserved or AllocationStatus.Offered && e.ExpiresUtc <= now;
-            CategoryCapacity.Transition(e, expired ? AllocationStatus.Expired : AllocationStatus.Cancelled, now, expired ? "expired" : "cancel", db.ActorId);
+            CategoryCapacity.Transition(e, expired ? AllocationStatus.Expired : AllocationStatus.Cancelled, now, expired ? "expired" : "cancel", actor);
         }
         if (r.Entries.All(e => e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired)
             && r.Entries.Any(e => e.Allocation == AllocationStatus.Cancelled)) r.Status = RegistrationStatus.Cancelled;
         await db.SaveChangesAsync(ct);
         await CategoryCapacity.Reconcile(db, l, now, ct);
-        return Results.NoContent();
     }
 
     private static string Digest(string key) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("liga-place-offer-v1/" + key)));
@@ -145,6 +150,13 @@ internal static class CapacityEndpoints
         var hash = Digest(input.Credential);
         var e = await db.RegisteredTeams.Include(e => e.Registration).SingleOrDefaultAsync(e => e.OfferKeyHash == hash, ct);
         if (e?.Allocation != AllocationStatus.Offered || e.OfferingId == null || !launch.Allows(e.Registration.TournamentId)) return Results.NotFound();
+        var result = await ResolveOffer(e, input.Action, db, now, null, ct);
+        if (result is IStatusCodeHttpResult { StatusCode: 200 or 410 }) await tx.CommitOwnedAsync(ct);
+        return result;
+    }
+
+    internal static async Task<IResult> ResolveOffer(RegisteredTeam e, string action, LigaCupContext db, DateTime now, int? actor, CancellationToken ct)
+    {
         var l = await CommercialEndpoints.Listings(db).SingleOrDefaultAsync(l => l.TournamentId == e.Registration.TournamentId
             && l.Tournament.OrganizationId == e.Registration.OrganizationId && db.PublishedTournaments.Any(t => t.Id == l.TournamentId), ct);
         if (l == null) return Results.NotFound();
@@ -152,19 +164,17 @@ internal static class CapacityEndpoints
         await CategoryCapacity.Reconcile(db, l, now, ct);
         if (e.Allocation == AllocationStatus.Expired)
         {
-            await tx.CommitOwnedAsync(ct);
             return Results.StatusCode(StatusCodes.Status410Gone);
         }
         var counts = await CategoryCapacity.Read(db, [o.Id], now, ct);
         var canAccept = o.Availability(l, true, now, counts.GetValueOrDefault(o.Id).Used - 1) == RegistrationAvailability.Open;
-        if (input.Action == "accept" && !canAccept) return Results.Conflict();
-        if (input.Action != "inspect")
+        if (action == "accept" && !canAccept) return Results.Conflict();
+        if (action != "inspect")
         {
-            CategoryCapacity.Transition(e, input.Action == "accept" ? AllocationStatus.Accepted : AllocationStatus.Declined, now);
+            CategoryCapacity.Transition(e, action == "accept" ? AllocationStatus.Accepted : AllocationStatus.Declined, now, actor: actor);
             await db.SaveChangesAsync(ct);
             await CategoryCapacity.Reconcile(db, l, now, ct);
         }
-        await tx.CommitOwnedAsync(ct);
         return Results.Ok(new { e.Name, e.Category, feeMinor = e.CurrentFeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept,
             tournament = l.PublicTitle ?? l.Tournament.Name, l.Tournament.TournamentDateUtc, venue = l.Venue ?? l.VenueVersion?.Read().Name ?? l.Tournament.Location });
     }

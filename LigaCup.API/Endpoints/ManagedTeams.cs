@@ -1,0 +1,190 @@
+using System.Text.Json;
+using LigaCup.ApplicationService.Services;
+using LigaCup.ApplicationService.Security;
+using LigaCup.Domain.Entities;
+using LigaCup.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using static LigaCup.API.Endpoints.RegistrationEndpoints;
+
+namespace LigaCup.API.Endpoints;
+
+public record TeamProfile(string Club, string Name, int BirthYear, string Country, string? PlayingFormat,
+    string? Level, int? SquadSize, int Version = 0);
+public record TeamVersion(int Version);
+public record ParticipantDecision(string Action, AllocationStatus Expected);
+
+internal static class ManagedTeams
+{
+    internal static void MapManagedTeams(this RouteGroupBuilder mine)
+    {
+        var group = mine.MapGroup("");
+        group.AddEndpointFilter((context, next) => context.HttpContext.Account().VerifiedUtc == null
+            ? ValueTask.FromResult<object?>(Results.Forbid()) : next(context));
+        group.MapGet("/teams", Teams);
+        group.MapPost("/teams", Create);
+        group.MapPut("/teams/{id:int}", Update);
+        group.MapPost("/teams/{id:int}/archive", Archive);
+        group.MapPost("/teams/{id:int}/members/{memberId:int}/remove", RemoveManager);
+        group.MapGet("/entries", Entries);
+        group.MapPost("/entries/{id:int}", Decide);
+    }
+
+    internal static ManagedTeam Build(TeamProfile? input, string key, DateTime now)
+    {
+        var team = new ManagedTeam { CreationKey = key, CreatedUtc = now };
+        Apply(team, input, now);
+        return team;
+    }
+
+    private static void Apply(ManagedTeam team, TeamProfile? input, DateTime now)
+    {
+        if (input == null) throw new RequestValidationException("team", "required");
+        team.Club = Text(input.Club, "club", 120)!;
+        team.Name = Text(input.Name, "teamName", 120)!;
+        team.Country = Country(input.Country);
+        if (input.BirthYear < 1900 || input.BirthYear > now.Year) throw new RequestValidationException("birthYear", "invalid");
+        if (input.SquadSize is <= 0) throw new RequestValidationException("squadSize", "invalid");
+        team.BirthYear = input.BirthYear;
+        team.SquadSize = input.SquadSize;
+        team.Level = Text(input.Level, "level", 60, false);
+        team.PlayingFormat = Text(input.PlayingFormat, "playingFormat", 40, false);
+    }
+
+    internal static string Snapshot(ManagedTeam t) => JsonSerializer.Serialize(new
+    {
+        t.Club, t.Name, t.Country, t.BirthYear, t.PlayingFormat, t.Level, t.SquadSize, t.Version, t.ArchivedUtc
+    });
+
+    private static void Record(ManagedTeam team, int actor, DateTime now, string? change = null)
+    {
+        team.ModifiedUtc = now;
+        team.Version++;
+        team.History.Add(new ProfileRevision { Version = team.Version, AtUtc = now, ActorId = actor,
+            Snapshot = change ?? Snapshot(team) });
+    }
+
+    internal static void Add(LigaCupContext db, ManagedTeam team, int creator)
+    {
+        team.Members.Add(new() { UserId = creator, JoinedUtc = team.CreatedUtc, Role = TeamRole.Owner });
+        Record(team, creator, team.CreatedUtc);
+        db.ManagedTeams.Add(team);
+    }
+
+    internal static IQueryable<TeamMembership> Memberships(LigaCupContext db, int userId) =>
+        db.TeamMemberships.Where(m => m.UserId == userId && m.User.IsActive &&
+            (m.Role == TeamRole.Owner || m.Role == TeamRole.Manager));
+
+    private static async Task<IResult> Teams(HttpContext h, LigaCupContext db, CancellationToken ct)
+    {
+        var teams = await Memberships(db, h.AccountId()).Include(m => m.Team).ThenInclude(t => t.Members)
+            .ThenInclude(m => m.User).AsNoTrackingWithIdentityResolution().OrderBy(m => m.Team.ArchivedUtc != null).ThenBy(m => m.Team.Name).ToListAsync(ct);
+        return Results.Ok(teams.Select(m =>
+        {
+            var t = m.Team;
+            return new { t.Id, t.Club, t.Name, t.Country, t.BirthYear, t.Level, t.PlayingFormat, t.SquadSize,
+                t.Version, t.ArchivedUtc, t.CreatedUtc, t.ModifiedUtc, m.Role,
+                members = t.Members.Select(member => new { member.UserId, member.Role, member.JoinedUtc,
+                    name = member.User.FirstName == null ? member.User.Username : member.User.FirstName + " " + member.User.LastName }) };
+        }));
+    }
+
+    private static async Task<IResult> Create(TeamProfile input, HttpContext h, LigaCupContext db, CancellationToken ct)
+    {
+        if (!Guid.TryParseExact(h.Request.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty)
+            throw new RequestValidationException("operation", "invalid");
+        var operation = RefreshTokenGenerator.Hash($"team/{h.AccountId()}/{key:D}");
+        var saved = await Memberships(db, h.AccountId()).Where(m => m.Team.CreationKey == operation)
+            .Select(m => (int?)m.ManagedTeamId).SingleOrDefaultAsync(ct);
+        if (saved != null) return Results.Ok(new { id = saved });
+        var team = Build(input, operation, db.Now());
+        Add(db, team, h.AccountId());
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { team.Id });
+    }
+
+    private static async Task<ManagedTeam> Load(LigaCupContext db, int actor, int id, int version, bool owner = false)
+    {
+        var team = await Memberships(db, actor).Where(m => m.ManagedTeamId == id && (!owner || m.Role == TeamRole.Owner))
+            .Select(m => m.Team).SingleOrDefaultAsync() ?? throw new KeyNotFoundException();
+        if (team.ArchivedUtc != null || team.Version != version) throw new RequestConflictException("revision");
+        return team;
+    }
+
+    private static async Task<IResult> Update(int id, TeamProfile input, HttpContext h, LigaCupContext db)
+    {
+        var team = await Load(db, h.AccountId(), id, input.Version);
+        Apply(team, input, db.Now());
+        Record(team, h.AccountId(), db.Now());
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Archive(int id, TeamVersion input, HttpContext h, LigaCupContext db)
+    {
+        var team = await Load(db, h.AccountId(), id, input.Version, true);
+        team.ArchivedUtc = db.Now();
+        Record(team, h.AccountId(), db.Now());
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RemoveManager(int id, int memberId, TeamVersion input, HttpContext h, LigaCupContext db)
+    {
+        var team = await Load(db, h.AccountId(), id, input.Version, true);
+        var member = await db.TeamMemberships.SingleOrDefaultAsync(m =>
+            m.ManagedTeamId == id && m.UserId == memberId && m.Role == TeamRole.Manager) ?? throw new KeyNotFoundException();
+        db.TeamMemberships.Remove(member);
+        Record(team, h.AccountId(), db.Now(), JsonSerializer.Serialize(new { removedManager = memberId }));
+        return Results.NoContent();
+    }
+
+    private static IQueryable<RegisteredTeam> Mine(LigaCupContext db, int actor)
+    {
+        var memberships = Memberships(db, actor);
+        return db.RegisteredTeams.Where(e => e.ManagedTeamId != null && memberships.Any(m => m.ManagedTeamId == e.ManagedTeamId));
+    }
+
+    private static async Task<IResult> Entries(HttpContext h, LigaCupContext db, RegistrationLaunch launch, CancellationToken ct)
+    {
+        var now = db.Now();
+        var rows = await (from e in Mine(db, h.AccountId()).AsNoTracking()
+            orderby e.Registration.CreatedUtc descending, e.Id
+            select new { entry = e, e.Registration.Reference, e.Registration.CreatedUtc, e.Registration.TournamentId,
+                e.Registration.EventSnapshot,
+                slug = db.PublishedTournaments.Where(t => t.Id == e.Registration.TournamentId).Select(t => t.Slug).FirstOrDefault(),
+                schedule = db.PublishedTournaments.Where(t => t.Matches.Any() &&
+                    (t.Teams.Any(team => team.Id == e.SportingTeamId) || db.Set<ParticipationOffering>()
+                        .Any(o => o.Id == e.OfferingId && o.CompetitionId == t.Id) || t.Id == e.Registration.TournamentId))
+                    .OrderBy(t => t.Id == e.Registration.TournamentId).ThenBy(t => t.Id)
+                    .Select(t => t.Slug).FirstOrDefault(),
+                competition = db.PublishedTournaments.Where(t => t.Teams.Any(team => team.Id == e.SportingTeamId))
+                    .Select(t => t.Slug).FirstOrDefault() }).ToListAsync(ct);
+        return Results.Ok(rows.Select(r =>
+        {
+            var e = r.entry;
+            var info = JsonSerializer.Deserialize<RegistrationEvent>(r.EventSnapshot)!;
+            var status = e.Allocation is AllocationStatus.Offered or AllocationStatus.CheckoutReserved && e.ExpiresUtc <= now
+                ? AllocationStatus.Expired : e.Allocation;
+            var allowed = launch.AllowsPublic(r.TournamentId);
+            return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor,
+                e.CurrentPlayers, status, e.ExpiresUtc, r.Reference, r.CreatedUtc, info.Title, info.TournamentDateUtc, info.EndsUtc,
+                r.TournamentId, r.slug, r.competition, r.schedule,
+                canCancel = allowed && e.SportingTeamId == null && status is AllocationStatus.Submitted or AllocationStatus.Waiting or AllocationStatus.Accepted,
+                canDecide = allowed && launch.OffersEnabled && r.slug != null && status == AllocationStatus.Offered };
+        }));
+    }
+
+    private static async Task<IResult> Decide(int id, ParticipantDecision input, HttpContext h, LigaCupContext db,
+        RegistrationLaunch launch, CancellationToken ct)
+    {
+        var entry = await Mine(db, h.AccountId()).Include(e => e.Registration).ThenInclude(r => r.Entries)
+            .SingleOrDefaultAsync(e => e.Id == id, ct) ?? throw new KeyNotFoundException();
+        if (!launch.AllowsPublic(entry.Registration.TournamentId)) return Results.NotFound();
+        if (entry.Allocation != input.Expected || entry.SportingTeamId != null) throw new RequestConflictException("revision");
+        if (input.Action is "accept" or "decline" && launch.OffersEnabled && entry.Allocation == AllocationStatus.Offered)
+            return await CapacityEndpoints.ResolveOffer(entry, input.Action, db, db.Now(), h.AccountId(), ct);
+        if (input.Action != "cancel" || entry.Allocation is not (AllocationStatus.Submitted or AllocationStatus.Waiting or AllocationStatus.Accepted))
+            return Results.Conflict();
+        var listing = await CommercialEndpoints.Listings(db).SingleAsync(l => l.TournamentId == entry.Registration.TournamentId, ct);
+        await CapacityEndpoints.CancelEntries(listing, entry.Registration, id, db, h.AccountId(), ct);
+        return Results.NoContent();
+    }
+}

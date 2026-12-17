@@ -225,7 +225,7 @@ public class MigrationTests
         await LogicalDump(restored, dump, restore:true);
         await using var recovered = Context(restored);
         Assert.Equal(await old.Database.GetAppliedMigrationsAsync(), await recovered.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(new[] { "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions" },
+        Assert.Equal(new[] { "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions", "20261217010747_ParticipantAccounts" },
             await recovered.Database.GetPendingMigrationsAsync());
         await recovered.Database.MigrateAsync();
         Assert.Equal(recovered.Database.GetMigrations(), await recovered.Database.GetAppliedMigrationsAsync());
@@ -246,6 +246,44 @@ public class MigrationTests
         Assert.Null(entry.PlayerCount);
         var match = await recovered.Matches.SingleAsync();
         Assert.Equal((77, 52, 61, 62, 3, 1), (match.Id, match.GroupId, match.HomeTeamId, match.AwayTeamId, match.HomeScore, match.AwayScore));
+    }
+
+    [LocalDumpFact]
+    public async Task ParticipantMigrationRestoresPopulatedR2BAndPreservesLegacyIdentityAndResults()
+    {
+        const string baseline = "20261215133607_PlayingConditions";
+        using var source = new LocalMySqlDatabase();
+        using var restored = new LocalMySqlDatabase();
+        using var fixture = new MigrationFixture();
+        await using var old = Context(source);
+        await PlayingConditionsTests.SeedPreviousVersion(old);
+        await old.Database.MigrateAsync();
+        var legacy = new User { Id = 22, Username = "legacy", PasswordHash = "preserved-hash" };
+        old.Users.Add(legacy);
+        old.OrganizationMemberships.Add(new() { User = legacy, OrganizationId = 1, Role = LigaCup.Domain.Enums.OrganizationRole.Owner });
+        await old.SaveChangesAsync();
+        await old.GetService<IMigrator>().MigrateAsync(baseline);
+        var dump = Path.Combine(fixture.Root, "r2b.sql");
+        await LogicalDump(source, dump, restore:false);
+        await LogicalDump(restored, dump, restore:true);
+        await using var recovered = Context(restored);
+        Assert.Equal(baseline, (await recovered.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Equal("20261217010747_ParticipantAccounts", Assert.Single(await recovered.Database.GetPendingMigrationsAsync()));
+        await recovered.Database.MigrateAsync();
+        Assert.Empty(await recovered.Database.GetPendingMigrationsAsync());
+        var owner = await recovered.OrganizationMemberships.Include(m => m.User).SingleAsync();
+        Assert.Equal((1, 22, "legacy", "preserved-hash"), (owner.OrganizationId, owner.UserId, owner.User.Username, owner.User.PasswordHash));
+        Assert.Empty(await recovered.TeamMemberships.ToListAsync());
+        Assert.Empty(await recovered.ManagedTeams.ToListAsync());
+        var row = await recovered.RegisteredTeams.Include(e => e.Registration).SingleAsync();
+        Assert.Null(row.ManagedTeamId);
+        Assert.Null(row.SubmittedById);
+        Assert.Equal(("R2AHISTORY", 57, 61, 8, 40000, "DKK"),
+            (row.Registration.Reference, row.OfferingId, row.SportingTeamId, row.PlayerCount, row.FeeMinor, row.Currency));
+        var match = await recovered.Matches.SingleAsync();
+        Assert.Equal((77, 52, 61, 62, 3, 1), (match.Id, match.GroupId, match.HomeTeamId, match.AwayTeamId, match.HomeScore, match.AwayScore));
+        Assert.Equal("indoor-cup", (await recovered.PublishedTournaments.SingleAsync()).Slug);
+        Assert.Equal(baseline, (await old.Database.GetAppliedMigrationsAsync()).Last());
     }
 
     [LocalDumpFact]

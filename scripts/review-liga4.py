@@ -282,7 +282,7 @@ def review(pw, password, media):
     browser.close()
 
 
-def main(review_session=review, private_root=None, *, with_media=True):
+def main(review_session=review, private_root=None, *, with_media=True, account_review=False):
     dist=Path(os.environ.get("LIGACUP_REVIEW_WEB_DIST",OUT/"browser-build/browser"))
     assert (dist/"index.html").exists()
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
@@ -317,7 +317,7 @@ def main(review_session=review, private_root=None, *, with_media=True):
                         if urlopen(API+"/api/health",timeout=1).status==200: break
                     except OSError: time.sleep(.15)
                 else: raise RuntimeError("Review API did not become ready")
-                with sync_playwright() as pw: review_session(pw,password,media)
+                with sync_playwright() as pw: review_session(pw,password,site if account_review else media)
             finally:
                 process.terminate()
                 process.wait(timeout=10)

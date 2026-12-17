@@ -5,7 +5,10 @@ import { PRIVATE_PREVIEW } from './core/public-page';
 import { TournamentStore } from './core/tournament.store';
 import { LiveService } from './core/live.service';
 import type { Strings } from './core/i18n/strings';
-import { Routes } from '@angular/router';
+import { Accounts } from './core/accounts';
+import { AuthService } from './core/auth.service';
+import { inject } from '@angular/core';
+import { Router, CanActivateFn, Routes } from '@angular/router';
 
 import { reviewRoutes } from './review.routes';
 
@@ -20,7 +23,20 @@ function editorialRoute(page: EditorialPage, language: Language) {
     };
 }
 
+const accountGuard: CanActivateFn = async (route,state) => {
+    const accounts=inject(Accounts), auth=inject(AuthService), router=inject(Router);
+    await accounts.ready;
+    if(!accounts.enabled())return router.parseUrl('/login');
+    if(route.data['action'])return true;
+    return auth.isLoggedIn() || router.createUrlTree(['/login'],{queryParams:{returnUrl:state.url}});
+};
+
 export const routes: Routes = [
+    ...['signup','forgot','verify','reset','confirm-email'].map(action=>({
+        path: action==='signup'?action:'account/'+action, data:{action}, canActivate:[accountGuard],
+        loadComponent:()=>import('./pages/account/access').then(m=>m.Access)
+    })),
+    {path:'account', canActivate:[accountGuard],loadComponent:()=>import('./pages/account/dashboard').then(m=>m.Dashboard)},
     ...reviewRoutes,
     editorialRoute('about', 'da'), editorialRoute('about', 'en'),
     editorialRoute('contact', 'da'), editorialRoute('contact', 'en'),

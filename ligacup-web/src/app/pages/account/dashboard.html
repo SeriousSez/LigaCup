@@ -1,0 +1,145 @@
+@if(error()){<p role="alert" class="problem">{{error()}}</p>}
+@if(feedback()){<p role="status" class="note">{{feedback()}}</p>}
+@if(account();as user){
+  <div class="workspace">
+    <nav [attr.aria-label]="da()?'Min konto':'My account'">
+      <div class="identity"><b>{{user.firstName || user.username}}</b><small>{{da()?'Min konto':'My account'}}</small></div>
+      @for(tab of tabs();track $index){
+        <button [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">{{tab}}</button>
+      }
+    </nav>
+    <section class="stack">
+      <div class="spread">
+        <h1>{{tabs()[panel()]}}</h1>
+        @if(panel()===1 && !edit()){<button class="primary" (click)="start()">+ {{da()?'Nyt hold':'New team'}}</button>}
+        @if(panel()===0 || panel()===3){<a class="action primary" routerLink="/staevner/oversigt">{{da()?'Find stævner':'Find tournaments'}} →</a>}
+      </div>
+      @switch(panel()){
+        @case(0){
+          <div class="numbers">
+            @for(metric of [upcoming(),pending(),waiting()];track $index){
+              <button class="card" (click)="show($index===0?3:2)"><b>{{$index===0?eventCount():metric.length}}</b>
+                {{(da()?['Kommende stævner','Afventer svar','På venteliste']:['Upcoming events','Pending','On waiting list'])[$index]}}</button>
+            }
+          </div>
+          @if(offers().length){<h2>{{da()?'Svar på tilbud':'Respond to offers'}}</h2>
+            <ng-container *ngTemplateOutlet="rows;context:{$implicit:offers()}"/>}
+          <div class="spread"><h2>{{tabs()[1]}}</h2><button class="outlined" (click)="show(1)">{{da()?'Administrér hold':'Manage teams'}} →</button></div>
+          <div class="grid">
+            @for(t of active(); track t.id){
+              <button class="card shortcut" (click)="show(2,t.id)"><strong>{{t.name}}</strong><span>{{t.club}} · {{t.birthYear}}</span></button>
+            }
+          </div>
+          <h2>{{da()?'Kommende stævner':'Upcoming tournaments'}}</h2>
+          <ng-container *ngTemplateOutlet="rows;context:{$implicit:upcoming()}"/>
+        }
+        @case(1){
+          @if(edit();as team){
+            <form class="stack card" (ngSubmit)="save()">
+              <app-team-fields [team]="team"/>
+              <div class="actions"><button type="button" class="outlined" (click)="edit.set(null)">{{da()?'Annuller':'Cancel'}}</button>
+                <button class="primary" [disabled]="busy()">{{da()?'Gem hold':'Save team'}}</button></div>
+            </form>
+          }@else{
+            <div class="grid">
+              @for(t of teams();track t.id){
+                <article class="card stack" [class.archived]="!!t.archivedUtc">
+                  <div><small>{{t.club}} · {{country(t.country,a.i.locale())}}</small>
+                    <h2>{{t.name}}</h2>
+                    <p>{{t.birthYear}} {{t.playingFormat}} {{t.level}} @if(t.squadSize){ · {{t.squadSize}} {{da()?'spillere':'players'}}}</p></div>
+                  <div class="members">
+                    @for(m of t.members;track m.userId){
+                      <p>{{m.name}} · {{m.role==='Owner'?(da()?'Ejer':'Owner'):(da()?'Holdleder':'Manager')}}
+                        @if(!t.archivedUtc && t.role==='Owner' && m.role==='Manager'){
+                          <button class="link" (click)="remove(t,m.userId,m.name)">{{da()?'Fjern':'Remove'}}</button>
+                        }
+                      </p>
+                    }
+                  </div>
+                  <div class="row">
+                    @if(t.archivedUtc){<strong>{{da()?'Arkiveret':'Archived'}}</strong>}
+                    @else{
+                      <button class="outlined" (click)="start(t)">{{da()?'Redigér':'Edit'}}</button>
+                      @if(t.role==='Owner'){<button class="neutral" (click)="archive(t)">{{da()?'Arkivér':'Archive'}}</button>}
+                    }
+                    <button class="link" (click)="show(2,t.id)">{{da()?'Tilmeldinger':'Registrations'}} →</button>
+                  </div>
+                </article>
+              }@empty{<p>{{da()?'Du har ingen hold endnu.':'You have no teams yet.'}}</p>}
+            </div>
+          }
+        }
+        @case(2){
+          @if(filter()){<button class="outlined" (click)="show(2)">{{da()?'Vis alle hold':'Show all teams'}}</button>}
+          <ng-container *ngTemplateOutlet="rows;context:{$implicit:filtered()}"/>
+        }
+        @case(3){
+          <h2>{{da()?'Kommende':'Upcoming'}}</h2><ng-container *ngTemplateOutlet="rows;context:{$implicit:upcoming()}"/>
+          <h2>{{da()?'Tidligere':'Past'}}</h2><ng-container *ngTemplateOutlet="rows;context:{$implicit:previous()}"/>
+        }
+        @case(4){
+          <div class="card stack">
+            <div class="spread"><h2>{{user.email || user.username}}</h2>
+              <strong>{{user.verifiedUtc?(da()?'Bekræftet':'Verified'):(da()?'Ikke bekræftet':'Unverified')}}</strong></div>
+            @if(!user.verifiedUtc){
+              <p>{{da()?'Bekræft din e-mail for at få adgang til hold og tilmeldinger.':'Verify your email to access teams and registrations.'}}</p>
+              @if(user.email){<button class="outlined" [disabled]="busy()" (click)="settings('resend')">{{da()?'Send igen':'Resend verification'}}</button>}
+            }
+            <app-person-fields [person]="user"/>
+            <div class="actions"><button class="primary" [disabled]="busy()" (click)="settings('profile')">{{da()?'Gem oplysninger':'Save details'}}</button></div>
+          </div>
+          <form class="card stack" (ngSubmit)="settings('email')">
+            <h2>{{da()?'Skift e-mail':'Change email'}}</h2>
+            <div class="fields">
+              <label>{{da()?'Ny e-mail':'New email'}}<input type="email" required autocomplete="email" name="email" [(ngModel)]="email"></label>
+              <div><label for="email-proof">{{da()?'Nuværende adgangskode':'Current password'}}</label>
+                <app-password-input><input id="email-proof" appPassword type="password" autocomplete="current-password" name="email-proof" [(ngModel)]="emailPassword"/></app-password-input></div>
+            </div>
+            <div class="actions"><button class="outlined" [disabled]="busy()">{{da()?'Send bekræftelse':'Send verification'}}</button></div>
+          </form>
+          <form class="card stack" (ngSubmit)="settings('password')">
+            <h2>{{da()?'Skift adgangskode':'Change password'}}</h2>
+            <p>{{da()?'Du logges ud på alle enheder.':'You will be signed out on every device.'}}</p>
+            <label for="current">{{da()?'Nuværende adgangskode':'Current password'}}</label>
+            <app-password-input><input id="current" type="password" appPassword autocomplete="current-password" name="current" [(ngModel)]="currentPassword"/></app-password-input>
+            <app-new-password [values]="passwords"/>
+            <div class="actions"><button class="outlined" [disabled]="busy()">{{da()?'Skift adgangskode':'Change password'}}</button></div>
+          </form>
+          <button class="secondary" (click)="auth.logout()">{{a.i.t().nav.signOut}}</button>
+        }
+      }
+    </section>
+  </div>
+}@else if(busy()){<p role="status">{{da()?'Henter oplysninger…':'Loading details…'}}</p>}
+
+<ng-template #rows let-items>
+  @for(e of items;track e.id){
+    <article class="card stack">
+      <div class="spread"><h3>{{e.title}}</h3>
+        <strong class="status">{{e.status==='Submitted'?(da()?'Afventer bekræftelse':'Pending confirmation'):e.status==='Accepted'?(da()?'Bekræftet':'Confirmed'):statusLabel(e)}}</strong></div>
+      <p>{{e.name}} · {{e.category}} · {{e.tournamentDateUtc|date:'mediumDate':undefined:a.i.locale()}}</p>
+      @if(panel()===2 || e.canDecide){
+        <p>{{['Waiting','Offered'].includes(e.status)?cap().potential:(da()?'Deltagergebyr':'Participation fee')}} · {{price(e,a.i.locale())}}</p>
+        <small>{{e.reference}} · {{da()?'Tilmeldt':'Registered'}} {{e.createdUtc|date:'mediumDate':undefined:a.i.locale()}}</small>
+      }
+      @if(e.canDecide){
+        <p>{{da()?'Svar inden':'Reply by'}} {{e.expiresUtc|date:'short':undefined:a.i.locale()}}</p>
+        <div class="row"><button class="primary" (click)="decide(e,'accept',da()?'Acceptér plads':'Accept place')">{{da()?'Acceptér plads':'Accept place'}}</button>
+          <button class="outlined" (click)="decide(e,'decline',da()?'Afslå':'Decline')">{{da()?'Afslå':'Decline'}}</button></div>
+      }
+      <div class="spread">
+        @if(e.competition||e.slug||e.schedule;as slug){
+          <div class="row"><a [routerLink]="['/',e.slug||slug]">{{da()?'Se stævne':'View tournament'}}</a>
+            @if(e.schedule){
+              <a [routerLink]="['/',e.schedule]">{{da()?'Stilling':'Standings'}}</a>
+              <a [routerLink]="['/',e.schedule]" [queryParams]="{view:'fixtures'}">{{da()?'Kampe og resultater':'Fixtures and results'}}</a>
+            }</div>
+        }
+        @if(e.canCancel && panel()===2){<button class="outlined" (click)="decide(e,'cancel',da()?'Annullér tilmelding':'Cancel registration')">{{da()?'Annullér tilmelding':'Cancel registration'}}</button>}
+      </div>
+    </article>
+  }@empty{<p class="card muted">{{da()?'Ingen tilmeldinger at vise.':'No registrations to show.'}}</p>}
+</ng-template>
+<app-confirm-dialog [open]="!!confirm.pending()" [destructive]="!!confirm.pending()?.destructive" [title]="da()?'Bekræft':'Confirm'"
+  [message]="confirm.pending()?.message||''" [confirmLabel]="da()?'Ja':'Yes'" [cancelLabel]="da()?'Tilbage':'Back'"
+  (confirmed)="confirm.finish(true)" (cancelled)="confirm.finish(false)"/>

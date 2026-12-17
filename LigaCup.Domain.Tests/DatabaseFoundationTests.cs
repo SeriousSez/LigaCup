@@ -130,7 +130,7 @@ public class DatabaseFoundationTests
             var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             if (LocalMySqlDatabase.Enabled)
             {
-                Assert.Equal(new[] { "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation", "20261212064836_CommercialFoundation", "20261212184734_OrganizerPlanning", "20261212204102_TournamentVenueMap", "20261213003352_IndependentTournamentContacts", "20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation", "20261213034310_OrganizerRegistrationManagement", "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions" }, history);
+                Assert.Equal(new[] { "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation", "20261212064836_CommercialFoundation", "20261212184734_OrganizerPlanning", "20261212204102_TournamentVenueMap", "20261213003352_IndependentTournamentContacts", "20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation", "20261213034310_OrganizerRegistrationManagement", "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions", "20261217010747_ParticipantAccounts" }, history);
                 var collations = await db.Database.SqlQueryRaw<string>(
                     "SELECT DISTINCT COLLATION_NAME AS Value FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Teams' AND DATA_TYPE = 'varchar'").ToListAsync();
                 Assert.Equal("utf8mb4_0900_bin", Assert.Single(collations));

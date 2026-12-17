@@ -38,6 +38,21 @@ export class AuthService {
     private readonly router = inject(Router);
     private readonly session = signal<AuthResponse | null>(restore());
 
+    constructor() {
+        window.addEventListener?.('storage', event => {
+            if (event.key !== STORAGE_KEY && event.key !== null) return;
+            const updated = restore();
+            if (updated?.username !== this.user()?.username) {
+                this.session.set(null);
+                this.organization.set(null);
+                this.organizations.set([]);
+                location.replace('/');
+            } else this.session.set(updated);
+        });
+    }
+
+    forget(): void { this.clear(); }
+
     /** Shared so several parallel requests trigger only one refresh call. */
     private inFlightRefresh: Promise<AuthResponse | null> | null = null;
 
@@ -152,6 +167,10 @@ export class AuthService {
     }
 
     private store(response: AuthResponse): void {
+        if (response.username !== this.user()?.username) {
+            this.organization.set(null);
+            this.organizations.set([]);
+        }
         this.session.set(response);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(response));
     }

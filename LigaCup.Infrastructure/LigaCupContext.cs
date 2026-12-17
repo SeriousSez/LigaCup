@@ -55,12 +55,30 @@ public class LigaCupContext : DbContext
     public DbSet<Player> Players => Set<Player>();
     public DbSet<Match> Matches => Set<Match>();
     public DbSet<MatchEvent> MatchEvents => Set<MatchEvent>();
+    public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
+    public DbSet<ManagedTeam> ManagedTeams => Set<ManagedTeam>();
+    public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+    public DbSet<ProfileRevision> ProfileRevisions => Set<ProfileRevision>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CommercialModel.Configure(modelBuilder);
+        modelBuilder.Entity<AccountToken>().HasIndex(t => new { t.UserId, t.Purpose, t.IssuedUtc });
+        modelBuilder.Entity<ManagedTeam>().HasIndex(t => t.CreationKey).IsUnique();
+        var membership = modelBuilder.Entity<TeamMembership>();
+        membership.HasKey(m => new { m.ManagedTeamId, m.UserId });
+        membership.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Restrict);
+        membership.HasOne(m => m.Team).WithMany(t => t.Members).HasForeignKey(m => m.ManagedTeamId).OnDelete(DeleteBehavior.Restrict);
+        var revision = modelBuilder.Entity<ProfileRevision>();
+        revision.HasKey(r => new { r.ManagedTeamId, r.Version });
+        revision.HasOne<ManagedTeam>().WithMany(t => t.History).HasForeignKey(r => r.ManagedTeamId).OnDelete(DeleteBehavior.Restrict);
+        revision.HasOne<User>().WithMany().HasForeignKey(r => r.ActorId).OnDelete(DeleteBehavior.Restrict);
+        var entry = modelBuilder.Entity<RegisteredTeam>();
+        entry.HasOne<ManagedTeam>().WithMany().HasForeignKey(e => e.ManagedTeamId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne<User>().WithMany().HasForeignKey(e => e.SubmittedById).OnDelete(DeleteBehavior.Restrict);
+        entry.HasIndex(e => e.ActiveTeamCategory).IsUnique();
         modelBuilder.Entity<Organization>(entity =>
         {
             entity.Property(o => o.Name).HasMaxLength(120);
@@ -219,6 +237,11 @@ public class LigaCupContext : DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.Property(user => user.Username).HasMaxLength(80).IsRequired();
+            entity.Property(u => u.FirstName).HasMaxLength(60);
+            entity.Property(u => u.LastName).HasMaxLength(60);
+            entity.Property(u => u.Phone).HasMaxLength(40);
+            entity.Property(u => u.EmailKey).HasMaxLength(200);
+            entity.HasIndex(u => u.EmailKey).IsUnique();
             entity.Property(user => user.Email).HasMaxLength(200);
             entity.Property(user => user.PasswordHash).HasMaxLength(400).IsRequired();
             entity.HasIndex(user => user.Username).IsUnique();

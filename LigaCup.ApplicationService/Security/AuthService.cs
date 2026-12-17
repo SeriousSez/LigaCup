@@ -28,6 +28,7 @@ public class JwtOptions
 
 public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptions, ILogger<AuthService> logger)
 {
+    private static readonly string MissingUserHash = PasswordHasher.Hash(RefreshTokenGenerator.Create());
     private readonly JwtOptions options = jwtOptions.Value;
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
@@ -42,9 +43,9 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
                     || (candidate.Email != null && candidate.Email.ToLower() == identifier)),
             cancellationToken);
 
-        if (user is null || !PasswordHasher.Verify(request.Password, user.PasswordHash))
+        if (!PasswordHasher.Verify(request.Password, user?.PasswordHash ?? MissingUserHash) || user is null)
         {
-            logger.LogWarning("Failed login attempt for {Identifier}", identifier);
+            logger.LogWarning("Failed login attempt.");
             return null;
         }
 

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -15,10 +15,13 @@ import { Confirmation } from '../../shared/confirmation';
 import { WizardSteps } from '../../shared/wizard-steps';
 import { SelectField } from '../../shared/select-field';
 import { RegistrationFees } from './registration-fees';
+import { AuthService } from '../../core/auth.service';
+import { Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
+import { TeamFields } from '../account/fields';
 import { AdultFields } from './adult-fields';
 
 @Component({
-  imports:[RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[TeamFields,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -88,13 +91,15 @@ export class Registration {
   }
 
   category(team:TeamEntry){return this.listing()?.offerings.find(o=>o.id===team.offeringId);}
-  needsCount(team:TeamEntry){const o=this.category(team);return o?.pricingModel==='PerPlayer'||!!o?.squadLimit;}
+  ifGuestClearCount(team:TeamEntry){if(!this.linked())team.playerCount=null;}
+  needsCount(team:TeamEntry){const o=this.category(team);return !!team.managedTeamId||o?.pricingModel==='PerPlayer'||!!o?.squadLimit;}
   linePrice(line:Fee){
     if(line.pricingModel==='Free')return this.i.language()==='da'?'Gratis':'Free';
     return (line.pricingModel==='PerPlayer'?line.playerCount+' × '+price({feeMinor:line.unitPriceMinor!,currency:line.currency},this.i.locale())+' = ':'')+price(line,this.i.locale());
   }
   private fieldIssue(): string | null {
     if (this.step() === 0) {
+      if(this.linked() && this.teams.some(t=>!t.managedTeamId))return this.accounts.da()?'Vælg et hold.':'Select a team.';
       for (const [index, team] of this.teams.entries()) {
         const open = this.options().some(o => o.value === team.offeringId && !o.disabled);
         const limit=this.category(team)?.squadLimit;
@@ -126,10 +131,95 @@ export class Registration {
   readonly dates = dateRange;
   hasFee(totals: Fee[]) { return totals.some(fee=>fee.feeMinor>0); }
 
-  constructor() { void this.refreshListing(); }
+  readonly accounts=inject(Accounts);
+  private readonly auth=inject(AuthService);
+  private readonly identity=this.auth.user()?.username;
+  readonly managed=signal<ManagedTeam[]>([]);
+  readonly linked=signal(false);
+  readonly checking=signal(!this.manual && !!this.identity);
+  readonly verified=signal(false);
+  readonly creating=signal<number|null>(null);
+  readonly participantError=signal('');
+  private key=crypto.randomUUID();
+  draft=newProfile();
+
+  constructor() {
+    void this.refreshListing();
+    if(!this.manual && this.identity){
+      this.accounts.watchSession();
+      effect(()=>{
+        if(this.identity!==this.auth.user()?.username){
+          this.managed.set([]);this.linked.set(false);this.teams=[];this.club=this.notes='';
+          Object.assign(this.contact,blankAdult());this.receipt.set(null);this.review.set(null);
+          this.listing.set(null);this.creating.set(null);this.draft=newProfile();
+          this.error.set('unavailable');
+        }
+      });
+      void this.loadParticipant().finally(()=>this.checking.set(false));
+    }
+  }
+  private async loadParticipant(){
+    await this.accounts.ready;
+    if(!this.accounts.enabled())return;
+    try{
+      const account=await this.accounts.get<Account>('');
+      if(!account.verifiedUtc)return;
+      const profiles=await this.accounts.get<ManagedTeam[]>('/teams');
+      if(this.identity!==this.auth.user()?.username || this.step()!==0)return;
+      this.verified.set(true);
+      this.managed.set(profiles.filter(t=>!t.archivedUtc));
+      if(!this.teams[0]?.name){
+        Object.assign(this.contact,{name:[account.firstName,account.lastName].filter(Boolean).join(' '),
+          email:account.email,phone:account.phone??''});
+        this.linked.set(this.managed().length>0);
+      }
+    }catch(e){this.participantError.set(this.accounts.failure(e));}
+  }
+  useProfile(){
+    this.linked.set(true);
+    this.startTeam(0);
+    this.draft.name=this.teams[0].name;
+    this.draft.squadSize=this.teams[0].playerCount??null;
+  }
+  cancelCreate(){
+    this.creating.set(null);
+    if(this.managed().length===0)this.linked.set(false);
+  }
+  choices(team:TeamEntry){
+    const fixed=this.teams.some(t=>t!==team && t.managedTeamId);
+    return this.managed().map(t=>({value:t.id,label:t.name+' · '+t.club+' · '+t.birthYear,
+      disabled:fixed && (this.club!==t.club || this.country!==t.country)}));
+  }
+  select(team:TeamEntry,id:number){
+    const p=this.managed().find(t=>t.id===id);
+    if(!p)return;
+    this.club=p.club;this.country=p.country;
+    Object.assign(team,{name:p.name,managedTeamId:p.id,profileVersion:p.version,playerCount:p.squadSize});
+    this.participantError.set('');
+  }
+  startTeam(index:number){
+    this.draft={...newProfile(),club:this.club,country:this.country};
+    this.key=crypto.randomUUID();this.creating.set(index);
+  }
+  async saveTeam(index:number){
+    if(this.busy())return;
+    if(!TeamFields.valid(this.draft))return this.participantError.set(this.accounts.da()?'Kontrollér klub, hold, årgang og antal spillere.':'Check club, team, birth year and squad size.');
+    if(this.teams.some((t,i)=>i!==index&&t.managedTeamId) && (this.club!==this.draft.club.trim()||this.country!==this.draft.country))
+      return this.participantError.set(this.accounts.da()?'Brug samme klub og land for alle hold.':'Use the same club and country for all teams.');
+    this.busy.set(true);
+    try{
+      const created=await this.accounts.create(this.draft,this.key);
+      const teams=await this.accounts.get<ManagedTeam[]>('/teams');
+      if(this.identity!==this.auth.user()?.username)return;
+      this.managed.set(teams.filter(t=>!t.archivedUtc));
+      this.select(this.teams[index],created.id);this.creating.set(null);
+    }catch(e){this.participantError.set(this.accounts.failure(e));}
+    finally{this.busy.set(false);}
+  }
   private async refreshListing() {
     try {
       const listing = await firstValueFrom(this.http.get<Listing>(this.manual?this.submitUrl:this.url));
+      if(this.identity && this.identity!==this.auth.user()?.username)return;
       this.listing.set(listing);
       if(listing.offerings.length===1 && !this.teams[0].offeringId)this.teams[0].offeringId=listing.offerings[0].id;
       if (!listing.registrationEnabled) this.error.set('unavailable');
@@ -160,6 +250,7 @@ export class Registration {
     try {
       const review = await firstValueFrom(this.http.post<Review>(this.submitUrl+'/quote', this.teams.map(({offeringId,playerCount})=>({offeringId,playerCount}))));
       this.acknowledgeWaiting = false;
+      if(this.identity && this.identity!==this.auth.user()?.username)return;
       this.review.set(review);
       this.go(2);
       if (review.lines.some(line => {
@@ -179,6 +270,7 @@ export class Registration {
       const receipt = await firstValueFrom(this.http.post<Receipt>(this.submitUrl,body,{
         headers:{'Idempotency-Key':this.operation}
       }));
+      if(this.identity!==this.auth.user()?.username && this.identity)return;
       this.receipt.set(receipt);
       this.go(3);
     } catch (e) {
@@ -189,7 +281,11 @@ export class Registration {
   private async handleError(e: unknown) {
     if (!(e instanceof HttpErrorResponse)) { this.error.set('failed'); return; }
     const reason = e.error?.message;
-    if (e.status===409 && reason==='reviewChanged') {
+    if(e.status===409 && ['duplicateTeam','profileChanged'].includes(reason)){
+      this.go(0);
+      this.participantError.set(reason==='duplicateTeam'?(this.accounts.da()?'Holdet er allerede tilmeldt rækken.':'Team already registered in this category.'):
+        (this.accounts.da()?'Holdet er ændret. Genindlæs siden.':'Team changed. Reload the page.'));
+    } else if (e.status===409 && reason==='reviewChanged') {
       this.acknowledgeWaiting = false;
       this.review.set(e.error.review);
       this.error.set('reviewChanged');

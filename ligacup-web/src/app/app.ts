@@ -8,6 +8,7 @@ import { Component, ElementRef, HostListener, effect, inject, signal, viewChild 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { Accounts } from './core/accounts';
 import { AuthService } from './core/auth.service';
 import type { Strings } from './core/i18n/strings';
 import { I18nService } from './core/i18n/i18n.service';
@@ -34,10 +35,12 @@ import { AdminGuide } from './shared/admin-guide';
           <a [routerLink]="paths[i18n.language()].about" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.about }}</a>
           <a [routerLink]="paths[i18n.language()].contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.contact }}</a>
           @if (auth.isLoggedIn()) {
-            <a routerLink="/admin" routerLinkActive="active">{{ t().nav.admin }}</a>
+            @if(accounts.enabled()){<a routerLink="/account" routerLinkActive="active">{{accounts.da()?'Min konto':'My account'}}</a>}
+            @if(auth.isAdmin() || auth.organizations().length){<a routerLink="/admin" routerLinkActive="active">{{ t().nav.admin }}</a>}
             <button type="button" (click)="open.set(false); auth.logout()">{{ t().nav.signOut }}</button>
           } @else {
             <a class="action secondary login-link" routerLink="/login" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
+            @if(accounts.enabled()){<a class="action primary" routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a>}
           }
         </nav>
       </div>
@@ -64,6 +67,7 @@ export class App {
   protected readonly paths = editorialPaths;
   private readonly editorialPage = signal<EditorialPage | undefined>(undefined);
   protected readonly consent = inject(ExternalContentConsent);
+  protected readonly accounts = inject(Accounts);
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
@@ -77,6 +81,7 @@ export class App {
   private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
 
   constructor() {
+    if(this.auth.isLoggedIn() && !location.pathname.startsWith('/admin')) void this.auth.loadOrganizations();
     const metadata = inject(Meta);
     const publicPage = inject(PublicPage);
     effect(() => {
@@ -112,7 +117,7 @@ export class App {
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
         this.routePath.set(path);
         this.workspace.set(path === '/admin' || path.startsWith('/admin/'));
-        this.showGuide.set(!page && !['/', '/staevner/oversigt', '/login'].includes(path));
+        this.showGuide.set(!page && !path.startsWith('/account') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
       });
   }
   protected skip(event: Event): void {

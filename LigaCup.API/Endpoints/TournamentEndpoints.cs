@@ -278,7 +278,7 @@ public static class TournamentEndpoints
         {
             var response = await authService.LoginAsync(request, cancellationToken);
             return response is null ? Results.Unauthorized() : Results.Ok(response);
-        }).WithTags("Auth");
+        }).WithTags("Auth").RequireRateLimiting("sign-in");
 
         app.MapPost("/api/auth/refresh", async (
             [FromBody] RefreshRequest request,

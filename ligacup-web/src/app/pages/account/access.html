@@ -1,0 +1,63 @@
+<div class="access stack">
+  @if(action==='signup'){
+    <app-wizard-steps [current]="step()" [steps]="steps()" [label]="labels()[0]" [completeLabel]="a.i.t().commercial.complete" (selected)="go(1)"/>
+  }
+  <section class="card">
+    <div class="banner">
+      <div class="pitch-art" aria-hidden="true"></div>
+      <h1 tabindex="-1" id="access-title">{{title()}}</h1>
+    </div>
+    <form class="stack" (ngSubmit)="submit()" novalidate>
+      @if(done()){
+        <p role="status">{{action==='forgot' ? (da()?'Hvis adressen er bekræftet, sender vi et link til at nulstille adgangskoden.':'If the address is verified, we will send a reset link.') :
+          action==='reset' ? (da()?'Din adgangskode er ændret. Log ind igen.':'Password updated. Sign in again.') :
+          (da()?'Din e-mail er bekræftet. Du kan nu logge ind.':'Email verified. You can now sign in.')}}</p>
+        <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a>
+      }@else if(action==='signup'){
+        @switch(step()){
+          @case(1){
+            <app-person-fields [person]="person" [signup]="true"/>
+            <app-new-password [values]="passwords"/>
+            <div class="spread">
+              <a routerLink="/login">{{da()?'Har du en konto? Log ind':'Already have an account? Sign in'}}</a>
+              <button class="primary">{{da()?'Næste':'Next'}} →</button>
+            </div>
+          }
+          @case(2){
+            @if(review()){
+              <div><h2>{{person.firstName}} {{person.lastName}}</h2><p>{{person.email}} {{person.phone}}</p></div>
+              <div><h2>{{team.name}}</h2><p>{{team.club}} · {{team.birthYear}} · {{countryName(team.country,a.i.locale())}}</p>
+                <p>{{team.playingFormat}} {{team.level}} @if(team.squadSize){ · {{team.squadSize}} {{da()?'spillere':'players'}}}</p></div>
+            }@else{
+              <p class="muted">{{da()?'Opret dit første hold. Du kan tilføje flere senere.':'Create your first team. You can add more later.'}}</p>
+              <app-team-fields [team]="team"/>
+            }
+            <div class="actions"><button type="button" class="outlined" [disabled]="busy()" (click)="go(review()?2:1)">{{da()?'Tilbage':'Back'}}</button>
+              <button class="primary" [disabled]="busy()">{{review()?labels()[0]:(da()?'Gennemse':'Review')}}</button></div>
+          }
+          @case(3){
+            <p>{{da()?'Se efter en mail på':'Check your inbox at'}} <strong>{{person.email}}</strong>.</p>
+            <p>{{da()?'Bekræft din e-mail for at få adgang til dine hold og tilmeldinger. Har du allerede en konto, kan du logge ind.':'Verify your email to access teams and registrations. If you already have an account, sign in.'}}</p>
+            @if(resent()){<p role="status" class="note">{{da()?'Vi sender højst én mail i minuttet. Tjek også spam.':'We send at most one message per minute. Check your spam folder too.'}}</p>}
+            <div class="actions"><button type="button" class="outlined" [disabled]="busy()" (click)="submit(true)">{{da()?'Send igen':'Resend'}}</button>
+            <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a></div>
+          }
+        }
+      }@else{
+        @if(action==='forgot'){
+          <label>E-mail<input type="email" name="email" autocomplete="email" required [(ngModel)]="person.email"></label>
+        }@else if(action==='reset'){
+          <app-new-password [values]="passwords"/>
+        }@else{
+          <label for="proof">{{da()?'Indtast din adgangskode for at bekræfte adressen.':'Enter your password to confirm this address.'}}</label>
+          <app-password-input><input id="proof" appPassword type="password" name="proof" autocomplete="current-password" [(ngModel)]="passwords.password"/></app-password-input>
+        }
+        <div class="actions">
+          <a routerLink="/login">{{a.i.t().nav.signIn}}</a>
+          <button class="primary" [disabled]="busy()">{{action==='forgot'?(da()?'Send link':'Send link'):title()}}</button>
+        </div>
+      }
+      @if(problem()){<p class="problem" role="alert">{{problem()}}</p>}
+    </form>
+  </section>
+</div>

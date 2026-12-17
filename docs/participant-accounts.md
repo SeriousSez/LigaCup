@@ -1,0 +1,84 @@
+# Participant accounts and reusable teams
+
+The [local review](reviews/LIGA5-ACCOUNTS.md) includes the verification results, screenshots and owner decisions. All new account routes are gated. No launch settings or credentials ship in the base configuration.
+
+## Identity and authority
+
+The existing User, password hash, refresh-token rotation and JWT session validation remain the authentication boundary. A user may have zero teams and zero organizations. Public signup creates a user with the existing minimum platform role and a generated stable username. Sign-in accepts the email address. A change of address keeps the user ID and username. Existing accounts keep their existing identifiers, password hashes, platform permissions and organization assignments.
+
+Only POST `/api/account/signup` requires a team at account creation. The endpoint accepts personal details, an optional adult telephone number, email, password and confirmation, language and one team. The server validates these independently, including the ISO country list. A single SQLite writer transaction or MySQL InnoDB write lock covers uniqueness checks, identity, team, first owner, initial profile revision and verification digest. The email is queued after commit. A retry or case variant of a used address returns the same accepted response without another account or team. New accounts reserve a unique normalized email key. Legacy rows remain nullable, and collision checks also cover usernames and original addresses. Ambiguous legacy addresses require support review.
+
+A successful login establishes identity. An unverified user can access account settings and request verification. The server requires verification for team and linked registration access. Existing organizers retain their organization access regardless of verification or team count. Platform users and staff can still be provisioned without any team. Future event, referee and helper assignments can use independent relationships to User.
+
+| Authority | Allowed operations |
+| --- | --- |
+| Active team owner | Read membership and linked entries, edit the team, register, respond to offers, cancel eligible entries, remove a manager, archive |
+| Active team manager | Read membership and linked entries, edit the team, register, respond to offers and cancel eligible entries |
+| Organization role or platform administrator alone | Existing scoped organizer or platform operations. These roles confer no participant membership. |
+| Guest | Existing public listing, registration and offer credential rules |
+
+Membership is keyed by team and user. Every private team mutation reloads the relationship under the writer lock. Update, archive and manager removal require the current profile version. No route accepts a self-assigned role, adds an arbitrary member, promotes a manager or removes an owner. Platform deactivation and deletion protect the final active owner. Referenced accounts must undergo a retention review before deletion. Archived teams retain their memberships and historical participation, including pending decisions, and cannot be edited or newly registered.
+
+### Invitations and transfers
+
+Existing organization tooling provisions staff or assigns known users directly. It has no invitation lifecycle to reuse. Team manager invitations are deferred. Implement an owner-authorized pending invitation keyed by team, intended normalized address and role. Reuse account email delivery and the hashed token approach with a separate invitation purpose. Require a signed-in user with the verified target address, or an invitation-specific account provisioning path without a mandatory personal team. Recheck the issuer, team state, expiry, revocation and intended role at acceptance under the writer lock. Atomically consume the invitation, enforce unique membership and record the actor. Test forwarding, replay, revocation, simultaneous acceptance, archival and loss of owner privileges. Ownership transfer requires a separate explicit acceptance that establishes a successor before removing any owner.
+
+## Profiles, registrations and competition
+
+- ManagedTeam stores club, team name, country, birth year and optional playing format, level and squad size. ProfileRevisions records actor, timestamp and version. Additional creation keys are scoped to the creator. No player names, birthdays or addresses are requested.
+- TeamRegistration stores the shared club, country, adult contact and event snapshot. RegisteredTeam stores the entry, fee, player count, allocation history and optional managed team and submitting user IDs. The server captures the profile from the authorized team at submission. Changes to a profile cannot rewrite the receipt, entry or sporting team. Organizer corrections and transfers retain their existing audit trail.
+- Team remains the sporting roster entity. Conversion uses the registration's name and applicable player count. No automated sync from the managed profile occurs.
+- The public participant form lists active teams. One submission retains the existing shared club and country. Submit different clubs or countries separately. The organizer's age, level and format fields are descriptions. Participants review those requirements when selecting the category. No universal U-age formula is applied. Machine-enforceable eligibility would require explicit organizer rules.
+- The server rechecks membership, active status, profile version, club and country, and recalculates the quote and allocation. A participant operation key is scoped to the account. A nullable unique team/category key handles concurrent submissions even with different operation IDs. Cancellation, decline or expiry frees the key. A transfer checks and updates it. Different offerings can use the same team.
+- The dashboard queries membership-linked entries only. References, names and email addresses do not claim historical entries. Guest and manual paths create no accounts or profiles. The guest receipt hash retains the old serialization when the new optional fields are absent. When an authenticated user has no active profile, the existing guest entry remains available with a choice to create a profile inline.
+- Participant cancellation and offer decisions reuse capacity transitions and reconciliation. The participant can act only on a linked entry in the expected state. A converted entry requires organizer withdrawal before cancellation. Public sports links depend on publication and available fixtures. The existing public, offer, event allowlist and release-window checks still apply.
+
+## Recovery, verification and delivery
+
+The API generates 32 random bytes for each link and stores a SHA-256 digest bound to its purpose. Verification and address confirmation expire after 24 hours. Password reset uses `Accounts__ResetMinutes` with a 30-minute default and a range of 1–60. The client reads the secret from the fragment, removes it from the visible URL, and submits it in a POST body. Links do not sign users in. Verification and email confirmation require the current password. Email changes also require it at initiation. The old address remains active until confirmation. Reset is limited to unique verified mailboxes. Legacy users should verify in account settings while signed in. Users without access to an eligible mailbox require a separately verified support recovery process.
+
+Successful proof consumption deletes the user's outstanding account tokens and revokes all refresh sessions in the same transaction. The JWT validator checks the persisted session, so old bearer tokens also fail. An authenticated password change requires the current password and signs out all devices. Privileged credential resets invalidate outstanding account links. Public requests for syntactically valid addresses return a generic response. Account endpoints for signup, recovery, confirmation and sensitive credential updates share a 15-request per minute IP limit. Sign-in has a separate limit of 40 per minute. Message issuance checks stored requests per user and purpose, allowing one per minute and checking for five within an hour. Consumed proofs are removed. Check effective client IP handling and shared limits across workers before public rollout.
+
+### Configuration
+
+| Setting | Meaning |
+| --- | --- |
+| `Accounts__Enabled` | Defaults to false. Development requires explicit loopback-only server bindings and a loopback first allowed client origin. |
+| `Cors__AllowedOrigins__0` | Trusted web origin used to construct local links. Hosted origins must match the configured site exactly. |
+| `Accounts__ApprovedRelease` | Exact verified installed release, also required in the private environment file for hosted activation. |
+| `Accounts__ExpiresUtc` | Private UTC cutoff matching the effective value in `yyyy-MM-ddTHH:mm:ssZ` form. No perpetual hosted override. |
+| `Email__ExternalDelivery` | Keep false for all tests. Development and testing cannot select SMTP. Staging refuses activation with external delivery enabled. |
+| `Email__SenderAuthorized` | Future production approval of the fixed sender `info@ligacupfodbold.dk`. Both this flag and external delivery must be true in the private production file and effective settings. |
+| `Email__Host`, `Email__Port` | Provider-confirmed authenticated SMTP submission hostname and STARTTLS port. Port defaults to 587. TLS is required. |
+| `Email__User`, `Email__Password` | Provider-issued login and secret supplied through protected configuration. Never include these in a candidate or source control. |
+
+Development captures one JSON message per delivery under the API content root in `App_Data/account-mail`, outside the web root. The test harness uses a disposable directory. Unit tests use an in-memory sink. Treat capture files as sensitive until destroyed. No API reads them. Do not retain request bodies, tokens, credentials or sensitive links in logs, analytics or screenshots. The delivery queue is bounded and in memory. An interruption can lose a queued message. Request another link after the cooldown. Define delivery monitoring and durable retry requirements before public launch.
+
+The provider endpoint, mailbox login, permission to send from the branded address, TLS certificate chain, domain authentication and bounce handling still need operator confirmation. Check SPF, DKIM and DMARC alignment with the authorized provider. No SMTP connection or external delivery was tested. Staging currently discards queued messages. Approve an isolated tester-only sink or a separate verified fixture process before exercising hosted verification. Never expose a token through a staging response.
+
+## Migration and rollback
+
+| Provider | Required predecessor | New migration |
+| --- | --- | --- |
+| SQLite | `20261215133604_PlayingConditions` | `20261217010743_ParticipantAccounts` |
+| MySQL | `20261215133607_PlayingConditions` | `20261217010747_ParticipantAccounts` |
+
+Both migrations add nullable account and registration columns and the AccountTokens, ManagedTeams, TeamMemberships and ProfileRevisions tables. Existing registrations remain unlinked, with no manufactured owners or verification timestamps. SQLite rebuilds the registered-team table to apply foreign keys. Back up the closed database before upgrading. Use disposable files or isolated MySQL 8.4 schemas for rehearsal. The legacy SQLite-to-MySQL importer is outside this milestone.
+
+The native recovery test starts with populated R2B history, dumps it with mysqldump, restores it into an independent schema, checks the exact pending migration and applies it. It verifies account 22, the password hash and organization membership, no managed teams, the original tournament slug, category 57, sporting team 61, eight players, DKK 400 and fixture 77 with its 3–1 result. The source stays at R2B. The separate recovery verifier also restored and re-dumped a synthetic database with networking disabled.
+
+### Hosted release checklist
+
+1. Obtain owner approval before any push. The feature branch can trigger automatic staging deployment. Confirm the installed release, staging markers, exact database and TLS identity, migration prefix, publication inventory and upload hashes. Retained tournaments 18, 25 and 26 remain excluded from tests.
+2. Require the exact approved commit and migration. Use the existing protected preflight and native encrypted recovery workflow. The rehearsal now expects only the account migration after R2B. It compares all old table columns and requires empty new tables and null legacy links. Stop if the prefix, inventories, uploaded media or recovery proof differ.
+3. Keep accounts, external mail and payments disabled during cutover. Verify readiness, expected history and application release identity before reopening. On failure maintain the write freeze, restore the verified native dump and matching application and media backup, and recheck inventory. A down migration discards participant data and is unsuitable for recovery.
+4. Any future participant test window needs a separate owner-approved private `appsettings.Staging.json` overlay using the Accounts section above. Coordinate with registration maintenance, which also owns this file. Keep the staging tester gate and release identity checks. Match the exact web origin. Registration requires its own independent release-bound allowlist and public and offer permissions. A management-only window does not authorize participant registration. Close the window, remove the approved overlay safely and verify denial. The hosted eight-hour tester-expiry check remains pending.
+5. Production requires separate approval, a verified sender and an independently protected production configuration. The release tooling here does not grant activation or change hosted settings.
+
+## Retention and LIGA6A handoff
+
+Archive profiles to preserve participation. Before a deletion workflow is enabled, decide retention for inactive signups, contact details, account tokens, profile revisions, registrations, competition history, delivery captures and backups. Plan scheduled cleanup of expired tokens and abandoned unverified accounts. Verify identity before erasure, transfer or archive owned teams, revoke credentials, preserve required competition records, and pseudonymize contacts where appropriate. Include backup expiry and recovery procedures in the policy. These controls do not establish GDPR compliance.
+
+LIGA6A should consume server-calculated entry prices in minor units by currency, retain immutable receipt values and account for organizer corrections separately. Distinguish fee eligibility from settlement. Waiting-list prices are conditional, and reserved capacity must use the existing allocation transaction, expiry and retry semantics. Define the responsible payer, group versus individual billing, offer deadlines, cancellations, refund policy and reconciliation before implementation. This checkpoint includes no payment provider, transactions, payment dashboard or subscription logic.
+
+LIGA5-GUIDES remains deferred. Cover account creation and verification, switching workspaces, team management, category and squad selection, fee review, waiting-list decisions, withdrawal limits and credential recovery after the participant and payment workflows are settled.

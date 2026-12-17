@@ -28,7 +28,7 @@ footer i { color: var(--lime) !important; }
 footer span { margin-right: auto; font-size: .9rem; }
 .skip { position: fixed; top: -8rem; left: 1rem; z-index: 60; background: white; padding: 1rem; }
 .skip:focus { top: .5rem; }
-@media (max-width: 760px) {
+@media (max-width: 990px) {
   .menu { display: inline-flex; align-items: center; gap: .4rem; font-weight: 650; background: white; }
   nav { display: none; position: absolute; inset: 100% 0 auto; padding: .5rem var(--gutter) 1rem; background: white; border-bottom: 1px solid var(--surface-line); box-shadow: var(--shadow); }
   nav.open { display: grid; }

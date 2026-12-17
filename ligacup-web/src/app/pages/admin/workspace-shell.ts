@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChevronDown, faArrowUpRightFromSquare, faCircleInfo, faLayerGroup, faLocationDot, faClipboardList, faAddressBook, faSliders, faTableCells, faStopwatch, faEye, faGlobe, faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faCircleUser, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { Accounts } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
@@ -26,7 +27,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
         <span class="work-label">{{ t().workspace.workspace }}</span>
         <button appLanguage class="language"></button>
         <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ auth.user()?.username }}</span>
-          <div class="stack"><strong>{{ auth.user()?.username }}</strong><a routerLink="/">{{ t().workspace.publicSite }}</a><button type="button" (click)="logout()">{{ t().nav.signOut }}</button></div>
+          <div class="stack"><strong>{{ auth.user()?.username }}</strong>@if(accounts.enabled()){<a routerLink="/account">{{accounts.da()?'Min konto':'My account'}}</a>}<a routerLink="/">{{ t().workspace.publicSite }}</a><button type="button" (click)="logout()">{{ t().nav.signOut }}</button></div>
         </app-action-menu>
       </header>
       <aside class="work-side"><ng-container *ngTemplateOutlet="navigation" /></aside>
@@ -90,6 +91,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
     </div>`,
 })
 export class WorkspaceShell {
+  readonly accounts=inject(Accounts);
   readonly context=inject(WorkspaceEvent);
   protected readonly confirmation = inject(Confirmation);
   protected readonly drawerOpen = signal(false);

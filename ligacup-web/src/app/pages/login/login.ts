@@ -1,17 +1,18 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Accounts } from '../../core/accounts';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PasswordControl, PasswordInput } from '../../shared/password-input';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
     selector: 'app-login',
-    imports: [FormsModule, PasswordInput, PasswordControl],
+    imports: [RouterLink, FormsModule, PasswordInput, PasswordControl],
     template: `
     <section class="login-layout"><div class="login-art" aria-hidden="true"><div class="pitch-art"></div><strong>{{ t().brand.slogan }}</strong></div><div class="login">
       <h1>{{ t().login.title }}</h1>
-      <p class="muted">{{ t().login.subtitle }}</p>
+      <p class="muted">{{accounts.enabled()?(accounts.da()?'For deltagere og arrangører.':'For participants and organisers.'):t().login.subtitle}}</p>
 
       <form (ngSubmit)="submit()" class="stack">
         <label>
@@ -33,7 +34,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
           {{ t().login.submit }}
         </button>
         @if (busy()) { <span role="status" class="sr-only">{{ t().login.submitting }}</span> }
-      </form></div>
+      </form>
+      @if(accounts.enabled()){
+        <div class="spread"><a routerLink="/account/forgot">{{accounts.da()?'Glemt adgangskode?':'Forgot your password?'}}</a>
+          <a routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a></div>
+      }</div>
     </section>
   `,
     styles: `
@@ -68,6 +73,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
   `,
 })
 export class Login {
+    readonly accounts = inject(Accounts);
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
@@ -87,9 +93,11 @@ export class Login {
         this.failed.set(false);
 
         this.auth.login(this.username, this.password).subscribe({
-            next: () => {
-                const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/admin';
-                this.router.navigateByUrl(returnUrl);
+            next: async () => {
+                await Promise.all([this.auth.loadOrganizations(),this.accounts.ready]);
+                const target=this.auth.isAdmin() || this.auth.organizations().length || !this.accounts.enabled()?'/admin':'/account';
+                const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+                this.router.navigateByUrl(returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : target);
             },
             error: () => {
                 this.busy.set(false);

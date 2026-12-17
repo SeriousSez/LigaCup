@@ -58,6 +58,10 @@ builder.Services.AddSingleton(TimeProvider.System);
 var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
 builder.Services.AddSingleton(registrationLaunch);
 builder.Services.AddRegistrationLimits();
+builder.Services.AddSingleton(AccountLaunch.From(builder.Environment, builder.Configuration, releaseId));
+builder.Services.AddSingleton<AccountDelivery>();
+builder.Services.AddSingleton<IAccountMail>(sp => sp.GetRequiredService<AccountDelivery>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AccountDelivery>());
 builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
 builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -180,7 +184,8 @@ if (string.IsNullOrEmpty(app.Environment.WebRootPath))
     app.Lifetime.ApplicationStopped.Register(files.Dispose);
 }
 app.Use(async (http, next) => {
-    if (http.Request.Path.StartsWithSegments("/api/place-offers") || http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
+    if (http.Request.Path.StartsWithSegments("/api/account") || http.Request.Path.StartsWithSegments("/api/auth")
+        || http.Request.Path.StartsWithSegments("/api/place-offers") || http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
         || http.Request.Path.StartsWithSegments("/api/contact") || http.Request.Path.StartsWithSegments("/api/tournaments"))
         http.Response.Headers.CacheControl = "private, no-store";
     await next();
@@ -207,6 +212,7 @@ if (hosted != null)
     });
 }
 app.MapAuthEndpoints();
+app.MapAccounts();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();
 app.MapRegistrationEndpoints();

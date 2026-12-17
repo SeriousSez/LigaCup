@@ -76,11 +76,11 @@ class RegistrationFixtureTests(unittest.TestCase):
 
 
 class ParticipationUpgradeTests(unittest.TestCase):
-    def test_only_exact_prefix_and_both_pending_migrations_are_accepted(self):
+    def test_only_r2b_and_pending_accounts_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
         validate_plan(plan)
-        for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS[::-1]),
+        for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS + MIGRATIONS),
                          dict(pending=MIGRATIONS[1:]), dict(applied=PREFIX + ["extra"])):
             with self.assertRaises(ValueError):
                 validate_plan(dict(plan, **override))
@@ -94,7 +94,7 @@ class ParticipationUpgradeTests(unittest.TestCase):
                 return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", "Listings", "ParticipationOffering", "Teams", "RegisteredTeams", "Registrations"):
+        for name in ("history", "Users", "RegisteredTeams", "AccountTokens", "TeamMemberships", "ManagedTeams", "ProfileRevisions"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 
