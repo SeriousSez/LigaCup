@@ -1,14 +1,14 @@
 # Product backlog
 
-## LIGA5-ACCOUNTS and R1 · local implementation under owner review
+## LIGA5-ACCOUNTS and R1 · accepted for staging integration
 
 - Public website signup includes a team creation step. The backend must enforce creation of at least one team for this workflow. Initial team creation requires no individual children's personal information.
 - Identity is independent of team ownership. An account can have zero, one or multiple team memberships. Organization memberships are independent. Existing organizers and invitation-based accounts need no team.
 - Keep the minimum-team rule in the public signup workflow. Future signup paths must be possible without changing authentication or the database structure.
 - Participants can manage multiple reusable teams. Preserve a historical team snapshot with each tournament registration so profile edits leave prior entries intact.
 - Keep verification, password recovery, manual organizer registration and direct sporting team entry. The [R1 review](reviews/LIGA5-ACCOUNTS-R1.md) covers the shared team fields, new credential policy, participation states and fee wording.
-- LIGA5-ACCOUNTS-INT is next, subject to owner approval before any push or automatic staging deployment. Rehearse the participant migration and recovery, use fresh synthetic fixtures and verify the release-bound gates. Leave retained tournaments 18, 25 and 26 untouched.
-- LIGA6A payment architecture remains deferred until after integration and separate authorization. A confirmed place records participation only. Keep guest availability unchanged pending a separate decision. Machine-enforced age eligibility also needs a business decision.
+- [LIGA5-ACCOUNTS-INT](reviews/LIGA5-ACCOUNTS-INT.md) tracks deployment, migration evidence and the separate owner decision for protected hosted acceptance. Leave retained tournaments 18, 25 and 26 untouched.
+- [LIGA6A payment work](LIGA6A-registration-handoff.md) remains deferred until after integration and separate authorization. A confirmed place records participation only. Keep guest availability unchanged pending a separate decision. Machine-enforced age eligibility also needs a business decision.
 
 ### LIGA6C · durable email delivery
 
@@ -22,9 +22,9 @@ Retain the scoped team memberships. An invited manager must be able to join an e
 
 ### Outstanding launch work
 
-- Obtain SMTP authorization and verify the sender. Provide protected staging email capture with access restrictions and cleanup.
+- Obtain live SMTP authorization and verify the sender `info@ligacupfodbold.dk`. Qualify [protected staging capture](staging-participants.md) and cleanup in the separately approved window.
 - Qualify effective client IP handling, trusted proxies and rate limits across workers.
-- Complete a screen-reader accessibility audit in both languages.
+- Complete a full accessibility and screen-reader audit in both languages.
 - Agree account retention and deletion policies, including team history and backups. Implement cleanup for abandoned unverified accounts and expired tokens.
 - Review the privacy policy and account registration terms.
 - Validate hosted eight-hour tester expiry. Keep LIGA5-GUIDES deferred.
