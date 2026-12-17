@@ -273,10 +273,15 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("AgeGroup")
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .UseCollation("utf8mb4_0900_bin");
+
                     b.Property<DateTime?>("ArchivedUtc")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<int>("BirthYear")
+                    b.Property<int?>("BirthYear")
                         .HasColumnType("int");
 
                     b.Property<string>("Club")
@@ -300,10 +305,26 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(64)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double");
+
                     b.Property<string>("Level")
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)")
                         .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("Locality")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("LocationName")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double");
 
                     b.Property<DateTime>("ModifiedUtc")
                         .HasColumnType("datetime(6)");
@@ -314,6 +335,11 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(120)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<string>("PlaceId")
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)")
+                        .UseCollation("utf8mb4_0900_bin");
+
                     b.Property<string>("PlayingFormat")
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)")
@@ -321,6 +347,11 @@ namespace LigaCup.Infrastructure.Migrations.MySql
 
                     b.Property<int?>("SquadSize")
                         .HasColumnType("int");
+
+                    b.Property<string>("TeamType")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

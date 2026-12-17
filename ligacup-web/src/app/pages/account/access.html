@@ -33,7 +33,8 @@
           }
           @case(3){
               <div><h2>{{person.firstName}} {{person.lastName}}</h2><p>{{person.email}}@if(person.phone){<br>{{person.phone}}}</p></div>
-              <div><h2>{{team.name}}</h2><p>{{team.club}} · {{team.birthYear}} · {{countryName(team.country,a.i.locale())}}</p>
+              <div><h2>{{team.name}}</h2><p>{{team.club}} · {{classification(team,da())}} · {{countryName(team.country,a.i.locale())}}</p>
+                @if(team.location){<p>{{team.location.displayName}}</p>}
                 @if(team.playingFormat){<p>{{da()?'Spilleform':'Format'}} · {{team.playingFormat}}</p>}
                 @if(team.level){<p>{{da()?'Niveau':'Level'}} · {{team.level}}</p>}
                 @if(team.squadSize){<p>{{team.squadSize}} {{da()?'spillere':'players'}}</p>}</div>

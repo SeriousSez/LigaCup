@@ -8,8 +8,9 @@ using static LigaCup.API.Endpoints.RegistrationEndpoints;
 
 namespace LigaCup.API.Endpoints;
 
-public record TeamProfile(string Club, string Name, int BirthYear, string Country, string? PlayingFormat,
-    string? Level, int? SquadSize, int Version = 0);
+public record ClubLocation(string DisplayName, string? Locality, string Country, double? Latitude, double? Longitude, string? PlaceId);
+public record TeamProfile(string Club, string Name, string? TeamType, string Country, string? PlayingFormat,
+    string? Level, int? SquadSize, int Version = 0, string? AgeGroup = null, ClubLocation? Location = null);
 public record TeamVersion(int Version);
 public record ParticipantDecision(string Action, AllocationStatus Expected);
 
@@ -32,7 +33,7 @@ internal static class ManagedTeams
     internal static ManagedTeam Build(TeamProfile? input, string key, DateTime now)
     {
         var team = new ManagedTeam { CreationKey = key, CreatedUtc = now };
-        Apply(team, input, now);
+        Apply(team, input);
         return team;
     }
 
@@ -54,15 +55,37 @@ internal static class ManagedTeams
         return value;
     }
 
-    private static void Apply(ManagedTeam team, TeamProfile? input, DateTime now)
+    internal static bool IsYouthGroup(string? value) => value != null && Options["ageGroups"].Contains(value);
+
+    private static void Apply(ManagedTeam team, TeamProfile? input)
     {
         if (input == null) throw new RequestValidationException("team", "required");
         team.Club = Text(input.Club, "club", 120)!;
         team.Name = Text(input.Name, "teamName", 120)!;
         team.Country = Country(input.Country);
-        if (input.BirthYear < 1900 || input.BirthYear > now.Year) throw new RequestValidationException("birthYear", "invalid");
         if (input.SquadSize is <= 0) throw new RequestValidationException("squadSize", "invalid");
-        team.BirthYear = input.BirthYear;
+        // Only a previously unclassified profile may remain unclassified.
+        var valid = input.TeamType switch
+        {
+            "Youth" => IsYouthGroup(input.AgeGroup),
+            "Senior" => input.AgeGroup == null,
+            null => team.Version > 0 && team.TeamType == null && input.AgeGroup == null,
+            _ => false
+        };
+        if (!valid) throw new RequestValidationException("teamType", "invalid");
+        team.TeamType = input.TeamType;
+        team.AgeGroup = input.AgeGroup;
+
+        var place = input.Location;
+        if (place != null && (Country(place.Country) != team.Country ||
+            !Discovery.ValidPoint(place.Latitude, place.Longitude) ||
+            (place.PlaceId != null && (place.Latitude != null || string.IsNullOrWhiteSpace(place.PlaceId)))))
+            throw new RequestValidationException("location", "invalid");
+        team.LocationName = Text(place?.DisplayName, "location", 120, place != null);
+        team.Locality = Text(place?.Locality, "locality", 120, false);
+        team.PlaceId = Text(place?.PlaceId, "placeId", 512, false);
+        team.Latitude = place?.Latitude;
+        team.Longitude = place?.Longitude;
         team.SquadSize = input.SquadSize;
         team.Level = Option(input.Level, team.Level, "level", 60, "playingLevels");
         team.PlayingFormat = Option(input.PlayingFormat, team.PlayingFormat, "playingFormat", 40, "playingFormats");
@@ -70,7 +93,7 @@ internal static class ManagedTeams
 
     internal static string Snapshot(ManagedTeam t) => JsonSerializer.Serialize(new
     {
-        t.Club, t.Name, t.Country, t.BirthYear, t.PlayingFormat, t.Level, t.SquadSize, t.Version, t.ArchivedUtc
+        t.Club, t.Name, t.Country, t.BirthYear, t.TeamType, t.AgeGroup, t.PlayingFormat, t.Level, t.SquadSize, t.Version, t.ArchivedUtc
     });
 
     private static void Record(ManagedTeam team, int actor, DateTime now, string? change = null)
@@ -99,7 +122,8 @@ internal static class ManagedTeams
         return Results.Ok(teams.Select(m =>
         {
             var t = m.Team;
-            return new { t.Id, t.Club, t.Name, t.Country, t.BirthYear, t.Level, t.PlayingFormat, t.SquadSize,
+            return new { t.Id, t.Club, t.Name, t.Country, t.BirthYear, t.TeamType, t.AgeGroup, t.Level, t.PlayingFormat, t.SquadSize,
+                location = t.LocationName == null ? null : new ClubLocation(t.LocationName, t.Locality, t.Country, t.Latitude, t.Longitude, t.PlaceId),
                 t.Version, t.ArchivedUtc, t.CreatedUtc, t.ModifiedUtc, m.Role,
                 members = t.Members.Select(member => new { member.UserId, member.Role, member.JoinedUtc,
                     name = member.User.FirstName == null ? member.User.Username : member.User.FirstName + " " + member.User.LastName }) };
@@ -131,7 +155,7 @@ internal static class ManagedTeams
     private static async Task<IResult> Update(int id, TeamProfile input, HttpContext h, LigaCupContext db)
     {
         var team = await Load(db, h.AccountId(), id, input.Version);
-        Apply(team, input, db.Now());
+        Apply(team, input);
         Record(team, h.AccountId(), db.Now());
         return Results.NoContent();
     }

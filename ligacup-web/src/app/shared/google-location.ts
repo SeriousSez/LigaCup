@@ -65,7 +65,7 @@ export function addressFields(place:GooglePlace){
   return {name:place.types?.some(type=>type==='establishment'||type==='point_of_interest')?place.displayName??'':'',
     street,postalCode:part('postal_code'),city:part('postal_town')||part('locality')||part('sublocality'),country:part('country')};
 }
-function point(value:Position):Point {
+export function point(value:Position):Point {
   return {lat:typeof value.lat==='function'?value.lat():value.lat,lng:typeof value.lng==='function'?value.lng():value.lng};
 }
 export async function displayMarker(host:HTMLElement, target:MapLocation, language:string, title:string, signal:AbortSignal,

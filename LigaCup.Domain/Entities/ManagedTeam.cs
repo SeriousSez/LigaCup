@@ -22,7 +22,15 @@ public sealed class ManagedTeam
     [MaxLength(120)] public string Club { get; set; } = "";
     [MaxLength(120)] public string Name { get; set; } = "";
     [MaxLength(2)] public string Country { get; set; } = "";
-    public int BirthYear { get; set; }
+    // Legacy information only. Classification is selected explicitly and never season-derived.
+    public int? BirthYear { get; set; }
+    [MaxLength(10)] public string? TeamType { get; set; }
+    [MaxLength(8)] public string? AgeGroup { get; set; }
+    [MaxLength(120)] public string? LocationName { get; set; }
+    [MaxLength(120)] public string? Locality { get; set; }
+    [MaxLength(512)] public string? PlaceId { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     [MaxLength(40)] public string? PlayingFormat { get; set; }
     [MaxLength(60)] public string? Level { get; set; }
     public int? SquadSize { get; set; }

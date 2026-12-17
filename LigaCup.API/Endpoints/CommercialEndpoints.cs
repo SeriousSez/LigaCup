@@ -30,25 +30,32 @@ public static class CommercialEndpoints
         contacts.Where(c => c.OrganizationId == l.Tournament.OrganizationId &&
             (l.Contacts.Count == 0 ? c.TournamentDefault : l.Contacts.Any(a => a.ContactId == c.Id)));
 
+    internal static (string? Venue, string? Address) PublicVenue(CommercialListing l, VenueDetails? savedVenue)
+    {
+        var t = l.Tournament;
+        return (l.Venue ?? (string.IsNullOrWhiteSpace(savedVenue?.Name) ? l.Address ?? savedVenue?.Address() : savedVenue.Name)
+            ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null), l.Address ?? savedVenue?.Address());
+    }
+
+    internal static RegistrationAvailability PublicAvailability(ParticipationOffering o, CommercialListing l,
+        PlaceCounts counts, DateTime now, bool enabled, bool manual = false)
+    {
+        var state = counts.Next(o, l, now, manual).Status;
+        return !enabled && state == RegistrationAvailability.Open ? RegistrationAvailability.Unavailable : state;
+    }
+
     internal static object View(CommercialListing l, IEnumerable<OrganizationContact> contacts, IReadOnlyDictionary<int, string> competitionLinks, int? teamCount = null, bool registrationEnabled = false, IReadOnlyDictionary<int, PlaceCounts>? occupied = null, DateTime? asOf = null, bool manual = false)
     {
         var t = l.Tournament;
         var savedVenue = l.VenueVersion?.Read();
         var now = asOf ?? DateTime.UtcNow;
-        var venue = l.Venue ?? (string.IsNullOrWhiteSpace(savedVenue?.Name) ? l.Address ?? savedVenue?.Address() : savedVenue.Name)
-            ?? (l.ResultsOnly && !t.HideMatchAddresses ? t.Location : null);
-        var address = l.Address ?? savedVenue?.Address();
+        var (venue, address) = PublicVenue(l, savedVenue);
         var query = string.Join(", ", new[] { venue, address }.Distinct().Where(s => !string.IsNullOrWhiteSpace(s)));
         // A public address override may describe a different site from the pinned venue.
         var pinned = l.Address == null ? savedVenue : null;
         var venueDirections = string.IsNullOrWhiteSpace(savedVenue?.Directions) ? null : savedVenue.Directions;
         var directions = l.LocationUrl ?? venueDirections ?? pinned?.DirectionsLink()
             ?? (query.Length > 0 ? "https://www.google.com/maps/dir/?api=1&destination=" + Uri.EscapeDataString(query) : null);
-        RegistrationAvailability Availability(ParticipationOffering o)
-        {
-            var state = (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now, manual).Status;
-            return !registrationEnabled && state == RegistrationAvailability.Open ? RegistrationAvailability.Unavailable : state;
-        }
         return new
         {
             t.Id,
@@ -98,7 +105,7 @@ public static class CommercialEndpoints
                 reserved = occupied?.GetValueOrDefault(o.Id).Reserved ?? 0,
                 remaining = (occupied?.GetValueOrDefault(o.Id) ?? default).Remaining(o.Limit(l)),
                 availableToNewTeams = (occupied?.GetValueOrDefault(o.Id) ?? default).AvailableToNewTeams(o.Limit(l)),
-                availability = Availability(o),
+                availability = PublicAvailability(o, l, occupied?.GetValueOrDefault(o.Id) ?? default, now, registrationEnabled, manual),
                 canWait = registrationEnabled && (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now, manual).CanWait,
                 competitionSlug = o.CompetitionId is int id ? competitionLinks.GetValueOrDefault(id) : null
             })
@@ -185,6 +192,7 @@ public static class CommercialEndpoints
     public static void MapCommercialEndpoints(this WebApplication app)
     {
         var launch = app.Services.GetRequiredService<RegistrationLaunch>();
+        app.MapPost("/api/listings/discover", Discovery.Search);
         app.MapGet("/api/listings", async (LigaCupContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow().UtcDateTime;

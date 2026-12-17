@@ -17,7 +17,7 @@ import { SelectField } from '../../shared/select-field';
 import { RegistrationStatus } from '../../shared/registration-status';
 import { RegistrationFees } from './registration-fees';
 import { AuthService } from '../../core/auth.service';
-import { Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
+import { classification, Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
 import { TeamFields } from '../account/fields';
 import { AdultFields } from './adult-fields';
 
@@ -187,7 +187,7 @@ export class Registration {
   }
   choices(team:TeamEntry){
     const fixed=this.teams.some(t=>t!==team && t.managedTeamId);
-    return this.managed().map(t=>({value:t.id,label:t.name+' · '+t.club+' · '+t.birthYear,
+    return this.managed().map(t=>({value:t.id,label:t.name+' · '+t.club+' · '+classification(t,this.accounts.da()),
       disabled:fixed && (this.club!==t.club || this.country!==t.country)}));
   }
   select(team:TeamEntry,id:number){
@@ -203,7 +203,7 @@ export class Registration {
   }
   async saveTeam(index:number){
     if(this.busy())return;
-    if(!TeamFields.valid(this.draft))return this.participantError.set(this.accounts.da()?'Kontrollér klub, hold, årgang og antal spillere.':'Check club, team, birth year and squad size.');
+    if(!TeamFields.valid(this.draft))return this.participantError.set(this.accounts.da()?'Kontrollér holdtype, aldersgruppe, placering og holdoplysninger.':'Check team type, age group, location and team details.');
     if(this.teams.some((t,i)=>i!==index&&t.managedTeamId) && (this.club!==this.draft.club.trim()||this.country!==this.draft.country))
       return this.participantError.set(this.accounts.da()?'Brug samme klub og land for alle hold.':'Use the same club and country for all teams.');
     this.busy.set(true);

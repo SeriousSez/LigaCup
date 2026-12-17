@@ -82,7 +82,7 @@ class RegistrationFixtureTests(unittest.TestCase):
 
 
 class ParticipationUpgradeTests(unittest.TestCase):
-    def test_only_r2b_and_pending_accounts_migration_are_accepted(self):
+    def test_only_accounts_and_pending_discovery_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
         validate_plan(plan)
@@ -92,15 +92,15 @@ class ParticipationUpgradeTests(unittest.TestCase):
                 validate_plan(dict(plan, **override))
 
     def test_history_and_every_business_check_must_pass(self):
-        from registration_rehearsal import check_upgrade, HISTORY
+        from registration_rehearsal import check_upgrade, HISTORY, NEW_COLUMNS
         def verify(failure=None):
             def query(sql):
                 if "MigrationId" in sql:
                     return "\n".join(HISTORY if failure != "history" else HISTORY[1:]).encode()
-                return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
+                return b"1" if failure and f"FROM `ManagedTeams` WHERE `{failure}` IS NOT NULL" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", "Users", "RegisteredTeams", "AccountTokens", "TeamMemberships", "ManagedTeams", "ProfileRevisions"):
+        for name in ("history", *NEW_COLUMNS):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 

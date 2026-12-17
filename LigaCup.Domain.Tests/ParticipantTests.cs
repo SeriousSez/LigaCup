@@ -16,7 +16,7 @@ public partial class RegistrationTests
     private const string Account = "/api/account";
     private const string Secret = "synthetic-passphrase";
     private const string Coach = "participant@example.test";
-    private static readonly TeamProfile Profile = new("North IF", "Green", 2016, "DK", "5v5", "B", 8);
+    private static readonly TeamProfile Profile = new("North IF", "Green", "Youth", "DK", "5v5", "B", 8, AgeGroup: "U9");
     private static Signup SignupFor(string email) => new(new("Test", "Coach", null), email, Secret, Secret, Profile, "da");
 
     private sealed class Capture : IAccountMail
@@ -247,7 +247,7 @@ public partial class RegistrationTests
         using var f = new Phase1ApiFactory { AccountCapture = capture };
         using var c = f.CreateClient();
         var signup = SignupFor(Coach);
-        foreach (var bad in new[] { signup with { Team = null! }, signup with { Team = Profile with { BirthYear = 0 } },
+        foreach (var bad in new[] { signup with { Team = null! }, signup with { Team = Profile with { AgeGroup = null } },
             signup with { Confirmation = "different" } })
             Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/signup", bad)).StatusCode);
         var attempts = await Task.WhenAll(c.PostAsJsonAsync(Account + "/signup", signup),
@@ -363,7 +363,7 @@ public partial class RegistrationTests
         });
         Assert.Single((await org.GetFromJsonAsync<JsonArray>(Account + "/teams"))!);
         Assert.Equal(HttpStatusCode.NotFound,(await org.PostAsJsonAsync(endpoint + "/archive",new {version=1})).StatusCode);
-        var updated = Profile with { Name = "Updated", Version = 1 };
+        var updated = Profile with { Name = "Updated", Version = 1, TeamType = "Senior", AgeGroup = null };
         (await org.PutAsJsonAsync(endpoint, updated)).EnsureSuccessStatusCode();
         var owner = (int)(await c.GetFromJsonAsync<JsonArray>(Account + "/teams"))![0]!["members"]!.AsArray()
             .Single(m => (string?)m!["role"] == "Owner")!["userId"]!;
@@ -420,11 +420,15 @@ public partial class RegistrationTests
         preview.EnsureSuccessStatusCode();
         var token = (string)(await preview.Content.ReadFromJsonAsync<JsonObject>())!["token"]!;
         (await org.PostAsJsonAsync(Admin+"/conversion",new {category=92,entryId=entry,preview=token})).EnsureSuccessStatusCode();
-        (await c.PutAsJsonAsync(Account+"/teams/"+id,Profile with {Version=1,Name="Blue",Club="South"})).EnsureSuccessStatusCode();
+        (await c.PutAsJsonAsync(Account+"/teams/"+id,Profile with {Version=1,Name="Blue",Club="South",TeamType="Senior",AgeGroup=null})).EnsureSuccessStatusCode();
         await f.InDb(async db=>{
             var saved=await db.RegisteredTeams.Include(t=>t.Registration).SingleAsync(t=>t.Id==entry);
             Assert.Equal(("Green","North IF",12500),(saved.Name,saved.Registration.Club,saved.FeeMinor));
             Assert.Contains("Green",saved.ProfileSnapshot!);
+            var snapshot = JsonNode.Parse(saved.ProfileSnapshot!)!;
+            Assert.Equal("Youth", (string?)snapshot["TeamType"]);
+            Assert.Equal("U9", (string?)snapshot["AgeGroup"]);
+            Assert.Equal("Senior", (await db.ManagedTeams.FindAsync(id))!.TeamType);
             Assert.Equal("Green",(await db.Teams.SingleAsync(t=>t.Id==saved.SportingTeamId)).Name);
             Assert.Equal(2,await db.RegisteredTeams.CountAsync());
             Assert.Equal("Blue",(await db.ManagedTeams.FindAsync(id))!.Name);

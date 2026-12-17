@@ -251,10 +251,14 @@ namespace LigaCup.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AgeGroup")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("ArchivedUtc")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("BirthYear")
+                    b.Property<int?>("BirthYear")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Club")
@@ -275,9 +279,23 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("Level")
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("Locality")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LocationName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("REAL");
 
                     b.Property<DateTime>("ModifiedUtc")
                         .HasColumnType("TEXT");
@@ -287,12 +305,20 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PlaceId")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PlayingFormat")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("SquadSize")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TeamType")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

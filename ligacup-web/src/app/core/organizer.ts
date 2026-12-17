@@ -3,7 +3,7 @@ import { defaultConditions, PlayingEnvironment, Surface } from './playing-condit
 
 import playingOptions from './playing-options.json';
 
-export const { playingFormats, playingLevels } = playingOptions;
+export const { playingFormats, playingLevels, ageGroups } = playingOptions;
 export interface Pitch { identifier: string; name: string; description: string; format: string; active: boolean;
   environment: Exclude<PlayingEnvironment,'Mixed'>; surface: Surface | 'Unspecified' }
 export interface VenueDetails {

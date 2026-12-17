@@ -2,7 +2,7 @@ import { StagingMail } from './staging-mail';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Accounts, newProfile, validEmail } from '../../core/accounts';
+import { classification, Accounts, newProfile, validEmail } from '../../core/accounts';
 import { validPassword } from '../../core/password-policy';
 import { AuthService } from '../../core/auth.service';
 import { countryName } from '../../core/countries';
@@ -15,6 +15,7 @@ import { NewPassword, PersonFields, TeamFields } from './fields';
   templateUrl:'./access.html',styleUrls:['./forms.scss','./access.scss']
 })
 export class Access {
+  readonly classification=classification;
   readonly a=inject(Accounts);
   readonly auth=inject(AuthService);
   readonly da=this.a.da;
@@ -65,7 +66,7 @@ export class Access {
         if(!PersonFields.valid(this.person))return this.problem.set(da?'Kontrollér navn og telefonnummer.':'Check your name and phone number.');
         return this.go(2);
       }
-      if(!TeamFields.valid(this.team))return this.problem.set(da?'Angiv klub, hold og en gyldig årgang. Kontrollér antal spillere.':'Enter club, team and a valid birth year. Check squad size.');
+      if(!TeamFields.valid(this.team))return this.problem.set(da?'Kontrollér holdtype, aldersgruppe, placering og holdoplysninger.':'Check team type, age group, location and team details.');
       if(this.step()===2)return this.go(3);
     }
     this.busy.set(true);

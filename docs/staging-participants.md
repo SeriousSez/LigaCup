@@ -10,6 +10,12 @@ Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging passwo
 4. Publish a tournament with an active category and open registration dates. Use the directory to register a team. For waiting lists, set capacity, enable waiting and consent to queueing when full. Free a place and check the participant dashboard for the offer. Use the organizer's **Registrations** page to review and manage entries. Fees are test prices. No payments are taken.
 5. For recovery, sign out, select **Forgot your password?** and enter the verified address. Open the staging email in that browser and choose **Reset your password**. Sign in with the new password. Email changes and resends are available in account settings.
 
+## Finding a tournament
+
+In **Mine hold / My teams**, choose **Find stævner til dette hold / Find tournaments for this team**. You can also pick any active team in the [directory](https://staging.ligacupfodbold.dk/staevner/oversigt). Change any filter or clear all to return to the full list. These preferences never determine who may register.
+
+Choose a city for a straight-line distance and nearest-first sorting. Anyone inside the staging gate can try this without a participant account. Choose **Enter manually** for your own location and optional coordinate pair. Names alone have no distance. A linked Google place requires Google Maps consent and **Use saved place** to fetch current coordinates. No device location is requested.
+
 ## Mail privacy
 
 The staging password alone cannot recover another tester's account. Use a private browser profile per tester. Successful password sign-in to a verified account or completing verification binds recovery to that browser for up to 30 days through a Secure, HttpOnly, SameSite=Strict, host-only cookie. Changing credentials invalidates old bindings. Clearing cookies, using a different device or losing server protection keys can require signing in again. Without proof of ownership and without SMTP, a forgotten password cannot be recovered on a new device. Create a fresh test account if necessary.

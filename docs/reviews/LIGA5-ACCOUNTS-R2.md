@@ -1,0 +1,36 @@
+# LIGA5-ACCOUNTS-R2 · Team profiles and tournament discovery
+
+## Team profiles
+
+Signup retains its four stages and mandatory first team. The same form serves additional teams, edits and inline registration. Youth requires a group in the shared [playing catalogue](../../ligacup-web/src/app/core/playing-options.json) from U5 through U19. Senior clears the group. Team owners and managers can change the choice. There is no season rollover. Existing format and level preferences, including legacy options, and squad size remain optional.
+
+SQLite `20261217052330_TeamDiscovery` and MySQL `20261217052333_TeamDiscovery` make ManagedTeams.BirthYear nullable and add seven nullable fields for TeamType, AgeGroup, LocationName, Locality, PlaceId, Latitude and Longitude. Country already holds the ISO country code. No backfill runs. Existing unclassified teams can register or save unrelated edits. They see the original year and an invitation to select a type when editing. The write contract excludes BirthYear. Only previously unclassified teams may leave the type blank.
+
+Registration and profile revision snapshots include classification at write time. They exclude club location. Existing revisions, registration and pricing snapshots, sporting records and category text are never recomputed. The migration test seeds a historical row, membership and literal revision on the previous schema and checks them after upgrade on both providers. The release rehearsal verifies all previous columns and rows, checks the seven additions are null, and compares the frozen source and upgraded database to the isolated restore. Recovery should restore the verified native backup and matching release. A downgrade would discard new data and require years that new teams do not have.
+
+## Location privacy and attribution
+
+* Only a verified owner or manager reads a team's location. Location searches post the origin and filter values to `/api/listings/discover` with no profile ID or club label. The response is non-cacheable. No device geolocation, routing requests, saved searches or location history are used. Manual locations need a complete in-range coordinate pair for distance searches. Changing country clears the location.
+* The bundled city list is an adapted subset of [GeoNames cities15000](https://download.geonames.org/export/dump/readme.txt), © [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It keeps 4,792 populated places in 244 country and territory groups. It uses name and WGS84 city centre coordinates, excludes historical, abandoned, destroyed and sub-city records, deduplicates by name within a country, and takes up to 300 by population for DK, SE and DE and 30 elsewhere. København and Aarhus have alternate spellings for search. The list is deliberately partial. Coordinates represent the selected locality, not a club entrance.
+* Google autocomplete runs only on explicit request with the existing Maps consent. The frame is removed on exit or withdrawal. Results are restricted to the selected country and checked against the returned country. Only a place ID and independent user or club label persist. Coordinates are resolved for the current search and kept out of durable records. Google outages leave local selection and manual entry available. See [Maps JavaScript policies](https://developers.google.com/maps/documentation/javascript/policies) and [EEA terms §§3 and 15](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms). Confirm the applicable billing agreement, public disclosures and provider attribution before launch.
+
+## Search semantics
+
+The existing directory accepts search from a dashboard link, team selector or anonymous visitor. It defaults to upcoming events. The dashboard passes the ID only through transient navigation information. Team filters are independently editable. Clearing resets the period to all, removes the location and shows ordinary listings. Archived teams stay out of the selector. A default organizer category can use Senior or a catalogue age group. Existing custom descriptions remain searchable literally and only exact catalogue values yield a team type.
+
+The public query loads published events for active organizations, their pinned venues and categories in a bounded number of queries. Capacity is read in bulk. The server checks the event period, text and start filter, then matches type, age, level, format, availability, playing environment and radius on one active category. A published linked competition in the same organization with its own venue takes precedence. An address override invalidates the old pin. Inactive, private and cross-organization venues cannot supply a category override.
+
+One card represents each tournament. Its distance is the minimum over matching venues. Haversine uses a mean Earth radius of 6,371.0088 km. Radius checks use unrounded distances. Unknown distances remain visible without a radius and sort last. Ties use date and tournament ID. The server filters before taking a page of 12. Tests compare one equatorial degree against one 360th of a circumference, check both sides of that boundary and verify identical, absent, invalid and category-specific coordinates. The current directory evaluates the published catalogue in memory. Reassess query costs before larger public traffic.
+
+## Validation and release
+
+| Edge on the local rehearsal site | 1440 px | 820 px | 390 px |
+| --- | --- | --- | --- |
+| First team · DA | [desktop](LIGA5-ACCOUNTS-R2-screens/signup-da-desktop.png) | [tablet](LIGA5-ACCOUNTS-R2-screens/signup-da-tablet.png) | [mobile](LIGA5-ACCOUNTS-R2-screens/signup-da-mobile.png) |
+| First team · EN | [desktop](LIGA5-ACCOUNTS-R2-screens/signup-en-desktop.png) | [tablet](LIGA5-ACCOUNTS-R2-screens/signup-en-tablet.png) | [mobile](LIGA5-ACCOUNTS-R2-screens/signup-en-mobile.png) |
+| Directory · DA | [desktop](LIGA5-ACCOUNTS-R2-screens/discovery-da-desktop.png) | [tablet](LIGA5-ACCOUNTS-R2-screens/discovery-da-tablet.png) | [mobile](LIGA5-ACCOUNTS-R2-screens/discovery-da-mobile.png) |
+| Directory · EN | [desktop](LIGA5-ACCOUNTS-R2-screens/discovery-en-desktop.png) | [tablet](LIGA5-ACCOUNTS-R2-screens/discovery-en-tablet.png) | [mobile](LIGA5-ACCOUNTS-R2-screens/discovery-en-mobile.png) |
+
+Local coverage includes the portable suite, dedicated MySQL integration, independent dump recovery, frontend tests, release simulation and Edge. The Edge walkthrough uses new synthetic data, including an organizer venue with supplied test coordinates, the four-stage signup, verification and reset, edits in both directions, registration of a senior and youth team in the same U9 category, waiting-list acceptance, inline team creation and archive exclusion. It checks fallback with declined consent and missing configuration. Live Google service behavior needs a configured, consented provider check.
+
+[Staging instructions](../staging-participants.md) and [the outstanding launch and retention work](../participant-accounts.md) still apply. Keep the existing security, accessibility, provider consent and operational release requirements open. Saved searches, recommendation engines and notifications are deferred. No payment milestone is included.

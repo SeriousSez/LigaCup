@@ -15,10 +15,11 @@ PREFIX = [
     "20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation",
     "20261213034310_OrganizerRegistrationManagement",
     "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions",
+    "20261217010747_ParticipantAccounts",
 ]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261217010747_ParticipantAccounts"]
-NEW_TABLES = {"AccountTokens", "TeamMemberships", "ManagedTeams", "ProfileRevisions"}
+MIGRATIONS = ["20261217052333_TeamDiscovery"]
+NEW_COLUMNS = {"TeamType", "AgeGroup", "LocationName", "Locality", "PlaceId", "Latitude", "Longitude"}
 HISTORY = PREFIX + MIGRATIONS
 DATABASE = "ligacupfodbold_dk_db_staging"
 
@@ -65,17 +66,10 @@ def validate_plan(plan):
 
 def check_upgrade(query):
     require(migration_history(query) == HISTORY, "Unexpected upgraded migration history")
-    # The inventory below compares all existing columns, including historic per-player prices.
-    checks = {
-        **{table: "1=1" for table in NEW_TABLES},
-        "Users": "EmailKey IS NOT NULL OR FirstName IS NOT NULL OR LastName IS NOT NULL "
-                 "OR Phone IS NOT NULL OR VerifiedUtc IS NOT NULL",
-        "RegisteredTeams": "ManagedTeamId IS NOT NULL OR SubmittedById IS NOT NULL "
-                           "OR ProfileSnapshot IS NOT NULL OR ActiveTeamCategory IS NOT NULL",
-    }
-    for table, condition in checks.items():
-        require(query(f"SELECT COUNT(*) FROM `{table}` WHERE {condition}").strip() == b"0",
-                f"Unexpected historical values in {table}")
+    # Do not backfill classifications, place IDs, or coordinates, even on archived teams.
+    for column in sorted(NEW_COLUMNS):
+        require(query(f"SELECT COUNT(*) FROM `ManagedTeams` WHERE `{column}` IS NOT NULL").strip() == b"0",
+                f"Unexpected historical values in ManagedTeams.{column}")
 
 
 def verify_live(cnf, proof, upgraded):
@@ -114,7 +108,10 @@ def rehearse(name, base, env, database, folder, executable):
          "/tmp/ligacup-migrate", MIGRATIONS[-1], "--connection", connection], stdout=subprocess.DEVNULL)
     check_upgrade(query)
     upgraded = catalog(query)
-    require(set(upgraded) == set(tables) | NEW_TABLES, "Unexpected table inventory")
+    expected = {name: set(columns) for name, columns in tables.items()}
+    require(not expected["ManagedTeams"].intersection(NEW_COLUMNS), "Unexpected source profile schema")
+    expected["ManagedTeams"].update(NEW_COLUMNS)
+    require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
     proof = {"network": "none", "from": BASELINE, "prefix": before, "applied": MIGRATIONS,
              "bundleSha256": digest(executable), "preservedTables": preserved,

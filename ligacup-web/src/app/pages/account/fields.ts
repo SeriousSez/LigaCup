@@ -1,24 +1,32 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Accounts, Person, Profile } from '../../core/accounts';
-import { playingFormats, playingLevels } from '../../core/organizer';
+import { ClubLocationField, validLocation } from '../../shared/club-location';
+import { Accounts, Person, Profile, teamTypes, TeamType } from '../../core/accounts';
+import { ageGroups, playingFormats, playingLevels } from '../../core/organizer';
 import { validPhone } from '../../core/registration';
 import { countryOptions } from '../../core/countries';
 import { SelectField } from '../../shared/select-field';
 import { PasswordInput, PasswordControl } from '../../shared/password-input';
 
 @Component({
-  selector:'app-team-fields',imports:[FormsModule,SelectField],styleUrl:'./forms.scss',
+  selector:'app-team-fields',imports:[FormsModule,SelectField,ClubLocationField],styleUrl:'./forms.scss',
   template:`
     <div class="fields">
       <label>{{da()?'Klubnavn':'Club name'}}<input required maxlength="120" autocomplete="organization" [(ngModel)]="team().club"></label>
       <label>{{da()?'Holdnavn':'Team name'}}<input required maxlength="120" [(ngModel)]="team().name"></label>
-      <label>{{da()?'Årgang':'Birth year'}}<app-select [label]="da()?'Årgang':'Birth year'" [placeholder]="da()?'Vælg årgang':'Select year'" [options]="years" [(ngModel)]="team().birthYear"/></label>
-      <label>{{da()?'Land':'Country'}}<app-select [label]="da()?'Land':'Country'" [options]="countries()" [(ngModel)]="team().country"/></label>
+      <label>{{da()?'Land':'Country'}}<app-select [label]="da()?'Land':'Country'" [options]="countries()" [ngModel]="team().country" (ngModelChange)="country($event)"/></label>
+      <label>{{da()?'Holdtype':'Team type'}}<app-select [label]="da()?'Holdtype':'Team type'" [placeholder]="da()?'Vælg holdtype':'Select team type'" [options]="types()" [ngModel]="team().teamType" (ngModelChange)="type($event)"/></label>
+      @if(team().teamType==='Youth'){
+        <label>{{da()?'Aldersgruppe':'Age group'}}<app-select [label]="da()?'Aldersgruppe':'Age group'" [placeholder]="da()?'Vælg aldersgruppe':'Select age group'" [options]="ages" [(ngModel)]="team().ageGroup"/></label>
+      }
     </div>
+    @if(!team().teamType && team().birthYear){
+      <p class="note">{{da()?'Årgang':'Birth year'}} {{team().birthYear}} · {{da()?'Vælg holdtype nu eller senere. Vi bevarer din årgang.':'Choose a team type now or later. Your birth year is preserved.'}}</p>
+    }
     <h3>{{da()?'Valgfri oplysninger':'Optional details'}}</h3>
+    <app-club-location [country]="team().country" [club]="team().club" [value]="team().location" (changed)="team().location=$event"/>
     <div class="fields thirds">
-      <label>{{da()?'Spilleform':'Format'}}<app-select [label]="da()?'Spilleform':'Format'" [placeholder]="da()?'Ikke angivet':'Not specified'" [options]="formats()" [(ngModel)]="team().playingFormat"/></label>
+      <label>{{da()?'Spilleform':'Playing format'}}<app-select [label]="da()?'Spilleform':'Playing format'" [placeholder]="da()?'Ikke angivet':'Not specified'" [options]="formats()" [(ngModel)]="team().playingFormat"/></label>
       <label>{{da()?'Niveau':'Level'}}<app-select [label]="da()?'Niveau':'Level'" [placeholder]="da()?'Ikke angivet':'Not specified'" [options]="levels()" [(ngModel)]="team().level"/></label>
       <label>{{da()?'Antal spillere':'Squad size'}}<input type="number" inputmode="numeric" min="1" max="2147483647" step="1" [(ngModel)]="team().squadSize"></label>
     </div>
@@ -28,8 +36,16 @@ export class TeamFields {
   readonly team=input.required<Profile>();
   readonly a=inject(Accounts);
   readonly da=this.a.da;
-  readonly year=new Date().getFullYear();
-  readonly years=Array.from({length:this.year-1899},(_,i)=>({value:this.year-i,label:String(this.year-i)}));
+  readonly types=computed(()=>teamTypes(this.da()));
+  readonly ages=ageGroups.map(value=>({value,label:value}));
+  type(value:TeamType){
+    this.team().teamType=value;
+    if(value==='Senior')this.team().ageGroup=null;
+  }
+  country(value:string){
+    if(value!==this.team().country)this.team().location=null;
+    this.team().country=value;
+  }
   private readonly original=computed(()=>({format:this.team().playingFormat,level:this.team().level}));
   readonly formats=computed(()=>this.choices(playingFormats,this.original().format));
   readonly levels=computed(()=>this.choices(playingLevels,this.original().level));
@@ -41,8 +57,9 @@ export class TeamFields {
   }
   readonly countries=computed(()=>countryOptions(this.a.i.locale()));
   static valid(p:Profile){
-    return !!p.club?.trim() && !!p.name?.trim() && !!p.country && Number.isInteger(p.birthYear) &&
-      p.birthYear!>=1900 && p.birthYear!<=new Date().getFullYear() &&
+    const classified=p.teamType==='Youth'?!!p.ageGroup && ageGroups.includes(p.ageGroup):
+      p.ageGroup==null && (p.teamType==='Senior' || (!p.teamType && !!p.birthYear && 'id' in p));
+    return !!p.club?.trim() && !!p.name?.trim() && !!p.country && classified && validLocation(p.location,p.country) &&
       (p.squadSize==null || (Number.isInteger(p.squadSize) && p.squadSize>0 && p.squadSize<=2147483647));
   }
 }

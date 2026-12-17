@@ -35,7 +35,7 @@
           <div class="spread"><h2>{{tabs()[1]}}</h2><button class="outlined" (click)="show(1)">{{da()?'Administrér hold':'Manage teams'}} →</button></div>
           <div class="grid">
             @for(t of active(); track t.id){
-              <button class="card shortcut" (click)="show(2,t.id)"><strong>{{t.name}}</strong><span>{{t.club}} · {{t.birthYear}}</span></button>
+              <button class="card shortcut" (click)="show(2,t.id)"><strong>{{t.name}}</strong><span>{{t.club}} · {{classification(t,da())}}</span></button>
             }
           </div>
           <h2>{{da()?'Kommende stævner':'Upcoming tournaments'}}</h2>
@@ -54,7 +54,11 @@
                 <article class="card stack" [class.archived]="!!t.archivedUtc">
                   <div><small>{{t.club}} · {{country(t.country,a.i.locale())}}</small>
                     <h2>{{t.name}}</h2>
-                    <p>{{t.birthYear}} @if(t.playingFormat){ · {{t.playingFormat}}} @if(t.level){ · {{t.level}}} @if(t.squadSize){ · {{t.squadSize}} {{da()?'spillere':'players'}}}</p></div>
+                    @if(t.location){<small>{{t.location.displayName}}</small>}
+                    <p>{{classification(t,da())}} @if(t.playingFormat){ · {{t.playingFormat}}} @if(t.level){ · {{t.level}}} @if(t.squadSize){ · {{t.squadSize}} {{da()?'spillere':'players'}}}</p></div>
+                  @if(!t.archivedUtc){
+                    <a routerLink="/staevner/oversigt" [info]="{teamId:t.id}">{{da()?'Find stævner til dette hold':'Find tournaments for this team'}} →</a>
+                  }
                   <div class="members">
                     @for(m of t.members;track m.userId){
                       <p>{{m.name}} · {{m.role==='Owner'?(da()?'Ejer':'Owner'):(da()?'Holdleder':'Manager')}}

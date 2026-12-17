@@ -10,7 +10,13 @@ export interface Person {
   firstName:string; lastName:string; phone:string; email:string;
 }
 export interface Account extends Person { verifiedUtc:string|null; username:string }
+export interface ClubLocation {
+  displayName:string; locality:string|null; country:string;
+  latitude:number|null; longitude:number|null; placeId:string|null;
+}
+export type TeamType = 'Youth'|'Senior';
 export interface Profile {
+  teamType:TeamType|null; ageGroup:string|null; location:ClubLocation|null;
   club:string; name:string; country:string; birthYear:number|null;
   squadSize:number|null; level:string|null; playingFormat:string|null;
 }
@@ -23,7 +29,13 @@ export interface Entry extends Fee {
   createdUtc:string; tournamentDateUtc:string|null; endsUtc:string|null; expiresUtc:string|null;
   slug:string|null; competition:string|null; schedule:string|null; status:Allocation; canCancel:boolean; canDecide:boolean;
 }
-export const newProfile = ():Profile => ({club:'',name:'',country:'DK',birthYear:null,squadSize:null,level:'',playingFormat:''});
+export const newProfile = ():Profile => ({club:'',name:'',country:'DK',birthYear:null,teamType:null,ageGroup:null,location:null,squadSize:null,level:'',playingFormat:''});
+export function classification(team:Profile,da:boolean) {
+  if(team.teamType==='Youth')return (da?'Ungdom':'Youth')+' · '+team.ageGroup;
+  if(team.teamType==='Senior')return 'Senior';
+  return team.birthYear ? (da?'Årgang ':'Birth year ')+team.birthYear : (da?'Ikke angivet':'Not specified');
+}
+export const teamTypes=(da:boolean)=>[{value:'Youth',label:da?'Ungdom':'Youth'},{value:'Senior',label:'Senior'}];
 export const validEmail = (s:string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
 @Injectable({providedIn:'root'})

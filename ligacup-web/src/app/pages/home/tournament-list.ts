@@ -1,13 +1,19 @@
 import { TournamentCard } from './tournament-card';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { environmentOptions, matchesOpportunity } from '../../core/playing-conditions';
+import { ClubLocationField, validLocation } from '../../shared/club-location';
+import { Point } from '../../shared/google-location';
+import { countryOptions } from '../../core/countries';
+import { ageGroups, playingFormats, playingLevels } from '../../core/organizer';
+import { Accounts, ClubLocation, ManagedTeam, teamTypes } from '../../core/accounts';
+import { AuthService } from '../../core/auth.service';
+import { environmentOptions } from '../../core/playing-conditions';
 import { Availability, Listing } from '../../core/commercial';
 import { TournamentStatus } from '../../core/models';
 import { CardListSkeleton } from '../../shared/loading-skeletons';
@@ -32,86 +38,132 @@ export function upcomingTournaments<T extends Dated>(list: T[], today = new Date
     .sort((a,b) => Date.parse(a.tournamentDateUtc!) - Date.parse(b.tournamentDateUtc!)).slice(0,3);
 }
 
+const fields=['age','playingFormat','level','availability'] as const;
+type Field=typeof fields[number];
+interface DiscoveryResult {
+  total:number;
+  options:Record<Field,string[]>;
+  items:{listing:Listing;distanceKm:number|null;matchingIds:number[]}[];
+}
+export function preferences(team?:ManagedTeam){
+  return {teamType:team?.teamType??'',age:team?.ageGroup??'',level:team?.level??'',playingFormat:team?.playingFormat??'',availability:''};
+}
+
 @Component({
-  selector: 'app-tournament-list', imports: [TournamentCard, FormsModule, SelectField, DateTimePicker, CardListSkeleton],
-  template: `
-    @if (result(); as result) {
-      @if (result.error) {
-        <div class="empty" role="alert">{{ t().organization.listFailed }} <button class="outlined" (click)="retry.next()">{{ t().brand.retry }}</button></div>
-      } @else {
-        @if (!upcoming() && result.list.length) {
-          <nav class="periods" [attr.aria-label]="c().dates">
-            @for (period of periods; track period) { <button [class.selected]="view() === period" [attr.aria-pressed]="view() === period" (click)="view.set(period)">{{ c()[period] }}</button> }
-          </nav>
-          <div class="filters"><label>{{ c().search }}<input type="search" [(ngModel)]="query"></label>
-            <label>{{ c().from }}<app-date-time-picker [dateOnly]="true" [placeholder]="c().showDate" [ariaLabel]="c().from" [(ngModel)]="from" /></label>
-            <label>{{ environmentLabel() }}<app-select [label]="environmentLabel()" [options]="environmentOptions()" [(ngModel)]="playingEnvironment" /></label>
-            @for (field of fields; track field) { <label>{{ c()[field] }}<app-select [label]="c()[field]" [options]="options(field)" [ngModel]="filters()[field]" (ngModelChange)="filter(field,$event)" /></label> }
-            @if (query() || from() || playingEnvironment() || hasCategoryFilter()) { <button class="neutral" (click)="clear()">{{ c().reset }}</button> }
-          </div>
-        }
-        @if(view()==='all' && !upcoming() && visible().length){
-          @for(section of grouped();track section.label){<h2>{{ section.label }}</h2><div class="cards">@for(cup of section.items;track cup.id){<app-tournament-card [listing]="cup" />}</div>}
-        }@else{<div class="cards">
-          @for (cup of visible(); track cup.id) {
-            <app-tournament-card [listing]="cup" />
-          } @empty { <p class="empty">{{ upcoming() ? t().brand.noUpcoming : result.list.length ? c().noResults : c().empty }}
-            @if (!upcoming() && result.list.length) { <button class="neutral" (click)="clear()">{{ c().reset }}</button> }</p> }
-        </div>}
-      }
-    } @else { <p class="sr-only" role="status">{{ t().common.loading }}</p><app-card-list-skeleton [count]="2" /> }
-  `,
-  styles: `
-    .periods {display:flex;flex-wrap:wrap;gap:.45rem;margin:1rem 0}.periods .selected{background:var(--forest);color:white}
-    .filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));align-items:end;gap:.8rem;background:white;border:1px solid var(--surface-line);padding:1rem;margin-bottom:1.2rem}
-    .filters label {min-width:0;display:grid;gap:.3rem}.filters input,.filters app-select,.filters app-date-time-picker {margin:0}
-    .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem;align-items:stretch}.cards .empty{grid-column:1/-1}
-    @media(max-width:1050px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}}
-  `,
+  selector:'app-tournament-list',imports:[TournamentCard,FormsModule,SelectField,DateTimePicker,CardListSkeleton,ClubLocationField],
+  templateUrl:'./tournament-list.html',styleUrl:'./tournament-list.scss'
 })
 export class TournamentList {
-  grouped(){return (['upcoming','live','past',null] as const).map(period=>({label:period?this.c()[period]:this.t().brand.directory,
-    items:this.visible().filter(c=>periodFor(c,new Date())===period)})).filter(s=>s.items.length);}
-  readonly upcoming = input(false);
-  readonly i18n = inject(I18nService);
-  readonly t = this.i18n.t;
-  readonly c = computed(() => this.t().commercial);
-  private readonly base = environment.apiBaseUrl;
-  readonly periods = ['upcoming','live','past','all'] as const;
-  private readonly initialView = inject(ActivatedRoute).snapshot.queryParamMap.get('view');
-  readonly view = signal(this.periods.find(p => p === this.initialView) ?? 'upcoming');
-  readonly fields = ['age','level','playingFormat','availability'] as const;
-  readonly query = signal('');
-  readonly from = signal('');
-  readonly playingEnvironment = signal('');
-  environmentLabel() { return this.i18n.language()==='da' ? 'Spillemiljø' : 'Playing environment'; }
-  environmentOptions() {
-    const da = this.i18n.language()==='da';
-    return [{value:'',label:da?'Alle spillemiljøer':'All environments'}, ...environmentOptions(da).slice(1)];
-  }
-  readonly filters = signal({age:'', level:'', playingFormat:'', availability:''});
-  private readonly http = inject(HttpClient);
-  readonly retry = new Subject<void>();
-  readonly result = toSignal(this.retry.pipe(startWith(undefined), switchMap(() => this.http.get<Listing[]>(this.base + '/api/listings')
-    .pipe(map(list => ({list, error:false})), catchError(() => of({list:[],error:true})),startWith(null)))));
-  options(field: typeof this.fields[number]) {
-    const values = (this.result()?.list ?? []).flatMap(l => l.offerings.map(o => o[field])).filter((s): s is string => !!s);
-    return [{value:'',label:this.c().all}, ...Array.from(new Set(values)).sort().map(value => ({value, label:field === 'availability' ? this.c()[value as Availability] : value}))];
-  }
-  filter(field: typeof this.fields[number], value: string) { this.filters.update(filters => ({...filters,[field]:value})); }
-  readonly hasCategoryFilter = computed(() => Object.values(this.filters()).some(Boolean));
-  clear() { this.playingEnvironment.set(''); this.query.set(''); this.from.set(''); this.filters.set({age:'',level:'',playingFormat:'',availability:''}); }
-  readonly visible = computed(() => {
-    const list = this.result()?.list ?? [];
-    if (this.upcoming()) return upcomingTournaments(list);
-    const query = this.query().trim().toLocaleLowerCase(this.i18n.locale());
-    const selected = this.fields.filter(f => this.filters()[f]);
-    const today = new Date();
-    return list.filter(l => (this.view() === 'all' || this.view() === periodFor(l,today))
-      && (!this.from() || Date.parse(l.endsUtc || l.tournamentDateUtc || '') >= new Date(this.from() + 'T00:00').getTime())
-      && [l.title,l.venue,l.address].some(s => s?.toLocaleLowerCase(this.i18n.locale()).includes(query))
-      && matchesOpportunity(l, this.playingEnvironment(), o => selected.every(f => o[f] === this.filters()[f]), !!selected.length))
-      .sort((a,b) => (a.tournamentDateUtc ?? '').localeCompare(b.tournamentDateUtc ?? '') * (this.view() === 'past' ? -1 : 1));
+  readonly upcoming=input(false);
+  readonly i18n=inject(I18nService);
+  readonly da=computed(()=>this.i18n.language()==='da');
+  readonly t=this.i18n.t;
+  readonly c=computed(()=>this.t().commercial);
+  private readonly http=inject(HttpClient);
+  private readonly accounts=inject(Accounts);
+  private readonly auth=inject(AuthService);
+  private readonly identity=computed(()=>this.auth.user()?.username);
+  private readonly requested=(inject(Router).currentNavigation()?.extras.info as {teamId?:number}|undefined)?.teamId;
+  readonly periods=['upcoming','live','past','all'] as const;
+  private readonly initialView=inject(ActivatedRoute).snapshot.queryParamMap.get('view');
+  readonly view=signal(this.periods.find(p=>p===this.initialView)??'upcoming');
+  readonly fields=fields;
+  readonly teams=signal<ManagedTeam[]>([]);
+  readonly selected=signal(0);
+  readonly country=signal('DK');
+  readonly location=signal<ClubLocation|null>(null);
+  readonly googlePoint=signal<Point|null>(null);
+  readonly origin=computed(()=>{
+    const p=this.location();
+    if(!p || !validLocation(p,this.country()))return null;
+    if(p.placeId)return this.googlePoint();
+    return p.latitude===null?null:{lat:p.latitude,lng:p.longitude!};
   });
+  readonly radius=linkedSignal<number>(()=>{this.origin();return 0;});
+  readonly nearest=linkedSignal<boolean>(()=>!!this.origin());
+  readonly query=signal('');
+  readonly from=signal('');
+  readonly playingEnvironment=signal('');
+  readonly filters=signal(preferences());
+  readonly countries=computed(()=>countryOptions(this.i18n.locale()));
+  readonly types=computed(()=>[{value:'',label:this.c().all},...teamTypes(this.da())]);
+  readonly teamOptions=computed(()=>[{value:0,label:this.da()?'Alle stævner':'All tournaments'},
+    ...this.teams().map(t=>({value:t.id,label:t.name+' · '+t.club}))]);
+  readonly distances=computed(()=>[{value:0,label:this.da()?'Ingen grænse':'No distance limit'},
+    ...[10,25,50,100,150,250].map(value=>({value,label:value+' km'}))]);
+  readonly sorts=computed(()=>[{value:false,label:this.da()?'Dato':'Date'},{value:true,label:this.da()?'Nærmest først':'Nearest first',disabled:!this.origin()}]);
+  readonly environments=computed(()=>[{value:'',label:this.da()?'Alle spillemiljøer':'All environments'},...environmentOptions(this.da()).slice(1)]);
+  readonly active=computed(()=>!!(this.selected() || this.location() || this.query() || this.from() ||
+    this.playingEnvironment() || Object.values(this.filters()).some(Boolean)));
+  readonly search=computed(()=>({
+    ...this.filters(),query:this.query(),period:this.view(),environment:this.playingEnvironment(),
+    from:this.from()?new Date(this.from()+'T00:00').toISOString():null,
+    today:new Date(new Date().setHours(0,0,0,0)).toISOString(),
+    latitude:this.origin()?.lat,longitude:this.origin()?.lng,radius:this.radius()||null,nearest:this.nearest()
+  }));
+  readonly page=linkedSignal<number>(()=>{this.search();return 1;});
+  readonly retry=signal(0);
+  readonly size=12;
+  readonly result=toSignal(toObservable(computed(()=>({upcoming:this.upcoming(),filters:this.search(),
+    page:this.page(),retry:this.retry()}))).pipe(debounceTime(150),switchMap(({upcoming,filters,page})=>{
+      const url=environment.apiBaseUrl+'/api/listings';
+      const source=upcoming?this.http.get<Listing[]>(url).pipe(map(list=>({
+        total:list.length,options:{age:[],playingFormat:[],level:[],availability:[]},
+        items:upcomingTournaments(list).map(listing=>({listing,matchingIds:[],distanceKm:null}))
+      }))):this.http.post<DiscoveryResult>(url+'/discover',{...filters,page,size:this.size});
+      return source.pipe(catchError(()=>of(null)));
+    })));
+  readonly sections=computed(()=>{
+    const items=this.result()?.items??[];
+    if(this.upcoming() || this.view()!=='all' || this.nearest())return [{label:'',items}];
+    return (['upcoming','live','past',null] as const).map(period=>({label:period?this.c()[period]:this.t().brand.directory,
+      items:items.filter(i=>periodFor(i.listing,new Date())===period)})).filter(s=>s.items.length);
+  });
+  constructor(){
+    effect(cleanup=>{
+      const identity=this.identity();
+      if(this.upcoming())return;
+      if(!identity || !this.accounts.enabled()){
+        this.teams.set([]);
+        if(this.selected())this.clear();
+        return;
+      }
+      let disposed=false;
+      cleanup(()=>disposed=true);
+      void this.accounts.get<ManagedTeam[]>('/teams').then(rows=>{
+        if(disposed || this.auth.user()?.username!==identity)return;
+        const active=rows.filter(t=>!t.archivedUtc);
+        this.teams.set(active);
+        if(this.requested && active.some(t=>t.id===this.requested))this.choose(this.requested);
+      }).catch(()=>{ /* The directory is also available without a participant profile. */ });
+    });
+  }
+  choose(id:number){
+    const t=this.teams().find(team=>team.id===id);
+    this.clear();
+    if(!t)return;
+    this.view.set('upcoming');
+    this.selected.set(id);
+    this.country.set(t.country);
+    this.filters.set(preferences(t));
+    this.locate(t.location);
+  }
+  locate(p:ClubLocation|null){
+    this.googlePoint.set(null);
+    this.location.set(p);
+  }
+  clear(){
+    this.view.set('all');this.selected.set(0);this.locate(null);this.country.set('DK');
+    this.playingEnvironment.set('');this.query.set('');this.from.set('');this.filters.set(preferences());
+  }
+  options(field:Field){
+    const standard={age:ageGroups,playingFormat:playingFormats,level:playingLevels,availability:[]}[field];
+    const values=[...new Set([...standard,...(this.result()?.options[field]??[]),this.filters()[field]])].filter(Boolean)
+      .sort(new Intl.Collator(this.i18n.locale(),{numeric:true}).compare);
+    const choices=field==='age' && this.filters().teamType==='Youth'?values.filter(v=>ageGroups.includes(v)):values;
+    return [{value:'',label:this.c().all},...choices.map(value=>({value,label:field==='availability'?this.c()[value as Availability]:value}))];
+  }
+  filter(field:Field|'teamType',value:string){
+    this.filters.update(filters=>({...filters,[field]:value,...(field==='teamType' && value && (value==='Senior' || !ageGroups.includes(filters.age))?{age:''}:{})}));
+  }
 }

@@ -19,6 +19,10 @@ import { environment } from '../../../environments/environment';
         @if (dates()) { <time [attr.datetime]="event.tournamentDateUtc">{{ dates() }}</time> }
         <h3><a [routerLink]="['/',event.slug]">{{ event.title }}</a></h3>
         @if(event.venue){<p>{{ event.venue }}</p>}
+        @if(showDistance()){
+          <strong class="distance">{{distanceText()}}</strong>
+        }
+        @if(relevant()){<p class="sports-meta">{{i18n.language()==='da'?'Matchende rækker':'Matching categories'}} · {{relevant()}}</p>}
         @if(conditions()){<strong class="sports-meta">{{ conditions() }}</strong>}
         @if(event.resultsOnly){
           <p class="sports-meta">{{ t().format[event.format] }} @if(event.teamCount !== null){ · {{ event.teamCount }} {{ c().publicTeams }} }</p>
@@ -45,6 +49,7 @@ import { environment } from '../../../environments/environment';
     h3,p {margin:0} h3 {font:750 1.5rem/1.12 var(--display);overflow-wrap:break-word}
     h3 a {color:var(--text);text-decoration:none} h3 a:hover {text-decoration:underline}
     time,.status,.detail {font-weight:700;color:var(--forest)} time,.sports-meta,.status {font-size:.85rem}
+    .distance {font-size:.9rem;color:var(--forest)}
     .summary {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text-muted)}
     .tags,.terms {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}.tags:empty{display:none}
     .tags span {border:1px solid var(--surface-line);padding:.12rem .45rem;border-radius:.3rem;font-size:.8rem}
@@ -59,6 +64,15 @@ export class TournamentCard {
   readonly t = this.i18n.t;
   readonly c = computed(() => this.t().commercial);
   readonly base = environment.apiBaseUrl;
+  readonly distance=input<number|null>(null);
+  readonly showDistance=input(false);
+  readonly matches=input<number[]>([]);
+  readonly relevant=computed(()=>this.matches().map(id=>this.listing().offerings.find(o=>o.id===id)?.name).filter(Boolean).join(' · '));
+  readonly distanceText=computed(()=>{
+    const km=this.distance(),da=this.i18n.language()==='da';
+    if(km===null)return da?'Afstand ukendt':'Distance unavailable';
+    return new Intl.NumberFormat(this.i18n.locale(),{maximumFractionDigits:1}).format(km)+(da?' km i luftlinje':' km straight-line');
+  });
   readonly dates = computed(() => dateRange(this.listing(), this.i18n.locale()));
   readonly conditions = computed(() => listingConditions(this.listing(), this.i18n.language() === 'da'));
   readonly labels = computed(() => {

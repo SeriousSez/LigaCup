@@ -37,7 +37,7 @@
               <p>{{accounts.da()?'Du kan tilmelde som gæst eller gemme et hold på din konto.':'You can enter as a guest or save a team to your account.'}}</p>
               <button class="outlined" (click)="useProfile()">+ {{accounts.da()?'Nyt hold':'New team'}}</button>
             }
-            @if(linked()){<p>{{accounts.da()?'Vælg hold fra samme klub og land. Kontrollér årgangen mod arrangørens regler.':'Select teams from the same club and country. Check the birth year against the organiser’s rules.'}}</p>}
+            @if(linked()){<p>{{accounts.da()?'Vælg hold fra samme klub og land. Kontrollér arrangørens regler for deltagelse.':'Select teams from the same club and country. Check the organiser’s participation rules.'}}</p>}
             @for(team of teams; track team; let idx=$index){
               <fieldset><legend>{{ idx+1 }} · {{ team.name || s().team }}</legend>
                 @if(linked()){

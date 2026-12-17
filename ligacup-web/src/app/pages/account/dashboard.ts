@@ -6,7 +6,7 @@ import { RegistrationStatus } from '../../shared/registration-status';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear } from '@fortawesome/free-solid-svg-icons';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Account, Accounts, Entry, ManagedTeam, newProfile, Profile, validEmail } from '../../core/accounts';
+import { classification, Account, Accounts, Entry, ManagedTeam, newProfile, Profile, validEmail } from '../../core/accounts';
 import { validPassword } from '../../core/password-policy';
 import { AuthService } from '../../core/auth.service';
 import { countryName } from '../../core/countries';
@@ -22,6 +22,7 @@ import { TeamFields, PersonFields, NewPassword } from './fields';
   templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {
+  readonly classification=classification;
   readonly a=inject(Accounts);
   readonly da=this.a.da;
   readonly auth=inject(AuthService);
@@ -114,7 +115,7 @@ export class Dashboard {
   }
   async save(){
     const t=this.edit();
-    if(!t||!TeamFields.valid(t))return this.error.set(this.da()?'Kontrollér klub, hold, årgang og antal spillere.':'Check club, team, birth year and squad size.');
+    if(!t||!TeamFields.valid(t))return this.error.set(this.da()?'Kontrollér holdtype, aldersgruppe, placering og holdoplysninger.':'Check team type, age group, location and team details.');
     await this.run(async()=>{
       if(this.editId)await this.a.put('/teams/'+this.editId,t);
       else await this.a.create(t,this.key);
