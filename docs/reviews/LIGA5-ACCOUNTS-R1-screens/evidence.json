@@ -1,0 +1,26 @@
+{
+  "edge": "159.0.4402.55",
+  "delivery": "local only",
+  "messages": [
+    "LIGA CUP · Bekræft din e-mail",
+    "LIGA CUP · Nulstil din adgangskode",
+    "LIGA CUP · Confirm your new email address"
+  ],
+  "organizer": "existing account, no team, tournament administration",
+  "signupPassword": "14 and 257 rejected, 96 inserted intact, reveal and focus verified",
+  "history": {
+    "current": "Fjordby Lime",
+    "registration": "Fjordby Grøn",
+    "sporting": "Fjordby Grøn",
+    "players": 8,
+    "feeMinor": 35000,
+    "currency": "DKK"
+  },
+  "waiting": "two occupied, conditional fee, offer accepted, cancelled, two occupied",
+  "fees": "DKK 700 allocated, 350 conditional, mixed 400 allocated plus 800 conditional, guest DKK 0",
+  "combined": "same session opens organizer and participant workspaces",
+  "password": "reset, prior session rejected, fresh login, authenticated change signed out",
+  "email": "English confirmation, new login address, same teams and organization",
+  "decisions": "one real offer declined, another expired after the one-minute response window",
+  "screenshots": 134
+}

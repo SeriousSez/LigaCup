@@ -1,13 +1,33 @@
 # Product backlog
 
-## LIGA5-ACCOUNTS · agreed scope, awaiting explicit start
+## LIGA5-ACCOUNTS and R1 · local implementation under owner review
 
 - Public website signup includes a team creation step. The backend must enforce creation of at least one team for this workflow. Initial team creation requires no individual children's personal information.
 - Identity is independent of team ownership. An account can have zero, one or multiple team memberships. Organization memberships are independent. Existing organizers and invitation-based accounts need no team.
 - Keep the minimum-team rule in the public signup workflow. Future signup paths must be possible without changing authentication or the database structure.
 - Participants can manage multiple reusable teams. Preserve a historical team snapshot with each tournament registration so profile edits leave prior entries intact.
-- Include email verification and password reset in LIGA5-ACCOUNTS. Retain manual organizer registration and direct sporting team entry.
-- LIGA5-ACCOUNTS and LIGA6A both require a separate instruction to start.
+- Keep verification, password recovery, manual organizer registration and direct sporting team entry. The [R1 review](reviews/LIGA5-ACCOUNTS-R1.md) covers the shared team fields, new credential policy, participation states and fee wording.
+- LIGA5-ACCOUNTS-INT is next, subject to owner approval before any push or automatic staging deployment. Rehearse the participant migration and recovery, use fresh synthetic fixtures and verify the release-bound gates. Leave retained tournaments 18, 25 and 26 untouched.
+- LIGA6A payment architecture remains deferred until after integration and separate authorization. A confirmed place records participation only. Keep guest availability unchanged pending a separate decision. Machine-enforced age eligibility also needs a business decision.
+
+### LIGA6C · durable email delivery
+
+The in-memory queue can lose accepted messages on restart. Plan a persistent outbox for email verification, password recovery, registration confirmations, waiting-list offers and future payment receipts. It needs durable scheduling, automatic retries with backoff, delivery attempt history, duplicate-delivery mitigation, restart recovery and operational monitoring of delays and failures.
+
+Review payload protection, access control, logging and retention before implementation, including deletion from backups. Do not persist raw account tokens or sensitive links without an explicitly reviewed protection and retention design. Qualify retries, concurrent workers and recovery from interruptions before enabling delivery.
+
+### Team manager invitations
+
+Retain the scoped team memberships. An invited manager must be able to join an existing team without creating a personal team. Keep issuance, verified acceptance, revocation and ownership transfers together in a focused follow-up. See the [membership and invitation design](participant-accounts.md).
+
+### Outstanding launch work
+
+- Obtain SMTP authorization and verify the sender. Provide protected staging email capture with access restrictions and cleanup.
+- Qualify effective client IP handling, trusted proxies and rate limits across workers.
+- Complete a screen-reader accessibility audit in both languages.
+- Agree account retention and deletion policies, including team history and backups. Implement cleanup for abandoned unverified accounts and expired tokens.
+- Review the privacy policy and account registration terms.
+- Validate hosted eight-hour tester expiry. Keep LIGA5-GUIDES deferred.
 
 ## Public and organizer presentation
 
