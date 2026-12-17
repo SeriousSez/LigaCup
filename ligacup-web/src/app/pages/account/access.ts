@@ -20,6 +20,7 @@ export class Access {
   readonly auth=inject(AuthService);
   readonly da=this.a.da;
   readonly action=inject(ActivatedRoute).snapshot.data['action'] as 'signup'|'verify'|'forgot'|'reset'|'confirm-email';
+  readonly returnUrl=inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl');
   private token=location.hash.slice(1);
   readonly step=signal(1);
   readonly busy=signal(false);

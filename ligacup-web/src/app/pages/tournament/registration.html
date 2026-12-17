@@ -24,8 +24,41 @@
     </section>
   } @else {
     <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ manual ? (i.language()==='da'?'Manuel tilmelding':'Manual registration') : s().action }}</h1>
+    @if (mode()==='expired') {
+      <p class="notice" role="alert">{{accounts.da()?'Din session er udløbet. Log ind igen for at fortsætte.':'Your session has expired. Sign in again to continue.'}}</p>
+      <a class="action primary" routerLink="/login" [queryParams]="{returnUrl}">{{i.t().nav.signIn}}</a>
+    } @else if (mode()==='loading'){
+      <p role="status">{{accounts.da()?'Henter konto og hold…':'Loading account and teams…'}}</p>
+    } @else if (mode()==='unavailable' || mode()==='profileError' || mode()==='teamsError'){
+      <p class="notice" role="alert">
+        @switch(mode()){
+          @case('unavailable'){ {{accounts.unavailable()}} }
+          @case('profileError'){ {{accounts.da()?'Kunne ikke hente din profil.':'Could not load your profile.'}} }
+          @default{ {{accounts.da()?'Kunne ikke hente dine hold.':'Could not load your teams.'}} }
+        }
+      </p>
+      <button class="outlined" (click)="loadParticipant()">{{i.t().brand.retry}}</button>
+    } @else if(mode()==='unverified'){
+      <section class="card">
+        <h2>{{accounts.da()?'Bekræft din e-mail':'Verify your email'}}</h2>
+        <p>{{accounts.da()?'Bekræft din e-mail for at vælge eller oprette hold på din konto.':'Verify your email to select or create teams on your account.'}}</p>
+        @if(participantError()){<p role="alert">{{participantError()}}</p>}
+        @if(resent()){
+          @if(accounts.staging()){
+            <app-staging-mail [address]="verificationEmail()" purpose="Verify" [returnUrl]="returnUrl"/>
+          }@else{
+            <p role="status">{{accounts.da()?'Tjek din indbakke.':'Check your inbox.'}}</p>
+          }
+        }
+        <div class="actions">
+          @if(verificationEmail()){<button class="primary" [disabled]="busy()" (click)="resend()">{{accounts.da()?'Send igen':'Resend verification'}}</button>}
+          <a routerLink="/account" [queryParams]="{view:'settings'}">{{accounts.da()?'Kontoindstillinger':'Account settings'}}</a>
+          <button class="outlined" [disabled]="busy()" (click)="mode.set('guest')">{{accounts.da()?'Fortsæt som gæst':'Continue as guest'}}</button>
+        </div>
+      </section>
+    } @else {
     @if (warning(); as message){<p class="notice" role="alert">{{ message }}</p>}
-    @if (listing()?.registrationEnabled && !checking()) {
+    @if (listing()?.registrationEnabled) {
       <app-wizard-steps [steps]="steps()" [current]="step()+1" [label]="s().action"
         [completeLabel]="i.t().commercial.complete" (selected)="go($event-1)" />
       <section class="card">
@@ -33,11 +66,15 @@
           @case(0){
             <h2>{{ s().teams }}</h2>
             @if(participantError()){<p role="alert" class="notice">{{participantError()}}</p>}
-            @if(verified() && !linked()){
-              <p>{{accounts.da()?'Du kan tilmelde som gæst eller gemme et hold på din konto.':'You can enter as a guest or save a team to your account.'}}</p>
-              <button class="outlined" (click)="useProfile()">+ {{accounts.da()?'Nyt hold':'New team'}}</button>
+            @if(mode()==='guest'){
+              <p>{{accounts.da()?'Gæstetilmelding':'Guest registration'}}
+                @if(!identity){ · <a routerLink="/login" [queryParams]="{returnUrl}">{{accounts.da()?'Log ind for at vælge dine hold':'Sign in to choose your teams'}}</a>}
+              </p>
             }
-            @if(linked()){<p>{{accounts.da()?'Vælg hold fra samme klub og land. Kontrollér arrangørens regler for deltagelse.':'Select teams from the same club and country. Check the organiser’s participation rules.'}}</p>}
+            @if(linked() && !managed().length){
+              <p>{{accounts.da()?'Du har ingen aktive hold. Opret et nyt hold her.':'You have no active teams. Create a team here.'}}</p>
+              @if(creating()===null){<button class="outlined" (click)="mode.set('guest')">{{accounts.da()?'Fortsæt som gæst':'Continue as guest'}}</button>}
+            } @else if(linked()){<p>{{accounts.da()?'Vælg hold fra samme klub og land. Kontrollér arrangørens regler for deltagelse.':'Select teams from the same club and country. Check the organiser’s participation rules.'}}</p>}
             @for(team of teams; track team; let idx=$index){
               <fieldset><legend>{{ idx+1 }} · {{ team.name || s().team }}</legend>
                 @if(linked()){
@@ -48,8 +85,8 @@
                     <app-team-fields [team]="draft"/>
                     <div class="row"><button class="outlined" [disabled]="busy()" (click)="cancelCreate()">{{s().back}}</button>
                       <button class="secondary" [disabled]="busy()" (click)="saveTeam(idx)">{{accounts.da()?'Gem hold':'Save team'}}</button></div>
-                  }@else if(creating()===null){
-                    <button class="outlined" (click)="startTeam(idx)">+ {{accounts.da()?'Nyt hold':'New team'}}</button>
+                  }@else if(creating()===null && (!team.managedTeamId || teams.length<20)){
+                    <button class="outlined create-team" (click)="startTeam(idx)">+ {{accounts.da()?'Nyt hold':'New team'}}</button>
                   }
                 }
                 <label>{{ categoryLabel() }}<app-select [label]="categoryLabel()" [placeholder]="categoryLabel()" [options]="options()" [ngModel]="team.offeringId" (ngModelChange)="team.offeringId=$event;ifGuestClearCount(team)" /></label>
@@ -63,8 +100,8 @@
                 @if(teams.length>1 && creating()===null){<button class="neutral" (click)="teams.splice(idx,1)">{{ s().remove }}</button>}
               </fieldset>
             }
-            <div class="actions">@if(teams.length<20){<button class="secondary" (click)="addTeam()">{{ s().another }}</button>}
-              <button class="primary" [disabled]="creating()!==null" (click)="details()">{{ s().next }}</button></div>
+            <div class="actions">@if(teams.length<20 && (!linked() || managed().length)){<button class="secondary" [disabled]="creating()!==null" (click)="addTeam()">{{ s().another }}</button>}
+              <button class="primary" [disabled]="creating()!==null || (linked() && !managed().length)" (click)="details()">{{ s().next }}</button></div>
           }
           @case(1){
             <h2>{{ s().details }}</h2><div class="fields">
@@ -96,5 +133,7 @@
         }
       </section>
     } @else if(!error()){<p role="status">{{ s().loading }}</p>}
+    @else if(error()==='failed'){<button class="outlined" (click)="refreshListing()">{{i.t().brand.retry}}</button>}
+    }
   }
 </div>

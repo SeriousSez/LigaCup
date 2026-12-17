@@ -25,9 +25,10 @@ function editorialRoute(page: EditorialPage, language: Language) {
 
 const accountGuard: CanActivateFn = async (route,state) => {
     const accounts=inject(Accounts), auth=inject(AuthService), router=inject(Router);
-    await accounts.ready;
-    if(!accounts.enabled())return router.parseUrl('/login');
-    if(route.data['action'])return true;
+    if(route.data['action']){
+        await accounts.ready;
+        return accounts.enabled() || router.parseUrl('/login');
+    }
     return auth.isLoggedIn() || router.createUrlTree(['/login'],{queryParams:{returnUrl:state.url}});
 };
 

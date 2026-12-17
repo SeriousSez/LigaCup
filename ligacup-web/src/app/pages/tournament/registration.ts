@@ -19,10 +19,11 @@ import { RegistrationFees } from './registration-fees';
 import { AuthService } from '../../core/auth.service';
 import { classification, Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
 import { TeamFields } from '../account/fields';
+import { StagingMail } from '../account/staging-mail';
 import { AdultFields } from './adult-fields';
 
 @Component({
-  imports:[RegistrationStatus,TeamFields,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[RegistrationStatus,TeamFields,StagingMail,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -133,61 +134,85 @@ export class Registration {
 
   readonly accounts=inject(Accounts);
   private readonly auth=inject(AuthService);
-  private readonly identity=this.auth.user()?.username;
+  readonly identity=this.auth.user()?.username;
+  readonly returnUrl='/'+this.slug+'/registration'+(this.teams[0].offeringId>0?'?category='+this.teams[0].offeringId:'');
+  readonly mode=signal<'loading'|'guest'|'manual'|'unverified'|'managed'|'expired'|'unavailable'|'profileError'|'teamsError'>(
+    this.manual?'manual':this.identity?'loading':this.auth.expired()?'expired':'guest');
   readonly managed=signal<ManagedTeam[]>([]);
-  readonly linked=signal(false);
-  readonly checking=signal(!this.manual && !!this.identity);
-  readonly verified=signal(false);
+  readonly linked=computed(()=>this.mode()==='managed');
+  readonly verificationEmail=signal('');
+  readonly resent=signal(false);
   readonly creating=signal<number|null>(null);
+  private addedFrom:number|null=null;
   readonly participantError=signal('');
   private key=crypto.randomUUID();
   draft=newProfile();
 
   constructor() {
-    void this.refreshListing();
+    if(this.mode()!=='expired')void this.refreshListing();
     if(!this.manual && this.identity){
       this.accounts.watchSession();
       effect(()=>{
         if(this.identity!==this.auth.user()?.username){
-          this.managed.set([]);this.linked.set(false);this.teams=[];this.club=this.notes='';
+          this.mode.set('expired');this.managed.set([]);this.teams=[];this.club=this.notes=this.country='';
           Object.assign(this.contact,blankAdult());this.receipt.set(null);this.review.set(null);
           this.listing.set(null);this.creating.set(null);this.draft=newProfile();
-          this.error.set('unavailable');
+          this.verificationEmail.set('');this.resent.set(false);this.rejected=undefined;
+          this.attempted.set(false);this.participantError.set('');this.error.set(null);
         }
       });
-      void this.loadParticipant().finally(()=>this.checking.set(false));
+      void this.loadParticipant();
     }
   }
-  private async loadParticipant(){
-    await this.accounts.ready;
-    if(!this.accounts.enabled())return;
+  async loadParticipant(){
+    const retry=this.mode()==='unavailable';
+    this.mode.set('loading');
+    await (retry?this.accounts.retry():this.accounts.ready);
+    if(this.identity!==this.auth.user()?.username)return;
+    if(!this.accounts.enabled())return this.mode.set('unavailable');
+    let account:Account;
     try{
-      const account=await this.accounts.get<Account>('');
-      if(!account.verifiedUtc)return;
+      account=await this.accounts.get<Account>('');
+      if(account.username!==this.identity)throw new Error();
+    }catch{
+      if(this.identity===this.auth.user()?.username)this.mode.set('profileError');
+      return;
+    }
+    if(this.identity!==this.auth.user()?.username)return;
+    if(!account.verifiedUtc){
+      this.verificationEmail.set(account.email??'');
+      this.mode.set('unverified');
+      return;
+    }
+    try{
       const profiles=await this.accounts.get<ManagedTeam[]>('/teams');
       if(this.identity!==this.auth.user()?.username || this.step()!==0)return;
-      this.verified.set(true);
       this.managed.set(profiles.filter(t=>!t.archivedUtc));
-      if(!this.teams[0]?.name){
-        Object.assign(this.contact,{name:[account.firstName,account.lastName].filter(Boolean).join(' '),
-          email:account.email,phone:account.phone??''});
-        this.linked.set(this.managed().length>0);
-      }
-    }catch(e){this.participantError.set(this.accounts.failure(e));}
+      Object.assign(this.contact,{name:[account.firstName,account.lastName].filter(Boolean).join(' '),
+        email:account.email??'',phone:account.phone??''});
+      this.mode.set('managed');
+    }catch{
+      if(this.identity===this.auth.user()?.username)this.mode.set('teamsError');
+    }
   }
-  useProfile(){
-    this.linked.set(true);
-    this.startTeam(0);
-    this.draft.name=this.teams[0].name;
-    this.draft.squadSize=this.teams[0].playerCount??null;
+  async resend(){
+    if(this.busy() || !this.verificationEmail())return;
+    this.busy.set(true);this.participantError.set('');this.resent.set(false);
+    try{
+      await this.accounts.post('/resend',{email:this.verificationEmail(),language:this.i.language()});
+      if(this.identity===this.auth.user()?.username)this.resent.set(true);
+    }catch(e){this.participantError.set(this.accounts.failure(e));}
+    finally{this.busy.set(false);}
   }
   cancelCreate(){
-    this.creating.set(null);
-    if(this.managed().length===0)this.linked.set(false);
+    if(this.addedFrom!==null)this.teams.pop();
+    this.focusTeam('.create-team',this.addedFrom??this.creating());
+    this.addedFrom=null;
+    this.creating.set(null);this.participantError.set('');
   }
   choices(team:TeamEntry){
     const fixed=this.teams.some(t=>t!==team && t.managedTeamId);
-    return this.managed().map(t=>({value:t.id,label:t.name+' · '+t.club+' · '+classification(t,this.accounts.da()),
+    return this.managed().map(t=>({value:t.id,label:[t.name,t.club,classification(t,this.accounts.da()),t.playingFormat,t.level].filter(Boolean).join(' · '),
       disabled:fixed && (this.club!==t.club || this.country!==t.country)}));
   }
   select(team:TeamEntry,id:number){
@@ -197,9 +222,21 @@ export class Registration {
     Object.assign(team,{name:p.name,managedTeamId:p.id,profileVersion:p.version,playerCount:p.squadSize});
     this.participantError.set('');
   }
+  private focusTeam(selector:string,index=this.creating()){
+    if(index===null)return;
+    setTimeout(()=>document.querySelectorAll('.registration fieldset')[index]?.querySelector<HTMLElement>(selector)?.focus());
+  }
   startTeam(index:number){
+    // Creating another team from an occupied row must not replace its selection or contact.
+    if(this.teams[index].managedTeamId){
+      if(this.teams.length>=20)return;
+      this.addedFrom=index;
+      this.teams.push({name:'',offeringId:this.teams[index].offeringId,contact:null});
+      index=this.teams.length-1;
+    }
     this.draft={...newProfile(),club:this.club,country:this.country};
     this.key=crypto.randomUUID();this.creating.set(index);
+    this.focusTeam('app-team-fields input');
   }
   async saveTeam(index:number){
     if(this.busy())return;
@@ -209,14 +246,18 @@ export class Registration {
     this.busy.set(true);
     try{
       const created=await this.accounts.create(this.draft,this.key);
+      if(this.identity!==this.auth.user()?.username)return;
       const teams=await this.accounts.get<ManagedTeam[]>('/teams');
       if(this.identity!==this.auth.user()?.username)return;
       this.managed.set(teams.filter(t=>!t.archivedUtc));
-      this.select(this.teams[index],created.id);this.creating.set(null);
+      if(!this.managed().some(t=>t.id===created.id))throw new Error();
+      this.focusTeam('app-select .trigger');
+      this.select(this.teams[index],created.id);this.creating.set(null);this.addedFrom=null;
     }catch(e){this.participantError.set(this.accounts.failure(e));}
     finally{this.busy.set(false);}
   }
-  private async refreshListing() {
+  async refreshListing() {
+    this.error.set(null);
     try {
       const listing = await firstValueFrom(this.http.get<Listing>(this.manual?this.submitUrl:this.url));
       if(this.identity && this.identity!==this.auth.user()?.username)return;
@@ -224,6 +265,7 @@ export class Registration {
       if(listing.offerings.length===1 && !this.teams[0].offeringId)this.teams[0].offeringId=listing.offerings[0].id;
       if (!listing.registrationEnabled) this.error.set('unavailable');
     } catch (e) {
+      if(this.identity!==this.auth.user()?.username)return;
       this.listing.set(null);
       this.conflictedSelection = '';
       this.error.set(e instanceof HttpErrorResponse && e.status === 404 ? 'unavailable' : 'failed');
@@ -279,6 +321,7 @@ export class Registration {
     } finally { this.busy.set(false); }
   }
   private async handleError(e: unknown) {
+    if(this.identity!==this.auth.user()?.username)return;
     if (!(e instanceof HttpErrorResponse)) { this.error.set('failed'); return; }
     const reason = e.error?.message;
     if(e.status===409 && ['duplicateTeam','profileChanged'].includes(reason)){

@@ -6,7 +6,7 @@ import { RegistrationStatus } from '../../shared/registration-status';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear } from '@fortawesome/free-solid-svg-icons';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { classification, Account, Accounts, Entry, ManagedTeam, newProfile, Profile, validEmail } from '../../core/accounts';
+import { classification, Account, Accounts, displayName, Entry, ManagedTeam, newProfile, Profile, validEmail } from '../../core/accounts';
 import { validPassword } from '../../core/password-policy';
 import { AuthService } from '../../core/auth.service';
 import { countryName } from '../../core/countries';
@@ -30,6 +30,7 @@ export class Dashboard {
   private readonly router=inject(Router);
   private readonly identity=this.auth.user()?.username;
   readonly account=signal<Account|null>(null);
+  readonly name=computed(()=>displayName(this.account(),this.identity??'',this.da()?'Min konto':'My account'));
   readonly teams=signal<ManagedTeam[]>([]);
   readonly entries=signal<Entry[]>([]);
   readonly active=computed(()=>this.teams().filter(t=>!t.archivedUtc));
@@ -45,7 +46,8 @@ export class Dashboard {
   readonly filtered=computed(()=>this.entries().filter(e=>!this.filter()||e.managedTeamId===this.filter()));
   readonly icons=[faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear];
   private readonly route=inject(ActivatedRoute);
-  readonly panel=signal(this.route.snapshot.queryParamMap.get('view')==='registrations'?2:0);
+  private readonly views=['overview','teams','registrations','tournaments','settings'];
+  readonly panel=signal(0);
   readonly tabs=computed(()=>this.da()?['Overblik','Mine hold','Mine tilmeldinger','Mine stævner','Kontoindstillinger']:
     ['Overview','My teams','My registrations','My tournaments','Account settings']);
   readonly edit=signal<Profile|null>(null);
@@ -66,10 +68,17 @@ export class Dashboard {
     effect(()=>{
       if(!this.identity || this.auth.user()?.username!==this.identity){
         this.account.set(null);this.teams.set([]);this.entries.set([]);this.edit.set(null);
-        void this.router.navigateByUrl('/login?returnUrl=/account');
+        this.mail.set(null);this.email=this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';
+        if(this.auth.expired() || !this.identity)void this.router.navigate(['/login'],{queryParams:{returnUrl:this.router.url}});
+        else if(!this.auth.isLoggedIn())void this.router.navigateByUrl('/login');
       }
     });
-    void this.run(()=>this.load());
+    this.route.queryParamMap.subscribe(params=>{
+      const requested=Math.max(0,this.views.indexOf(params.get('view')??''));
+      this.panel.set(this.account()?.verifiedUtc===null?4:requested);
+      if(!requested)this.edit.set(null);
+    });
+    void this.reload();
   }
   feeLabel(e:Entry){
     if(e.status==='Waiting' || e.status==='Offered')return this.cap().potential;
@@ -82,6 +91,13 @@ export class Dashboard {
     if(!e.tournamentDateUtc)return false;
     const day=new Date(e.tournamentDateUtc);
     return day.setHours(23,59,59,999)<Date.now();
+  }
+  reload(retry=false){
+    return this.run(async()=>{
+      await (retry?this.a.retry():this.a.ready);
+      if(!this.a.enabled())return this.error.set(this.a.unavailable());
+      await this.load();
+    });
   }
   private async load(){
     const profile=await this.a.get<Account>('');
@@ -100,8 +116,7 @@ export class Dashboard {
     finally{this.busy.set(false);}
   }
   show(n:number,id:number|null=null){
-    if(n===2 || this.route.snapshot.queryParamMap.has('view'))
-      void this.router.navigate([], {relativeTo:this.route,queryParams:n===2?{view:'registrations'}:{},replaceUrl:true});
+    void this.router.navigate([], {relativeTo:this.route,queryParams:n?{view:this.views[n]}:{},replaceUrl:true});
     this.mail.set(null);
     this.panel.set(n);this.filter.set(id);this.edit.set(null);this.feedback.set('');this.error.set('');
     this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';

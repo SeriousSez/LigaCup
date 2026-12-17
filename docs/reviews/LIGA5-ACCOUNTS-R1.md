@@ -48,7 +48,7 @@ Microsoft Edge 159.0.4402.55 ran headlessly with temporary SQLite data and priva
 
 [Backend tests](../../LigaCup.Domain.Tests/ParticipantTests.cs) · [Frontend tests](../../ligacup-web/tests/participant.test.ts) · [Reset screen](LIGA5-ACCOUNTS-R1-screens/17-reset-en-390.jpg)
 
-The new-password policy counts 15–256 Unicode code points, preserves spaces and imposes no character-class mix. Blank passwords remain invalid. Existing PBKDF2 hashes and the login verifier are unchanged.
+FIX1 supersedes the R1 minimum. The [current policy](../participant-accounts.md) counts 12–256 Unicode code points, preserves spaces and imposes no character-class mix. Blank passwords remain invalid. Existing PBKDF2 hashes and the login verifier are unchanged. The results and screenshots below describe the historical R1 build.
 
 - The API rejected 14 and 257 characters at signup, platform provisioning, staff creation and admin reset. Short recovery and authenticated changes failed. A 15-character lowercase reset worked. A 256-code-point change with a supplementary character and trailing space worked, while removing the space failed authentication.
 - A seeded 14-character legacy credential logged in and its stored hash stayed identical. Empty-database bootstrap rejected a short password and a subsequent restart preserved the existing account.

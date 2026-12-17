@@ -126,22 +126,23 @@ public partial class RegistrationTests
         await db.Database.OpenConnectionAsync();
         await db.Database.MigrateAsync();
         var log = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => InitialAccount.CreateAsync(db, "owner", "too short", null, log));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => InitialAccount.CreateAsync(db, "owner", "abcdefghijk", null, log));
         Assert.False(await db.Users.AnyAsync());
-        await InitialAccount.CreateAsync(db, "owner", Secret, null, log);
+        await InitialAccount.CreateAsync(db, "owner", "abcdefghijkl", null, log);
         await InitialAccount.CreateAsync(db, "owner", "too short", null, log);
-        Assert.True(PasswordHasher.Verify(Secret, (await db.Users.AsNoTracking().SingleAsync()).PasswordHash));
+        Assert.True(PasswordHasher.Verify("abcdefghijkl", (await db.Users.AsNoTracking().SingleAsync()).PasswordHash));
     }
 
     [Fact]
     public async Task NewPasswordsProtectEveryWriteAndStillAllowLegacyLogin()
     {
-        const string shortValue = "abcdefghijklmn";
-        const string minimum = shortValue + "o";
+        const string shortValue = "abcdefghijk";
+        const string minimum = shortValue + "l";
         var longValue = new string('a', 254) + "🔑 ";
         Assert.True(NewPasswordPolicy.Accepts(minimum));
-        Assert.False(NewPasswordPolicy.Accepts(new string(' ', 15)));
-        Assert.False(NewPasswordPolicy.Accepts(shortValue[..13] + "🔑"));
+        Assert.False(NewPasswordPolicy.Accepts(new string(' ', 12)));
+        Assert.False(NewPasswordPolicy.Accepts(shortValue[..10] + "🔑"));
+        Assert.True(NewPasswordPolicy.Accepts(shortValue + "🔑"));
         Assert.True(NewPasswordPolicy.Accepts(longValue));
         Assert.False(NewPasswordPolicy.Accepts(longValue + "a"));
 
@@ -161,15 +162,31 @@ public partial class RegistrationTests
             Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/users/1/password", new { password })).StatusCode);
         }
         Assert.Empty(mail.Messages);
-        await Join(c, mail);
+        var staffAccount = new { username = "agent", password = minimum, role = "Viewer" };
+        (await admin.PostAsJsonAsync("/api/admin/organization/staff", staffAccount)).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, "agent", minimum);
+        var created = await admin.PostAsJsonAsync("/api/admin/users", staffAccount with { username = "helper" });
+        created.EnsureSuccessStatusCode();
+        var id = (int)(await created.Content.ReadFromJsonAsync<JsonObject>())!["id"]!;
+        await Phase1ApiFactory.Login(c, "helper", minimum);
+        (await admin.PutAsJsonAsync($"/api/admin/users/{id}/password", new { password = "mnopqrstuvwx" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(Account)).StatusCode);
+        await Phase1ApiFactory.Login(c, "helper", "mnopqrstuvwx");
+        c.DefaultRequestHeaders.Authorization = null;
+        (await c.PostAsJsonAsync(Account + "/signup", signup with { Password = minimum, Confirmation = minimum })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync(Account + "/verify", new { token = mail.Token, password = minimum })).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, Coach, minimum);
         (await c.PostAsJsonAsync(Account + "/forgot", new { email = Coach, language = "en" })).EnsureSuccessStatusCode();
         var reset = new { token = mail.Token, password = shortValue, confirmation = shortValue };
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/reset", reset)).StatusCode);
-        (await c.PostAsJsonAsync(Account + "/reset", reset with { password = minimum, confirmation = minimum })).EnsureSuccessStatusCode();
-        await Phase1ApiFactory.Login(c, Coach, minimum);
-        var change = new { password = minimum, newPassword = shortValue, confirmation = shortValue };
+        const string recovered = "resetaccount";
+        (await c.PostAsJsonAsync(Account + "/reset", reset with { password = recovered, confirmation = recovered })).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, Coach, recovered);
+        var change = new { password = recovered, newPassword = shortValue, confirmation = shortValue };
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/password", change)).StatusCode);
-        (await c.PostAsJsonAsync(Account + "/password", change with { newPassword = longValue, confirmation = longValue })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync(Account + "/password", change with { newPassword = minimum, confirmation = minimum })).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, Coach, minimum);
+        (await c.PostAsJsonAsync(Account + "/password", change with { password = minimum, newPassword = longValue, confirmation = longValue })).EnsureSuccessStatusCode();
         await Phase1ApiFactory.Login(c, Coach, longValue);
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync("/api/auth/login",
             new { username = Coach, password = longValue.TrimEnd() })).StatusCode);

@@ -15,8 +15,8 @@ base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 base.OUT = base.ROOT / 'artifacts/accounts'
 base.OUT.mkdir(exist_ok=True, parents=True)
-screens = base.ROOT / 'docs/reviews/LIGA5-ACCOUNTS-R1-screens'
-screens.mkdir(exist_ok=True)
+screens = Path(os.environ.get('LIGACUP_REVIEW_SCREENS', base.OUT/'screens'))
+screens.mkdir(exist_ok=True,parents=True)
 base.WEB = 'http://127.0.0.1:42901'
 base.API = 'http://127.0.0.1:52901'
 os.environ.setdefault('LIGACUP_REVIEW_WEB_DIST', str(base.OUT/'web/browser'))
@@ -84,19 +84,18 @@ def review(pw, password, site):
             fields=box.locator('input')
             fields.first.fill('Fjordby IF')
             fields.nth(1).fill(name)
-            selects=box.locator('app-select')
-            expect(selects).to_have_count(4)
-            year=selects.first.locator('.trigger')
-            year.press('Enter')
-            search=selects.first.locator('input[type=search]')
-            expect(search).to_be_focused()
-            search.fill('2017')
-            search.press('Enter')
-            expect(year).to_be_focused()
-            expect(year).to_contain_text('2017')
+            profile=box.locator('.fields').first.locator('app-select')
+            choose(profile.nth(1),'^Ungdom$')
+            age=profile.nth(2).locator('.trigger')
+            age.press('Enter')
+            age.press('Home')
+            for _ in range(4):age.press('ArrowDown')
+            age.press('Enter')
+            expect(age).to_be_focused()
+            expect(age).to_contain_text('U9')
             if optional:
-                choose(selects.nth(2),'^5v5$')
-                choose(selects.nth(3),'^B$')
+                choose(box.locator('.thirds app-select').first,'^5v5$')
+                choose(box.locator('.thirds app-select').last,'^B$')
                 fields.last.fill('8')
         def save(name):
             button('+ Nyt hold').click()
@@ -135,13 +134,13 @@ def review(pw, password, site):
                 person.nth(idx).fill(value)
             new=page.locator('#new-password')
             repeat=page.locator('#confirmation')
-            for length in (14,257):
+            for length in (11,257):
                 candidate='x'*length
                 new.fill(candidate)
                 repeat.fill(candidate)
                 assert len(new.input_value())==length
                 button('Næste →').click()
-                expect(page.get_by_role('alert')).to_contain_text('15–256')
+                expect(page.get_by_role('alert')).to_contain_text('12–256')
             for field in [new,repeat]:
                 field.fill('')
                 page.keyboard.insert_text(secret)
@@ -154,7 +153,7 @@ def review(pw, password, site):
                 expect(field).to_be_focused()
                 r,f=reveal.bounding_box(),field.bounding_box()
                 assert abs(r['y']+r['height']/2-f['y']-f['height']/2)<2
-            evidence['signupPassword']='14 and 257 rejected, 96 inserted intact, reveal and focus verified'
+            evidence['signupPassword']='11 and 257 rejected, 96 inserted intact, reveal and focus verified'
             page.reload()
             expect(person.first).to_be_visible()
             for idx,value in enumerate(['Maja','Lund',account,'+45 1234 5678']):
@@ -172,7 +171,7 @@ def review(pw, password, site):
             expect(person.first).to_have_value('Maja')
             button('Næste →').click()
             expect(page.locator('app-team-fields input').nth(1)).to_have_value('Fjordby Grøn')
-            picker=page.locator('app-select .trigger').nth(1)
+            picker=page.locator('app-select .trigger').first
             picker.focus()
             picker.press('Enter')
             expect(picker).to_have_attribute('aria-expanded','true')
@@ -184,7 +183,7 @@ def review(pw, password, site):
             expect(page.locator('#access-title')).to_be_focused()
             shot('04-review')
             page.locator('.steps button').nth(1).click()
-            expect(page.locator('app-select .trigger').first).to_contain_text('2017')
+            expect(page.locator('app-select .trigger').nth(2)).to_contain_text('U9')
             button('Gennemse').click()
             button('Opret konto').click()
             expect(button('Send igen')).to_be_visible()
@@ -192,14 +191,30 @@ def review(pw, password, site):
             shot('05-check-email')
             button('Send igen').click()
             expect(page.locator('.access .note')).to_be_visible()
+            login(account,secret)
+            expect(page.locator('#participant-title')).to_have_text('Kontoindstillinger')
+            goto('/review-spring/registration','.registration a[href="/account?view=settings"]')
+            expect(button('Send igen')).to_be_visible()
+            expect(page.locator('.registration fieldset')).to_have_count(0)
             mail('verify')
             page.locator('#proof').fill(secret)
             page.locator('form .primary').click()
             expect(page.locator('.access [role=status]')).to_be_visible()
             assert credentials() is None
             shot('06-verified')
+            availability=base.API+'/api/account/availability'
+            page.route(availability,lambda r:r.fulfill(status=503))
             login(account,secret)
+            expect(page.locator('app-root main .problem')).to_be_visible()
+            assert page.url==base.WEB+'/account'
+            expect(page.locator('#site-nav a[href="/account"]')).to_be_visible()
+            page.unroute(availability)
+            page.locator('main button.outlined').first.click()
             expect(page.locator('button.shortcut')).to_have_count(1)
+            assert page.url==base.WEB+'/account'
+            goto('/admin','.numbers')
+            assert page.url==base.WEB+'/account'
+            expect(page.locator('#site-nav a[href="/admin"]')).to_have_count(0)
             participant=credentials()
             button('Mine hold').click()
             expect(page.locator('#participant-title')).to_be_focused()
@@ -221,13 +236,73 @@ def review(pw, password, site):
             admin='/api/admin/registrations/'+slug
             listing=request('/api/listings/'+slug)
             cat=listing['offerings'][0]['id']
-            goto('/'+slug+'/registration?category='+str(cat),'.registration fieldset')
+            destination='/'+slug+'/registration?category='+str(cat)
+            for endpoint in ['availability','teams','']:
+                url=base.API+'/api/account'+('/'+endpoint if endpoint else '')
+                page.route(url,lambda r:r.fulfill(status=503))
+                goto(destination,'.registration [role=alert]')
+                expect(page.locator('.registration fieldset')).to_have_count(0)
+                page.unroute(url)
+                page.locator('.registration button.outlined').click()
+                expect(page.locator('.registration fieldset app-select')).to_have_count(2)
+            delayed=[]
+            url=base.API+'/api/account/teams'
+            page.route(url,lambda r:delayed.append(r))
+            goto(destination,'.registration [role=status]')
+            for _ in range(80):
+                if delayed:break
+                page.wait_for_timeout(50)
+            assert len(delayed)==1
+            expect(page.locator('.registration fieldset')).to_have_count(0)
+            delayed.pop().continue_()
+            page.unroute(url)
+            expect(page.locator('.registration fieldset app-select')).to_have_count(2)
+            page.evaluate("""() => {const a=JSON.parse(localStorage.getItem('ligacup.auth'));
+              a.expiresUtc=new Date(0).toISOString();localStorage.setItem('ligacup.auth',JSON.stringify(a));}""")
+            with page.expect_response(base.API+'/api/auth/refresh') as refresh:page.reload()
+            assert refresh.value.ok
+            expect(page.locator('.registration fieldset app-select')).to_have_count(2)
+            assert credentials()['refreshToken']!=participant['refreshToken']
+            request('/api/auth/logout',{'refreshToken':credentials()['refreshToken']},account=credentials())
+            page.reload()
+            expect(page.locator('.registration [role=alert]')).to_contain_text('udløbet')
+            expect(page.locator('.registration fieldset')).to_have_count(0)
+            page.locator('.registration a[href^="/login"]').click()
+            page.locator('input[name=username]').fill(account)
+            page.locator('#password').fill(secret)
+            page.locator('form .primary').click()
+            page.wait_for_url(base.WEB+destination)
+            participant=credentials()
+            evidence['session']='revocation, rotation, delayed teams, profile, availability and team retries, exact return URL'
             fields=page.locator('.registration fieldset')
             expect(fields.first.locator('app-select')).to_have_count(2)
+            expect(fields.first.locator('app-select').last).to_contain_text('U9')
+            selector=fields.first.locator('app-select').first
+            selector.locator('.trigger').press('Enter')
+            expect(selector).not_to_contain_text('Fjordby Hvid')
+            page.keyboard.press('Escape')
             choose(fields.first.locator('app-select').first,'Fjordby Grøn')
             expect(fields.first.locator('input[type=number]')).to_have_value('8')
+            button('Fortsæt').click()
+            expect(page.locator('app-adult-fields input[type=email]')).to_have_value(account)
+            page.locator('app-adult-fields input[type=tel]').fill('+45 1234 9999')
+            button('Tilbage').click()
             button('Tilføj et hold').click()
+            expect(fields).to_have_count(2)
+            choose(fields.last.locator('app-select').first,'Fjordby Rød')
+            expect(fields.last.locator('legend')).to_contain_text('Fjordby Rød')
+            fields.last.get_by_text('Fjern hold').click()
+            expect(fields).to_have_count(1)
+            fields.first.get_by_text('+ Nyt hold').click()
+            expect(fields).to_have_count(2)
+            expect(fields.last.locator('app-team-fields')).to_be_visible()
+            button('Tilbage').click()
+            expect(fields).to_have_count(1)
+            button('Tilføj et hold').click()
+            expect(fields).to_have_count(2)
             fields.last.get_by_text('+ Nyt hold').click()
+            expect(fields.last.locator('app-team-fields')).to_be_visible()
+            expect(page.locator('app-team-fields input').first).to_be_focused()
             team('Fjordby Gul')
             shot('09-inline-team')
             club=page.locator('app-team-fields input').first
@@ -238,10 +313,12 @@ def review(pw, password, site):
             button('Gem hold').click()
             expect(fields.last.locator('legend')).to_contain_text('Fjordby Gul')
             expect(fields.first.locator('legend')).to_contain_text('Fjordby Grøn')
+            expect(fields.first.locator('app-select').last).to_contain_text('U9')
             choose(fields.last.locator('app-select').last,'U9')
             shot('09-select-teams',True)
             button('Fortsæt').click()
             expect(page.locator('app-adult-fields input[type=email]')).to_have_value(account)
+            expect(page.locator('app-adult-fields input[type=tel]')).to_have_value('+45 1234 9999')
             shot('10-contact')
             button('Gennemse tilmelding').click()
             expect(button('Send tilmelding')).to_be_visible()
@@ -400,6 +477,13 @@ def review(pw, password, site):
             page.locator('#site-nav a[href="/admin"]').click()
             expect(page.locator('.workspace-layout')).to_be_visible()
             assert request('/api/admin/tournaments',account=participant)
+            expect(page.locator('.account-name')).to_have_text('Maja Lund')
+            page.locator('.work-account summary').press('ArrowDown')
+            link=page.locator('.work-account a[href="/account"]')
+            expect(link).to_be_focused()
+            link.press('Enter')
+            expect(page.locator('.numbers')).to_be_visible()
+            assert credentials()['username']==participant['username']
             evidence['combined']='same session opens organizer and participant workspaces'
             goto('/account','.numbers')
             button('Kontoindstillinger').click()
@@ -459,6 +543,47 @@ def review(pw, password, site):
             expect(page.locator('.workspace article').filter(has_text='Tidligere oplyst gebyr')).to_have_count(3)
             shot('27-expired')
             evidence['decisions']='one real offer declined, another expired after the one-minute response window'
+            page.locator('#site-nav button').click()
+            page.wait_for_url(base.WEB+'/')
+            other='second@example.test'
+            initial=secrets.token_hex(6)
+            signup=dict(person=dict(firstName='Other',lastName='Coach',phone='12345678'),
+                email=other,password=initial,confirmation=initial,language='en',
+                team=dict(name='Other team',club='Other club',country='DK',teamType='Senior',squadSize=6))
+            assert ctx.request.post(base.API+'/api/account/signup',data=signup).status==202
+            for _ in range(50):
+                matches=[m for m in (json.loads(p.read_text()) for p in (site/'App_Data/account-mail').glob('*.json')) if m['To']==other]
+                if matches:break
+                time.sleep(.1)
+            assert len(matches)==1
+            proof=matches[0]['Body'].split('#')[1][:64]
+            assert ctx.request.post(base.API+'/api/account/verify',data=dict(token=proof,password=initial)).ok
+            goto(destination,'.registration fieldset')
+            page.locator('#site-nav .login-link').click()
+            page.locator('input[name=username]').fill(other)
+            page.locator('#password').fill(initial)
+            page.locator('form .primary').click()
+            page.wait_for_url(base.WEB+destination)
+            choose(fields.first.locator('app-select').first,'Other team')
+            button('Fortsæt').click()
+            expect(page.locator('app-adult-fields input[type=email]')).to_have_value(other)
+            expect(page.locator('app-adult-fields input[type=tel]')).to_have_value('12345678')
+            expect(page.locator('#site-nav a[href="/admin"]')).to_have_count(0)
+            goto('/account?view=teams','.workspace article')
+            expect(page.locator('.workspace article')).to_have_count(1)
+            button('Arkivér').click()
+            page.locator('dialog .confirm-action').click()
+            expect(page.get_by_text('Arkiveret',exact=True)).to_be_visible()
+            goto(destination,'.registration .create-team')
+            expect(page.locator('fieldset input[maxlength="120"]')).to_have_count(0)
+            expect(page.locator('fieldset app-select')).to_have_count(1)
+            button('+ Nyt hold').click()
+            expect(page.locator('app-team-fields input').first).to_be_focused()
+            button('Tilbage').click()
+            expect(button('+ Nyt hold')).to_be_focused()
+            button('Fortsæt som gæst').click()
+            expect(page.locator('fieldset input[maxlength="120"]')).to_be_visible()
+            evidence['switch']='second account, 12 characters, no stale contact or team, archived-only and explicit guest'
             assert not errors,errors
             evidence['screenshots']=len(shots)
             (screens/'evidence.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

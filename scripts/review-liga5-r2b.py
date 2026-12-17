@@ -244,14 +244,16 @@ def review(pw, password, media):
             goto('/staevner/oversigt','.filters')
             cards=page.locator('app-tournament-card')
             expect(cards).to_have_count(4)
-            select=page.locator('.filters app-select').first
+            select=page.locator('.filters app-select').filter(has=page.get_by_role('combobox',name='Spillemiljø'))
             for value,name,count in [('Indendørs','12-indoor-filter',2),('Udendørs','13-outdoor-filter',2),('Blandet','14-mixed-filter',1)]:
                 choose(select,value)
+                # Indoor and outdoor return the same count. Wait for the new directory response.
+                if count==2:expect(page.locator('.cards')).to_contain_text('Vinterbold' if value=='Indendørs' else 'Engby Cup')
                 expect(cards).to_have_count(count)
                 assert 'Fjordby Cup' in cards.all_text_contents()[0] or 'Fjordby Cup' in cards.all_text_contents()[-1]
-                if count==2:assert ('Vinterbold' if value=='Indendørs' else 'Engby Cup') in ' '.join(cards.all_text_contents())
                 shot(name)
             language()
+            select=page.locator('.filters app-select').filter(has=page.get_by_role('combobox',name='Playing environment'))
             expect(select).to_contain_text('Mixed')
             choose(select,'Outdoor')
             expect(cards).to_have_count(2)

@@ -14,13 +14,13 @@ const { RegistrationFees } = await import('../src/app/pages/tournament/registrat
 const { I18nService } = await import('../src/app/core/i18n/i18n.service');
 
 test('New credentials count Unicode characters without trimming, truncation or composition rules', () => {
-  for (const password of ['x'.repeat(14),' '.repeat(15),'🔑'.repeat(14),'a'.repeat(257)])
+  for (const password of ['x'.repeat(11),' '.repeat(12),'🔑'.repeat(11),'a'.repeat(257)])
     assert.equal(validNewPassword(password),false);
-  for (const password of ['a'.repeat(15),'🔑'.repeat(15),'ø'.repeat(95),'x'.repeat(255)+' ']) {
+  for (const password of ['a'.repeat(12),'🔑'.repeat(12),'ø'.repeat(95),'x'.repeat(255)+' ']) {
     assert.ok(validPassword(password,password));
     assert.equal(validPassword(password,password.slice(0,-1)),false);
   }
-  for(const lang of [danish,english]) assert.match(lang.users.passwordHint,/15–256/);
+  for(const lang of [danish,english]) assert.match(lang.users.passwordHint,/12–256/);
 });
 
 test('Team fields share organizer choices, preserve legacy selections and allow omitted optional details', () => {

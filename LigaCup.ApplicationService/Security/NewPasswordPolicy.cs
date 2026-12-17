@@ -5,7 +5,7 @@ namespace LigaCup.ApplicationService.Security;
 /// <summary>Only for establishing credentials. Login and reauthentication verify the original hash.</summary>
 public static class NewPasswordPolicy
 {
-    public const int Minimum = 15;
+    public const int Minimum = 12;
     public const int Maximum = 256;
 
     public static bool Accepts([NotNullWhen(true)] string? value) =>

@@ -4,6 +4,7 @@ import { Accounts } from '../../core/accounts';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PasswordControl, PasswordInput } from '../../shared/password-input';
 import { AuthService } from '../../core/auth.service';
+import { loginDestination } from '../../core/login-destination';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
@@ -14,6 +15,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
       <h1>{{ t().login.title }}</h1>
       <p class="muted">{{accounts.enabled()?(accounts.da()?'For deltagere og arrangører.':'For participants and organisers.'):t().login.subtitle}}</p>
 
+      @if (auth.isLoggedIn() && auth.contextFailed()) {
+        <p role="alert">{{ accounts.da()?'Kunne ikke hente dine adgangsrettigheder.':'Could not load your permissions.' }}</p>
+        <button class="primary" [disabled]="busy()" (click)="finish()">{{ t().brand.retry }}</button>
+        <a routerLink="/account">{{accounts.da()?'Min konto':'My account'}}</a>
+      } @else {
       <form (ngSubmit)="submit()" class="stack">
         <label>
           {{ t().login.username }}
@@ -35,6 +41,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
         </button>
         @if (busy()) { <span role="status" class="sr-only">{{ t().login.submitting }}</span> }
       </form>
+      }
+      @if(accounts.availability()==='error'){
+        <p role="alert">{{accounts.unavailable()}}</p>
+        <button class="outlined" (click)="accounts.retry()">{{t().brand.retry}}</button>
+      }
       @if(accounts.enabled()){
         <div class="spread"><a routerLink="/account/forgot">{{accounts.da()?'Glemt adgangskode?':'Forgot your password?'}}</a>
           <a routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a></div>
@@ -74,7 +85,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 })
 export class Login {
     readonly accounts = inject(Accounts);
-    private readonly auth = inject(AuthService);
+    protected readonly auth = inject(AuthService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
 
@@ -93,16 +104,20 @@ export class Login {
         this.failed.set(false);
 
         this.auth.login(this.username, this.password).subscribe({
-            next: async () => {
-                await Promise.all([this.auth.loadOrganizations(),this.accounts.ready]);
-                const target=this.auth.isAdmin() || this.auth.organizations().length || !this.accounts.enabled()?'/admin':'/account';
-                const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-                this.router.navigateByUrl(returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : target);
-            },
+            next: () => void this.finish(),
             error: () => {
                 this.busy.set(false);
                 this.failed.set(true);
             },
         });
+    }
+
+    async finish() {
+        this.busy.set(true);
+        try {
+            if (!await this.auth.loadOrganizations()) return;
+            const requested = this.route.snapshot.queryParamMap.get('returnUrl');
+            await this.router.navigateByUrl(loginDestination(requested, this.auth.canAdminister()));
+        } finally { this.busy.set(false); }
     }
 }

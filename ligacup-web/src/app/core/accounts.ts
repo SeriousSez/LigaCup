@@ -10,6 +10,10 @@ export interface Person {
   firstName:string; lastName:string; phone:string; email:string;
 }
 export interface Account extends Person { verifiedUtc:string|null; username:string }
+export function displayName(account: Account | null, username: string, fallback: string) {
+  const name = [account?.firstName,account?.lastName].filter(Boolean).join(' ').trim();
+  return name || account?.email || (/^lc-[0-9a-f]{32}$/i.test(username) ? fallback : username || fallback);
+}
 export interface ClubLocation {
   displayName:string; locality:string|null; country:string;
   latitude:number|null; longitude:number|null; placeId:string|null;
@@ -44,19 +48,35 @@ export class Accounts {
   readonly da=computed(()=>this.i.language()==='da');
   private readonly http=inject(HttpClient);
   private readonly url=environment.apiBaseUrl+'/api/account';
-  readonly enabled=signal(false);
+  readonly availability=signal<'loading'|'enabled'|'disabled'|'error'>('loading');
+  readonly enabled=computed(()=>this.availability()==='enabled');
   readonly staging=signal(false);
-  readonly ready=this.get<{enabled:boolean;staging?:boolean}>('/availability').then(r=>{
-    this.staging.set(r.enabled && !!r.staging);
-    this.enabled.set(r.enabled);
-  }).catch(()=>{});
+  readonly unavailable=computed(()=>this.da()?'Kontooplysninger er ikke tilgængelige lige nu.':'Account information is unavailable right now.');
+  private pending=this.checkAvailability();
+  get ready(){return this.pending;}
+  retry(){
+    if(this.availability()!=='loading')this.pending=this.checkAvailability();
+    return this.pending;
+  }
+  private async checkAvailability(){
+    this.availability.set('loading');
+    try {
+      const result=await this.get<{enabled:boolean;staging?:boolean}>('/availability');
+      if(typeof result?.enabled!=='boolean')throw new Error();
+      this.staging.set(result.enabled && !!result.staging);
+      this.availability.set(result.enabled?'enabled':'disabled');
+    }catch{
+      this.staging.set(false);
+      this.availability.set('error');
+    }
+  }
   // Component-scoped checks keep private data out of an expired or switched session.
   watchSession() {
     const auth=inject(AuthService);
     const destroy=inject(DestroyRef);
     const check=()=>{
-      if(this.enabled() && auth.isLoggedIn()) void this.get<Account>('').catch(e=>{
-        if(e instanceof HttpErrorResponse && e.status===404)this.enabled.set(false);
+      if(this.enabled() && auth.isLoggedIn()) void this.get<Account>('').catch(()=>{
+        // The interceptor handles revoked sessions. A failed profile probe cannot disable accounts.
       });
     };
     window.addEventListener('focus',check);

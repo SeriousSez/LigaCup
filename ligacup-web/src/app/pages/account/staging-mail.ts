@@ -30,6 +30,7 @@ export type Purpose = keyof typeof routes;
 export class StagingMail {
   readonly address = input.required<string>();
   readonly purpose = input.required<Purpose>();
+  readonly returnUrl = input<string>();
   private readonly accounts = inject(Accounts);
   private readonly router = inject(Router);
   readonly da = this.accounts.da;
@@ -59,6 +60,6 @@ export class StagingMail {
 
   follow() {
     // Navigation info is transient. Do not copy the proof into a URL, history state or storage.
-    void this.router.navigateByUrl('/account/'+routes[this.purpose()], {info:this.token});
+    void this.router.navigate(['/account',routes[this.purpose()]], {info:this.token,queryParams:{returnUrl:this.returnUrl()}});
   }
 }

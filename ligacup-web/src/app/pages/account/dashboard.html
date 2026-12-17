@@ -1,9 +1,10 @@
 @if(error()){<p role="alert" class="problem">{{error()}}</p>}
+@if(error() && !account()){<button class="outlined" (click)="reload(true)">{{a.i.t().brand.retry}}</button>}
 @if(feedback()){<p role="status" class="note">{{feedback()}}</p>}
 @if(account();as user){
   <div class="workspace">
     <nav [attr.aria-label]="da()?'Min konto':'My account'">
-      <div class="identity"><b>{{user.firstName || user.username}}</b><small>{{da()?'Min konto':'My account'}}</small></div>
+      <div class="identity"><b>{{name()}}</b><small>{{da()?'Min konto':'My account'}}</small></div>
       @for(tab of tabs();track $index){
         <button [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">
           <fa-icon aria-hidden="true" [icon]="icons[$index]"/>{{tab}}</button>
@@ -91,7 +92,7 @@
         }
         @case(4){
           <div class="card stack">
-            <div class="spread"><h2>{{user.email || user.username}}</h2>
+            <div class="spread"><h2>{{user.email || name()}}</h2>
               <strong>{{user.verifiedUtc?(da()?'Bekræftet':'Verified'):(da()?'Ikke bekræftet':'Unverified')}}</strong></div>
             @if(!user.verifiedUtc){
               <p>{{da()?'Bekræft din e-mail for at få adgang til hold og tilmeldinger.':'Verify your email to access teams and registrations.'}}</p>

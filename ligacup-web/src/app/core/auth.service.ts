@@ -59,6 +59,9 @@ export class AuthService {
     readonly user = computed(() => this.session());
     readonly isLoggedIn = computed(() => this.session() !== null);
     readonly isAdmin = computed(() => this.session()?.role === 'Admin');
+    readonly expired = signal(false);
+    readonly canAdminister = computed(() => this.isAdmin() || this.organizations().length > 0);
+    readonly contextFailed = signal(false);
 
     readonly organizations = signal<OrganizationContext[]>([]);
     readonly organization = signal<OrganizationContext | null>(null);
@@ -74,11 +77,13 @@ export class AuthService {
         try {
             const choices = await firstValueFrom(this.http.get<OrganizationContext[]>(`${environment.apiBaseUrl}/api/admin/organization/context`));
             if (request !== this.contextRequest || account !== this.user()?.username) return false;
+            this.contextFailed.set(false);
             this.organizations.set(choices);
             this.organization.set(selectOrganization(choices, Number(sessionStorage.getItem('ligacup.org.' + account))));
             return true;
         } catch (error) {
             if (request !== this.contextRequest || account !== this.user()?.username) return false;
+            this.contextFailed.set(true);
             if (keepContextOnNetworkFailure && error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500)) return false;
             this.organizations.set([]);
             this.organization.set(null);
@@ -113,7 +118,7 @@ export class AuthService {
             }
         }
 
-        void this.router.navigate(['/']);
+        if (!this.isLoggedIn()) void this.router.navigate(['/']);
     }
 
     /** The access token, refreshed first when it is expired or about to be. */
@@ -133,11 +138,11 @@ export class AuthService {
     }
 
     async refresh(): Promise<AuthResponse | null> {
-        this.inFlightRefresh ??= this.performRefresh().finally(() => {
-            this.inFlightRefresh = null;
-        });
-
-        return this.inFlightRefresh;
+        if (this.inFlightRefresh) return this.inFlightRefresh;
+        const request = this.performRefresh();
+        this.inFlightRefresh = request;
+        try { return await request; }
+        finally { if (this.inFlightRefresh === request) this.inFlightRefresh = null; }
     }
 
     private async performRefresh(): Promise<AuthResponse | null> {
@@ -148,26 +153,38 @@ export class AuthService {
         }
 
         try {
-            const response = await this.http
-                .post<AuthResponse>(`${environment.apiBaseUrl}/api/auth/refresh`, { refreshToken })
-                .toPromise();
+            const response = await firstValueFrom(this.http
+                .post<AuthResponse>(`${environment.apiBaseUrl}/api/auth/refresh`, { refreshToken }));
 
             if (this.session()?.refreshToken !== refreshToken) return null;
             if (!response) {
-                this.clear();
+                this.clear(true);
                 return null;
             }
 
             this.store(response);
             return response;
-        } catch {
-            if (this.session()?.refreshToken === refreshToken) this.clear();
+        } catch (error) {
+            if (this.session()?.refreshToken !== refreshToken) return null;
+            // A transport failure isn't evidence that the refresh credential expired.
+            if (!(error instanceof HttpErrorResponse) || ![400,401].includes(error.status)) throw error;
+            const latest = restore();
+            if (latest && latest.refreshToken !== refreshToken) {
+                if (latest.username !== this.user()?.username) return null;
+                this.session.set(latest);
+                return latest;
+            }
+            this.clear(true);
             return null;
         }
     }
 
     private store(response: AuthResponse): void {
+        this.expired.set(false);
         if (response.username !== this.user()?.username) {
+            this.contextRequest++;
+            this.contextFailed.set(false);
+            this.inFlightRefresh = null;
             this.organization.set(null);
             this.organizations.set([]);
         }
@@ -175,7 +192,11 @@ export class AuthService {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(response));
     }
 
-    private clear(): void {
+    private clear(expired = false): void {
+        this.contextRequest++;
+        this.inFlightRefresh = null;
+        this.expired.set(expired);
+        this.contextFailed.set(false);
         this.session.set(null);
         this.organization.set(null);
         this.organizations.set([]);
@@ -202,17 +223,18 @@ function restore(): AuthResponse | null {
     }
 }
 
-const AUTH_FREE_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'];
+const AUTH_FREE_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/account/availability'];
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
     const auth = inject(AuthService);
 
     // Only attach the bearer token to our own API so it never leaks to third-party hosts.
-    const isOwnApi = new URL(request.url, window.location.origin).origin === environment.apiBaseUrl;
+    const { origin, pathname: path } = new URL(request.url, window.location.origin);
+    const isOwnApi = origin === environment.apiBaseUrl;
     if (isOwnApi) {
         request = request.clone({ withCredentials: true });
     }
-    const isAuthCall = AUTH_FREE_PATHS.some((path) => request.url.includes(path));
+    const isAuthCall = AUTH_FREE_PATHS.includes(path);
 
     if (!isOwnApi || isAuthCall) {
         return next(request);
@@ -221,13 +243,12 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     const account = auth.user()?.username ?? null;
     request.context.set(commandAccount, account);
     const selected = auth.organization()?.id;
-    const path = new URL(request.url, window.location.origin).pathname;
     if (selected && (path.startsWith('/api/admin/') || path.startsWith('/api/live/'))) {
         request = request.clone({ setHeaders: { 'X-Organization-Id': String(selected) } });
     }
     return from(auth.validToken()).pipe(
         switchMap((token) => {
-            if (account !== (auth.user()?.username ?? null)) return throwError(() => new HttpErrorResponse({ status: 401 }));
+            if ((account && !token) || account !== (auth.user()?.username ?? null)) return throwError(() => new HttpErrorResponse({ status: 401 }));
             const authorised = token
                 ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
                 : request;
@@ -246,7 +267,7 @@ function retryOnce(
     request: HttpRequest<unknown>,
     next: HttpHandlerFn,
 ): Observable<HttpEvent<unknown>> {
-    if (!(error instanceof HttpErrorResponse) || error.status !== 401 || request.context.get(commandAccount) !== (auth.user()?.username ?? null)) {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 401 || !auth.isLoggedIn() || request.context.get(commandAccount) !== auth.user()?.username) {
         return throwError(() => error);
     }
 

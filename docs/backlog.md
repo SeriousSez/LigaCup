@@ -6,7 +6,8 @@
 - Identity is independent of team ownership. An account can have zero, one or multiple team memberships. Organization memberships are independent. Existing organizers and invitation-based accounts need no team.
 - Keep the minimum-team rule in the public signup workflow. Future signup paths must be possible without changing authentication or the database structure.
 - Participants can manage multiple reusable teams. Preserve a historical team snapshot with each tournament registration so profile edits leave prior entries intact.
-- Keep verification, password recovery, manual organizer registration and direct sporting team entry. The [R1 review](reviews/LIGA5-ACCOUNTS-R1.md) covers the shared team fields, new credential policy, participation states and fee wording.
+- Keep verification, password recovery, manual organizer registration and direct sporting team entry. The [R1 review](reviews/LIGA5-ACCOUNTS-R1.md) covers the shared team fields, participation states and fee wording. See the [current credential policy](participant-accounts.md) for FIX1.
+- Future account security improvements include compromised-password screening and optional multi-factor authentication (MFA).
 - [LIGA5-ACCOUNTS-INT](reviews/LIGA5-ACCOUNTS-INT.md) records the original deployment and migration. [Persistent staging access](staging-participants.md) supersedes the earlier activation proposal.
 - [LIGA6A payment work](LIGA6A-registration-handoff.md) remains deferred until after integration and separate authorization. A confirmed place records participation only. Keep guest availability unchanged pending a separate decision. Machine-enforced age eligibility also needs a business decision.
 

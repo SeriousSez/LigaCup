@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChevronDown, faArrowUpRightFromSquare, faCircleInfo, faLayerGroup, faLocationDot, faClipboardList, faAddressBook, faSliders, faTableCells, faStopwatch, faEye, faGlobe, faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faCircleUser, faXmark } from '@fortawesome/free-solid-svg-icons';
-import { Accounts } from '../../core/accounts';
+import { Account, Accounts, displayName } from '../../core/accounts';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
@@ -26,8 +26,10 @@ import { I18nService } from '../../core/i18n/i18n.service';
         <a routerLink="/admin" class="work-brand" aria-label="LIGA CUP"><img src="assets/liga-cup-logo.png" width="36" height="36" alt=""><b>LIGA <i>CUP</i></b></a>
         <span class="work-label">{{ t().workspace.workspace }}</span>
         <button appLanguage class="language"></button>
-        <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ auth.user()?.username }}</span>
-          <div class="stack"><strong>{{ auth.user()?.username }}</strong>@if(accounts.enabled()){<a routerLink="/account">{{accounts.da()?'Min konto':'My account'}}</a>}<a routerLink="/">{{ t().workspace.publicSite }}</a><button type="button" (click)="logout()">{{ t().nav.signOut }}</button></div>
+        <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ name() }}</span>
+          <div class="stack"><strong>{{ name() }}</strong>
+            @if(accounts.availability()!=='disabled'){<a routerLink="/account">{{accounts.da()?'Min konto':'My account'}}</a>}
+            <a routerLink="/">{{ t().workspace.publicSite }}</a><button type="button" (click)="logout()">{{ t().nav.signOut }}</button></div>
         </app-action-menu>
       </header>
       <aside class="work-side"><ng-container *ngTemplateOutlet="navigation" /></aside>
@@ -97,6 +99,12 @@ export class WorkspaceShell {
   protected readonly drawerOpen = signal(false);
   protected readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  private readonly profile = signal<Account|null>(null);
+  protected readonly name = computed(() => {
+    const username = this.auth.user()?.username ?? '';
+    const account = this.profile();
+    return displayName(account?.username === username ? account : null, username, this.t().workspace.account);
+  });
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly orgOptions = computed(() => this.auth.organizations().map(org => ({value:org.id, label:org.name})));
@@ -104,6 +112,9 @@ export class WorkspaceShell {
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
   private readonly account = viewChild<ActionMenu>('account');
   constructor() {
+    void this.accounts.ready.then(async () => {
+      if (this.accounts.enabled()) this.profile.set(await this.accounts.get<Account>(''));
+    }).catch(() => { /* Keep the fallback label when the profile is unavailable. */ });
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       if (this.drawer()?.nativeElement.open) { this.drawer()!.nativeElement.close(); document.getElementById('content')?.focus(); }
       this.foldedHere.set(null);

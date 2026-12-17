@@ -15,9 +15,10 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
     const auth = inject(AuthService);
     const router = inject(Router);
 
-    if (!auth.isLoggedIn()) return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
-    await auth.loadOrganizations();
-    return true;
+    if (!auth.isLoggedIn() || !await auth.loadOrganizations()) {
+        return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+    }
+    return auth.canAdminister() || router.createUrlTree(['/account']);
 };
 
 /** Account management is limited to administrators. */

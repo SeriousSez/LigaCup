@@ -16,7 +16,7 @@
           action==='reset' ? (da()?'Din adgangskode er ændret. Log ind igen.':'Password updated. Sign in again.') :
           (da()?'Din e-mail er bekræftet. Du kan nu logge ind.':'Email verified. You can now sign in.')}}</p>
         }
-        <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a>
+        <a class="action primary" routerLink="/login" [queryParams]="{returnUrl}">{{a.i.t().nav.signIn}}</a>
       }@else if(action==='signup'){
         @switch(step()){
           @case(1){

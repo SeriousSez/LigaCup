@@ -35,11 +35,11 @@ import { AdminGuide } from './shared/admin-guide';
           <a [routerLink]="paths[i18n.language()].about" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.about }}</a>
           <a [routerLink]="paths[i18n.language()].contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.contact }}</a>
           @if (auth.isLoggedIn()) {
-            @if(accounts.enabled()){<a routerLink="/account" routerLinkActive="active">{{accounts.da()?'Min konto':'My account'}}</a>}
-            @if(auth.isAdmin() || auth.organizations().length){<a routerLink="/admin" routerLinkActive="active">{{ t().nav.admin }}</a>}
+            @if(accounts.availability()!=='disabled'){<a routerLink="/account" routerLinkActive="active" (click)="open.set(false)">{{accounts.da()?'Min konto':'My account'}}</a>}
+            @if(auth.canAdminister()){<a routerLink="/admin" routerLinkActive="active" (click)="open.set(false)">{{ t().nav.admin }}</a>}
             <button type="button" (click)="open.set(false); auth.logout()">{{ t().nav.signOut }}</button>
           } @else {
-            <a class="action secondary login-link" routerLink="/login" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
+            <a class="action secondary login-link" routerLink="/login" [queryParams]="registrationReturn()" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
             @if(accounts.enabled()){<a class="action primary" routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a>}
           }
         </nav>
@@ -72,6 +72,7 @@ export class App {
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly open = signal(false);
+  protected readonly registrationReturn = signal<{returnUrl:string}|null>(null);
   protected readonly workspace = signal(false);
   protected readonly showGuide = signal(false);
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
@@ -115,6 +116,7 @@ export class App {
         this.routeLabel.set(leaf.data['titleLabel']);
         this.open.set(false);
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
+        this.registrationReturn.set(leaf.routeConfig?.path===':slug/registration' ? {returnUrl:event.urlAfterRedirects} : null);
         this.routePath.set(path);
         this.workspace.set(path === '/admin' || path.startsWith('/admin/'));
         this.showGuide.set(!page && !path.startsWith('/account') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
