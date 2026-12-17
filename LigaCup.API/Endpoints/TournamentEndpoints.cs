@@ -272,11 +272,17 @@ public static class TournamentEndpoints
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/auth/login", async (
-            [FromBody] LoginRequest request,
+            [FromBody] LoginRequest request, HttpContext http,
             LigaCup.ApplicationService.Security.AuthService authService,
             CancellationToken cancellationToken) =>
         {
             var response = await authService.LoginAsync(request, cancellationToken);
+            if (response != null && http.RequestServices.GetService<StagingCapture>() is { } staging)
+            {
+                var db = http.RequestServices.GetRequiredService<LigaCup.Infrastructure.LigaCupContext>();
+                var user = db.Users.Local.Single(u => u.Username == response.Username);
+                staging.Remember(http, user);
+            }
             return response is null ? Results.Unauthorized() : Results.Ok(response);
         }).WithTags("Auth").RequireRateLimiting("sign-in");
 

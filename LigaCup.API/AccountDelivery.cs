@@ -9,12 +9,17 @@ namespace LigaCup.API;
 
 public sealed record AccountLaunch(bool Local, string Origin, DateTimeOffset Until, int ResetMinutes, string? Capture)
 {
-    public StagingParticipants? Acceptance { get; init; }
-    public bool Enabled => DateTimeOffset.UtcNow < Until && (Acceptance?.Active ?? true);
+    public bool Staging { get; init; }
+    public bool Enabled => DateTimeOffset.UtcNow < Until;
 
     public static AccountLaunch From(IHostEnvironment env, IConfiguration config, string? release)
     {
         var closed = new AccountLaunch(false, "", DateTimeOffset.MinValue, 30, null);
+        if (env.IsStaging())
+        {
+            StagingParticipants.Validate(env, config, release);
+            return new(false, StagingAccess.WebOrigin, DateTimeOffset.MaxValue, 10, null) { Staging = true };
+        }
         if (!config.GetValue<bool>("Accounts:Enabled")) return closed;
         var reset = config.GetValue("Accounts:ResetMinutes", 30);
         if (reset is < 1 or > 60) throw new InvalidOperationException("Invalid password recovery lifetime.");
@@ -28,7 +33,7 @@ public sealed record AccountLaunch(bool Local, string Origin, DateTimeOffset Unt
             return new(true, web.GetLeftPart(UriPartial.Authority), DateTimeOffset.MaxValue, reset,
                 env.IsEnvironment("Testing") ? null : Path.Combine(env.ContentRootPath, "App_Data", "account-mail"));
         }
-        if (!env.IsStaging() && !env.IsProduction()) return closed;
+        if (!env.IsProduction()) return closed;
         var site = HostedDatabase.For(env.EnvironmentName);
         var path = Path.Combine(env.ContentRootPath, $"appsettings.{site.Environment}.json");
         if (!File.Exists(path)) return closed;
@@ -44,11 +49,6 @@ public sealed record AccountLaunch(bool Local, string Origin, DateTimeOffset Unt
             config.GetSection("Cors:AllowedOrigins").Get<string[]>() is not [var allowed] || allowed != hostedOrigin ||
             config["AllowedHosts"] != site.ApiHost) return closed;
         site.Validate(config);
-        if (env.IsStaging())
-        {
-            var scope = StagingParticipants.Read(approval, config, release, until);
-            return scope == null ? closed : new(false, hostedOrigin, until, reset, null) { Acceptance = scope };
-        }
         if (env.IsProduction() && (!approval.GetValue<bool>("Email:ExternalDelivery") ||
             !config.GetValue<bool>("Email:ExternalDelivery") || !approval.GetValue<bool>("Email:SenderAuthorized") ||
             !config.GetValue<bool>("Email:SenderAuthorized") ||
@@ -56,7 +56,7 @@ public sealed record AccountLaunch(bool Local, string Origin, DateTimeOffset Unt
         return new(false, hostedOrigin, until, reset, null);
     }
 
-    public bool Allows(HttpContext http) => Enabled && (Acceptance?.Allows(http) ?? true) && (Local
+    public bool Allows(HttpContext http) => Enabled && (Local
         ? (http.Connection.RemoteIpAddress is not { } ip || IPAddress.IsLoopback(ip)) && http.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]"
         : HttpMethods.IsGet(http.Request.Method) || http.Request.Headers.Origin == Origin);
 }
@@ -66,7 +66,7 @@ public interface IAccountMail { void Enqueue(AccountMessage message); }
 
 // Only enqueue after the database commit. No message bodies or provider errors enter application logs.
 public sealed class AccountDelivery(AccountLaunch launch, IHostEnvironment env, IConfiguration config,
-    ILogger<AccountDelivery> logger, StagingCapture? staging = null) : BackgroundService, IAccountMail
+    ILogger<AccountDelivery> logger) : BackgroundService, IAccountMail
 {
     private readonly Channel<AccountMessage> messages = Channel.CreateBounded<AccountMessage>(100);
     public void Enqueue(AccountMessage message)
@@ -81,11 +81,7 @@ public sealed class AccountDelivery(AccountLaunch launch, IHostEnvironment env, 
             try
             {
                 if (!launch.Enabled) continue;
-                if (launch.Acceptance != null)
-                {
-                    staging?.Capture(message);
-                }
-                else if (launch.Local && launch.Capture != null)
+                if (launch.Local && launch.Capture != null)
                 {
                     Directory.CreateDirectory(launch.Capture);
                     var path = Path.Combine(launch.Capture, Guid.NewGuid().ToString("N"));

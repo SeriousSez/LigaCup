@@ -155,11 +155,11 @@ public static class CommercialEndpoints
             foreach (var e in entries.Where(e => e.OfferingId == o.Id && e.players > limit))
                 warnings.Add($"{o.Name} · {e.Name} ({e.players} > {limit})");
         }
-        var online = launch.AllowsPublic(l.TournamentId) == true && !l.ResultsOnly;
+        var online = launch.PublicEnabled && !l.ResultsOnly;
         var preparation = new {
             registered = entries.Count(e => e.Allocation != AllocationStatus.Waiting),
             unconverted = entries.Count(e => e.Allocation != AllocationStatus.Waiting && e.SportingTeamId == null),
-            teams = teams.Count, warnings, online, manual = !l.ResultsOnly && launch.Allows(l.TournamentId) == true,
+            teams = teams.Count, warnings, online, manual = !l.ResultsOnly && launch.Enabled,
             groups = await db.Groups.CountAsync(g => ids.Contains(g.TournamentId), ct),
             matches = await db.Matches.CountAsync(m => ids.Contains(m.TournamentId) && m.KickoffUtc != null, ct),
             available = l.Offerings.Any(o => o.Limit(l) == null) ? (long?)null :
@@ -193,14 +193,14 @@ public static class CommercialEndpoints
             var counts = await db.Teams.Where(team => db.PublishedTournaments.Any(t => t.Id == team.TournamentId))
                 .GroupBy(team => team.TournamentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Id, g => g.Count, ct);
             var occupied = await CategoryCapacity.Read(db, listings.SelectMany(l => l.Offerings).Select(o => o.Id).ToArray(), now, ct);
-            return Results.Ok(listings.Select(l => View(l, [], links, counts.GetValueOrDefault(l.TournamentId), launch.AllowsPublic(l.TournamentId), occupied, now)));
+            return Results.Ok(listings.Select(l => View(l, [], links, counts.GetValueOrDefault(l.TournamentId), launch.PublicEnabled, occupied, now)));
         });
         app.MapGet("/api/listings/{slug}", async (string slug, LigaCupContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow().UtcDateTime;
             var l = await Listings(db).AsNoTracking().SingleOrDefaultAsync(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId && t.Slug == slug), ct);
             return l == null ? Results.NotFound() : Results.Ok(View(l, await ConfirmedContacts(db).Where(c => c.TournamentEligible && c.OrganizationId == l.Tournament.OrganizationId).ToArrayAsync(ct),
-                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct), launch.AllowsPublic(l.TournamentId),
+                await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct), launch.PublicEnabled,
                 await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), now));
         });
         app.MapGet("/api/contact", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
@@ -219,7 +219,7 @@ public static class CommercialEndpoints
                 .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
             var l = await Load(db, id, ct);
             var now = db.CapacityClock.GetUtcNow().UtcDateTime;
-            return Results.Ok(View(l, await ContactsFor(db, ct), await Links(db, ct), registrationEnabled: launch.AllowsPublic(id), occupied:
+            return Results.Ok(View(l, await ContactsFor(db, ct), await Links(db, ct), registrationEnabled: launch.PublicEnabled, occupied:
                 await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), asOf: now));
         }).WithMetadata(new OrganizationPolicy(Permission.Read));
         admin.MapPost("/{id:int}", SaveListing);

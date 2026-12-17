@@ -1,7 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -11,8 +8,6 @@ using LigaCup.API.Endpoints;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
 
 namespace LigaCup.Domain.Tests;
 
@@ -42,129 +37,85 @@ public partial class RegistrationTests
     }
 
     [Fact]
-    public void ParticipantGateRequiresPrivateApprovalAndVerifiedReleaseAndRejectsExternalStagingMail()
+    public async Task StagingMailRequiresWebOriginAndExpiresEvenInTheSameSession()
     {
-        using var root = new MigrationFixture();
-        var staging = WebApplication.CreateBuilder(new WebApplicationOptions
-            { EnvironmentName = "Staging", ContentRootPath = root.Root }).Environment;
-        var production = WebApplication.CreateBuilder(new WebApplicationOptions
-            { EnvironmentName = "Production", ContentRootPath = root.Root }).Environment;
-        using var config = StageConfiguration(10);
-        config["Accounts:Enabled"] = "true";
-        config["Accounts:ApprovedRelease"] = TestRelease;
-        config["Accounts:ExpiresUtc"] = DateTime.UtcNow.AddMinutes(45).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
-        Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
-        Assert.False(AccountLaunch.From(production, config, TestRelease).Enabled);
-        File.WriteAllText(System.IO.Path.Combine(root.Root, "appsettings.Staging.json"),
-            System.Text.Json.JsonSerializer.Serialize(new { Accounts = new
-                { Enabled = true, ApprovedRelease = TestRelease, ExpiresUtc = config["Accounts:ExpiresUtc"] } }));
-        Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
-        using var key = RSA.Create(4096);
-        ApproveCapture(root, config, key);
-        Assert.True(AccountLaunch.From(staging, config, TestRelease).Enabled);
-        Assert.False(AccountLaunch.From(staging, config, "another-release").Enabled);
-        config["Email:ExternalDelivery"] = "true";
-        Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
-        config["Email:ExternalDelivery"] = "false";
-        config["Accounts:ExpiresUtc"] = "2099-02-01T00:00:00Z";
-        Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
-    }
-
-    private static readonly string ParticipantProof = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-    private static readonly string CaptureProof = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-    private const string Synthetic = "lc-5-coach@example.test";
-
-    private static void ApproveCapture(MigrationFixture root, ConfigurationManager config, RSA key)
-    {
-        static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-        config["StagingRegistration:Enabled"] = "false";
-        var file = System.IO.Path.Combine(root.Root, "appsettings.Staging.json");
-        var approval = new
-        {
-            Accounts = new
-            {
-                Enabled = true, ApprovedRelease = TestRelease, ResetMinutes = 2,
-                ExpiresUtc = DateTime.UtcNow.AddMinutes(45).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
-                Acceptance = new
-                {
-                    StartsUtc = DateTime.UtcNow.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), TournamentId = 99,
-                    TesterSha256 = Hash(ParticipantProof), ReaderSha256 = Hash(CaptureProof),
-                    Recipients = new[] { Synthetic, "lc-5-other@example.test", "lc-5-changed@example.test" },
-                    Capture = "EncryptedMemory", PublicKey = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo())
-                }
-            }
-        };
-        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(approval));
-        config.AddJsonFile(file).AddInMemoryCollection();
+        using var f = new Phase1ApiFactory();
+        var clock = new Clock { Now = DateTimeOffset.UtcNow };
+        using var host = StageFixture(f, sessionClock: clock);
+        using var c = Tester(host);
+        await Unlock(c);
+        const string endpoint = Account + "/staging-mail";
+        var pickup = new { address = Coach, purpose = "Verify" };
+        (await c.PostAsJsonAsync(Account + "/signup", SignupFor(Coach))).EnsureSuccessStatusCode();
+        c.DefaultRequestHeaders.Remove("Origin");
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, pickup)).StatusCode);
+        c.DefaultRequestHeaders.Add("Origin", StageOrigin);
+        clock.Now += TimeSpan.FromMinutes(11);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, pickup)).StatusCode);
+        using var local = new Phase1ApiFactory { AccountCapture = new Capture() };
+        using var client = local.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(endpoint, pickup)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Account + "/staging-organization", new {})).StatusCode);
     }
 
     [Fact]
-    public async Task HostedCaptureNeedsBothTesterGatesAndOnlyReturnsSingleUseCiphertext()
+    public async Task StagingTesterCanVerifyAndResetOnlyTheirOwnAccountAndCreateAnIsolatedWorkspace()
     {
-        using var root = new MigrationFixture();
-        var staging = WebApplication.CreateBuilder(new WebApplicationOptions
-            { EnvironmentName = "Staging", ContentRootPath = root.Root }).Environment;
-        using var key = RSA.Create(4096);
-        using var config = StageConfiguration(99);
-        ApproveCapture(root, config, key);
-        var launch = AccountLaunch.From(staging, config, TestRelease);
-        var scope = Assert.IsType<StagingParticipants>(launch.Acceptance);
-        Assert.False(RegistrationLaunch.From(staging, config, TestRelease).Enabled);
-        foreach (var (path, value) in new[] { ("Accounts:Acceptance:TournamentId","18"),
-            ("Accounts:Acceptance:Recipients:3","unapproved@example.test"), ("Accounts:Acceptance:TesterSha256",""),
-            ("Accounts:Acceptance:PublicKey","broken"), ("Payments:Enabled","true"), ("StagingRegistration:Enabled","true") })
-        {
-            var previous = config[path];
-            config[path] = value;
-            Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
-            config[path] = previous;
-        }
         using var f = new Phase1ApiFactory();
-        using var gate = StageFixture(f, 99);
-        using var host = gate.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
-        {
-            services.AddSingleton(launch);
-            services.AddSingleton(scope);
-            services.AddSingleton<StagingCapture>();
-        }));
-        using var c = Tester(host);
-        var signup = SignupFor(Synthetic);
-        const string endpoint = "/api/staging/participant-capture";
-        var request = new { address = Synthetic, proof = CaptureProof };
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync(endpoint, request)).StatusCode);
-        await Unlock(c);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(Account + "/signup", signup)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(Path + "/quote", new[] { new { offeringId = 91 } })).StatusCode);
-        var stage = c.DefaultRequestHeaders.GetValues("Cookie").Single();
-        c.DefaultRequestHeaders.Remove("Cookie");
-        c.DefaultRequestHeaders.Add("Cookie", stage + "; __Host-LigaCupParticipant=" + ParticipantProof);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(Account + "/signup", SignupFor(Coach))).StatusCode);
-        var response = await c.PostAsJsonAsync(Account + "/signup", signup);
-        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
-        Assert.Empty(await response.Content.ReadAsStringAsync());
-        await Phase1ApiFactory.Login(c);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync(Account)).StatusCode);
-        var store = host.Services.GetRequiredService<StagingCapture>();
-        store.Capture(new(Coach, "Excluded", "excluded"));
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request with { address = Coach })).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request with { proof = ParticipantProof })).StatusCode);
-        var payload = await c.PostAsJsonAsync(endpoint, request);
-        for (var i = 0; i < 50 && payload.StatusCode == HttpStatusCode.NotFound; i++)
-        {
-            await Task.Delay(40);
-            payload = await c.PostAsJsonAsync(endpoint, request);
-        }
-        Assert.Equal(HttpStatusCode.OK, payload.StatusCode);
+        await Seed(f);
+        using var host = StageFixture(f);
+        using var c = Tester(host, true);
+        using var other = Tester(host, true);
+        const string address = "coach+12@ordinary.invalid";
+        const string endpoint = Account + "/staging-mail";
+        const string org = Account + "/staging-organization";
+        var pickup = new { address, purpose = "Verify" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync(endpoint, pickup)).StatusCode);
+        await Unlock(c, true);
+        await Unlock(other, true);
+        Assert.True((bool)(await c.GetFromJsonAsync<JsonObject>(Account + "/availability"))!["enabled"]!);
+        var created = await c.PostAsJsonAsync(Account + "/signup", SignupFor(address));
+        Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
+        Assert.Empty(await created.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync(endpoint, pickup)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        await Phase1ApiFactory.Login(c, address, Secret);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        var payload = await c.PostAsJsonAsync(endpoint, pickup);
         Assert.True(payload.Headers.CacheControl!.NoStore);
-        var sealedBody = await payload.Content.ReadAsByteArrayAsync();
-        Assert.Equal(512, sealedBody.Length);
-        var body = Encoding.UTF8.GetString(key.Decrypt(sealedBody, RSAEncryptionPadding.OaepSHA256));
-        Assert.True(body.IndexOf(launch.Origin + "/account/verify#", StringComparison.Ordinal) >= 0,
-            "The sealed verification message must use the exact staging origin.");
-        var proof = new { token = body.Split('#')[1][..64], password = Secret };
-        (await c.PostAsJsonAsync(Account + "/verify", proof)).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request)).StatusCode);
+        var message = await payload.Content.ReadFromJsonAsync<AccountMessage>();
+        Assert.Contains(StageOrigin + "/account/verify#", message!.Body);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, pickup)).StatusCode);
+        var proof = new { token = message.Body.Split('#')[1][..64], password = Secret };
+        var verify = await c.PostAsJsonAsync(Account + "/verify", proof);
+        verify.EnsureSuccessStatusCode();
+        var cookie = Assert.Single(verify.Headers.GetValues("Set-Cookie"));
+        foreach (var flag in new[] { "__Host-LigaCupRecovery-", "secure", "httponly", "samesite=strict" })
+            Assert.Contains(flag, cookie, StringComparison.OrdinalIgnoreCase);
+        await Phase1ApiFactory.Login(c, address, Secret);
+        Assert.Single((await c.GetFromJsonAsync<JsonArray>(Account + "/teams"))!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(Admin + "/manual/")).StatusCode);
+        (await c.PostAsJsonAsync(org, new { organizationId = 1, role = "Admin" })).EnsureSuccessStatusCode();
+        var membership = Assert.Single((await c.GetFromJsonAsync<JsonArray>("/api/admin/organization/context"))!);
+        Assert.NotEqual(1, (int)membership!["id"]!);
+        Assert.Equal("Owner", (string?)membership["role"]);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync(Admin + "/manual/")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/platform/organizations")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        var forgot = new { email = address, language = "en" };
+        var reset = pickup with { purpose = "Reset" };
+        (await other.PostAsJsonAsync(Account + "/forgot", forgot)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync(endpoint, reset)).StatusCode);
+        c.DefaultRequestHeaders.Authorization = null;
+        (await c.PostAsJsonAsync(Account + "/forgot", forgot)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync(endpoint, reset)).StatusCode);
+        var reply = await c.PostAsJsonAsync(endpoint, reset);
+        var body = (await reply.Content.ReadFromJsonAsync<AccountMessage>())!.Body;
+        Assert.Contains(StageOrigin + "/account/reset#", body);
+        var next = Secret + "-new";
+        (await c.PostAsJsonAsync(Account + "/reset", new { token = body.Split('#')[1][..64],
+            password = next, confirmation = next })).EnsureSuccessStatusCode();
+        await Phase1ApiFactory.Login(c, address, next);
     }
 
     [Fact, Trait("Provider", "SQLite")]

@@ -19,7 +19,7 @@ public static class EditingCommands
         var path = (context.Request.Path.Value ?? "").ToLowerInvariant().TrimEnd('/');
         var metadata = context.GetEndpoint()?.Metadata;
         var launch = metadata?.GetMetadata<RegistrationLaunch>();
-        if (launch?.Restricted == true && HttpMethods.IsPost(context.Request.Method) &&
+        if (launch?.Staging == true && HttpMethods.IsPost(context.Request.Method) &&
             context.Request.Headers.Origin != StagingAccess.WebOrigin)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -33,7 +33,7 @@ public static class EditingCommands
         var ct = context.RequestAborted;
         var read = policy.ReadOnly || context.Request.Method is "GET" or "HEAD";
         // Keep the staging event lookup and command (including receipt replay) under one lock.
-        await using var transaction = read && launch?.Restricted != true ? null : await db.BeginWriteAsync(ct);
+        await using var transaction = read && launch?.Staging != true ? null : await db.BeginWriteAsync(ct);
         var auth = context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>();
         if (!read && !await auth.IsSessionValidAsync(context.User, ct))
         {
@@ -46,12 +46,12 @@ public static class EditingCommands
             return;
         }
         int? stagingEvent = null;
-        if (launch?.Restricted == true)
+        if (launch?.Staging == true)
         {
             var slug = context.Request.RouteValues["slug"] as string;
             stagingEvent = await db.Tournaments.Where(t => t.OrganizationId == db.OrganizationScope && t.Slug == slug)
                 .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct);
-            if (!stagingEvent.HasValue || !launch.Allows(stagingEvent.Value))
+            if (!stagingEvent.HasValue)
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;

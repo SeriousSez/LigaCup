@@ -181,7 +181,7 @@ internal static class ManagedTeams
             var info = JsonSerializer.Deserialize<RegistrationEvent>(r.EventSnapshot)!;
             var status = e.Allocation is AllocationStatus.Offered or AllocationStatus.CheckoutReserved && e.ExpiresUtc <= now
                 ? AllocationStatus.Expired : e.Allocation;
-            var allowed = launch.AllowsPublic(r.TournamentId);
+            var allowed = launch.PublicEnabled;
             return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor,
                 e.CurrentPlayers, status, e.ExpiresUtc, r.Reference, r.CreatedUtc, info.Title, info.TournamentDateUtc, info.EndsUtc,
                 r.TournamentId, r.slug, r.competition, r.schedule,
@@ -195,7 +195,7 @@ internal static class ManagedTeams
     {
         var entry = await Mine(db, h.AccountId()).Include(e => e.Registration).ThenInclude(r => r.Entries)
             .SingleOrDefaultAsync(e => e.Id == id, ct) ?? throw new KeyNotFoundException();
-        if (!launch.AllowsPublic(entry.Registration.TournamentId)) return Results.NotFound();
+        if (!launch.PublicEnabled) return Results.NotFound();
         if (entry.Allocation != input.Expected || entry.SportingTeamId != null) throw new RequestConflictException("revision");
         if (input.Action is "accept" or "decline" && launch.OffersEnabled && entry.Allocation == AllocationStatus.Offered)
             return await CapacityEndpoints.ResolveOffer(entry, input.Action, db, db.Now(), h.AccountId(), ct);

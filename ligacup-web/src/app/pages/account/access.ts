@@ -1,5 +1,6 @@
+import { StagingMail } from './staging-mail';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Accounts, newProfile, validEmail } from '../../core/accounts';
 import { validPassword } from '../../core/password-policy';
@@ -10,7 +11,7 @@ import { WizardSteps } from '../../shared/wizard-steps';
 import { NewPassword, PersonFields, TeamFields } from './fields';
 
 @Component({
-  imports:[RouterLink,FormsModule,WizardSteps,PasswordControl,PasswordInput,NewPassword,PersonFields,TeamFields],
+  imports:[StagingMail,RouterLink,FormsModule,WizardSteps,PasswordControl,PasswordInput,NewPassword,PersonFields,TeamFields],
   templateUrl:'./access.html',styleUrls:['./forms.scss','./access.scss']
 })
 export class Access {
@@ -39,7 +40,9 @@ export class Access {
   })[this.action]);
 
   constructor(){
+    const info=inject(Router).currentNavigation()?.extras.info;
     if(this.token) history.replaceState(history.state,'',location.pathname);
+    else if(this.a.staging() && typeof info==='string') this.token=info;
   }
   go(n:number){
     this.problem.set('');this.step.set(n);

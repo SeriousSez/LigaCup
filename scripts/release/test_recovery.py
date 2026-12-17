@@ -25,12 +25,11 @@ class RegistrationFixtureTests(unittest.TestCase):
 
     def test_ordinary_release_transport_cannot_manage_registration_settings(self):
         from unittest.mock import Mock
-        from staging_registration_ops import CONFIG, RegistrationSettings
+        from staging_registration_ops import CONFIG
         from transport import Directory
         scope = Mock(staging=True, part="api", root="/staging.api")
         with self.assertRaises(ValueError):
             Directory.check(scope, CONFIG, write=True)
-        RegistrationSettings.check(scope, CONFIG, write=True)
 
 
     def test_closed_staging_file_inventory_includes_unreferenced_media(self):
@@ -78,7 +77,7 @@ class RegistrationFixtureTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Managed file checksum mismatch"):
                     file_inventory(target, {}, release)
                 (api / CONFIG).write_text("{}")
-                with self.assertRaisesRegex(ValueError, "closed staging window"):
+                with self.assertRaisesRegex(ValueError, "no staging maintenance files"):
                     file_inventory(target, {}, release)
 
 
@@ -106,93 +105,18 @@ class ParticipationUpgradeTests(unittest.TestCase):
                 verify(name)
 
 
-class ManagementTests(unittest.TestCase):
-    def setUp(self):
-        self.release = "a"*40 + "-42-1"
-        self.approval = dict(release=self.release, ids=[33, 35], operator="operator",
-                             startUtc="2020-01-01T00:00:00Z", endUtc="2099-01-01T00:00:00Z")
-        self.env = dict(GITHUB_SHA="a"*40, FIXTURE_ID="[33,35]", REGISTRATION_BASELINE='{"ids":[18,25]}',
-                        GITHUB_ACTOR="operator", GITHUB_TRIGGERING_ACTOR="operator", GITHUB_RUN_ID="42",
-                        MANAGEMENT_APPROVAL=json.dumps(self.approval))
-
-    def test_participant_window_requires_its_own_scope_and_credentials(self):
-        from datetime import datetime, timezone, timedelta
-        from staging_registration_ops import participant_policy
-        def stamp(minutes):
-            return (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        data = dict(self.approval, ids=[33], organization=7, slug="liga5-int-42-cup",
-                    startUtc=stamp(-1), endUtc=stamp(90), testerSha256="a"*64, readerSha256="b"*64,
-                    publicKey="A"*734+"==")
-        def policy(opening=True, **changes):
-            approved = dict(data, **changes)
-            return participant_policy(dict(self.env, FIXTURE_ID=json.dumps(approved["ids"]),
-                                      PARTICIPANT_APPROVAL=json.dumps(approved)), self.release, opening)
-        events, payload = policy()
-        self.assertEqual(events, [33])
-        self.assertEqual(json.loads(payload)["Accounts"]["Acceptance"]["Recipients"],
-                         ["lc-42-coach@example.test", "lc-42-other@example.test", "lc-42-changed@example.test"])
-        for override in (dict(ids=[26]), dict(ids=[33, 35]), dict(operator="other"), dict(slug="liga5-int-40-cup"),
-                         dict(endUtc=stamp(121)), dict(organization=1), dict(readerSha256="a"*64),
-                         dict(publicKey="invalid"), dict(startUtc=stamp(-90), endUtc=stamp(-5))):
-            with self.assertRaises(ValueError):
-                policy(**override)
-        self.assertEqual(policy(False, startUtc=stamp(-90), endUtc=stamp(-5))[0], [33])
-
-    def test_separate_approval_cannot_be_replayed_or_widened(self):
-        from staging_registration_ops import management_policy
-        for override in (dict(operator="other"), dict(release="a"*40+"-42-2"), dict(ids=[33]),
-                         dict(endUtc="2020-01-02T00:00:00Z")):
-            env = dict(self.env, MANAGEMENT_APPROVAL=json.dumps(dict(self.approval, **override)))
-            with self.assertRaises(ValueError):
-                management_policy(env, self.release, True)
-        for ids in ([18], [25], [0], [], [33, 33]):
-            env = dict(self.env, FIXTURE_ID=json.dumps(ids),
-                       MANAGEMENT_APPROVAL=json.dumps(dict(self.approval, ids=ids)))
-            with self.assertRaises(ValueError):
-                management_policy(env, self.release, True)
-
-    def test_window_opens_both_sections_rolls_back_failure_and_preserves_unowned_files(self):
+class StagingMaintenanceTests(unittest.TestCase):
+    def test_retired_window_operations_cannot_rewrite_staging_settings(self):
         from unittest.mock import patch
-        from staging_registration_ops import management_window, CONFIG
-        from test_release import LocalFiles
-        from transport import Target
-        target = Target("Staging")
-        with tempfile.TemporaryDirectory() as tmp:
-            remote = LocalFiles(Path(tmp))
-            for part in ("web", "api"):
-                folder = remote.local(target.roots[part])
-                folder.mkdir()
-                (folder / "ligacup-target.txt").write_text(target.marker(part))
-                (folder / "release-id.txt").write_text(self.release)
-                (folder / "ligacup-files.json").write_text(json.dumps(dict(target=target.marker(part),
-                                                                          release=self.release, files={})))
-            settings = folder / CONFIG
-            def offline(*args):
-                return 503, (folder / "app_offline.htm").read_bytes(), {}
-            with patch("staging_registration_ops.Remote", return_value=remote), \
-                 patch("staging_registration_ops.verify_parents", return_value=["liga5-int-42-cup"]), \
-                 patch("staging_registration_ops.get", side_effect=offline), \
-                 patch("staging_registration_ops.wait_for", side_effect=lambda check: self.assertTrue(check())), \
-                 patch("staging_registration_ops.check_management", return_value=True) as boundary:
-                def window(opening):
-                    return management_window(target, self.env, self.release, opening)
-                window(True)
-                doc = json.loads(settings.read_bytes())
-                self.assertEqual(doc["Registration"], {"Public": False, "Offers": False})
-                self.assertEqual(doc["StagingRegistration"]["TournamentIds"], [33, 35])
-                window(False)
-                self.assertFalse(settings.exists())
-                boundary.side_effect = [True, ValueError("unexpected route"), True]
-                with self.assertRaisesRegex(ValueError, "unexpected route"):
-                    window(True)
-                self.assertFalse(settings.exists())
-                self.assertFalse((folder / "app_offline.htm").exists())
-                boundary.side_effect = None
-                settings.write_text("owner")
-                for opening in (True, False):
-                    with self.assertRaises(ValueError):
-                        window(opening)
-                    self.assertEqual(settings.read_text(), "owner")
+        from staging_registration_ops import main
+        for operation in ("open", "close", "management-open", "management-close", "participants-open", "participants-close"):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as tmp:
+                env = dict(RUNNER_TEMP=tmp, REGISTRATION_OPERATION=operation)
+                with patch("staging_registration_ops.setup", return_value=(None, env, "release")), \
+                     patch("staging_registration_ops.Remote") as transport:
+                    with self.assertRaisesRegex(ValueError, "Invalid maintenance operation"):
+                        main()
+                    transport.assert_not_called()
 
 
 class DumpComparisonTests(unittest.TestCase):

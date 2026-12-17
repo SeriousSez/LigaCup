@@ -35,7 +35,7 @@ Existing organization tooling provisions staff or assigns known users directly. 
 - The server rechecks membership, active status, profile version, club and country, and recalculates the quote and allocation. A participant operation key is scoped to the account. A nullable unique team/category key handles concurrent submissions even with different operation IDs. Cancellation, decline or expiry frees the key. A transfer checks and updates it. Different offerings can use the same team.
 - The dashboard queries membership-linked entries only. References, names and email addresses do not claim historical entries. Guest and manual paths create no accounts or profiles. The guest receipt hash retains the old serialization when the new optional fields are absent. When an authenticated user has no active profile, the existing guest entry remains available with a choice to create a profile inline.
 - Linked receipts open `/account?view=registrations`. Each status is the individual team allocation. Confirmed describes a place only. Quotes and receipts retain server totals for allocated places and show conditional waiting-list fees separately by currency. No fee applies to a waiting team until acceptance.
-- Participant cancellation and offer decisions reuse capacity transitions and reconciliation. The participant can act only on a linked entry in the expected state. A converted entry requires organizer withdrawal before cancellation. Public sports links depend on publication and available fixtures. The existing public, offer, event allowlist and release-window checks still apply.
+- Participant cancellation and offer decisions reuse capacity transitions and reconciliation. The participant can act only on a linked entry in the expected state. A converted entry requires organizer withdrawal before cancellation. Public sports links depend on publication and available fixtures. Staging enables registration and offers for all eligible events behind its password gate.
 
 ## Recovery, verification and delivery
 
@@ -47,10 +47,10 @@ Successful proof consumption deletes the user's outstanding account tokens and r
 
 | Setting | Meaning |
 | --- | --- |
-| `Accounts__Enabled` | Defaults to false. Development requires explicit loopback-only server bindings and a loopback first allowed client origin. |
+| `Accounts__Enabled` | Staging is always enabled behind the tester gate. Other environments default to false. Development requires explicit loopback-only server bindings and a loopback first allowed client origin. |
 | `Cors__AllowedOrigins__0` | Trusted web origin used to construct local links. Hosted origins must match the configured site exactly. |
-| `Accounts__ApprovedRelease` | Exact verified installed release, also required in the private environment file for hosted activation. |
-| `Accounts__ExpiresUtc` | Private UTC cutoff matching the effective value in `yyyy-MM-ddTHH:mm:ssZ` form. No perpetual hosted override. |
+| `Accounts__ApprovedRelease` | Production only. Exact verified installed release in the private environment file. |
+| `Accounts__ExpiresUtc` | Production only. Private UTC cutoff matching the effective value in `yyyy-MM-ddTHH:mm:ssZ` form. Staging has no cutoff. |
 | `Email__ExternalDelivery` | Keep false for all tests. Development and testing cannot select SMTP. Staging refuses activation with external delivery enabled. |
 | `Email__SenderAuthorized` | Future production approval of the fixed sender `info@ligacupfodbold.dk`. Both this flag and external delivery must be true in the private production file and effective settings. |
 | `Email__Host`, `Email__Port` | Provider-confirmed authenticated SMTP submission hostname and STARTTLS port. Port defaults to 587. TLS is required. |
@@ -58,7 +58,7 @@ Successful proof consumption deletes the user's outstanding account tokens and r
 
 Development captures one JSON message per delivery under the API content root in `App_Data/account-mail`, outside the web root. The test harness uses a disposable directory. Unit tests use an in-memory sink. Treat capture files as sensitive until destroyed. No API reads them. Do not retain request bodies, tokens, credentials or sensitive links in logs, analytics or screenshots. The delivery queue is bounded and in memory. An interruption can lose a queued message. Request another link after the cooldown. [LIGA6C](backlog.md) tracks durable delivery, retry monitoring, sensitive payload protection and retention.
 
-The provider endpoint, mailbox login, permission to send from the branded address, TLS certificate chain, domain authentication and bounce handling still need operator confirmation. Check SPF, DKIM and DMARC alignment with the authorized provider. No SMTP connection or external delivery was tested. Hosted participant routes and capture are closed by default. The [staging-only acceptance procedure](staging-participants.md) permits a one-time encrypted pickup for three synthetic recipients. No plaintext token is returned by the API.
+The provider endpoint, mailbox login, permission to send from the branded address, TLS certificate chain, domain authentication and bounce handling still need operator confirmation. Check SPF, DKIM and DMARC alignment with the authorized provider. No SMTP connection or external delivery was tested. [Staging](staging-participants.md) uses a session-specific test inbox with one-time pickup, a ten-minute reset expiry and no external delivery.
 
 ## Migration and rollback
 
@@ -73,10 +73,10 @@ The native recovery test starts with populated R2B history, dumps it with mysqld
 
 ### Hosted release checklist
 
-1. Obtain owner approval before any push. The feature branch can trigger automatic staging deployment. Confirm the installed release, staging markers, exact database and TLS identity, migration prefix, publication inventory and upload hashes. Retained tournaments 18, 25 and 26 remain excluded from tests.
+1. Obtain owner approval before any push. The feature branch can trigger automatic staging deployment. Confirm the installed release, staging markers, exact database and TLS identity, migration prefix, publication inventory and upload hashes. Use independent test fixtures for deployment verification.
 2. Require the exact approved commit and migration. Use the existing protected preflight and native encrypted recovery workflow. The rehearsal now expects only the account migration after R2B. It compares all old table columns and requires empty new tables and null legacy links. Stop if the prefix, inventories, uploaded media or recovery proof differ.
-3. Keep accounts, external mail and payments disabled during cutover. Verify readiness, expected history and application release identity before reopening. On failure maintain the write freeze, restore the verified native dump and matching application and media backup, and recheck inventory. A down migration discards participant data and is unsuitable for recovery.
-4. Any future participant test window needs a separate owner-approved private `appsettings.Staging.json` overlay using the Accounts section above. Coordinate with registration maintenance, which also owns this file. Keep the staging tester gate and release identity checks. Match the exact web origin. The participant approval grants registration and offers only to the additionally authorized tester for its single synthetic parent. The ordinary registration overlay must be absent. A management-only window does not authorize participant registration. Close the window, remove the approved overlay safely and verify denial. The hosted eight-hour tester-expiry check remains pending.
+3. Keep the write freeze in place during cutover. Keep external mail and payments disabled. Verify readiness, expected history and application release identity before reopening. On failure maintain the write freeze, restore the verified native dump and matching application and media backup, and recheck inventory. A down migration discards participant data and is unsuitable for recovery.
+4. Verify the password gate, account availability and normal [participant journeys](staging-participants.md). Staging does not use a private activation file.
 5. Production requires separate approval, a verified sender and an independently protected production configuration. The release tooling here does not grant activation or change hosted settings.
 
 ## Retention and LIGA6A handoff

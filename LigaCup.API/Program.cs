@@ -57,16 +57,8 @@ builder.Services.AddScoped<ILiveUpdateBroadcaster>(sp => sp.GetRequiredService<P
 builder.Services.AddSingleton(TimeProvider.System);
 var accounts = AccountLaunch.From(builder.Environment, builder.Configuration, releaseId);
 builder.Services.AddSingleton(accounts);
-var requests = new HttpContextAccessor();
-builder.Services.AddSingleton<IHttpContextAccessor>(requests);
-if (accounts.Acceptance is { } scope)
-{
-    builder.Services.AddSingleton(scope);
-    builder.Services.AddSingleton<StagingCapture>();
-}
-var registrationLaunch = accounts.Acceptance is { } window
-    ? RegistrationLaunch.ForParticipants(window, requests)
-    : RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
+if (accounts.Staging) builder.Services.AddSingleton<StagingCapture>();
+var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
 builder.Services.AddSingleton(registrationLaunch);
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton<AccountDelivery>();
@@ -168,7 +160,7 @@ var app = builder.Build();
 
 app.UseRequestErrors();
 app.UseCors();
-if (app.Environment.IsStaging()) app.UseStagingAccess(app.Configuration, requiredApiHost: registrationLaunch.Restricted ? hosted!.ApiHost : null);
+if (app.Environment.IsStaging()) app.UseStagingAccess(app.Configuration, requiredApiHost: hosted!.ApiHost);
 else if (localReview) app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/api/review-media") || ctx.Request.Path == "/staging-access",
     branch => branch.UseStagingAccess(app.Configuration, allowedOrigins[0]));
 if (hosted != null)

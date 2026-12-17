@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using LigaCup.ApplicationService.Security;
 using LigaCup.ApplicationService.Services;
 using LigaCup.Domain.Entities;
+using LigaCup.Domain.Enums;
 using LigaCup.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public record PasswordChange(string Password, string NewPassword, string Confirm
 
 public static class AccountEndpoints
 {
+    private record Delivery(AccountMessage Message, AccountPurpose Purpose, int UserId);
     internal static int AccountId(this HttpContext http) => int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     internal static User Account(this HttpContext http) => (User)http.Items[typeof(User)]!;
     internal static DateTime Now(this LigaCupContext db) => db.CapacityClock.GetUtcNow().UtcDateTime;
@@ -27,25 +29,17 @@ public static class AccountEndpoints
     public static void MapAccounts(this WebApplication app)
     {
         var launch = app.Services.GetRequiredService<AccountLaunch>();
-        app.MapGet("/api/account/availability", (HttpContext http) => new { enabled = launch.Allows(http) });
+        app.MapGet("/api/account/availability", (HttpContext http) => new { enabled = launch.Allows(http), staging = launch.Staging });
         if (!launch.Enabled) return;
-        if (launch.Acceptance != null)
-        {
-            var capture = app.Services.GetRequiredService<StagingCapture>();
-            app.MapPost("/api/staging/participant-capture", capture.Take)
+        var capture = launch.Staging ? app.Services.GetRequiredService<StagingCapture>() : null;
+        if (capture != null)
+            app.MapPost("/api/account/staging-mail", capture.Take).RequireRateLimiting("account")
                 .WithMetadata(new RequestSizeLimitAttribute(1024)).ExcludeFromDescription();
-        }
         var group = app.MapGroup("/api/account").WithMetadata(new RequestSizeLimitAttribute(8192));
         group.AddEndpointFilter(async (invocation, next) =>
         {
             var http = invocation.HttpContext;
             if (!launch.Allows(http)) return Results.NotFound();
-            if (launch.Acceptance is { } scope)
-            {
-                foreach (var address in invocation.Arguments.Select(a => a switch
-                    { Signup s => s.Email, MailRequest m => m.Email, _ => null }).OfType<string>())
-                    if (!scope.Recipient(address.Trim().ToLowerInvariant())) return Results.NotFound();
-            }
             var db = http.RequestServices.GetRequiredService<LigaCupContext>();
             var ct = http.RequestAborted;
             var write = !HttpMethods.IsGet(http.Request.Method);
@@ -55,7 +49,6 @@ public static class AccountEndpoints
                 if (write && !await http.RequestServices.GetRequiredService<AuthService>().IsSessionValidAsync(http.User, ct))
                     return Results.Unauthorized();
                 var user = await db.Users.SingleAsync(u => u.Id == http.AccountId() && u.IsActive, ct);
-                if (launch.Acceptance?.Participant(user) == false) return Results.NotFound();
                 http.Items[typeof(User)] = user;
             }
             var result = await next(invocation);
@@ -63,8 +56,13 @@ public static class AccountEndpoints
             {
                 await db.SaveChangesAsync(ct);
                 await tx.CommitOwnedAsync(ct);
-                if (http.Items[typeof(AccountMessage)] is AccountMessage message)
-                    http.RequestServices.GetRequiredService<IAccountMail>().Enqueue(message);
+                if (http.Items[typeof(Delivery)] is Delivery mail)
+                {
+                    if (capture != null) capture.Capture(http, mail.Message, mail.Purpose, mail.UserId);
+                    else http.RequestServices.GetRequiredService<IAccountMail>().Enqueue(mail.Message);
+                }
+                if (capture != null && http.Items[typeof(StagingCapture)] is User verified)
+                    capture.Remember(http, verified);
             }
             return result;
         });
@@ -102,9 +100,27 @@ public static class AccountEndpoints
             Reauthenticate(user, input.Password);
             user.PasswordHash = Password(input.NewPassword, input.Confirmation);
             await Revoke(user.Id, db);
+            h.Items[typeof(StagingCapture)] = user;
             return Results.NoContent();
         }).RequireRateLimiting("account");
         mine.MapManagedTeams();
+        if (launch.Staging)
+            mine.MapPost("/staging-organization", CreateTestOrganization).RequireRateLimiting("account").ExcludeFromDescription();
+    }
+
+    private static async Task<IResult> CreateTestOrganization(HttpContext http, LigaCupContext db, CancellationToken ct)
+    {
+        var user = http.Account();
+        if (user.VerifiedUtc == null) return Results.Forbid();
+        // Self-service is limited to a new, isolated workspace. Never accept an existing ID or role.
+        if (await db.OrganizationMemberships.AnyAsync(m => m.UserId == user.Id && m.IsActive &&
+            m.Organization.IsActive && m.Role != OrganizationRole.Viewer, ct)) return Results.Conflict();
+        var organization = new Organization { Name = $"Staging · {user.FirstName ?? user.Username}",
+            Slug = "staging-" + Guid.NewGuid().ToString("N") };
+        db.OrganizationMemberships.Add(new OrganizationMembership { Organization = organization,
+            UserId = user.Id, Role = OrganizationRole.Owner });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { organization.Id });
     }
 
     private static void SetPerson(User user, PersonalInfo? person)
@@ -162,7 +178,12 @@ public static class AccountEndpoints
             .Take(2).ToListAsync(h.RequestAborted);
         if (candidates is [var user] && (user.VerifiedUtc == null) == (purpose == AccountPurpose.Verify)
             && !await Taken(db, email, user.Id))
+        {
+            if (h.RequestServices.GetService<StagingCapture>() is { } staging &&
+                !(purpose == AccountPurpose.Reset ? staging.CanRecover(h, user) : staging.CanResend(h, user)))
+                return Results.Accepted();
             await Issue(user, email, purpose, input.Language, h, db);
+        }
         return Results.Accepted();
     }
 
@@ -172,7 +193,6 @@ public static class AccountEndpoints
     private static async Task Issue(User user, string address, AccountPurpose purpose, string language, HttpContext h, LigaCupContext db)
     {
         var settings = h.RequestServices.GetRequiredService<AccountLaunch>();
-        if (settings.Acceptance is { } scope && (!scope.Participant(user) || !scope.Recipient(address))) return;
         var now = db.Now();
         var previous = db.AccountTokens.Where(t => t.UserId == user.Id && t.Purpose == purpose);
         if (await previous.AnyAsync(t => t.IssuedUtc > now.AddMinutes(-1)) ||
@@ -184,7 +204,7 @@ public static class AccountEndpoints
             IssuedUtc = now, ExpiresUtc = now.AddMinutes(minutes), Purpose = purpose });
         var route = purpose switch { AccountPurpose.Verify => "verify", AccountPurpose.ChangeEmail => "confirm-email", _ => "reset" };
         var link = $"{settings.Origin}/account/{route}#{token}";
-        h.Items[typeof(AccountMessage)] = AccountDelivery.Template(address, purpose, language, link, minutes);
+        h.Items[typeof(Delivery)] = new Delivery(AccountDelivery.Template(address, purpose, language, link, minutes), purpose, user.Id);
     }
 
     private static async Task<IResult> Consume(AccountProof input, AccountPurpose purpose, HttpContext h, LigaCupContext db)
@@ -195,9 +215,6 @@ public static class AccountEndpoints
             t.Digest == hash && t.Purpose == purpose && t.User.IsActive, h.RequestAborted);
         if (proof == null || proof.ExpiresUtc <= db.Now() || await Taken(db, proof.Address, proof.UserId)) throw Invalid("token");
         var user = proof.User;
-        if (h.RequestServices.GetRequiredService<AccountLaunch>().Acceptance is { } scope &&
-            (!scope.Participant(user) || !scope.Recipient(proof.Address) || proof.IssuedUtc < scope.Start.UtcDateTime))
-            throw Invalid("token");
         if (purpose != AccountPurpose.ChangeEmail && proof.Address != user.Email?.ToLowerInvariant()) throw Invalid("token");
         if (purpose == AccountPurpose.Reset)
         {
@@ -212,6 +229,7 @@ public static class AccountEndpoints
             user.VerifiedUtc = db.Now();
         }
         await Revoke(user.Id, db);
+        h.Items[typeof(StagingCapture)] = user;
         return Results.NoContent();
     }
 

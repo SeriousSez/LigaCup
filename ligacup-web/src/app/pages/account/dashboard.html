@@ -15,6 +15,13 @@
         @if(panel()===1 && !edit()){<button class="primary" (click)="start()">+ {{da()?'Nyt hold':'New team'}}</button>}
         @if(panel()===0 || panel()===3){<a class="action primary" routerLink="/staevner/oversigt">{{da()?'Find stævner':'Find tournaments'}} →</a>}
       </div>
+      @if(a.staging() && user.verifiedUtc && (panel()===0 || panel()===3)){
+        <div class="spread note">
+          <span>{{da()?'Arrangér et stævne på staging. Vi opretter en testorganisation til dig, hvis du mangler en.':'Organize a staging tournament. We’ll create a test organization for you if needed.'}}</span>
+          <button type="button" class="outlined" [disabled]="busy()" (click)="createTournament()">{{da()?'Opret stævne':'Create tournament'}}</button>
+        </div>
+      }
+      @if(mail();as m){<app-staging-mail [address]="m.address" [purpose]="m.purpose"/>}
       @switch(panel()){
         @case(0){
           <div class="numbers">

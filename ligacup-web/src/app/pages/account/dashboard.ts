@@ -1,3 +1,4 @@
+import { StagingMail, type Purpose } from './staging-mail';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +18,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
-  imports:[RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  imports:[StagingMail,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
   templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {
@@ -55,6 +56,7 @@ export class Dashboard {
   readonly cap=computed(()=>capacityText[this.a.i.language()]);
   readonly price=price;
   readonly country=countryName;
+  readonly mail=signal<{address:string;purpose:Purpose}|null>(null);
   email=''; currentPassword=''; emailPassword='';
   passwords={password:'',confirmation:''};
 
@@ -99,6 +101,7 @@ export class Dashboard {
   show(n:number,id:number|null=null){
     if(n===2 || this.route.snapshot.queryParamMap.has('view'))
       void this.router.navigate([], {relativeTo:this.route,queryParams:n===2?{view:'registrations'}:{},replaceUrl:true});
+    this.mail.set(null);
     this.panel.set(n);this.filter.set(id);this.edit.set(null);this.feedback.set('');this.error.set('');
     this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';
     window.scrollTo(0,0);
@@ -133,7 +136,22 @@ export class Dashboard {
     if(await this.confirm.ask(label+' · '+e.name+' · '+e.category+'?',action!=='accept'))
       await this.run(async()=>{await this.a.post('/entries/'+e.id,{action,expected:e.status});await this.load();});
   }
+  createTournament(){
+    return this.run(async()=>{
+      if(!await this.auth.loadOrganizations())throw new Error();
+      const organization=this.auth.canEdit()?this.auth.organization():this.auth.organizations().find(o=>o.role!=='Viewer');
+      let id=organization?.id;
+      if(!id){
+        const created=await this.a.post<{id:number}>('/staging-organization',{});
+        id=created.id;
+        if(!await this.auth.loadOrganizations())throw new Error();
+      }
+      this.auth.selectOrganization(id);
+      await this.router.navigateByUrl('/admin/org/create');
+    });
+  }
   settings(kind:'profile'|'email'|'password'|'resend'){
+    this.mail.set(null);
     const u=this.account()!, da=this.da();
     const {password,confirmation}=this.passwords;
     if(kind==='password'&&!validPassword(password,confirmation))return this.error.set(this.a.i.t().users.passwordHint+(da?' Gentag den samme adgangskode.':' Repeat the same password.'));
@@ -147,9 +165,11 @@ export class Dashboard {
         await this.a.post('/password',{password:this.currentPassword,newPassword:password,confirmation});
         this.auth.forget();
       }else{
-        await this.a.post('/'+kind,{email:kind==='email'?this.email:u.email,language:this.a.i.language(),password:kind==='email'?this.emailPassword:undefined});
+        const address=kind==='email'?this.email:u.email;
+        await this.a.post('/'+kind,{email:address,language:this.a.i.language(),password:kind==='email'?this.emailPassword:undefined});
         this.emailPassword='';
-        this.feedback.set(da?'Hvis adressen kan bruges, sender vi et link. Tjek din indbakke.':'If the address is eligible, we will send a link. Check your inbox.');
+        if(this.a.staging())this.mail.set({address,purpose:kind==='email'?'ChangeEmail':'Verify'});
+        else this.feedback.set(da?'Hvis adressen kan bruges, sender vi et link. Tjek din indbakke.':'If the address is eligible, we will send a link. Check your inbox.');
       }
     });
   }

@@ -183,6 +183,11 @@ def smoke(target, manifest, tree, gate, api_only=False):
     wait_for(ready)
     if stage:
         require(get(target.api, "/api/ready")[0] == 403, "Staging API allowed an ungated request")
+        availability = "/api/account/availability"
+        require(get(target.api, availability)[0] == 403, "Staging account gate missing")
+        code, data, _ = get(target.api, availability, gate)
+        require(code == 200 and json.loads(data) == {"enabled": True, "staging": True},
+                "Protected staging participant access unavailable")
     if api_only:
         return
     if stage:

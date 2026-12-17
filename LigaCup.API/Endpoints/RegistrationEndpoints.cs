@@ -57,9 +57,6 @@ public static class RegistrationEndpoints
     {
         var launch = app.Services.GetRequiredService<RegistrationLaunch>();
         var routes = app.MapGroup("").WithMetadata(launch);
-        if (app.Services.GetService<AccountLaunch>()?.Acceptance is { } scope)
-            routes.AddEndpointFilter((invocation, next) => scope.Allows(invocation.HttpContext)
-                ? next(invocation) : ValueTask.FromResult<object?>(Results.NotFound()));
         routes.MapGet("/api/admin/registrations/{slug}", OrganizerList).RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
         if (!launch.Enabled) return;
@@ -108,7 +105,7 @@ public static class RegistrationEndpoints
         var l = await (manual ? query.Where(l => l.Tournament.OrganizationId == db.OrganizationScope)
             : query.Where(l => db.PublishedTournaments.Any(t => t.Id == l.TournamentId))).SingleOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException();
-        if (!(manual ? launch.Allows(l.TournamentId) : launch.AllowsPublic(l.TournamentId))) throw new KeyNotFoundException();
+        if (!(manual ? launch.Enabled : launch.PublicEnabled)) throw new KeyNotFoundException();
         var counts = await CategoryCapacity.Read(db, ids.Distinct().ToArray(), now, ct);
         var categories = l.Offerings.ToDictionary(o => o.Id);
         var lines = new List<QuotedCategory>();
@@ -174,9 +171,6 @@ public static class RegistrationEndpoints
         var context = http.HttpContext;
         var accounts = context.RequestServices.GetRequiredService<AccountLaunch>();
         if (linked && !accounts.Allows(context)) return Results.NotFound();
-        if (accounts.Acceptance is { } scope && (!linked || !scope.Recipient(input.Contact?.Email?.Trim().ToLowerInvariant()) ||
-            input.Teams.Any(t => t.Contact != null && !scope.Recipient(t.Contact.Email?.Trim().ToLowerInvariant()))))
-            return Results.NotFound();
         if (linked && context.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
         int? participant = linked ? context.AccountId() : null;
         var operation = Hash(db.ActorId.HasValue ? $"manual/{db.OrganizationScope}/{db.ActorId}/{key:D}" :
@@ -188,8 +182,6 @@ public static class RegistrationEndpoints
         {
             if (!await context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>()
                 .IsSessionValidAsync(context.User, ct)) return Results.Unauthorized();
-            if (accounts.Acceptance != null && !accounts.Acceptance.Participant(await db.Users.SingleAsync(u => u.Id == actor, ct)))
-                return Results.NotFound();
             var ids = input.Teams.Select(t => t.ManagedTeamId!.Value).Distinct().ToArray();
             profiles = await ManagedTeams.Memberships(db, actor)
                 .Where(m => m.User.VerifiedUtc != null && ids.Contains(m.ManagedTeamId))
@@ -197,7 +189,6 @@ public static class RegistrationEndpoints
             if (profiles.Count != ids.Length) return Results.NotFound();
         }
         var saved = await db.Registrations.Include(r => r.Entries).SingleOrDefaultAsync(r => r.OperationHash == operation, ct);
-        if (saved != null && !launch.Allows(saved.TournamentId)) throw new KeyNotFoundException();
         if (saved != null)
             return saved.RequestHash == hash ? Results.Ok(Receipt(saved)) : Results.Conflict(new { message = "operation" });
 

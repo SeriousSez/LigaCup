@@ -8,6 +8,7 @@ namespace LigaCup.API;
 public static class StagingAccess
 {
     private const string Scheme = "StagingTester";
+    internal const string SessionClaim = "stage-session";
     internal const string WebOrigin = "https://staging.ligacupfodbold.dk";
 
     // Compare the actual limiter key within a single worker without disclosing IPs or header values.
@@ -84,7 +85,8 @@ public static class StagingAccess
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return;
                 }
-                var identity = new ClaimsIdentity([new Claim("stage-release", release)], Scheme);
+                var identity = new ClaimsIdentity([new Claim("stage-release", release),
+                    new Claim(SessionClaim, Guid.NewGuid().ToString("N"))], Scheme);
                 await context.SignInAsync(Scheme, new ClaimsPrincipal(identity));
                 context.Response.StatusCode = StatusCodes.Status204NoContent;
                 return;
@@ -95,6 +97,7 @@ public static class StagingAccess
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
+            context.Items[SessionClaim] = session.Principal.FindFirst(SessionClaim)?.Value;
             // Application authorization continues to use the independent JWT bearer scheme.
             await next();
         });

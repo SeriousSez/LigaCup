@@ -149,7 +149,7 @@ internal static class CapacityEndpoints
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
         var hash = Digest(input.Credential);
         var e = await db.RegisteredTeams.Include(e => e.Registration).SingleOrDefaultAsync(e => e.OfferKeyHash == hash, ct);
-        if (e?.Allocation != AllocationStatus.Offered || e.OfferingId == null || !launch.Allows(e.Registration.TournamentId)) return Results.NotFound();
+        if (e?.Allocation != AllocationStatus.Offered || e.OfferingId == null || !launch.OffersEnabled) return Results.NotFound();
         var result = await ResolveOffer(e, input.Action, db, now, null, ct);
         if (result is IStatusCodeHttpResult { StatusCode: 200 or 410 }) await tx.CommitOwnedAsync(ct);
         return result;

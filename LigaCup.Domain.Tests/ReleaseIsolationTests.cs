@@ -18,13 +18,14 @@ public class ReleaseIsolationTests
     [Theory]
     [InlineData("Development",3)]
     [InlineData("Testing",3)]
-    [InlineData("Staging",0)]
+    [InlineData("Staging",3)]
     [InlineData("Production",0)]
     public async Task PublicRegistrationRoutesFollowCommercialLaunchBoundary(string environment, int expected)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.Services.AddDbContext<LigaCupContext>(o => o.UseSqlite("Data Source=:memory:"));
-        builder.Services.AddSingleton(LigaCup.API.RegistrationLaunch.From(builder.Environment,builder.Configuration,null));
+        var config = environment == "Staging" ? RegistrationTests.StageConfiguration() : builder.Configuration;
+        builder.Services.AddSingleton(LigaCup.API.RegistrationLaunch.From(builder.Environment, config, config["Release:Id"]));
         await using var app = builder.Build();
         app.MapRegistrationEndpoints();
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s=>s.Endpoints).OfType<RouteEndpoint>();

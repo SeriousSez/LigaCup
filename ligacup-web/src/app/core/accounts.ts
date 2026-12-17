@@ -33,7 +33,11 @@ export class Accounts {
   private readonly http=inject(HttpClient);
   private readonly url=environment.apiBaseUrl+'/api/account';
   readonly enabled=signal(false);
-  readonly ready=this.get<{enabled:boolean}>('/availability').then(r=>this.enabled.set(r.enabled)).catch(()=>{});
+  readonly staging=signal(false);
+  readonly ready=this.get<{enabled:boolean;staging?:boolean}>('/availability').then(r=>{
+    this.staging.set(r.enabled && !!r.staging);
+    this.enabled.set(r.enabled);
+  }).catch(()=>{});
   // Component-scoped checks keep private data out of an expired or switched session.
   watchSession() {
     const auth=inject(AuthService);

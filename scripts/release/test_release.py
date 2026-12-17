@@ -301,6 +301,8 @@ class CandidateTests(unittest.TestCase):
                         self.assertTrue((api / "release-readonly.flag").exists())
                         return 200, json.dumps(dict(environment=target.env, migration=env["APPROVED_MIGRATION"],
                                                     release=(api / "release-id.txt").read_text())).encode(), headers
+                    if path == "/api/account/availability" and target.env == "Staging":
+                        return 200, b'{"enabled":true,"staging":true}', headers
                     self.assertEqual(path, "/api/tournaments")
                     return 200, b"[]", headers
                 return 200, (web / (path.lstrip("/") or "index.html")).read_bytes(), headers
