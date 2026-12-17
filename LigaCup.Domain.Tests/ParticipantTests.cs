@@ -1,4 +1,8 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using LigaCup.API;
@@ -48,12 +52,15 @@ public partial class RegistrationTests
         using var config = StageConfiguration(10);
         config["Accounts:Enabled"] = "true";
         config["Accounts:ApprovedRelease"] = TestRelease;
-        config["Accounts:ExpiresUtc"] = "2099-01-01T00:00:00Z";
+        config["Accounts:ExpiresUtc"] = DateTime.UtcNow.AddMinutes(45).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
         Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
         Assert.False(AccountLaunch.From(production, config, TestRelease).Enabled);
         File.WriteAllText(System.IO.Path.Combine(root.Root, "appsettings.Staging.json"),
             System.Text.Json.JsonSerializer.Serialize(new { Accounts = new
                 { Enabled = true, ApprovedRelease = TestRelease, ExpiresUtc = config["Accounts:ExpiresUtc"] } }));
+        Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
+        using var key = RSA.Create(4096);
+        ApproveCapture(root, config, key);
         Assert.True(AccountLaunch.From(staging, config, TestRelease).Enabled);
         Assert.False(AccountLaunch.From(staging, config, "another-release").Enabled);
         config["Email:ExternalDelivery"] = "true";
@@ -61,6 +68,103 @@ public partial class RegistrationTests
         config["Email:ExternalDelivery"] = "false";
         config["Accounts:ExpiresUtc"] = "2099-02-01T00:00:00Z";
         Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
+    }
+
+    private static readonly string ParticipantProof = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private static readonly string CaptureProof = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private const string Synthetic = "lc-5-coach@example.test";
+
+    private static void ApproveCapture(MigrationFixture root, ConfigurationManager config, RSA key)
+    {
+        static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+        config["StagingRegistration:Enabled"] = "false";
+        var file = System.IO.Path.Combine(root.Root, "appsettings.Staging.json");
+        var approval = new
+        {
+            Accounts = new
+            {
+                Enabled = true, ApprovedRelease = TestRelease, ResetMinutes = 2,
+                ExpiresUtc = DateTime.UtcNow.AddMinutes(45).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
+                Acceptance = new
+                {
+                    StartsUtc = DateTime.UtcNow.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), TournamentId = 99,
+                    TesterSha256 = Hash(ParticipantProof), ReaderSha256 = Hash(CaptureProof),
+                    Recipients = new[] { Synthetic, "lc-5-other@example.test", "lc-5-changed@example.test" },
+                    Capture = "EncryptedMemory", PublicKey = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo())
+                }
+            }
+        };
+        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(approval));
+        config.AddJsonFile(file).AddInMemoryCollection();
+    }
+
+    [Fact]
+    public async Task HostedCaptureNeedsBothTesterGatesAndOnlyReturnsSingleUseCiphertext()
+    {
+        using var root = new MigrationFixture();
+        var staging = WebApplication.CreateBuilder(new WebApplicationOptions
+            { EnvironmentName = "Staging", ContentRootPath = root.Root }).Environment;
+        using var key = RSA.Create(4096);
+        using var config = StageConfiguration(99);
+        ApproveCapture(root, config, key);
+        var launch = AccountLaunch.From(staging, config, TestRelease);
+        var scope = Assert.IsType<StagingParticipants>(launch.Acceptance);
+        Assert.False(RegistrationLaunch.From(staging, config, TestRelease).Enabled);
+        foreach (var (path, value) in new[] { ("Accounts:Acceptance:TournamentId","18"),
+            ("Accounts:Acceptance:Recipients:3","unapproved@example.test"), ("Accounts:Acceptance:TesterSha256",""),
+            ("Accounts:Acceptance:PublicKey","broken"), ("Payments:Enabled","true"), ("StagingRegistration:Enabled","true") })
+        {
+            var previous = config[path];
+            config[path] = value;
+            Assert.False(AccountLaunch.From(staging, config, TestRelease).Enabled);
+            config[path] = previous;
+        }
+        using var f = new Phase1ApiFactory();
+        using var gate = StageFixture(f, 99);
+        using var host = gate.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(launch);
+            services.AddSingleton(scope);
+            services.AddSingleton<StagingCapture>();
+        }));
+        using var c = Tester(host);
+        var signup = SignupFor(Synthetic);
+        const string endpoint = "/api/staging/participant-capture";
+        var request = new { address = Synthetic, proof = CaptureProof };
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync(endpoint, request)).StatusCode);
+        await Unlock(c);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(Account + "/signup", signup)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(Path + "/quote", new[] { new { offeringId = 91 } })).StatusCode);
+        var stage = c.DefaultRequestHeaders.GetValues("Cookie").Single();
+        c.DefaultRequestHeaders.Remove("Cookie");
+        c.DefaultRequestHeaders.Add("Cookie", stage + "; __Host-LigaCupParticipant=" + ParticipantProof);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(Account + "/signup", SignupFor(Coach))).StatusCode);
+        var response = await c.PostAsJsonAsync(Account + "/signup", signup);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        await Phase1ApiFactory.Login(c);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync(Account)).StatusCode);
+        var store = host.Services.GetRequiredService<StagingCapture>();
+        store.Capture(new(Coach, "Excluded", "excluded"));
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request with { address = Coach })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request with { proof = ParticipantProof })).StatusCode);
+        var payload = await c.PostAsJsonAsync(endpoint, request);
+        for (var i = 0; i < 50 && payload.StatusCode == HttpStatusCode.NotFound; i++)
+        {
+            await Task.Delay(40);
+            payload = await c.PostAsJsonAsync(endpoint, request);
+        }
+        Assert.Equal(HttpStatusCode.OK, payload.StatusCode);
+        Assert.True(payload.Headers.CacheControl!.NoStore);
+        var sealedBody = await payload.Content.ReadAsByteArrayAsync();
+        Assert.Equal(512, sealedBody.Length);
+        var body = Encoding.UTF8.GetString(key.Decrypt(sealedBody, RSAEncryptionPadding.OaepSHA256));
+        Assert.True(body.IndexOf(launch.Origin + "/account/verify#", StringComparison.Ordinal) >= 0,
+            "The sealed verification message must use the exact staging origin.");
+        var proof = new { token = body.Split('#')[1][..64], password = Secret };
+        (await c.PostAsJsonAsync(Account + "/verify", proof)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, request)).StatusCode);
     }
 
     [Fact, Trait("Provider", "SQLite")]

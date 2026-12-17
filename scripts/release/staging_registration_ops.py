@@ -129,7 +129,40 @@ def management_policy(env, release, opening):
     return sorted(events), json.dumps(payload, indent=2).encode()
 
 
-def verify_parents(target, env, release, events):
+def participant_policy(env, release, opening):
+    from datetime import datetime, timedelta
+    approval = json.loads(env["PARTICIPANT_APPROVAL"])
+    events, _ = management_policy(dict(env, MANAGEMENT_APPROVAL=env["PARTICIPANT_APPROVAL"]), release, opening)
+    start, end = [datetime.strptime(approval[k], "%Y-%m-%dT%H:%M:%SZ") for k in ("startUtc", "endUtc")]
+    tester, reader = approval["testerSha256"], approval["readerSha256"]
+    require(len(events) == 1 and events[0] > 26 and end - start <= timedelta(hours=2) and
+            approval["organization"] == 7 and approval["slug"] == "liga5-int-" + release.split("-")[1] + "-cup" and
+            all(re.fullmatch("[0-9a-f]{64}", v) for v in (tester, reader)) and tester != reader and
+            re.fullmatch("[A-Za-z0-9+/]{734}==", approval["publicKey"]),
+            "Invalid participant approval")
+    recipients = [f"lc-{release.split('-')[1]}-{role}@example.test" for role in ("coach", "other", "changed")]
+    payload = {"Accounts": {"Enabled": True, "ApprovedRelease": release, "ExpiresUtc": approval["endUtc"],
+               "ResetMinutes": 2, "Acceptance": {"StartsUtc": approval["startUtc"], "TournamentId": events[0],
+               "TesterSha256": tester, "ReaderSha256": reader, "Recipients": recipients,
+               "Capture": "EncryptedMemory", "PublicKey": approval["publicKey"]}}}
+    return events, json.dumps(payload, indent=2).encode()
+
+
+def check_participants(target, env, release, slugs, opening):
+    gate = env["STAGING_GATE_KEY"]
+    verify_ready(target, env, release, MIGRATIONS[-1])
+    path = "/api/account/availability"
+    require(get(target.api, path)[0] == 403, "Missing tester gate")
+    code, body, _ = get(target.api, path, gate)
+    require(code == 200 and json.loads(body) == {"enabled": False}, "Unexpected ordinary tester access")
+    require(get(target.api, "/api/staging/participant-capture", gate)[0] == (405 if opening else 404),
+            "Unexpected capture route state")
+    for slug in slugs:
+        require(listing(target, env, slug)["registrationEnabled"] is False, "Registration exposed")
+    return True
+
+
+def verify_parents(target, env, release, events, participant=False):
     from registration_fixture_cleanup import ids, mysql_session
     with tempfile.TemporaryDirectory() as tmp:
         env["MYSQL_OPTION_FILE"] = str(Path(tmp) / "client.cnf")
@@ -146,6 +179,10 @@ def verify_parents(target, env, release, events):
             require([int(i) for i, _ in parents] == events and
                     all(re.fullmatch(tag + "-[a-z0-9-]+", slug) for _, slug in parents),
                     "Synthetic parent tournament mismatch")
+            if participant:
+                require(len(parents) == 1 and parents[0][1] == tag + "-cup" and
+                        query(f"SELECT OrganizationId FROM Tournaments WHERE Id IN ({ids(events)})").strip() == b"7",
+                        "Unapproved participant fixture")
             return [slug for _, slug in parents]
 
 
@@ -165,11 +202,13 @@ def check_management(target, env, release, slugs, opening):
     return True
 
 
-def management_window(target, env, release, opening):
-    events, payload = management_policy(env, release, opening)
-    slugs = verify_parents(target, env, release, events) if opening else ["closed-window-check"]
+def management_window(target, env, release, opening, participant=False):
+    policy = participant_policy if participant else management_policy
+    check = check_participants if participant else check_management
+    events, payload = policy(env, release, opening)
+    slugs = verify_parents(target, env, release, events, participant) if opening else ([] if participant else ["closed-window-check"])
     if opening:
-        check_management(target, env, release, slugs, False)
+        check(target, env, release, slugs, False)
     remote = Remote(env)
     try:
         for part in ("web", "api"):
@@ -187,14 +226,16 @@ def management_window(target, env, release, opening):
         try:
             if opening or kind is not None:
                 change_window(api, target, env, payload, opening)
-            wait_for(lambda: check_management(target, env, release, slugs, opening))
+            wait_for(lambda: check(target, env, release, slugs, opening))
             if opening:
-                management_policy(env, release, True)
+                policy(env, release, True)
         except Exception:
             if opening and api.kind(CONFIG) == "file" and api.read(CONFIG) == payload and api.kind("app_offline.htm") is None:
                 change_window(api, target, env, payload, False)
-                wait_for(lambda: check_management(target, env, release, slugs, False))
+                wait_for(lambda: check(target, env, release, slugs, False))
             raise
+        if participant:
+            return {"release": release, "parents": events, "participants": opening, "operator": env["GITHUB_ACTOR"]}
         return {"release": release, "parents": events, "managementOnly": opening,
                 "public": False, "offers": False, "operator": env["GITHUB_ACTOR"]}
     finally:
@@ -242,11 +283,31 @@ def set_window(target, env, release, opening):
         remote.close()
 
 
-def file_inventory(target, env, release):
-    verify_ready(target, env, release, MIGRATIONS[-1])
+def owner_inventory(site, managed):
+    """Hash only unmanaged files in the two marker-verified staging roots. Never persist their names or bytes."""
+    from bundle import safe_name
+    from transport import remote_digest
+    require(site.staging and site.root in ("/staging", "/staging.api"), "Unexpected inventory root")
+    hashes = {}
+    def visit(directory, prefix):
+        for name, kind in site.remote.entries(directory).items():
+            require(safe_name(name) and "/" not in name and kind in ("file", "dir"), "Unsafe owner entry")
+            path = prefix + name
+            if kind == "dir":
+                if path == "logs" or (site.part == "api" and path == "wwwroot/uploads"):
+                    continue
+                visit(directory + "/" + name, path + "/")
+            elif path not in managed and path not in ("ligacup-target.txt", "ligacup-files.json"):
+                hashes[path] = remote_digest(site.remote, directory + "/" + name)
+    visit(site.root, "")
+    return {"count": len(hashes), "sha256": hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}
+
+
+def file_inventory(target, env, release, source=False):
+    verify_ready(target, env, release, BASELINE if source else MIGRATIONS[-1])
     remote = Remote(env)
     try:
-        summaries = {}
+        summaries, owners = {}, {}
         stdout_enabled = None
         for part in ("api", "web"):
             site = RegistrationSettings(remote, target, part)
@@ -257,6 +318,9 @@ def file_inventory(target, env, release):
             record = json.loads(document)
             require(record["target"] == target.marker(part) and record["release"] == release and
                     site.read("release-id.txt").decode().strip() == release, "Installed file inventory mismatch")
+            owners[part] = owner_inventory(site, record["files"])
+            if source:
+                continue
             if part == "api":
                 runtime = ElementTree.fromstring(site.read("web.config")).find(".//aspNetCore")
                 require(runtime is not None, "Missing staging application host settings")
@@ -265,6 +329,9 @@ def file_inventory(target, env, release):
                 require(re.fullmatch("[0-9a-f]{64}", expected), "Invalid managed checksum")
                 require(hashlib.sha256(site.read(name)).hexdigest() == expected, "Managed file checksum mismatch")
             summaries[part] = {"files": len(record["files"]), "inventorySha256": hashlib.sha256(document).hexdigest()}
+        if source:
+            verify_ready(target, env, release, BASELINE)
+            return {"release": release, "owners": owners}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             RegistrationSettings(remote, target, "api").backup_media(root)
@@ -272,7 +339,7 @@ def file_inventory(target, env, release):
                      for path in root.rglob("*") if path.is_file()}
         fingerprint = hashlib.sha256(json.dumps(media, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         verify_ready(target, env, release, MIGRATIONS[-1])
-        return {"release": release, "managed": summaries, "uploads": len(media), "mediaSha256": fingerprint,
+        return {"release": release, "managed": summaries, "owners": owners, "uploads": len(media), "mediaSha256": fingerprint,
                 "applicationStdoutEnabled": stdout_enabled}
     finally:
         remote.close()
@@ -308,8 +375,10 @@ def main():
     work.mkdir(mode=0o700)
     if op == "preflight":
         proof = preflight(target, env, release, work)
-    elif op == "files":
-        proof = file_inventory(target, env, release)
+    elif op in ("files", "source-owner"):
+        proof = file_inventory(target, env, release, op == "source-owner")
+    elif op in ("participants-open", "participants-close"):
+        proof = management_window(target, env, release, op == "participants-open", participant=True)
     elif op in ("compare", "cleanup"):
         proof = database_checks(target, env, release, work, op == "cleanup")
     elif op in ("management-open", "management-close"):

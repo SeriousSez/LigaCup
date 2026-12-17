@@ -37,6 +37,9 @@
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
+  "overrides": {
+    "semver@7": "7.8.6"
+  },
   "devDependencies": {
     "@angular/build": "^21.2.33",
     "@angular/cli": "^21.2.33",

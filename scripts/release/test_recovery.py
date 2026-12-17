@@ -62,7 +62,14 @@ class RegistrationFixtureTests(unittest.TestCase):
             hashes = {"/uploads/rules/legacy.png": digest(upload)}
             expected = hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
             with patch("staging_registration_ops.Remote", return_value=remote), patch("staging_registration_ops.verify_ready"):
+                (api / "owner.txt").write_text("private")
+                before = file_inventory(target, {}, release, source=True)
+                self.assertEqual(before["owners"]["api"]["count"], 1)
+                self.assertNotIn("owner.txt", json.dumps(before))
                 proof = file_inventory(target, {}, release)
+                self.assertEqual(before["owners"], proof["owners"])
+                (api / "owner.txt").write_text("different")
+                self.assertNotEqual(before, file_inventory(target, {}, release, source=True))
                 self.assertEqual((proof["uploads"], proof["mediaSha256"]), (1, expected))
                 self.assertEqual(proof["managed"]["api"]["files"], 2)
                 self.assertFalse(proof["applicationStdoutEnabled"])
@@ -107,6 +114,29 @@ class ManagementTests(unittest.TestCase):
         self.env = dict(GITHUB_SHA="a"*40, FIXTURE_ID="[33,35]", REGISTRATION_BASELINE='{"ids":[18,25]}',
                         GITHUB_ACTOR="operator", GITHUB_TRIGGERING_ACTOR="operator", GITHUB_RUN_ID="42",
                         MANAGEMENT_APPROVAL=json.dumps(self.approval))
+
+    def test_participant_window_requires_its_own_scope_and_credentials(self):
+        from datetime import datetime, timezone, timedelta
+        from staging_registration_ops import participant_policy
+        def stamp(minutes):
+            return (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        data = dict(self.approval, ids=[33], organization=7, slug="liga5-int-42-cup",
+                    startUtc=stamp(-1), endUtc=stamp(90), testerSha256="a"*64, readerSha256="b"*64,
+                    publicKey="A"*734+"==")
+        def policy(opening=True, **changes):
+            approved = dict(data, **changes)
+            return participant_policy(dict(self.env, FIXTURE_ID=json.dumps(approved["ids"]),
+                                      PARTICIPANT_APPROVAL=json.dumps(approved)), self.release, opening)
+        events, payload = policy()
+        self.assertEqual(events, [33])
+        self.assertEqual(json.loads(payload)["Accounts"]["Acceptance"]["Recipients"],
+                         ["lc-42-coach@example.test", "lc-42-other@example.test", "lc-42-changed@example.test"])
+        for override in (dict(ids=[26]), dict(ids=[33, 35]), dict(operator="other"), dict(slug="liga5-int-40-cup"),
+                         dict(endUtc=stamp(121)), dict(organization=1), dict(readerSha256="a"*64),
+                         dict(publicKey="invalid"), dict(startUtc=stamp(-90), endUtc=stamp(-5))):
+            with self.assertRaises(ValueError):
+                policy(**override)
+        self.assertEqual(policy(False, startUtc=stamp(-90), endUtc=stamp(-5))[0], [33])
 
     def test_separate_approval_cannot_be_replayed_or_widened(self):
         from staging_registration_ops import management_policy

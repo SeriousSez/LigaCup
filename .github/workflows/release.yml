@@ -11,7 +11,7 @@ on:
       registration_operation:
         description: Protected staging registration operation
         type: choice
-        options: [preflight, open, close, management-open, management-close, compare, cleanup, files]
+        options: [preflight, open, close, management-open, management-close, participants-open, participants-close, compare, cleanup, files, source-owner]
         default: preflight
       installed_release:
         description: Exact installed release for staging upgrade or registration maintenance
@@ -139,7 +139,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Build the verified database tool
-        if: contains(fromJSON('["preflight","compare","cleanup","management-open"]'), inputs.registration_operation)
+        if: contains(fromJSON('["preflight","compare","cleanup","management-open","participants-open"]'), inputs.registration_operation)
         run: dotnet publish LigaCup.ReleaseDb -c Release -o "$RUNNER_TEMP/registration-tools/db"
       - name: Build preflight tools
         if: inputs.registration_operation == 'preflight'
@@ -171,13 +171,14 @@ jobs:
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
           DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
         run: python scripts/release/staging_registration_ops.py
-      - name: Apply or restore separately approved management-only staging configuration
-        if: inputs.registration_operation == 'management-open' || inputs.registration_operation == 'management-close'
+      - name: Apply or restore separately approved management or participant staging configuration
+        if: contains(fromJSON('["management-open","management-close","participants-open","participants-close"]'), inputs.registration_operation)
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
           REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
           FIXTURE_ID: ${{ inputs.fixture_id }}
           REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
+          PARTICIPANT_APPROVAL: ${{ vars.STAGING_PARTICIPANT_APPROVAL }}
           MANAGEMENT_APPROVAL: ${{ vars.STAGING_MANAGEMENT_APPROVAL }}
           APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
@@ -189,7 +190,7 @@ jobs:
           CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
         run: python scripts/release/staging_registration_ops.py
       - name: Operate the synthetic registration window or verify staged files
-        if: inputs.registration_operation == 'open' || inputs.registration_operation == 'close' || inputs.registration_operation == 'files'
+        if: inputs.registration_operation == 'open' || inputs.registration_operation == 'close' || inputs.registration_operation == 'files' || inputs.registration_operation == 'source-owner'
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
           REGISTRATION_OPERATION: ${{ inputs.registration_operation }}

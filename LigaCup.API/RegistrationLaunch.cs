@@ -13,7 +13,16 @@ public sealed class RegistrationLaunch
     public bool OffersEnabled { get; private init; }
     public bool AllowsPublic(int id) => PublicEnabled && Allows(id);
     public bool Restricted => stagingEvents != null;
-    public bool Allows(int eventId) => Enabled && (stagingEvents == null || stagingEvents.Contains(eventId));
+    private Func<bool>? participantAccess;
+    public bool Allows(int eventId) => Enabled && (stagingEvents == null || stagingEvents.Contains(eventId))
+        && (participantAccess?.Invoke() ?? true);
+
+    internal static RegistrationLaunch ForParticipants(StagingParticipants scope, IHttpContextAccessor accessor) =>
+        new(true, [scope.Tournament])
+        {
+            expiresUtc = scope.End,
+            participantAccess = () => accessor.HttpContext is { } http && scope.Allows(http)
+        };
 
     private RegistrationLaunch(bool enabled, HashSet<int>? events = null)
     {
@@ -32,6 +41,8 @@ public sealed class RegistrationLaunch
                 using var input = File.OpenRead(path);
                 using var file = new ConfigurationManager();
                 file.AddJsonStream(input);
+                // An invalid or expired participant overlay must never fall back to a general registration window.
+                if (file.GetSection("Accounts").Exists()) return new(false);
                 if (file.GetValue<bool>("StagingRegistration:ManagementOnly"))
                     return Management(env, config, verifiedRelease, file);
             }

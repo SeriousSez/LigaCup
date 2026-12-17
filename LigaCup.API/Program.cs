@@ -55,10 +55,20 @@ builder.Services.AddScoped<PendingNotifications>();
 builder.Services.AddScoped<ILiveUpdateBroadcaster>(sp => sp.GetRequiredService<PendingNotifications>());
 
 builder.Services.AddSingleton(TimeProvider.System);
-var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
+var accounts = AccountLaunch.From(builder.Environment, builder.Configuration, releaseId);
+builder.Services.AddSingleton(accounts);
+var requests = new HttpContextAccessor();
+builder.Services.AddSingleton<IHttpContextAccessor>(requests);
+if (accounts.Acceptance is { } scope)
+{
+    builder.Services.AddSingleton(scope);
+    builder.Services.AddSingleton<StagingCapture>();
+}
+var registrationLaunch = accounts.Acceptance is { } window
+    ? RegistrationLaunch.ForParticipants(window, requests)
+    : RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
 builder.Services.AddSingleton(registrationLaunch);
 builder.Services.AddRegistrationLimits();
-builder.Services.AddSingleton(AccountLaunch.From(builder.Environment, builder.Configuration, releaseId));
 builder.Services.AddSingleton<AccountDelivery>();
 builder.Services.AddSingleton<IAccountMail>(sp => sp.GetRequiredService<AccountDelivery>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<AccountDelivery>());
@@ -212,6 +222,7 @@ if (hosted != null)
     });
 }
 app.MapAuthEndpoints();
+if (app.Environment.IsStaging()) app.MapStagingClientCheck();
 app.MapAccounts();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();

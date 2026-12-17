@@ -29,11 +29,23 @@ public static class AccountEndpoints
         var launch = app.Services.GetRequiredService<AccountLaunch>();
         app.MapGet("/api/account/availability", (HttpContext http) => new { enabled = launch.Allows(http) });
         if (!launch.Enabled) return;
+        if (launch.Acceptance != null)
+        {
+            var capture = app.Services.GetRequiredService<StagingCapture>();
+            app.MapPost("/api/staging/participant-capture", capture.Take)
+                .WithMetadata(new RequestSizeLimitAttribute(1024)).ExcludeFromDescription();
+        }
         var group = app.MapGroup("/api/account").WithMetadata(new RequestSizeLimitAttribute(8192));
         group.AddEndpointFilter(async (invocation, next) =>
         {
             var http = invocation.HttpContext;
             if (!launch.Allows(http)) return Results.NotFound();
+            if (launch.Acceptance is { } scope)
+            {
+                foreach (var address in invocation.Arguments.Select(a => a switch
+                    { Signup s => s.Email, MailRequest m => m.Email, _ => null }).OfType<string>())
+                    if (!scope.Recipient(address.Trim().ToLowerInvariant())) return Results.NotFound();
+            }
             var db = http.RequestServices.GetRequiredService<LigaCupContext>();
             var ct = http.RequestAborted;
             var write = !HttpMethods.IsGet(http.Request.Method);
@@ -43,6 +55,7 @@ public static class AccountEndpoints
                 if (write && !await http.RequestServices.GetRequiredService<AuthService>().IsSessionValidAsync(http.User, ct))
                     return Results.Unauthorized();
                 var user = await db.Users.SingleAsync(u => u.Id == http.AccountId() && u.IsActive, ct);
+                if (launch.Acceptance?.Participant(user) == false) return Results.NotFound();
                 http.Items[typeof(User)] = user;
             }
             var result = await next(invocation);
@@ -159,6 +172,7 @@ public static class AccountEndpoints
     private static async Task Issue(User user, string address, AccountPurpose purpose, string language, HttpContext h, LigaCupContext db)
     {
         var settings = h.RequestServices.GetRequiredService<AccountLaunch>();
+        if (settings.Acceptance is { } scope && (!scope.Participant(user) || !scope.Recipient(address))) return;
         var now = db.Now();
         var previous = db.AccountTokens.Where(t => t.UserId == user.Id && t.Purpose == purpose);
         if (await previous.AnyAsync(t => t.IssuedUtc > now.AddMinutes(-1)) ||
@@ -181,6 +195,9 @@ public static class AccountEndpoints
             t.Digest == hash && t.Purpose == purpose && t.User.IsActive, h.RequestAborted);
         if (proof == null || proof.ExpiresUtc <= db.Now() || await Taken(db, proof.Address, proof.UserId)) throw Invalid("token");
         var user = proof.User;
+        if (h.RequestServices.GetRequiredService<AccountLaunch>().Acceptance is { } scope &&
+            (!scope.Participant(user) || !scope.Recipient(proof.Address) || proof.IssuedUtc < scope.Start.UtcDateTime))
+            throw Invalid("token");
         if (purpose != AccountPurpose.ChangeEmail && proof.Address != user.Email?.ToLowerInvariant()) throw Invalid("token");
         if (purpose == AccountPurpose.Reset)
         {

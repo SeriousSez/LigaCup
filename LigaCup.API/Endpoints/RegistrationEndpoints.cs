@@ -57,6 +57,9 @@ public static class RegistrationEndpoints
     {
         var launch = app.Services.GetRequiredService<RegistrationLaunch>();
         var routes = app.MapGroup("").WithMetadata(launch);
+        if (app.Services.GetService<AccountLaunch>()?.Acceptance is { } scope)
+            routes.AddEndpointFilter((invocation, next) => scope.Allows(invocation.HttpContext)
+                ? next(invocation) : ValueTask.FromResult<object?>(Results.NotFound()));
         routes.MapGet("/api/admin/registrations/{slug}", OrganizerList).RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
         if (!launch.Enabled) return;
@@ -169,7 +172,11 @@ public static class RegistrationEndpoints
         var linked = input.Teams.Any(t => t.ManagedTeamId.HasValue);
         if (linked && (db.ActorId.HasValue || input.Teams.Any(t => !t.ManagedTeamId.HasValue))) throw Invalid("teams");
         var context = http.HttpContext;
-        if (linked && !context.RequestServices.GetRequiredService<AccountLaunch>().Allows(context)) return Results.NotFound();
+        var accounts = context.RequestServices.GetRequiredService<AccountLaunch>();
+        if (linked && !accounts.Allows(context)) return Results.NotFound();
+        if (accounts.Acceptance is { } scope && (!linked || !scope.Recipient(input.Contact?.Email?.Trim().ToLowerInvariant()) ||
+            input.Teams.Any(t => t.Contact != null && !scope.Recipient(t.Contact.Email?.Trim().ToLowerInvariant()))))
+            return Results.NotFound();
         if (linked && context.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
         int? participant = linked ? context.AccountId() : null;
         var operation = Hash(db.ActorId.HasValue ? $"manual/{db.OrganizationScope}/{db.ActorId}/{key:D}" :
@@ -181,6 +188,8 @@ public static class RegistrationEndpoints
         {
             if (!await context.RequestServices.GetRequiredService<LigaCup.ApplicationService.Security.AuthService>()
                 .IsSessionValidAsync(context.User, ct)) return Results.Unauthorized();
+            if (accounts.Acceptance != null && !accounts.Acceptance.Participant(await db.Users.SingleAsync(u => u.Id == actor, ct)))
+                return Results.NotFound();
             var ids = input.Teams.Select(t => t.ManagedTeamId!.Value).Distinct().ToArray();
             profiles = await ManagedTeams.Memberships(db, actor)
                 .Where(m => m.User.VerifiedUtc != null && ids.Contains(m.ManagedTeamId))

@@ -10,6 +10,27 @@ public static class StagingAccess
     private const string Scheme = "StagingTester";
     internal const string WebOrigin = "https://staging.ligacupfodbold.dk";
 
+    // Compare the actual limiter key within a single worker without disclosing IPs or header values.
+    public static void MapStagingClientCheck(this WebApplication app)
+    {
+        if (!app.Environment.IsStaging()) return;
+        var worker = Guid.NewGuid();
+        var key = RandomNumberGenerator.GetBytes(32);
+        var names = new[] { "Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto",
+            "X-Original-For", "X-Original-Proto", "X-Real-IP", "CF-Connecting-IP" };
+        app.MapGet("/api/admin/platform/staging-client", (HttpContext http) =>
+        {
+            var address = http.Connection.RemoteIpAddress;
+            return Results.Ok(new
+            {
+                worker,
+                partition = Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(address?.ToString() ?? "local"))),
+                loopback = address == null || System.Net.IPAddress.IsLoopback(address),
+                headers = names.Where(http.Request.Headers.ContainsKey).ToArray()
+            });
+        }).RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Platform, ReadOnly: true)).ExcludeFromDescription();
+    }
+
     public static void AddStagingAccess(this IServiceCollection services)
     {
         services.AddAuthentication().AddCookie(Scheme, options =>
