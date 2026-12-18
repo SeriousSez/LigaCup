@@ -96,6 +96,7 @@ def restore(site, target, backup, plan, release, attempted):
     new = json.dumps(dict(target=target.marker(part), release=release, files=attempted)).encode()
     record = site.read(RECORD)
     require(record in (old, new), "Inventory changed during recovery")
+    retained = {}
     for name in sorted(attempted, key=lambda n: (n == "index.html", n)):
         allowed(part, name)
         if prior.get(name) == attempted[name] or part == "web" and name in plan["retained"]:
@@ -107,12 +108,14 @@ def restore(site, target, backup, plan, release, attempted):
         if name in prior:
             site.put(name, (backup / part / name).read_bytes(), actual)
             require(sha(site.read(name)) == prior[name], "Rollback verification failed")
-        elif part == "api":
+        elif part == "web" and name.endswith((".js", ".css")):
+            retained[name] = actual
+        else:
             # The journal binds this absent-at-preflight path to the exact candidate bytes.
             require(name != "web.config", "Cannot remove IIS configuration")
             site.remote.remove(site.path(name))
-            require(site.kind(name) is None, "Unexpected API file after rollback")
-        # Newly published hashed browser assets can still be in use.
+            require(site.kind(name) is None, "Unexpected file after rollback")
     if record != old:
         site.put(RECORD, old, sha(record))
     require(site.read(RECORD) == old, "Prior inventory not restored")
+    return retained

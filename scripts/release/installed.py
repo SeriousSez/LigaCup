@@ -72,6 +72,9 @@ def read_state(dirs, env, target, db, lock=None, offline=False):
     raw = web.read(RECEIPT) if web.kind(RECEIPT) else None
     doc = decode(raw, env) if raw else legacy()
     components = doc["components"]
+    transition = components["api"]["release"] == LEGACY
+    if transition:
+        require(components == legacy()["components"], "Legacy trust anchor changed")
     require(doc["history"] == db["applied"] and db["applied"], "Migration history disagrees with receipt")
     for p in PARTS:
         record = dirs[p].read(RECORD)
@@ -100,10 +103,10 @@ def read_state(dirs, env, target, db, lock=None, offline=False):
                 require(data.decode().strip() == item["release"], "Wrong live staging frontend")
             else:
                 require(json.loads(data) == dict(environment="Staging", release=item["release"], migration=db["applied"][-1])
-                        and (not raw or headers.get("X-LigaCup-Contract") == item["contract"]), "Wrong live staging API")
+                        and (transition or headers.get("X-LigaCup-Contract") == item["contract"]), "Wrong live staging API")
                 worker = headers.get("X-LigaCup-Worker")
     plan = planner.calculate(env["GITHUB_SHA"], components, db["pending"],
-                             not raw or env.get("FORCE_FULL") == "true",
+                             transition or env.get("FORCE_FULL") == "true",
                              config.get("mapsBrowserKey", "") != env.get("MAPS_BROWSER_KEY", ""))
     plan.update(previous=components, history=db["applied"], receipt=sha(raw) if raw else None,
                 retained=doc.get("retained", {}))

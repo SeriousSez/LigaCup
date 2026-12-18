@@ -314,14 +314,26 @@ class Rollout:
                     plan["previous"]["api"]["contract"]), "Prior state is no longer compatible")
             for p in set(PARTS) - set(self.selected):
                 require(sha(dirs[p].read(RECORD)) == plan["previous"][p]["inventory"], "Retained component changed")
+            retained = {}
             if phase in ("publishing files", "verifying"):
                 if self.api:
                     stop(api, self.target, self.marker)
                 for p in self.selected:
-                    transfer.restore(dirs[p], self.target, self.backup, plan, self.release, self.state["attempted"][p])
+                    retained.update(transfer.restore(dirs[p], self.target, self.backup, plan, self.release,
+                                                     self.state["attempted"][p]))
             if self.api and api.kind("app_offline.htm"):
                 api.remove_marker("app_offline.htm", self.marker)
             self.verify_pair(self.backup, plan["previous"], plan["history"])
+            if retained:
+                # Preserve chunks requested by tabs that saw the failed entrypoint.
+                # Only this exact operation may add their verified hashes to the old receipt.
+                prior = (installed.decode((self.backup / RECEIPT).read_bytes(), self.env) if plan["receipt"]
+                         else dict(installed.legacy(), database=self.target.database, environment=self.target.env,
+                                   release=installed.LEGACY, candidate=installed.LEGACY[:40], smoke="passed"))
+                prior.update(retained={**plan["retained"], **retained}, failedAttempt=self.release,
+                             recoveredAt=datetime.now(timezone.utc).isoformat())
+                web.put(RECEIPT, installed.sign(prior, self.env), plan["receipt"])
+                require(installed.decode(web.read(RECEIPT), self.env) == prior, "Rollback receipt mismatch")
             if self.api and api.kind("release-readonly.flag"):
                 api.remove_marker("release-readonly.flag", self.marker)
             self.unlock(dirs)

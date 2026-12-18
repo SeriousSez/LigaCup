@@ -263,7 +263,20 @@ class DisposableTests(unittest.TestCase):
         for p, path in [("web",self.web),("api",self.api)]:
             now = deploy.files(path)
             for name, checksum in prior[p].items():
+                if name == RECEIPT and "web" in job.selected:
+                    doc = installed.decode((self.web/RECEIPT).read_bytes(), self.env)
+                    self.assertEqual(doc["components"], self.previous)
+                    self.assertEqual(doc["failedAttempt"], NEXT)
+                    self.assertEqual(doc["retained"], {"main-new.js": sha(b"new")})
+                    continue
                 self.assertEqual(now[name], checksum)
+        if "web" in job.selected:
+            retry = installed.read_state(self.dirs, self.env, self.target, self.db)
+            self.assertEqual(retry["mode"], mode)
+            transfer.preflight(self.dirs["web"], self.tree, job.backup, retry)
+            (self.web/"main-new.js").write_bytes(b"tamper")
+            with self.assertRaises(ValueError):
+                transfer.preflight(self.dirs["web"], self.tree, job.backup, retry)
         self.assertFalse((self.api/"new.dll").exists())
         self.assertFalse((self.web/LOCK).exists())
         self.assertTrue(all(c.args[0] == "plan" for c in deploy.db_command.call_args_list))
