@@ -1,10 +1,12 @@
 name: LigaCup CI
 on:
   pull_request:
-  push:
-    branches: [main, feature/ligacup-2.0]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
     outputs:
       manifest:
         value: ${{ jobs.validate.outputs.manifest }}
@@ -18,6 +20,8 @@ jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      DEPLOY_MODE: ${{ inputs.mode || 'full' }}
     outputs:
       manifest: ${{ steps.pack.outputs.manifest }}
       artifact: ${{ steps.archive.outputs.artifact-id }}
@@ -69,20 +73,33 @@ jobs:
           test "$status" -le 1
           python ../scripts/release/audit.py "$RUNNER_TEMP/npm.json"
           npm test
-          npm run build -- --configuration development
-          npm run build -- --configuration production
+          if [[ "$DEPLOY_MODE" != backend && "$DEPLOY_MODE" != none ]]; then
+            npm run build -- --configuration development
+            npm run build -- --configuration production
+          fi
       - name: Package immutable release
+        if: env.DEPLOY_MODE != 'none'
         id: pack
         run: |
-          python scripts/release/bundle.py candidate "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python scripts/release/bundle.py candidate "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --mode "$DEPLOY_MODE"
+          python - <<'PY'
+          import os, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "scripts/release")
+          import bundle
+          with tempfile.TemporaryDirectory() as work:
+              bundle.verify(Path("candidate"), bundle.digest(Path("candidate/manifest.json")), os.environ["GITHUB_SHA"],
+                            Path(work) / "tree", os.environ["DEPLOY_MODE"])
+          PY
+          echo "Packaging took $SECONDS s." >> "$GITHUB_STEP_SUMMARY"
           echo "manifest=$(sha256sum candidate/manifest.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Simulate both deployments and test release protections
-        env:
-          TEST_CANDIDATE: candidate
         run: |
           sudo apt-get update -qq && sudo apt-get install -y age
-          python -m unittest discover -s scripts/release -p test_release.py -v
+          if [[ "$DEPLOY_MODE" == full || "$DEPLOY_MODE" == coordinated ]]; then export TEST_CANDIDATE=candidate; fi
+          python -m unittest discover -s scripts/release -v
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: env.DEPLOY_MODE != 'none'
         id: archive
         with:
           name: candidate-${{ github.run_id }}-${{ github.run_attempt }}

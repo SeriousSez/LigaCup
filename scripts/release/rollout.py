@@ -1,0 +1,362 @@
+"""Managed staging only. Prepare, durable encrypted upload, apply or recover."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+import urllib.request
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from functools import partial
+from pathlib import Path
+
+import deploy
+import installed
+import planner
+import recovery
+import registration_rehearsal as rehearsal
+import transfer
+from bundle import ReleaseError, digest, require, verify
+from installed import LOCK, RECEIPT, RECORD, PARTS, canonical, sha
+from registration_fixture_cleanup import mysql_session
+from transport import Directory, Remote, Target
+
+
+@contextmanager
+def connections(env, target):
+    remote = Remote(env)
+    try:
+        yield {p: Directory(remote, target, p) for p in PARTS}
+    finally:
+        remote.close()
+
+
+def frozen(api, value):
+    for name in ("app_offline.htm", "release-readonly.flag"):
+        require(api.read(name) == value, "Lost API maintenance marker")
+
+
+def stop(api, target, value):
+    if not api.kind("app_offline.htm"):
+        api.put("app_offline.htm", value)
+    if not api.kind("release-readonly.flag"):
+        api.put("release-readonly.flag", value)
+    frozen(api, value)
+    def stopped():
+        code, data, _ = deploy.get(target.api, "/api/ready")
+        return code == 503 and value in data
+    deploy.wait_for(stopped)
+
+
+def businesses(cnf):
+    with mysql_session(cnf) as query:
+        query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
+        return rehearsal.business_inventory(query)
+
+
+def media(api, folder):
+    api.backup_media(folder)
+    inventory = deploy.files(folder / "wwwroot/uploads")
+    return dict(count=len(inventory), sha256=sha(canonical(inventory)))
+
+
+def policy(plan):
+    if plan["pending"]:
+        return "coordinated recovery required"
+    require(planner.compatible(plan["previous"], plan["previous"]["api"]["contract"]),
+            "Prior pair is incompatible")
+    return "restore " + " and ".join(planner.MODES[plan["mode"]])
+
+
+class Rollout:
+    def __init__(self, env):
+        installed.guard(env)
+        self.env = env
+        self.target = Target("Staging")
+        self.work = Path(env["RUNNER_TEMP"]) / "ligacup-Staging"
+        self.backup = self.work / "restore"
+        self.journal = self.work / "operation.json"
+        self.selected = planner.MODES[env["DEPLOY_MODE"]]
+        self.api = "api" in self.selected
+        self.state = {"phase": "checking baseline", "seconds": dict(recovery=0, transfer=0, restart=0, migration=0, verification=0)}
+        self.lock = canonical(dict(plan=env["PLAN_SHA"], run=env["GITHUB_RUN_ID"], attempt=env["GITHUB_RUN_ATTEMPT"]))
+        self.release = "-".join(env[k] for k in ("GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
+        self.marker = deploy.marker(self.release)
+
+    def save(self, phase):
+        self.state["phase"] = phase
+        temp = self.journal.with_suffix(".tmp")
+        temp.write_bytes(canonical(self.state))
+        temp.replace(self.journal)
+
+    @contextmanager
+    def timer(self, step):
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            self.state["seconds"][step] += round(time.monotonic() - start, 2)
+
+    def payload(self, tree):
+        e = self.env
+        manifest = verify(Path("candidate"), e["MANIFEST_SHA"], e["GITHUB_SHA"], tree, e["DEPLOY_MODE"])
+        require(manifest["release"] == self.release and e["CANDIDATE_ARTIFACT"].isdigit(),
+                "Wrong workflow artifact")
+        deploy.validate(e, self.target, manifest)
+        deploy.overlays(tree, self.target, e, self.release)
+        return manifest
+
+    def inspect(self, dirs, manifest, tree, locked=False, offline=False):
+        db = installed.database(self.env, self.target, manifest, tree)
+        plan = installed.read_state(dirs, self.env, self.target, db, self.lock if locked else None, offline)
+        installed.check(plan, self.env)
+        require(plan["contract"] == manifest["contract"], "Candidate contract mismatch")
+        if offline:
+            frozen(dirs["api"], self.marker)
+        return plan
+
+    def snapshot(self, dirs, manifest, tree, receipt):
+        env, backup = self.env, self.backup
+        with tempfile.TemporaryDirectory() as tmp:
+            cnf = Path(tmp) / "mysql.cnf"
+            db = deploy.db_command("plan", dict(env, MYSQL_OPTION_FILE=str(cnf)), self.target, manifest, tree)
+            require(db["applied"] == receipt["previous"] and db["pending"] == receipt["pending"],
+                    "Migration baseline changed during freeze")
+            callback = None
+            if db["pending"]:
+                rehearsal.validate_plan(db)
+                require(manifest["migrations"] == rehearsal.HISTORY and
+                        env["REHEARSED_RELEASE"] == self.state["plan"]["previous"]["api"]["release"] and
+                        re.fullmatch("[a-f0-9]{64}", env.get("REGISTRATION_DATA_DIGEST", "")),
+                        "Missing approved rehearsal for this API and history")
+                executable = Path(env["RUNNER_TEMP"]) / "ligacup-registration-migrate"
+                require(executable.is_file(), "Missing migration bundle")
+                callback = partial(rehearsal.rehearse, executable=executable)
+            receipt["media"] = media(dirs["api"], backup / "api")
+            receipt["verifiedDump"] = recovery.snapshot(cnf, self.target.database, backup, db["charset"],
+                                                        db["collation"], on_restore=callback)
+            if callback:
+                proof = json.loads((backup / "registration-rehearsal.json").read_text())
+                require(proof["afterMigration"]["digest"] == env["REGISTRATION_DATA_DIGEST"],
+                        "Frozen data differs from approved rehearsal")
+                receipt["registrationRehearsal"] = proof
+            else:
+                receipt["business"] = businesses(cnf)
+
+    def prepare(self, tree, manifest):
+        env, target = self.env, self.target
+        recovery.run(["age", "-r", env["AGE_RECIPIENT"]], input=b"recipient preflight", stdout=subprocess.DEVNULL)
+        self.backup.mkdir()
+        with connections(env, target) as dirs:
+            plan = self.inspect(dirs, manifest, tree)
+            if plan["pending"]:
+                rehearsal.validate_plan(dict(database=target.database, applied=plan["history"], pending=plan["pending"]))
+                require(env["REHEARSED_RELEASE"] == plan["previous"]["api"]["release"] and
+                        re.fullmatch("[a-f0-9]{64}", env.get("REGISTRATION_DATA_DIGEST", "")),
+                        "A reviewed migration and rehearsal baseline are required")
+            records = {p: dirs[p].read(RECORD) for p in PARTS}
+            if plan["receipt"]:
+                raw = dirs["web"].read(RECEIPT)
+                require(sha(raw) == plan["receipt"], "Prior receipt changed")
+                (self.backup / RECEIPT).write_bytes(raw)
+            self.state.update(plan=plan, attempted={}, manifest=env["MANIFEST_SHA"])
+        for p in PARTS:
+            require(sha(records[p]) == plan["previous"][p]["inventory"], "Stale file inventory")
+            transfer.archive(env, target, p, self.backup / p, records[p])
+        if not self.api:
+            # Hash the unchanged API, but do not retain its secrets in a web-only backup.
+            shutil.rmtree(self.backup / "api")
+        with connections(env, target) as dirs:
+            for p in self.selected:
+                self.state["attempted"][p] = transfer.preflight(dirs[p], tree, self.backup, plan)
+            self.inspect(dirs, manifest, tree)
+            self.save("acquiring lock")
+            dirs["web"].put(LOCK, self.lock)
+            require(dirs["web"].read(LOCK) == self.lock, "Operation lock mismatch")
+            self.save("preparing recovery")
+            receipt = dict(environment=target.env, database=target.database, release=self.release,
+                           previous=plan["history"], pending=plan["pending"], baseline=plan,
+                           manifest=env["MANIFEST_SHA"], mode=plan["mode"])
+            if self.api:
+                stop(dirs["api"], target, self.marker)
+                self.snapshot(dirs, manifest, tree, receipt)
+        deploy.seal(self.backup, self.work, receipt, env)
+        self.save("waiting for durable backup")
+
+    def migrate(self, tree, manifest, receipt):
+        env = self.env
+        proof = receipt["registrationRehearsal"]
+        require(proof["afterMigration"]["digest"] == env["REGISTRATION_DATA_DIGEST"], "Rehearsal approval changed")
+        with tempfile.TemporaryDirectory() as tmp:
+            cnf = Path(tmp) / "mysql.cnf"
+            values = dict(env, MYSQL_OPTION_FILE=str(cnf), BACKED_UP_MIGRATIONS=json.dumps(receipt["previous"]))
+            rehearsal.validate_plan(deploy.db_command("plan", values, self.target, manifest, tree))
+            rehearsal.verify_live(cnf, proof, upgraded=False)
+            self.save("migration started")
+            deploy.db_command("apply", values, self.target, manifest, tree)
+            rehearsal.verify_live(cnf, proof, upgraded=True)
+
+    def verify_pair(self, tree, components, history):
+        gate, target = self.env["STAGING_GATE_KEY"], self.target
+        api, web = components["api"], components["web"]
+        require(planner.compatible(components, api["contract"]), "Incompatible release pair")
+        config = json.loads((tree / "web/runtime-config.json").read_bytes())
+        require(config["release"] == web["release"] and config["apiBaseUrl"] == "https://" + target.api,
+                "Invalid browser deployment identity")
+        deploy.browser.cache_clear()
+        deploy.smoke(target, dict(release=api["release"], migrations=history, contract=api["contract"],
+                                  verifyContract=api["release"] != installed.LEGACY), tree, gate)
+        for path, code in (("/api/listings", 200), ("/api/account/teams", 401), ("/api/admin/organization/context", 401)):
+            require(deploy.get(target.api, path, gate)[0] == code, "Public, participant or organizer probe failed")
+        if api["release"] != installed.LEGACY:
+            request = urllib.request.Request("https://" + target.api + "/api/health",
+                      headers={"Origin": "https://" + target.host, "X-LigaCup-Contract": web["contract"]})
+            with deploy.browser(target.api, gate).open(request, timeout=15) as result:
+                require(result.status == 200 and result.headers.get("Access-Control-Allow-Origin") == "https://" + target.host,
+                        "API browser contract probe failed")
+
+    def apply(self, tree, manifest):
+        e, target, plan = self.env, self.target, self.state["plan"]
+        receipt = json.loads((self.work / "receipt.json").read_bytes())
+        require(self.state["phase"] == "waiting for durable backup" and
+                e.get("RECOVERY_ARTIFACT_ID", "").isdigit() and receipt["environment"] == target.env and
+                receipt["manifest"] == e["MANIFEST_SHA"] == self.state["manifest"] and receipt["baseline"] == plan and
+                receipt["encryptedSha256"] == digest(self.work / "recovery.age"), "Missing durable recovery proof")
+        components = plan["previous"].copy()
+        retained = plan["retained"].copy()
+        with connections(e, target) as dirs:
+            self.inspect(dirs, manifest, tree, True, self.api)
+            for p in self.selected:
+                require(transfer.preflight(dirs[p], tree, self.backup, plan) == self.state["attempted"][p],
+                        "Prepared inventory changed")
+            if plan["pending"]:
+                with self.timer("migration"):
+                    self.migrate(tree, manifest, receipt)
+            self.save("publishing files")
+            with self.timer("transfer"):
+                for p in self.selected:
+                    inventory = self.state["attempted"][p]
+                    identity = transfer.publish(dirs[p], target, tree, self.backup, plan, self.release, inventory)
+                    components[p] = dict(release=self.release, contract=manifest["contract"], inventory=identity,
+                                         archive=manifest["archives"][p], manifest=e["MANIFEST_SHA"],
+                                         artifact=e["CANDIDATE_ARTIFACT"])
+                    if p == "web":
+                        retained.update({n: h for n, h in transfer.owned(self.backup, p, plan).items()
+                                         if n.endswith((".js", ".css"))})
+                        retained = {n: h for n, h in retained.items() if n not in inventory}
+        # Never bring up a new backend with the old browser entrypoint during a joint cutover.
+        with connections(e, target) as dirs:
+            self.save("verifying")
+            if self.api:
+                with self.timer("restart"):
+                    frozen(dirs["api"], self.marker)
+                    dirs["api"].remove_marker("app_offline.htm", self.marker)
+                    deploy.browser.cache_clear()
+                    deploy.smoke(target, dict(manifest, verifyContract=True), tree, e["STAGING_GATE_KEY"], api_only=True)
+            with self.timer("verification"):
+                self.verify_pair(tree if "web" in self.selected else self.backup, components, manifest["migrations"])
+                if plan.get("worker"):
+                    code, _, headers = deploy.get(target.api, "/api/ready", e["STAGING_GATE_KEY"])
+                    require(code == 200 and headers.get("X-LigaCup-Worker") == plan["worker"],
+                            "Staging API worker changed during frontend cutover")
+                cnf = tree.parent / "post.cnf"
+                db = deploy.db_command("plan", dict(e, MYSQL_OPTION_FILE=str(cnf)), target, manifest, tree)
+                require(db["applied"] == manifest["migrations"] and not db["pending"] and db["database"] == target.database,
+                        "Final database history mismatch")
+                if self.api:
+                    if not plan["pending"]:
+                        require(businesses(cnf) == receipt["business"], "Frozen business data changed")
+                    require(media(dirs["api"], tree.parent / "post") == receipt["media"], "Media changed during freeze")
+                for p in PARTS:
+                    require(sha(dirs[p].read(RECORD)) == components[p]["inventory"], "Final inventory changed")
+                require(dirs["web"].read(LOCK) == self.lock, "Operation lock lost")
+            doc = dict(receipt, candidate=e["GITHUB_SHA"], components=components, history=db["applied"],
+                       contract=manifest["contract"], retained=retained, smoke="passed", seconds=self.state["seconds"],
+                       verifiedAt=datetime.now(timezone.utc).isoformat(), backupArtifact=e["RECOVERY_ARTIFACT_ID"])
+            # Bound history to a single predecessor. No cookies, connection strings or file contents.
+            self.save("committing verified receipt")
+            signed = installed.sign(doc, e)
+            dirs["web"].put(RECEIPT, signed, plan["receipt"])
+            require(installed.decode(dirs["web"].read(RECEIPT), e) == doc, "Receipt readback failed")
+            if self.api:
+                dirs["api"].remove_marker("release-readonly.flag", self.marker)
+            self.unlock(dirs)
+            self.save("verified")
+            (self.work / "evidence.json").write_text(json.dumps(doc, indent=2))
+
+    def unlock(self, dirs):
+        web = dirs["web"]
+        require(web.read(LOCK) == self.lock, "Wrong release lock")
+        web.remote.remove(web.path(LOCK))
+
+    def recover(self):
+        plan = self.state["plan"]
+        phase = self.state["phase"]
+        # A migration may have committed even if the command failed. Do not guess or restore SQL.
+        if phase in ("committing verified receipt", "verified", "acquiring lock") or (
+                policy(plan) == "coordinated recovery required" and
+                phase not in ("waiting for durable backup", "preparing recovery")):
+            return
+        with connections(self.env, self.target) as dirs, tempfile.TemporaryDirectory() as tmp:
+            web, api = dirs["web"], dirs["api"]
+            require(web.read(LOCK) == self.lock and
+                    (sha(web.read(RECEIPT)) if web.kind(RECEIPT) else None) == plan["receipt"],
+                    "Cannot recover a different operation")
+            tree = Path(tmp) / "payload"
+            manifest = self.payload(tree)
+            installed.check(plan, self.env)
+            db = installed.database(self.env, self.target, manifest, tree)
+            require(db["applied"] == plan["history"] and planner.compatible(plan["previous"],
+                    plan["previous"]["api"]["contract"]), "Prior state is no longer compatible")
+            for p in set(PARTS) - set(self.selected):
+                require(sha(dirs[p].read(RECORD)) == plan["previous"][p]["inventory"], "Retained component changed")
+            if phase in ("publishing files", "verifying"):
+                if self.api:
+                    stop(api, self.target, self.marker)
+                for p in self.selected:
+                    transfer.restore(dirs[p], self.target, self.backup, plan, self.release, self.state["attempted"][p])
+            if self.api and api.kind("app_offline.htm"):
+                api.remove_marker("app_offline.htm", self.marker)
+            self.verify_pair(self.backup, plan["previous"], plan["history"])
+            if self.api and api.kind("release-readonly.flag"):
+                api.remove_marker("release-readonly.flag", self.marker)
+            self.unlock(dirs)
+            self.save("verified previous pair restored")
+
+
+def execute(action):
+    job = Rollout(dict(os.environ))
+    if action == "prepare":
+        job.work.mkdir(mode=0o700)
+    elif not job.journal.exists() and action == "recover":
+        return
+    else:
+        job.state = json.loads(job.journal.read_bytes())
+    if action == "recover":
+        job.recover()
+        return
+    with tempfile.TemporaryDirectory(dir=job.work) as tmp:
+        tree = Path(tmp) / "payload"
+        manifest = job.payload(tree)
+        if action == "prepare":
+            with job.timer("recovery"):
+                job.prepare(tree, manifest)
+            job.save("waiting for durable backup")
+        elif action == "apply":
+            job.apply(tree, manifest)
+        else:
+            raise ReleaseError("Unknown staging operation")
+
+
+if __name__ == "__main__":
+    try:
+        execute(sys.argv[1])
+    except Exception as exc:
+        frames = traceback.extract_tb(exc.__traceback__)
+        where = " > ".join(f.name for f in frames if Path(f.filename).parent == Path(__file__).parent)
+        reason = str(exc) if isinstance(exc, ReleaseError) else type(exc).__name__
+        raise SystemExit(f"Staging failed at {where}: {reason}")

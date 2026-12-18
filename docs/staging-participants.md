@@ -1,6 +1,6 @@
 # Participant testing on staging
 
-Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging password. Access lasts eight hours and the API session is tied to the installed release. After a release or expired session, open [staging login](https://staging.ligacupfodbold.dk/staging-login.aspx) again. Signup, registration, waiting lists and organizer management are available whenever the site is running. No activation workflow, email list or tournament list is required.
+Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging password. Access lasts eight hours and the API session is tied to the installed API release. A frontend update keeps that session. After an API release or expired session, open [staging login](https://staging.ligacupfodbold.dk/staging-login.aspx) again and reload any older tabs. Signup, registration, waiting lists and organizer management are available whenever the site is running. No activation workflow, email list or tournament list is required.
 
 ## Try the website
 

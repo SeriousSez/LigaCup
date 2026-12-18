@@ -3,11 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Prepare only, stage, or stage and request production approval
+        description: Prepare, inspect or deploy staging. Production is disabled.
         required: true
         type: choice
         default: prepare
-        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, promote, registration-maintenance]
+        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, registration-maintenance]
+      force_full:
+        description: Rebuild both staging components after verifying installed state
+        type: boolean
+        default: false
       registration_operation:
         description: Protected staging registration operation
         type: choice
@@ -174,6 +178,7 @@ jobs:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
           REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
           REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
+          JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
           APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
@@ -189,18 +194,75 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  candidate:
-    if: github.repository == 'SeriousSez/LigaCup' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'prepare' || inputs.target == 'staging' || inputs.target == 'promote')) || (github.event_name == 'push' && vars.AUTO_STAGING == 'true'))
-    uses: ./.github/workflows/ci.yml
-
-  staging:
-    needs: candidate
+  plan:
     if: >-
-      vars.STAGING_ENABLED == 'true' &&
+      github.repository == 'SeriousSez/LigaCup' && vars.STAGING_ENABLED == 'true' && vars.PRODUCTION_ENABLED == 'false' &&
       (github.ref == 'refs/heads/feature/ligacup-2.0' || github.ref == 'refs/heads/main') &&
       ((github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || inputs.target == 'promote')) ||
        (github.event_name == 'push' && vars.AUTO_STAGING == 'true' &&
         !(github.ref == 'refs/heads/feature/ligacup-2.0' && contains(github.event.head_commit.message, '[staging-inventory]'))))
+    environment: staging
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      digest: ${{ steps.plan.outputs.digest }}
+      migrate: ${{ steps.plan.outputs.migrate }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the owner-approved staging commit
+        if: vars.APPROVED_STAGING_COMMIT != ''
+        env:
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+        run: test "$GITHUB_SHA" = "$APPROVED_STAGING_COMMIT"
+      - name: Require a successful manual staging deployment before automation
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_BOOTSTRAP_RUN_ID: ${{ vars.STAGING_BOOTSTRAP_RUN_ID }}
+        run: python scripts/release/policy.py bootstrap
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - run: dotnet publish LigaCup.ReleaseDb -c Release -o "$RUNNER_TEMP/planner/db"
+      - name: Verify installed releases, contracts and migration history
+        id: plan
+        env:
+          STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
+          PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          FORCE_FULL: ${{ inputs.force_full || inputs.target == 'promote' }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+          AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+          BOOTSTRAP_OWNER_USER_ID: ${{ vars.BOOTSTRAP_OWNER_USER_ID }}
+          BOOTSTRAP_PLATFORM_ADMIN_USER_ID: ${{ vars.BOOTSTRAP_PLATFORM_ADMIN_USER_ID }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
+          MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_STAGING_API_KEY || secrets.GOOGLE_MAPS_API_KEY }}
+          STAGING_PUBLICATION_PLAN: ${{ secrets.STAGING_PUBLICATION_PLAN }}
+          STAGING_REVIEW_MEDIA_ROOT: ${{ vars.STAGING_REVIEW_MEDIA_ROOT }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+        run: python scripts/release/installed.py
+
+  candidate:
+    needs: plan
+    if: >-
+      always() && !cancelled() && github.repository == 'SeriousSez/LigaCup' &&
+      (needs.plan.result == 'success' || (needs.plan.result == 'skipped' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.target == 'prepare') || github.event_name == 'push')))
+    uses: ./.github/workflows/ci.yml
+    with:
+      mode: ${{ needs.plan.outputs.mode || (inputs.target == 'prepare' && 'full') || 'none' }}
+
+  staging:
+    needs: [plan, candidate]
+    if: needs.plan.result == 'success' && needs.plan.outputs.mode != 'none' && needs.candidate.result == 'success'
     environment:
       name: staging
       url: https://staging.ligacupfodbold.dk
@@ -211,6 +273,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify the owner-approved staging commit
         if: vars.APPROVED_STAGING_COMMIT != ''
         env:
@@ -228,6 +291,14 @@ jobs:
           artifact: ${{ needs.candidate.outputs.artifact }}
           manifest: ${{ needs.candidate.outputs.manifest }}
         env:
+          STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
+          PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          FORCE_FULL: ${{ inputs.force_full || inputs.target == 'promote' }}
+          PLAN_SHA: ${{ needs.plan.outputs.digest }}
+          DEPLOY_MODE: ${{ needs.plan.outputs.mode }}
+          MIGRATE: ${{ needs.plan.outputs.migrate }}
+          CANDIDATE_ARTIFACT: ${{ needs.candidate.outputs.artifact }}
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
@@ -258,7 +329,7 @@ jobs:
   review:
     needs: [candidate, staging]
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.target == 'promote' &&
+      false && github.event_name == 'workflow_dispatch' && inputs.target == 'promote' &&
       github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == '1' &&
       vars.PRODUCTION_ENABLED == 'true' && needs.staging.result == 'success' &&
       needs.staging.outputs.verified == needs.candidate.outputs.manifest
@@ -278,8 +349,8 @@ jobs:
         run: |
           {
             echo "## Production approval requested"
-            echo "Release $GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT · commit $GITHUB_SHA"
-            echo "Candidate artifact $ARTIFACT · manifest SHA-256 $MANIFEST"
+            echo "Release $GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT  -  commit $GITHUB_SHA"
+            echo "Candidate artifact $ARTIFACT  -  manifest SHA-256 $MANIFEST"
             echo "Staging https://staging.ligacupfodbold.dk passed API, frontend, access and DB readiness checks."
             echo "CI passed Release builds, SQLite, MySQL, migration recovery, frontend and release tests."
             echo "NuGet and production npm audit passed. Reviewed dev tooling advisories are listed in the LIGA3B report."
@@ -324,3 +395,29 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           PRODUCTION_WEB_ROOT: ${{ vars.CONFIRMED_PRODUCTION_WEB_ROOT }}
+
+  report:
+    needs: [plan, candidate, staging]
+    if: always() && needs.plan.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Record actual job and elapsed release durations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          STAGED: ${{ needs.staging.result }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" > "$RUNNER_TEMP/jobs.json"
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, datetime as dt
+          jobs=json.load(open(os.environ["RUNNER_TEMP"]+"/jobs.json"))["jobs"]
+          def instant(v): return dt.datetime.fromisoformat(v)
+          print("### Release timing\n")
+          print("Plan", os.environ["MODE"] or "blocked", " -  staging", os.environ["STAGED"], "\n")
+          for j in jobs:
+              if j["started_at"] and j["completed_at"] and j["conclusion"]!="skipped":
+                  seconds=(instant(j["completed_at"])-instant(j["started_at"])).total_seconds()
+                  print(f'- {j["name"]}  -  {seconds:.0f} s')
+          elapsed=dt.datetime.now(dt.timezone.utc)-min(instant(j["started_at"]) for j in jobs if j["started_at"])
+          print(f'- Total elapsed from first job through report  -  {elapsed.total_seconds():.0f} s')
+          PY

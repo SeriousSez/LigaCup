@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 import recovery
 from bundle import RELEASE, digest, require
 from deploy import db_command, get
+from installed import RECEIPT, LOCK, decode
 from registration_rehearsal import BASELINE, DATABASE, HISTORY, MIGRATIONS, rehearse, validate_plan
 from transport import Directory, Remote, Target
 
@@ -90,7 +91,7 @@ def owner_inventory(site, managed):
                 if path == "logs" or (site.part == "api" and path == "wwwroot/uploads"):
                     continue
                 visit(directory + "/" + name, path + "/")
-            elif path not in managed and path not in ("ligacup-target.txt", "ligacup-files.json"):
+            elif path not in managed and path not in ("ligacup-target.txt", "ligacup-files.json", RECEIPT):
                 hashes[path] = remote_digest(site.remote, directory + "/" + name)
     visit(site.root, "")
     return {"count": len(hashes), "sha256": hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}
@@ -102,6 +103,12 @@ def file_inventory(target, env, release, source=False):
     try:
         summaries, owners = {}, {}
         stdout_enabled = None
+        web = Directory(remote, target, "web")
+        require(not web.kind(LOCK), "File verification requires no staging maintenance files")
+        doc = decode(web.read(RECEIPT), env) if web.kind(RECEIPT) else None
+        if doc:
+            require(doc["components"]["api"]["release"] == release and doc["history"] == HISTORY,
+                    "Wrong API or database baseline")
         for part in ("api", "web"):
             site = Directory(remote, target, part)
             if part == "api":
@@ -109,8 +116,11 @@ def file_inventory(target, env, release, source=False):
                         "File verification requires no staging maintenance files")
             document = site.read("ligacup-files.json")
             record = json.loads(document)
-            require(record["target"] == target.marker(part) and record["release"] == release and
-                    site.read("release-id.txt").decode().strip() == release, "Installed file inventory mismatch")
+            expected_release = doc["components"][part]["release"] if doc else release
+            require(record["target"] == target.marker(part) and record["release"] == expected_release and
+                    site.read("release-id.txt").decode().strip() == expected_release and
+                    (not doc or hashlib.sha256(document).hexdigest() == doc["components"][part]["inventory"]),
+                    "Installed file inventory mismatch")
             owners[part] = owner_inventory(site, record["files"])
             if source:
                 continue

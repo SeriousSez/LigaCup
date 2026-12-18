@@ -1,4 +1,5 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { environment } from '../environments/environment';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, RouteReuseStrategy, provideRouter, withInMemoryScrolling, withComponentInputBinding } from '@angular/router';
 import { authInterceptor } from './core/auth.service';
@@ -14,11 +15,17 @@ class WorkspaceReuseStrategy extends BaseRouteReuseStrategy {
   }
 }
 
+const contractInterceptor: HttpInterceptorFn = (request, next) => {
+  const contract = document.querySelector<HTMLMetaElement>('meta[name="ligacup-contract"]')?.content;
+  return next(contract && request.url.startsWith(environment.apiBaseUrl + '/api/')
+    ? request.clone({ setHeaders: { 'X-LigaCup-Contract': contract } }) : request);
+};
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     { provide: RouteReuseStrategy, useClass: WorkspaceReuseStrategy },
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
-    provideHttpClient(withInterceptors([authInterceptor, commandRetryInterceptor])),
+    provideHttpClient(withInterceptors([contractInterceptor, authInterceptor, commandRetryInterceptor])),
   ],
 };

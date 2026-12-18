@@ -45,7 +45,7 @@ def artifact_name(part, name):
             and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v", ".webm", ".mov", ".ogv"))
             and not (pieces[-1].startswith("appsettings.") and pieces[-1] != "appsettings.json")
             and pieces[-1] not in {"hero.jpg", "june.jpg", "august.jpg"}
-            and pieces[-1] not in {"maps.local.json", "runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json"},
+            and pieces[-1] not in {"maps.local.json", "runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json", "ligacup-deployment.config", "ligacup-operation.config"},
             "Private or environment-specific file in artifact")
     if pieces[-1].endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".heic", ".bmp")):
         require(part == "web" and name in {"assets/liga-cup-logo.png", "assets/parking.png"},
@@ -80,7 +80,7 @@ def check_runtime(api):
     return frameworks
 
 
-def build(out, release):
+def build(out, release, mode="full"):
     require(RELEASE.fullmatch(release), "Invalid release ID")
     out.mkdir(parents=True, exist_ok=False)
     work = out.parent / ("build-" + release)
@@ -88,24 +88,36 @@ def build(out, release):
     api, web, db = (work / p for p in PARTS)
     def run(*cmd):
         subprocess.run(cmd, check=True, cwd=ROOT)
-    run("dotnet", "publish", "LigaCup.API", "-c", "Release", "-r", "win-x86", "--self-contained", "true",
-        "-p:TargetLatestRuntimePatch=true", "-p:LigaCupRelease=" + release, "-o", str(api))
+    from planner import MODES, fingerprint, inputs
+    require(mode in MODES and mode != "none", "Unexpected package mode")
+    contract = fingerprint(inputs(release[:40]))
+    selected = MODES[mode]
     run("dotnet", "publish", "LigaCup.ReleaseDb", "-c", "Release", "--no-self-contained", "-p:UseAppHost=false", "-o", str(db))
-    shutil.copytree(ROOT / "ligacup-web/dist/ligacup-web/browser", web)
-    shutil.copyfile(ROOT / "ligacup-web/src/web.config", web / "web.config")
-    (api / "release-id.txt").write_text(release)
-    (web / "release-id.txt").write_text(release)
-    runtime = check_runtime(api)
-    cache = subprocess.check_output(["dotnet", "nuget", "locals", "global-packages", "--list"], text=True).strip().split(": ", 1)[1]
-    pack = Path(cache) / "microsoft.netcore.app.runtime.win-x86" / runtime["Microsoft.NETCore.App"] / "runtimes/win-x86/native/coreclr.dll"
-    require(digest(pack) == digest(api / "coreclr.dll"), "Published coreclr differs from restored pack")
-    kestrel = "Microsoft.AspNetCore.Server.Kestrel.Core.dll"
-    aspnet = Path(cache) / "microsoft.aspnetcore.app.runtime.win-x86" / runtime["Microsoft.AspNetCore.App"]
-    require(digest(aspnet / "runtimes/win-x86/lib/net10.0" / kestrel) == digest(api / kestrel),
-            "Published Kestrel differs from restored ASP.NET runtime pack")
+    if "web" in selected:
+        shutil.copytree(ROOT / "ligacup-web/dist/ligacup-web/browser", web)
+        shutil.copyfile(ROOT / "ligacup-web/src/web.config", web / "web.config")
+        (web / "release-id.txt").write_text(release)
+        index = web / "index.html"
+        html = index.read_text(encoding="utf-8")
+        require(html.count("<head>") == 1 and "ligacup-contract" not in html, "Invalid Angular entrypoint")
+        html = html.replace("__LIGACUP_WEB_RELEASE__", release)
+        index.write_text(html.replace("<head>", f'<head><meta name="ligacup-contract" content="{contract}">'), encoding="utf-8")
+    runtime = None
+    if "api" in selected:
+        run("dotnet", "publish", "LigaCup.API", "-c", "Release", "-r", "win-x86", "--self-contained", "true",
+            "-p:TargetLatestRuntimePatch=true", "-p:LigaCupRelease=" + release, "-p:LigaCupContract=" + contract, "-o", str(api))
+        (api / "release-id.txt").write_text(release)
+        runtime = check_runtime(api)
+        cache = subprocess.check_output(["dotnet", "nuget", "locals", "global-packages", "--list"], text=True).strip().split(": ", 1)[1]
+        pack = Path(cache) / "microsoft.netcore.app.runtime.win-x86" / runtime["Microsoft.NETCore.App"] / "runtimes/win-x86/native/coreclr.dll"
+        require(digest(pack) == digest(api / "coreclr.dll"), "Published coreclr differs from restored pack")
+        kestrel = "Microsoft.AspNetCore.Server.Kestrel.Core.dll"
+        aspnet = Path(cache) / "microsoft.aspnetcore.app.runtime.win-x86" / runtime["Microsoft.AspNetCore.App"]
+        require(digest(aspnet / "runtimes/win-x86/lib/net10.0" / kestrel) == digest(api / kestrel),
+                "Published Kestrel differs from restored ASP.NET runtime pack")
     migrations = json.loads(subprocess.check_output(["dotnet", str(db / "LigaCup.ReleaseDb.dll"), "manifest"]))
     archives = {}
-    for part in PARTS:
+    for part in (*selected, "db"):
         path = out / (part + ".zip")
         with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
             for file in sorted((work / part).rglob("*")):
@@ -115,19 +127,25 @@ def build(out, release):
                     archive.write(file, name)
         archives[part] = digest(path)
     manifest = dict(release=release, commit=release[:40], built=datetime.now(timezone.utc).isoformat(),
-                    runtime=runtime, migrations=migrations, archives=archives)
+                    mode=mode, contract=contract, runtime=runtime, migrations=migrations, archives=archives)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(digest(out / "manifest.json"))
 
 
-def verify(bundle, expected, commit, dest):
+def verify(bundle, expected, commit, dest, mode=None):
     require(re.fullmatch("[0-9a-f]{64}", expected) and digest(bundle / "manifest.json") == expected, "Manifest digest mismatch")
     manifest = json.loads((bundle / "manifest.json").read_text())
     require(RELEASE.fullmatch(manifest["release"]) and manifest["commit"] == commit == manifest["release"][:40],
             "Unexpected release commit")
-    require(set(manifest["archives"]) == set(PARTS) and manifest["migrations"], "Incomplete manifest")
+    from planner import MODES
+    if mode is None:
+        mode = "coordinated" if manifest["mode"] == "coordinated" else "full"
+    require(mode in MODES and mode != "none" and manifest["mode"] == mode and
+            re.fullmatch("[0-9a-f]{64}", manifest["contract"]), "Incorrect component selection")
+    selected = MODES[mode]
+    require(set(manifest["archives"]) == {*selected, "db"} and manifest["migrations"], "Incomplete manifest")
     dest.mkdir(parents=True, exist_ok=False)
-    for part in PARTS:
+    for part in (*selected, "db"):
         path = bundle / (part + ".zip")
         require(digest(path) == manifest["archives"][part], "Archive digest mismatch")
         with zipfile.ZipFile(path) as archive:
@@ -138,8 +156,12 @@ def verify(bundle, expected, commit, dest):
                         "Ambiguous archive member")
                 names.add(item.filename.casefold())
                 archive.extract(item, dest / part)
-    require(check_runtime(dest / "api") == manifest["runtime"], "Manifest runtime mismatch")
-    for part in ("api", "web"):
+    if "api" in selected:
+        require(check_runtime(dest / "api") == manifest["runtime"], "Manifest runtime mismatch")
+    if "web" in selected:
+        require(f'<meta name="ligacup-contract" content="{manifest["contract"]}">' in
+                (dest / "web/index.html").read_text(encoding="utf-8"), "Browser contract mismatch")
+    for part in selected:
         require((dest / part / "release-id.txt").read_text() == manifest["release"], "Embedded release mismatch")
     return manifest
 
@@ -148,5 +170,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("release")
+    parser.add_argument("--mode", default="full")
     args = parser.parse_args()
-    build(args.out.resolve(), args.release)
+    build(args.out.resolve(), args.release, args.mode)

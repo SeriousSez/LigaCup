@@ -42,8 +42,10 @@ export class LiveService {
         this.currentSlug = slug;
         this.state.set('connecting');
 
+        const contract = document.querySelector<HTMLMetaElement>('meta[name="ligacup-contract"]')?.content;
+        const query = contract ? '?contract=' + encodeURIComponent(contract) : '';
         this.connection = new HubConnectionBuilder()
-            .withUrl(`${environment.apiBaseUrl}/hubs/live`, {
+            .withUrl(`${environment.apiBaseUrl}/hubs/live${query}`, {
                 accessTokenFactory: async () => (await this.auth.validToken()) ?? '',
             })
             .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])

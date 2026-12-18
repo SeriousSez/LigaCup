@@ -25,7 +25,7 @@ runs:
       shell: bash
       run: sudo apt-get update -qq && sudo apt-get install -y age
     - name: Build the registration migration rehearsal bundle
-      if: inputs.target == 'Staging' && env.APPROVED_MIGRATION == '20261217052333_TeamDiscovery'
+      if: inputs.target == 'Staging' && env.MIGRATE == 'true'
       shell: bash
       run: bash scripts/release/build-registration-rehearsal.sh
     - name: Verify target and archive a tested recovery point
@@ -33,7 +33,12 @@ runs:
       env:
         TARGET: ${{ inputs.target }}
         MANIFEST_SHA: ${{ inputs.manifest }}
-      run: python scripts/release/deploy.py prepare "$TARGET"
+      run: |
+        if [[ "$TARGET" == Staging ]]; then
+          python scripts/release/rollout.py prepare
+        else
+          python scripts/release/deploy.py prepare "$TARGET"
+        fi
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       id: backup
       with:
@@ -47,8 +52,24 @@ runs:
         TARGET: ${{ inputs.target }}
         MANIFEST_SHA: ${{ inputs.manifest }}
         RECOVERY_ARTIFACT_ID: ${{ steps.backup.outputs.artifact-id }}
-      run: python scripts/release/deploy.py apply "$TARGET"
+      run: |
+        if [[ "$TARGET" == Staging ]]; then
+          python scripts/release/rollout.py apply
+        else
+          python scripts/release/deploy.py apply "$TARGET"
+        fi
+    - name: Restore verified prior components on failure
+      if: failure() && inputs.target == 'Staging'
+      shell: bash
+      env:
+        MANIFEST_SHA: ${{ inputs.manifest }}
+      run: python scripts/release/rollout.py recover
+    - name: Report component verification or last completed phase
+      if: always() && inputs.target == 'Staging'
+      shell: bash
+      run: python scripts/release/report.py
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
       with:
         name: evidence-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ runner.temp }}/ligacup-${{ inputs.target }}/evidence.json

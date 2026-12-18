@@ -165,8 +165,24 @@ else if (localReview) app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/a
     branch => branch.UseStagingAccess(app.Configuration, allowedOrigins[0]));
 if (hosted != null)
 {
+    var contract = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .SingleOrDefault(a => a.Key == "LigaCupContract")?.Value;
+    if (app.Environment.IsStaging() && contract?.Length != 64)
+        throw new InvalidOperationException("Missing browser contract.");
     app.Use(async (context, next) =>
     {
+        // A tab can outlive a coordinated cutover, even after another tab signs in.
+        // This is a compatibility check, independent of authentication and authorization.
+        var client = context.Request.Headers["X-LigaCup-Contract"].ToString();
+        if (context.Request.Path.StartsWithSegments("/hubs"))
+            client = context.Request.Query["contract"].ToString();
+        if (client.Length > 0 && client != contract)
+        {
+            context.Response.StatusCode = StatusCodes.Status412PreconditionFailed;
+            return;
+        }
+        if (context.Request.Path == "/api/ready" && contract != null)
+            ReadinessHeaders.Set(context.Response, contract);
         if (context.Request.Method is not ("GET" or "HEAD" or "OPTIONS")
             && File.Exists(Path.Combine(AppContext.BaseDirectory, "release-readonly.flag")))
         {

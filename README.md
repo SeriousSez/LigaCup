@@ -204,6 +204,6 @@ Dry-run inventories data and assets. Review its warnings and orphan list before 
 
 ## Simply.com deployment
 
-LIGA3C replaces the legacy workflow in this checkout. CI builds a credential-free, versioned candidate, runs the database and frontend regressions, and rehearses promotion against isolated directories. The release workflow defaults to **prepare**. Staging requires owner setup and a manual first release. Production requires a fresh protected-`main` dispatch, the exact candidate verified on staging, and a recorded native GitHub environment approval.
+The [managed staging runbook](docs/deployment.md) describes change-aware releases. The protected release workflow calls CI on pushes, compares each installed component with the candidate and packages the selected applications. Manual dispatch defaults to **prepare**. Production is disabled. Its protected-main and recorded environment approval requirements remain in place.
 
 The owner must retire the remote legacy workflow before enabling releases, confirm the application roots and IIS architecture, configure separate authentication and recovery settings, and verify environment protection. The runbook covers these steps, the rollback boundary after writes reopen, and local validation commands. [LIGA3C deployment foundation](docs/reviews/LIGA3C-deployment-foundation.md)

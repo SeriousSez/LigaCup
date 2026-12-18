@@ -65,9 +65,12 @@ def overlays(tree, target, env, release):
         # Classic ASP.NET detects the source encoding from its BOM. Set it in
         # the generated overlay even when an editor saves the template without one.
         template = Path(__file__).with_name("staging-login.aspx").read_bytes().decode("utf-8-sig")
-        (tree / "web/staging-login.aspx").write_bytes(template.encode("utf-8-sig"))
+        if (tree / "web").is_dir():
+            (tree / "web/staging-login.aspx").write_bytes(template.encode("utf-8-sig"))
     for part in ("api", "web"):
         path = tree / part / "web.config"
+        if not (tree / part).is_dir():
+            continue
         root = ET.parse(path).getroot()
         server = root.find("system.webServer")
         require(server is not None, "IIS template missing")
@@ -115,6 +118,8 @@ def overlays(tree, target, env, release):
             for key, value in config.items():
                 ET.SubElement(values, "environmentVariable", name=key, value=value)
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+    if not (tree / "web").is_dir():
+        return
     browser = {"apiBaseUrl": "https://" + target.api, "release": release}
     if stage and env.get("MAPS_BROWSER_KEY"):
         browser["mapsBrowserKey"] = env["MAPS_BROWSER_KEY"]
@@ -178,6 +183,8 @@ def smoke(target, manifest, tree, gate, api_only=False):
     stage = target.env == "Staging"
     def ready():
         code, data, headers = get(target.api, "/api/ready", gate)
+        if manifest.get("verifyContract") and headers.get("X-LigaCup-Contract") != manifest["contract"]:
+            return False
         return code == 200 and (not stage or "noindex" in headers.get("X-Robots-Tag", "")) and json.loads(data) == {
             "environment": target.env, "migration": manifest["migrations"][-1], "release": manifest["release"]}
     wait_for(ready)
@@ -401,8 +408,12 @@ def prepare(dirs, env, target, manifest, tree, work, initial):
         require(proof["afterMigration"]["digest"] == env["REGISTRATION_DATA_DIGEST"],
                 "Frozen data differs from approved rehearsal")
         receipt["registrationRehearsal"] = proof
+    seal(backup, work, receipt, env)
+
+
+def seal(backup, work, receipt, env):
     (backup / "recovery.json").write_text(json.dumps(receipt))
-    tar = tree.parent / "recovery.tar.gz"
+    tar = backup.parent / "recovery.tar.gz"
     with tarfile.open(tar, "w:gz") as archive:
         archive.add(backup, arcname="recovery")
     encrypted = work / "recovery.age"
@@ -503,6 +514,8 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=["prepare", "apply"])
     parser.add_argument("environment", choices=["Staging", "Production"])
     args = parser.parse_args()
+    if args.environment == "Staging":
+        raise SystemExit("Managed staging requires a verified plan and rollout.py")
     try:
         execute(args.mode, args.environment)
     except ReleaseError as error:

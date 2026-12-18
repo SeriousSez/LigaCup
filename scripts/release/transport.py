@@ -220,6 +220,8 @@ class Directory:
             require(not write, "Target marker is read-only")
         elif name == "ligacup-files.json" or self.part == "api" and name in {"app_offline.htm", "release-readonly.flag"}:
             return
+        elif self.staging and self.part == "web" and name in {"ligacup-deployment.config", "ligacup-operation.config"}:
+            return
         elif self.part == "web" and name == "runtime-config.json":
             return
         elif self.staging and self.part == "web" and name == "staging-login.aspx":
