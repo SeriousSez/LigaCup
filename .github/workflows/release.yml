@@ -7,7 +7,10 @@ on:
         required: true
         type: choice
         default: prepare
-        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, registration-maintenance]
+        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, registration-maintenance, mail-headers-staging]
+      mail_ids:
+        description: Up to three staging submission review IDs, separated by commas
+        type: string
       force_full:
         description: Rebuild both staging components after verifying installed state
         type: boolean
@@ -40,6 +43,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  mail-headers-staging:
+    if: >-
+      github.repository == 'SeriousSez/LigaCup' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/feature/ligacup-2.0' && inputs.target == 'mail-headers-staging' &&
+      vars.STAGING_ENABLED == 'true' && vars.PRODUCTION_ENABLED == 'false'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Require the reviewed staging revision
+        env:
+          APPROVED: ${{ vars.APPROVED_STAGING_COMMIT }}
+        run: test "$APPROVED" = "$GITHUB_SHA"
+      - name: Check only test headers and MIME structure without changing read state
+        env:
+          REVIEW_IDS: ${{ inputs.mail_ids }}
+          MAIL_PASSWORD: ${{ secrets.SMTP_PASSWORD_STAGING }}
+        run: python scripts/release/mail_headers.py
+
   inspect-staging:
     if: >-
       github.repository == 'SeriousSez/LigaCup' && github.event_name == 'workflow_dispatch' &&
@@ -290,6 +317,9 @@ jobs:
           target: Staging
           artifact: ${{ needs.candidate.outputs.artifact }}
           manifest: ${{ needs.candidate.outputs.manifest }}
+          mail-password: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_PASSWORD_STAGING || '' }}
+          mail-signup: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_SIGNUP_STAGING || '' }}
+          mail-change: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_CHANGE_STAGING || '' }}
         env:
           STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
           PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}

@@ -53,16 +53,11 @@ Successful proof consumption deletes the user's outstanding account tokens and r
 | --- | --- |
 | `Accounts__Enabled` | Staging is always enabled behind the tester gate. Other environments default to false. Development requires explicit loopback-only server bindings and a loopback first allowed client origin. |
 | `Cors__AllowedOrigins__0` | Trusted web origin used to construct local links. Hosted origins must match the configured site exactly. |
-| `Accounts__ApprovedRelease` | Production only. Exact verified installed release in the private environment file. |
-| `Accounts__ExpiresUtc` | Production only. Private UTC cutoff matching the effective value in `yyyy-MM-ddTHH:mm:ssZ` form. Staging has no cutoff. |
-| `Email__ExternalDelivery` | Keep false for all tests. Development and testing cannot select SMTP. Staging refuses activation with external delivery enabled. |
-| `Email__SenderAuthorized` | Future production approval of the fixed sender `info@ligacupfodbold.dk`. Both this flag and external delivery must be true in the private production file and effective settings. |
-| `Email__Host`, `Email__Port` | Provider-confirmed authenticated SMTP submission hostname and STARTTLS port. Port defaults to 587. TLS is required. |
-| `Email__User`, `Email__Password` | Provider-issued login and secret supplied through protected configuration. Never include these in a candidate or source control. |
+| Account mail | See the [staging SMTP policy and credential runbook](account-mail.md). Production account launch and delivery stay closed in this revision. Legacy release, time and sender flags cannot enable them. |
 
 Development captures one JSON message per delivery under the API content root in `App_Data/account-mail`, outside the web root. The test harness uses a disposable directory. Unit tests use an in-memory sink. Treat capture files as sensitive until destroyed. No API reads them. Do not retain request bodies, tokens, credentials or sensitive links in logs, analytics or screenshots. The delivery queue is bounded and in memory. An interruption can lose a queued message. Request another link after the cooldown. [LIGA6C](backlog.md) tracks durable delivery, retry monitoring, sensitive payload protection and retention.
 
-The provider endpoint, mailbox login, permission to send from the branded address, TLS certificate chain, domain authentication and bounce handling still need operator confirmation. Check SPF, DKIM and DMARC alignment with the authorized provider. No SMTP connection or external delivery was tested. [Staging](staging-participants.md) uses a session-specific test inbox with one-time pickup, a ten-minute reset expiry and no external delivery.
+[Staging](staging-participants.md) always keeps a session-specific test inbox with one-time pickup and a ten-minute reset expiry. A signed owner request can also submit a copy to an explicitly approved address. The ordinary staging password alone never authorizes SMTP.
 
 ## Migration and rollback
 

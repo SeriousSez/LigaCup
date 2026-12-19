@@ -1,3 +1,5 @@
+import { stagingLogin } from '../app/core/account-link';
+
 const apiOrigins: Record<string, string> = {
     'https://ligacupfodbold.dk': 'https://api.ligacupfodbold.dk',
     'https://staging.ligacupfodbold.dk': 'https://staging.api.ligacupfodbold.dk',
@@ -28,7 +30,7 @@ export const environment = {
                 credentials: 'include', cache: 'no-store', redirect: 'error',
             });
             if (access.status === 403) {
-                location.replace('/staging-login.aspx');
+                location.replace(stagingLogin());
                 throw new Error('Staging sign-in required.');
             }
         }

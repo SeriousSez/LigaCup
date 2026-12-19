@@ -1,4 +1,5 @@
 import { StagingMail } from './staging-mail';
+import { takeAccountLink } from '../../core/account-link';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ export class Access {
   readonly da=this.a.da;
   readonly action=inject(ActivatedRoute).snapshot.data['action'] as 'signup'|'verify'|'forgot'|'reset'|'confirm-email';
   readonly returnUrl=inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl');
-  private token=location.hash.slice(1);
+  private token='';
   readonly step=signal(1);
   readonly busy=signal(false);
   readonly problem=signal('');
@@ -43,7 +44,11 @@ export class Access {
 
   constructor(){
     const info=inject(Router).currentNavigation()?.extras.info;
-    if(this.token) history.replaceState(history.state,'',location.pathname);
+    const link=takeAccountLink(this.action);
+    if(link) {
+      this.token=link.token;
+      if(link.language) this.a.i.setLanguage(link.language);
+    }
     else if(this.a.staging() && typeof info==='string') this.token=info;
   }
   go(n:number){

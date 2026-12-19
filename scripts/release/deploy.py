@@ -239,6 +239,8 @@ def smoke(target, manifest, tree, gate, api_only=False):
 
 
 def allowed(part, name):
+    if part == "api" and name == "ligacup-mail.config":
+        return  # Directory.check also requires the staging API target.
     if part == "web" and name in ("runtime-config.json", "staging-login.aspx"):
         return
     artifact_name(part, name)

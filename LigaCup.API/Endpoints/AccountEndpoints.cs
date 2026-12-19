@@ -20,7 +20,7 @@ public record PasswordChange(string Password, string NewPassword, string Confirm
 
 public static class AccountEndpoints
 {
-    private record Delivery(AccountMessage Message, AccountPurpose Purpose, int UserId);
+    private record Delivery(AccountMessage Message, AccountPurpose Purpose, int UserId, string? CurrentAddress);
     internal static int AccountId(this HttpContext http) => int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     internal static User Account(this HttpContext http) => (User)http.Items[typeof(User)]!;
     internal static DateTime Now(this LigaCupContext db) => db.CapacityClock.GetUtcNow().UtcDateTime;
@@ -58,7 +58,8 @@ public static class AccountEndpoints
                 await tx.CommitOwnedAsync(ct);
                 if (http.Items[typeof(Delivery)] is Delivery mail)
                 {
-                    if (capture != null) capture.Capture(http, mail.Message, mail.Purpose, mail.UserId);
+                    if (capture != null) http.RequestServices.GetRequiredService<AccountDelivery>()
+                        .Stage(http, mail.Message, mail.CurrentAddress, mail.Purpose, mail.UserId, capture);
                     else http.RequestServices.GetRequiredService<IAccountMail>().Enqueue(mail.Message);
                 }
                 if (capture != null && http.Items[typeof(StagingCapture)] is User verified)
@@ -197,14 +198,14 @@ public static class AccountEndpoints
         var previous = db.AccountTokens.Where(t => t.UserId == user.Id && t.Purpose == purpose);
         if (await previous.AnyAsync(t => t.IssuedUtc > now.AddMinutes(-1)) ||
             await previous.CountAsync(t => t.IssuedUtc > now.AddHours(-1)) >= 5) return;
-        await previous.Where(t => t.ExpiresUtc <= now).ExecuteDeleteAsync();
+        // Expired short reset proofs still count towards the rolling issuance limit.
+        await previous.Where(t => t.ExpiresUtc <= now && t.IssuedUtc <= now.AddHours(-1)).ExecuteDeleteAsync();
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var minutes = purpose == AccountPurpose.Reset ? settings.ResetMinutes : 1440;
         db.AccountTokens.Add(new AccountToken { UserId = user.Id, Address = address, Digest = Digest(purpose, token),
             IssuedUtc = now, ExpiresUtc = now.AddMinutes(minutes), Purpose = purpose });
-        var route = purpose switch { AccountPurpose.Verify => "verify", AccountPurpose.ChangeEmail => "confirm-email", _ => "reset" };
-        var link = $"{settings.Origin}/account/{route}#{token}";
-        h.Items[typeof(Delivery)] = new Delivery(AccountDelivery.Template(address, purpose, language, link, minutes), purpose, user.Id);
+        var message = AccountTemplate.Render(settings, address, purpose, language, token, minutes, user.FirstName);
+        h.Items[typeof(Delivery)] = new Delivery(message, purpose, user.Id, user.Email);
     }
 
     private static async Task<IResult> Consume(AccountProof input, AccountPurpose purpose, HttpContext h, LigaCupContext db)

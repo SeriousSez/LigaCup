@@ -1,6 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Accounts } from '../../core/accounts';
+import { accountLink } from '../../core/account-link';
 
 const routes = { Verify: 'verify', Reset: 'reset', ChangeEmail: 'confirm-email' };
 export type Purpose = keyof typeof routes;
@@ -15,7 +16,7 @@ export type Purpose = keyof typeof routes;
         <p>{{mail.note}}</p>
         <button type="button" class="primary" (click)="follow()">{{mail.title}}</button>
       } @else {
-        <p>{{da()?'Ingen mail sendes eksternt. Åbn mailen her inden for 10 minutter.':'No external email is sent. Open the message here within 10 minutes.'}}</p>
+        <p>{{da()?'Åbn din private testmail her inden for 10 minutter. Kun godkendte mailtests kan sende til en rigtig indbakke.':'Open your private test email here within 10 minutes. Only approved email tests can send to a real inbox.'}}</p>
         @if (purpose()==='Reset') {
           <p>{{da()?'Brug den browser, hvor du bekræftede kontoen eller loggede ind.':'Use the browser where you verified this account or signed in.'}}</p>
         }
@@ -45,13 +46,16 @@ export class StagingMail {
     this.problem.set('');
     const purpose = this.purpose(), address = this.address();
     try {
-      const mail = await this.accounts.post<{subject:string; to:string; body:string}>('/staging-mail', {address,purpose});
-      const [title, link, note] = mail.body.split('\n\n');
+      const mail = await this.accounts.post<{subject:string; to:string; body:string; action:string; submission:string}>('/staging-mail', {address,purpose});
+      const [, link, note] = mail.body.split('\n\n');
       const target = new URL(link);
-      if (target.origin !== location.origin || target.pathname !== '/account/'+routes[purpose] ||
-          !/^#[A-F0-9]{64}$/.test(target.hash)) throw new Error();
-      this.token = target.hash.slice(1);
-      this.message.set({title, subject:mail.subject, to:mail.to, note});
+      const proof = accountLink(target.pathname,target.hash);
+      if (target.origin !== location.origin || target.pathname !== '/account/'+routes[purpose] || !proof) throw new Error();
+      this.token = proof.token;
+      const issue = !['Capture','PolicyBlocked','Queued','Accepted'].includes(mail.submission);
+      this.message.set({title:mail.action, subject:mail.subject, to:mail.to, note:issue
+        ? (this.da()?'Brug testmailen her. Ekstern afsendelse kunne ikke bekræftes. ':'Use this test email. External submission could not be confirmed. ')+note
+        : note});
     } catch {
       this.problem.set(this.da()?'Ingen ny mail i denne browser. Vent et minut, og bed om et nyt link.':
         'No new message in this browser. Wait a minute and request another link.');

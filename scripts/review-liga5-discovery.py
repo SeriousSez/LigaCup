@@ -389,4 +389,7 @@ def review(pw,password,site):
 
 
 if __name__=='__main__':
+    # Edge requests the development chunks in parallel after switching identities.
+    # The default five pending loopback connections can refuse a module on Windows.
+    base.ThreadingHTTPServer.request_queue_size = 64
     base.main(review,with_media=False,account_review=True)

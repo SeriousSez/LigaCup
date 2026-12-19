@@ -52,6 +52,30 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_mail_is_an_encrypted_staging_api_overlay_only(self):
+        from unittest.mock import Mock
+        from rollout import MAIL_FILE
+        for part in bundle.PARTS:
+            for name in (MAIL_FILE, MAIL_FILE.upper(), "assets/" + MAIL_FILE):
+                with self.assertRaises(bundle.ReleaseError):
+                    bundle.artifact_name(part, name)
+        for stage, part in ((False, "api"), (False, "web"), (True, "web")):
+            with self.assertRaises(bundle.ReleaseError):
+                Directory.check(Mock(staging=stage, part=part), MAIL_FILE, write=True)
+        Directory.check(Mock(staging=True, part="api"), MAIL_FILE, write=True)
+        workflow = (bundle.ROOT / ".github/workflows/release.yml").read_text()
+        before, staging = workflow.split("\n  staging:\n")
+        before, header_job = before.split("\n  mail-headers-staging:\n")
+        header_job, rest = header_job.split("\n  inspect-staging:\n")
+        self.assertIn("github.event_name == 'workflow_dispatch'", header_job)
+        self.assertIn("environment: staging", header_job)
+        self.assertEqual(header_job.count("secrets."), 1)
+        self.assertIn("secrets.SMTP_PASSWORD_STAGING", header_job)
+        staging, after = staging.split("\n  review:\n")
+        for secret in ("SMTP_SIGNUP_STAGING", "SMTP_CHANGE_STAGING", "SMTP_PASSWORD_STAGING"):
+            self.assertNotIn(secret, before + rest + after)
+            self.assertEqual(staging.count("secrets." + secret), 1)
+
     def test_browser_runtime_and_local_maps_configuration_are_excluded_from_candidates(self):
         for part in bundle.PARTS:
             for path in ("maps.local.json", "runtime-config.json"):
@@ -195,6 +219,23 @@ class ProtectionTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("TEST_CANDIDATE"), "Set TEST_CANDIDATE to a built release directory")
 class CandidateTests(unittest.TestCase):
+    def test_release_tool_seals_mail_before_transfer(self):
+        from rollout import MAIL_FILE
+        tree = self.root / "tree"
+        bundle.verify(self.candidate, self.sha, self.manifest["commit"], tree)
+        self.assertFalse(any(tree.rglob(MAIL_FILE)))
+        output = self.root / MAIL_FILE
+        command = ["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"), "seal-staging-mail",
+                   self.manifest["release"], str(output)]
+        env = dict(os.environ, JWT_KEY="s" * 48, Email__Mode="ApprovedStaging", Email__Signup="owner@sample.dk",
+                   Email__Change="other@sample.dk", Email__Password="fixture-only-do-not-log")
+        for valid in (False, True):
+            run = subprocess.run(command, env=env if valid else dict(env, Email__Password=""), capture_output=True)
+            self.assertEqual(valid, run.returncode == 0)
+            self.assertEqual(valid, output.exists())
+            for key in ("Email__Password", "Email__Signup", "Email__Change"):
+                self.assertNotIn(env[key].encode(), run.stdout + run.stderr + (output.read_bytes() if valid else b""))
+
     def setUp(self):
         self.candidate = Path(os.environ["TEST_CANDIDATE"]).resolve()
         self.manifest = json.loads((self.candidate / "manifest.json").read_text())

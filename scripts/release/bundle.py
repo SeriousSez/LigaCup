@@ -41,6 +41,7 @@ def safe_name(name):
 def artifact_name(part, name):
     require(safe_name(name), "Invalid artifact member")
     pieces = name.lower().split("/")
+    require(pieces[-1] != "ligacup-mail.config", "Private mail configuration in artifact")
     require(not set(pieces).intersection({"uploads", "logs", "app_data", "node_modules", "private-media", "staging", "staging.api"})
             and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v", ".webm", ".mov", ".ogv"))
             and not (pieces[-1].startswith("appsettings.") and pieces[-1] != "appsettings.json")

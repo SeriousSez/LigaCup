@@ -41,6 +41,11 @@ protected void Page_Load(object sender, EventArgs e)
 </form>
 <script>
 const form = document.querySelector('form');
+// IIS redirects the path to ReturnUrl. The browser carries the fragment, never the server.
+const path = new URLSearchParams(location.search).get('ReturnUrl');
+const action = /^\/account\/(verify|reset|confirm-email)$/.test(path) && /^#[A-F0-9]{64}(?:\.(da|en))?$/.test(location.hash)
+    ? path + location.hash : null;
+if (location.hash) history.replaceState(null, '', location.pathname);
 form.addEventListener('submit', async event => {
     event.preventDefault();
     const button = form.querySelector('button');
@@ -52,7 +57,13 @@ form.addEventListener('submit', async event => {
             body: new URLSearchParams(new FormData(form))
         });
         if (response.status !== 204) throw new Error();
-        form.submit();
+        if (!action) return form.submit();
+        const login = await fetch('/staging-login.aspx', {
+            method: 'POST', credentials: 'same-origin',
+            body: new URLSearchParams(new FormData(form))
+        });
+        if (!login.ok || !login.redirected || login.url !== location.origin + '/') throw new Error();
+        location.replace(action);
     } catch {
         form.querySelector('[role=alert]').textContent = 'Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.';
         button.disabled = false;

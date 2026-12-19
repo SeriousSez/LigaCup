@@ -70,15 +70,16 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
         http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == user.Id.ToString() ||
         http.Items[StagingAccess.SessionClaim] is string session && pending.TryGetValue(("verify", session, user.Id), out _);
 
-    private sealed record Envelope(DateTimeOffset Until, byte[] Data);
+    private sealed record Envelope(DateTimeOffset Until, byte[] Data, SubmissionReport Report);
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
-    public void Capture(HttpContext http, AccountMessage message, AccountPurpose purpose, int userId)
+    internal void Capture(HttpContext http, AccountMessage message, AccountPurpose purpose, int userId, SubmissionReport report)
     {
         if (http.Items[StagingAccess.SessionClaim] is not string session) return;
         if (purpose == AccountPurpose.Verify)
             pending.Set(("verify", session, userId), true,
                 new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(8) });
-        var entry = new Envelope(clock.GetUtcNow() + Lifetime, messages.Protect(JsonSerializer.SerializeToUtf8Bytes(message)));
+        var entry = new Envelope(clock.GetUtcNow() + Lifetime,
+            messages.Protect(JsonSerializer.SerializeToUtf8Bytes(message with { Html = null })), report);
         lock (sync) pending.Set(Key(session, message.To, purpose), entry,
             new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = Lifetime });
     }
@@ -96,7 +97,9 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
             if (!pending.TryGetValue<Envelope>(key, out var item) || item == null) return Results.NotFound();
             pending.Remove(key);
             if (item.Until <= clock.GetUtcNow()) return Results.NotFound();
-            return Results.Ok(JsonSerializer.Deserialize<AccountMessage>(messages.Unprotect(item.Data)));
+            var mail = JsonSerializer.Deserialize<AccountMessage>(messages.Unprotect(item.Data))!;
+            return Results.Ok(new { mail.To, mail.Subject, mail.Body, mail.Action,
+                submission = item.Report.Result.ToString(), item.Report.ReviewId });
         }
     }
 

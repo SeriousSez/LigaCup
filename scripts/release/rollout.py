@@ -25,6 +25,8 @@ from installed import LOCK, RECEIPT, RECORD, PARTS, canonical, sha
 from registration_fixture_cleanup import mysql_session
 from transport import Directory, Remote, Target
 
+MAIL_FILE = "ligacup-mail.config"
+
 
 @contextmanager
 def connections(env, target):
@@ -73,9 +75,10 @@ def policy(plan):
 
 
 class Rollout:
-    def __init__(self, env):
+    def __init__(self, env, mail=None):
         installed.guard(env)
         self.env = env
+        self.mail = mail or {}
         self.target = Target("Staging")
         self.work = Path(env["RUNNER_TEMP"]) / "ligacup-Staging"
         self.backup = self.work / "restore"
@@ -108,6 +111,17 @@ class Rollout:
                 "Wrong workflow artifact")
         deploy.validate(e, self.target, manifest)
         deploy.overlays(tree, self.target, e, self.release)
+        if self.api:
+            # Reuse the exact sealed bytes for prepare, apply and any recovery.
+            sealed = self.work / MAIL_FILE
+            if not self.journal.exists():
+                require(self.mail.get("Email__Mode") in ("Capture", "ApprovedStaging"),
+                        "Missing staging delivery mode")
+                subprocess.run(["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"),
+                                "seal-staging-mail", self.release, str(sealed)],
+                               env={**self.mail, "JWT_KEY": e["JWT_KEY"], "PATH": e["PATH"],
+                                    "HOME": e["HOME"]}, check=True, stdout=subprocess.DEVNULL)
+            shutil.copyfile(sealed, tree / "api" / MAIL_FILE)
         return manifest
 
     def inspect(self, dirs, manifest, tree, locked=False, offline=False):
@@ -341,7 +355,8 @@ class Rollout:
 
 
 def execute(action):
-    job = Rollout(dict(os.environ))
+    mail = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("Email__") and os.environ[k]}
+    job = Rollout(dict(os.environ), mail)
     if action == "prepare":
         job.work.mkdir(mode=0o700)
     elif not job.journal.exists() and action == "recover":

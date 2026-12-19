@@ -9,6 +9,7 @@ node_modules/
 
 # The tournament database is data, never source. Keep it out of the repo.
 App_Data/
+ligacup-mail.config
 *.db
 *.db-shm
 *.db-wal

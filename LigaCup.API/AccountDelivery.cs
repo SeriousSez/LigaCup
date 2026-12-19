@@ -1,5 +1,6 @@
 using System.Net;
-using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using LigaCup.Domain.Entities;
@@ -33,27 +34,7 @@ public sealed record AccountLaunch(bool Local, string Origin, DateTimeOffset Unt
             return new(true, web.GetLeftPart(UriPartial.Authority), DateTimeOffset.MaxValue, reset,
                 env.IsEnvironment("Testing") ? null : Path.Combine(env.ContentRootPath, "App_Data", "account-mail"));
         }
-        if (!env.IsProduction()) return closed;
-        var site = HostedDatabase.For(env.EnvironmentName);
-        var path = Path.Combine(env.ContentRootPath, $"appsettings.{site.Environment}.json");
-        if (!File.Exists(path)) return closed;
-        using var approval = new ConfigurationManager();
-        using var file = File.OpenRead(path);
-        approval.AddJsonStream(file);
-        var hostedOrigin = "https://" + site.WebHost;
-        if (string.IsNullOrEmpty(release) || approval["Accounts:ApprovedRelease"] != release ||
-            config["Accounts:ApprovedRelease"] != release || !approval.GetValue<bool>("Accounts:Enabled") ||
-            approval["Accounts:ExpiresUtc"] != config["Accounts:ExpiresUtc"] ||
-            !DateTimeOffset.TryParseExact(approval["Accounts:ExpiresUtc"], "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var until) ||
-            config.GetSection("Cors:AllowedOrigins").Get<string[]>() is not [var allowed] || allowed != hostedOrigin ||
-            config["AllowedHosts"] != site.ApiHost) return closed;
-        site.Validate(config);
-        if (env.IsProduction() && (!approval.GetValue<bool>("Email:ExternalDelivery") ||
-            !config.GetValue<bool>("Email:ExternalDelivery") || !approval.GetValue<bool>("Email:SenderAuthorized") ||
-            !config.GetValue<bool>("Email:SenderAuthorized") ||
-            new[] { "Host", "User", "Password" }.Any(k => string.IsNullOrWhiteSpace(config["Email:" + k])))) return closed;
-        return new(false, hostedOrigin, until, reset, null);
+        return closed; // Production accounts and SMTP require a separate launch review.
     }
 
     public bool Allows(HttpContext http) => Enabled && (Local
@@ -61,22 +42,58 @@ public sealed record AccountLaunch(bool Local, string Origin, DateTimeOffset Unt
         : HttpMethods.IsGet(http.Request.Method) || http.Request.Headers.Origin == Origin);
 }
 
-public sealed record AccountMessage(string To, string Subject, string Body);
-public interface IAccountMail { void Enqueue(AccountMessage message); }
+public sealed record AccountMessage(string To, string Subject, string Body, string Action, string? Html)
+{
+    public override string ToString() => "Account email";
+}
 
-// Only enqueue after the database commit. No message bodies or provider errors enter application logs.
-public sealed class AccountDelivery(AccountLaunch launch, IHostEnvironment env, IConfiguration config,
+public interface IAccountMail
+{
+    void Enqueue(AccountMessage message);
+}
+
+internal enum Submission
+{
+    Capture, PolicyBlocked, Limited, Queued, Busy, Accepted, AuthenticationFailed, ConnectionFailed,
+    Timeout, TemporaryRejection, RecipientRejected, PermanentRejection, Failed
+}
+
+internal sealed class SubmissionReport
+{
+    public volatile Submission Result;
+    public string? ReviewId { get; init; }
+}
+
+internal sealed class AccountDelivery(AccountLaunch launch, StagingMailPolicy policy, AccountSmtp smtp,
     ILogger<AccountDelivery> logger) : BackgroundService, IAccountMail
 {
-    private readonly Channel<AccountMessage> messages = Channel.CreateBounded<AccountMessage>(100);
+    private record Work(AccountMessage Message, SubmissionReport? Report);
+    private readonly Channel<Work> messages = Channel.CreateBounded<Work>(100);
+
     public void Enqueue(AccountMessage message)
     {
-        if (!messages.Writer.TryWrite(message)) logger.LogWarning("Account delivery queue full.");
+        if (launch.Local && launch.Capture != null && !messages.Writer.TryWrite(new(message, null)))
+            logger.LogWarning("Local account capture queue full.");
+    }
+
+    // Only the protected staging path can queue external work. Never retain HttpContext.
+    public void Stage(HttpContext http, AccountMessage message, string? currentAddress, AccountPurpose purpose,
+        int userId, StagingCapture capture)
+    {
+        var result = policy.Decide(http, currentAddress, message.To, purpose);
+        var report = new SubmissionReport { Result = result,
+            ReviewId = result == Submission.Queued ? Guid.NewGuid().ToString("N") : null };
+        capture.Capture(http, message, purpose, userId, report);
+        if (report.Result == Submission.Queued && !messages.Writer.TryWrite(new(message, report)))
+        {
+            report.Result = Submission.Busy;
+            logger.LogWarning("Account delivery queue full.");
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var message in messages.Reader.ReadAllAsync(stoppingToken))
+        await foreach (var work in messages.Reader.ReadAllAsync(stoppingToken))
         {
             try
             {
@@ -85,35 +102,80 @@ public sealed class AccountDelivery(AccountLaunch launch, IHostEnvironment env, 
                 {
                     Directory.CreateDirectory(launch.Capture);
                     var path = Path.Combine(launch.Capture, Guid.NewGuid().ToString("N"));
-                    await File.WriteAllTextAsync(path + ".tmp", JsonSerializer.Serialize(message), stoppingToken);
+                    await File.WriteAllTextAsync(path + ".tmp", JsonSerializer.Serialize(work.Message), stoppingToken);
                     File.Move(path + ".tmp", path + ".json");
                 }
-                else if (env.IsProduction() && !launch.Local)
-                {
-                    using var client = new SmtpClient(config["Email:Host"], config.GetValue("Email:Port", 587))
-                    {
-                        EnableSsl = true,
-                        Credentials = new NetworkCredential(config["Email:User"], config["Email:Password"])
-                    };
-                    using var mail = new MailMessage("info@ligacupfodbold.dk", message.To, message.Subject, message.Body);
-                    await client.SendMailAsync(mail, stoppingToken);
-                }
+                else if (launch.Staging && policy.Settings.Mode == "ApprovedStaging" && work.Report != null)
+                    work.Report.Result = await smtp.Submit(policy.Settings, work.Message, work.Report.ReviewId!, stoppingToken);
             }
-            catch (Exception) { logger.LogWarning("Could not deliver account email. Request a new link."); }
+            catch (Exception)
+            {
+                if (work.Report != null) work.Report.Result = Submission.Failed;
+                logger.LogWarning("Account message unavailable. Request a new link.");
+            }
         }
     }
+}
 
-    public static AccountMessage Template(string address, AccountPurpose purpose, string language, string link, int minutes)
+internal sealed class StagingMailPolicy
+{
+    public StagingMailSettings Settings { get; }
+    private readonly string? release;
+    private readonly byte[]? key;
+    private readonly TimeProvider clock;
+    private readonly List<(DateTimeOffset At, string Address)> attempts = [];
+
+    public StagingMailPolicy(StagingMailSettings settings, string? release, string? root, TimeProvider clock)
     {
-        var english = language == "en";
-        var title = purpose switch
+        settings.Validate();
+        Settings = settings;
+        this.release = release;
+        this.clock = clock;
+        if (settings.Mode == "ApprovedStaging" && !string.IsNullOrEmpty(release) && root is { Length: >= 32 })
+            key = HMACSHA256.HashData(Encoding.UTF8.GetBytes(root),
+                "LigaCup/Staging/mail-approval/v1"u8);
+    }
+
+    public static StagingMailPolicy Load(IHostEnvironment env, AccountLaunch launch, IConfiguration config, string? release)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, StagingMailSettings.FileName);
+        if (!env.IsStaging() || !launch.Staging || !launch.Enabled || release == null || !File.Exists(file))
+            return new(new(), null, null, TimeProvider.System);
+        var root = config["Jwt:Key"]!;
+        return new(StagingMailSettings.Open(File.ReadAllBytes(file), root, release), release, root, TimeProvider.System);
+    }
+
+    public Submission Decide(HttpContext http, string? source, string destination, AccountPurpose purpose)
+    {
+        if (key == null) return Submission.Capture;
+        var path = http.Request.Path.Value;
+        var validAction = purpose switch
         {
-            AccountPurpose.Reset => english ? "Reset your password" : "Nulstil din adgangskode",
-            AccountPurpose.ChangeEmail => english ? "Confirm your new email address" : "Bekræft din nye e-mailadresse",
-            _ => english ? "Verify your email" : "Bekræft din e-mail"
+            AccountPurpose.Verify => path is "/api/account/signup" or "/api/account/resend",
+            AccountPurpose.Reset => path == "/api/account/forgot",
+            AccountPurpose.ChangeEmail => path == "/api/account/email",
+            _ => false
         };
-        var note = english ? $"The link expires in {minutes} minutes. If you did not request this, ignore this email."
-            : $"Linket udløber om {minutes} minutter. Hvis du ikke har bedt om dette, kan du se bort fra mailen.";
-        return new(address, "LIGA CUP · " + title, $"{title}\n\n{link}\n\n{note}\n\nLIGA CUP");
+        // The shared tester password, a user-supplied flag or an approved address alone is insufficient.
+        if (!validAction || !string.Equals(source, Settings.Signup, StringComparison.OrdinalIgnoreCase) ||
+            destination != (purpose == AccountPurpose.ChangeEmail ? Settings.Change : Settings.Signup) ||
+            http.Request.Headers.Origin != StagingAccess.WebOrigin || http.Items[StagingAccess.SessionClaim] == null ||
+            http.Request.Cookies["__Host-LigaCupStageApi"] is not { Length: > 0 } cookie ||
+            http.Request.Headers["X-LigaCup-Mail-Approval"].ToString() is not { Length: 64 } signature ||
+            signature.Any(c => !char.IsAsciiHexDigit(c))) return Submission.PolicyBlocked;
+        var payload = $"{release}\n{cookie}\n{path}\n{destination}";
+        var expected = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(payload));
+        if (!CryptographicOperations.FixedTimeEquals(expected, Convert.FromHexString(signature)))
+            return Submission.PolicyBlocked;
+
+        lock (attempts)
+        {
+            var now = clock.GetUtcNow();
+            attempts.RemoveAll(x => x.At <= now.AddHours(-1));
+            if (attempts.Count >= 8 || attempts.Count(x => x.Address == destination) >= 5)
+                return Submission.Limited;
+            attempts.Add((now, destination));
+        }
+        return Submission.Queued;
     }
 }
