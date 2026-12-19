@@ -14,7 +14,14 @@ namespace LigaCup.API.Endpoints;
 public record PersonalInfo(string FirstName, string LastName, string? Phone);
 public record Signup(PersonalInfo Person, string Email, string Password, string Confirmation, TeamProfile Team, string Language);
 public record MailRequest(string Email, string Language, string? Password);
-public record AccountProof(string Token, string Password, string? Confirmation);
+public record AccountProof(string Token, string Password, string? Confirmation)
+{
+    public override string ToString() => "Account proof";
+}
+public record Verification(string Token, string? RefreshToken)
+{
+    public override string ToString() => "Account verification";
+}
 public record PasswordChange(string Password, string NewPassword, string Confirmation);
 
 public static class AccountEndpoints
@@ -74,7 +81,7 @@ public static class AccountEndpoints
         open.MapPost("/signup", Create);
         open.MapPost("/resend", (MailRequest input, HttpContext h, LigaCupContext db) => Request(input, AccountPurpose.Verify, h, db));
         open.MapPost("/forgot", (MailRequest input, HttpContext h, LigaCupContext db) => Request(input, AccountPurpose.Reset, h, db));
-        open.MapPost("/verify", (AccountProof input, HttpContext h, LigaCupContext db) => Consume(input, AccountPurpose.Verify, h, db));
+        open.MapPost("/verify", Verify);
         open.MapPost("/reset", (AccountProof input, HttpContext h, LigaCupContext db) => Consume(input, AccountPurpose.Reset, h, db));
         open.MapPost("/confirm-email", (AccountProof input, HttpContext h, LigaCupContext db) => Consume(input, AccountPurpose.ChangeEmail, h, db));
 
@@ -211,24 +218,86 @@ public static class AccountEndpoints
         h.Items[typeof(Delivery)] = new Delivery(message, purpose, user.Id, user.Email);
     }
 
-    private static async Task<IResult> Consume(AccountProof input, AccountPurpose purpose, HttpContext h, LigaCupContext db)
+    private static async Task<AccountToken> Proof(string token, AccountPurpose purpose, HttpContext h, LigaCupContext db)
     {
-        if (input.Token is not { Length: 64 }) throw Invalid("token");
-        var hash = Digest(purpose, input.Token);
+        if (token is not { Length: 64 }) throw Invalid("token");
+        var hash = Digest(purpose, token);
         var proof = await db.AccountTokens.Include(t => t.User).SingleOrDefaultAsync(t =>
             t.Digest == hash && t.Purpose == purpose && t.User.IsActive, h.RequestAborted);
         if (proof == null || proof.ExpiresUtc <= db.Now() || await Taken(db, proof.Address, proof.UserId)) throw Invalid("token");
+        if (purpose != AccountPurpose.ChangeEmail && proof.Address != proof.User.Email?.ToLowerInvariant()) throw Invalid("token");
+        return proof;
+    }
+
+    private static bool SecureCookie(HttpContext http) =>
+        http.Request.IsHttps || !http.RequestServices.GetRequiredService<AccountLaunch>().Local;
+    internal static string FirstSignInCookie(HttpContext http, int id) =>
+        (SecureCookie(http) ? "__Host-" : "") + "LigaCupFirstSignIn-" + id;
+
+    internal static void ClearFirstSignInCookie(HttpContext http, int id)
+    {
+        var name = FirstSignInCookie(http, id);
+        if (http.Request.Cookies.ContainsKey(name))
+            http.Response.Cookies.Delete(name, new CookieOptions { Secure = SecureCookie(http), HttpOnly = true,
+                SameSite = SameSiteMode.Strict, Path = "/" });
+    }
+
+    private static async Task<IResult> Verify(Verification input, HttpContext h, LigaCupContext db, AuthService auth)
+    {
+        var proof = await Proof(input.Token, AccountPurpose.Verify, h, db);
         var user = proof.User;
-        if (purpose != AccountPurpose.ChangeEmail && proof.Address != user.Email?.ToLowerInvariant()) throw Invalid("token");
+        if (user.VerifiedUtc != null) throw Invalid("token");
+
+        // Check the bearer again under the write lock. Only its corresponding refresh
+        // secret can rotate an existing session. The email link cannot mint one.
+        var current = h.User.FindFirstValue("session");
+        var rotate = h.User.Identity?.IsAuthenticated == true && h.AccountId() == user.Id &&
+            input.RefreshToken is { Length: > 0 } && current == RefreshTokenGenerator.Hash(input.RefreshToken) &&
+            await auth.IsSessionValidAsync(h.User, h.RequestAborted);
+        // An existing provisioned identity must not become recoverable by a stale mailbox.
+        if (!rotate && (user.Role != UserRole.Viewer || !user.Username.StartsWith("lc-", StringComparison.Ordinal) ||
+            !Guid.TryParseExact(user.Username.AsSpan(3), "N", out _) ||
+            await db.OrganizationMemberships.AnyAsync(m => m.UserId == user.Id)))
+            throw Invalid("signInFirst");
+
+        user.EmailKey = user.Email = proof.Address;
+        user.VerifiedUtc = db.Now();
+        await Revoke(user.Id, db, rotate ? current : null);
+        h.Items[typeof(StagingCapture)] = user;
+        if (rotate)
+        {
+            var session = await auth.RefreshAsync(input.RefreshToken!, h.RequestAborted);
+            if (session == null) throw Invalid("signInFirst");
+            return Results.Ok(new { session });
+        }
+
+        // An unsolicited signup must never activate the registrant's password in
+        // another browser. Only the verifier gets this second, non-login capability.
+        var value = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var lifetime = TimeSpan.FromDays(30);
+        db.AccountTokens.Add(new AccountToken {
+            Digest = AuthService.FirstSignInDigest(user.Id, value), UserId = user.Id,
+            Purpose = AccountPurpose.FirstSignIn, Address = proof.Address,
+            IssuedUtc = db.Now(), ExpiresUtc = db.Now() + lifetime
+        });
+        h.Response.Cookies.Append(FirstSignInCookie(h, user.Id), value,
+            new CookieOptions { HttpOnly = true, Secure = SecureCookie(h), SameSite = SameSiteMode.Strict, Path = "/", MaxAge = lifetime });
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Consume(AccountProof input, AccountPurpose purpose, HttpContext h, LigaCupContext db)
+    {
+        var proof = await Proof(input.Token, purpose, h, db);
+        var user = proof.User;
         if (purpose == AccountPurpose.Reset)
         {
             if (user.VerifiedUtc == null) throw Invalid("token");
             user.PasswordHash = Password(input.Password, input.Confirmation);
+            ClearFirstSignInCookie(h, user.Id);
         }
         else
         {
             Reauthenticate(user, input.Password);
-            if (purpose == AccountPurpose.Verify && user.VerifiedUtc != null) throw Invalid("token");
             user.EmailKey = user.Email = proof.Address;
             user.VerifiedUtc = db.Now();
         }
@@ -237,11 +306,11 @@ public static class AccountEndpoints
         return Results.NoContent();
     }
 
-    private static async Task Revoke(int id, LigaCupContext db)
+    private static async Task Revoke(int id, LigaCupContext db, string? rotating = null)
     {
         await db.AccountTokens.Where(t => t.UserId == id).ExecuteDeleteAsync();
         var now = db.Now();
-        await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedUtc == null)
+        await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedUtc == null && (rotating == null || t.TokenHash != rotating))
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedUtc, now));
     }
 }

@@ -1,4 +1,5 @@
 import { AccountMailNotice } from './staging-mail';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeAccountLink } from '../../core/account-link';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,6 +24,10 @@ export class Access {
   readonly action=inject(ActivatedRoute).snapshot.data['action'] as 'signup'|'verify'|'forgot'|'reset'|'confirm-email';
   readonly returnUrl=inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl');
   private token='';
+  readonly invalidLink=signal(false);
+  readonly signInFirst=signal(false);
+  readonly verifiedAccount=signal<string|null>(null);
+  readonly continueToAccount=computed(()=>!!this.verifiedAccount() && this.verifiedAccount()===this.auth.user()?.username);
   readonly step=signal(1);
   readonly busy=signal(false);
   readonly problem=signal('');
@@ -38,7 +43,7 @@ export class Access {
     signup:this.step()===3?(this.da()?'Tjek dine oplysninger':'Review your details'):this.labels()[this.step()-1],
     forgot:this.da()?'Glemt adgangskode?':'Forgot your password?',
     reset:this.da()?'Nulstil adgangskode':'Reset password',
-    verify:this.labels()[3],
+    verify:this.da()?'Bekræft din e-mail':'Verify your email',
     'confirm-email':this.da()?'Bekræft ny e-mail':'Confirm new email'
   })[this.action]);
 
@@ -50,6 +55,25 @@ export class Access {
       if(link.language) this.a.i.setLanguage(link.language);
     }
     else if(this.a.staging() && typeof info==='string') this.token=info;
+    if(this.action==='verify' && !this.token)this.invalidLink.set(true);
+  }
+  async verify(){
+    if(this.action!=='verify' || !this.token || this.busy() || this.done())return;
+    this.busy.set(true);
+    this.problem.set('');
+    try {
+      const username=await this.auth.verifyEmail(this.token);
+      this.token='';
+      this.verifiedAccount.set(username);
+      this.done.set(true);
+    }catch(e){
+      if(e instanceof HttpErrorResponse && e.error?.errors?.token){
+        this.token='';
+        this.invalidLink.set(true);
+      }else if(e instanceof HttpErrorResponse && e.error?.errors?.signInFirst){
+        this.signInFirst.set(true);
+      }else this.problem.set(this.a.failure(e));
+    }finally{this.busy.set(false);}
   }
   go(n:number){
     this.problem.set('');this.step.set(n);
@@ -57,7 +81,7 @@ export class Access {
     setTimeout(()=>document.getElementById('access-title')?.focus());
   }
   async submit(resend=false){
-    if(this.busy() || (this.done() && !resend) || (this.step()===4 && !resend))return;
+    if(this.action==='verify' || this.busy() || (this.done() && !resend) || (this.step()===4 && !resend))return;
     const da=this.da(), lang=this.a.i.language(), email=this.person.email;
     const {password,confirmation}=this.passwords;
     this.problem.set('');

@@ -31,7 +31,8 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
     private static readonly string MissingUserHash = PasswordHasher.Hash(RefreshTokenGenerator.Create());
     private readonly JwtOptions options = jwtOptions.Value;
 
-    public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default,
+        Func<int, string?>? firstSignInProof = null)
     {
         await using var transaction = await dbContext.BeginWriteAsync(cancellationToken);
         // Accepts the username or the email address, since people rarely remember which they registered with.
@@ -43,7 +44,8 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
                     || (candidate.Email != null && candidate.Email.ToLower() == identifier)),
             cancellationToken);
 
-        if (!PasswordHasher.Verify(request.Password, user?.PasswordHash ?? MissingUserHash) || user is null)
+        if (!PasswordHasher.Verify(request.Password, user?.PasswordHash ?? MissingUserHash) || user is null ||
+            !await ConfirmFirstSignIn(user, firstSignInProof, cancellationToken))
         {
             logger.LogWarning("Failed login attempt.");
             return null;
@@ -57,6 +59,25 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
 
         return response;
     }
+
+    // The mailbox owner may have confirmed an unsolicited signup. A password set before
+    // verification must not work on its own until both proofs meet in the same browser.
+    // Expiry closes this route. Only a secure credential reset may then remove the hold.
+    private async Task<bool> ConfirmFirstSignIn(User user, Func<int, string?>? proof, CancellationToken ct)
+    {
+        var hold = await dbContext.AccountTokens.SingleOrDefaultAsync(
+            t => t.UserId == user.Id && t.Purpose == AccountPurpose.FirstSignIn, ct);
+        if (hold == null) return true;
+        if (user.VerifiedUtc == null || hold.Address != user.EmailKey ||
+            hold.ExpiresUtc <= dbContext.CapacityClock.GetUtcNow().UtcDateTime ||
+            proof?.Invoke(user.Id) is not { Length: 64 } value ||
+            hold.Digest != FirstSignInDigest(user.Id, value)) return false;
+        dbContext.AccountTokens.Remove(hold);
+        return true;
+    }
+
+    public static string FirstSignInDigest(int userId, string value) =>
+        RefreshTokenGenerator.Hash($"LigaCup/first-sign-in/v1/{userId}/{value}");
 
     /// <summary>
     /// Swaps a refresh token for a new pair. The old token is revoked on use, so a stolen

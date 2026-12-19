@@ -7,6 +7,39 @@
       <div class="pitch-art" aria-hidden="true"></div>
       <h1 tabindex="-1" id="access-title">{{title()}}</h1>
     </div>
+    @if(action==='verify'){
+      <div class="stack verification">
+        @if(done()){
+          <p role="status">{{da()?'Din e-mail er nu bekræftet. Du har nu adgang til dine hold og tilmeldinger.':'Your email address has been verified. You can now access your teams and registrations.'}}</p>
+          @if(continueToAccount()){
+            <div class="actions"><a class="action primary" routerLink="/account">{{da()?'Min konto':'My account'}}</a></div>
+          }@else{
+            <p>{{da()?'Log ind på den bekræftede konto i denne browser første gang.':'Use this browser the first time you sign in to the verified account.'}}</p>
+            <div class="actions"><a class="action primary" routerLink="/login" [queryParams]="{returnUrl:'/account'}">{{a.i.t().nav.signIn}}</a></div>
+          }
+        }@else if(invalidLink() || signInFirst()){
+          @if(signInFirst()){
+            <p role="alert">{{da()?'Log ind på den tilknyttede konto, og åbn derefter linket fra mailen igen.':'Sign in to the associated account, then reopen the link from your email.'}}</p>
+          }@else{
+            <p role="alert">{{da()?'Linket er ugyldigt, udløbet eller allerede brugt.':'This link is invalid, expired or has already been used.'}}</p>
+            <p>{{da()?'Åbn det nyeste link i din mail. Hvis du allerede har bekræftet adressen, kan du logge ind. Ellers kan du bede om en ny mail i kontoindstillingerne.':'Open the latest link in your email. If you already verified your address, sign in. Otherwise, request a new email in account settings.'}}</p>
+          }
+          <div class="actions">
+            @if(auth.isLoggedIn() && !signInFirst()){
+              <a class="action primary" routerLink="/account" [queryParams]="{view:'settings'}">{{da()?'Kontoindstillinger':'Account settings'}}</a>
+            }@else{
+              <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a>
+            }
+          </div>
+        }@else{
+          <p>{{da()?'Klik på knappen nedenfor for at bekræfte din e-mailadresse.':'Click the button below to verify your email address.'}}</p>
+          <div class="actions">
+            <button type="button" class="primary" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="verify()">{{da()?'Bekræft e-mail':'Verify email'}}</button>
+          </div>
+          @if(problem()){<p role="alert" class="problem">{{problem()}}</p>}
+        }
+      </div>
+    }@else{
     <form class="stack" (ngSubmit)="submit()" novalidate>
       @if(done()){
         @if(action==='forgot'){
@@ -66,5 +99,6 @@
       }
       @if(problem()){<p class="problem" role="alert">{{problem()}}</p>}
     </form>
+    }
   </section>
 </div>

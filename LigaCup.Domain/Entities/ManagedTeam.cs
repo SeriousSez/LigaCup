@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace LigaCup.Domain.Entities;
 
 public enum TeamRole { Owner, Manager }
-public enum AccountPurpose { Verify, Reset, ChangeEmail }
+public enum AccountPurpose { Verify, Reset, ChangeEmail, FirstSignIn }
 
 public sealed class AccountToken
 {

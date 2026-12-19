@@ -271,7 +271,7 @@ public partial class RegistrationTests
             var resend = await smtp.Next();
             Assert.Equal("Verify your email address with LIGA CUP", resend.Subject);
             Assert.NotEqual(first.Body.Split('#')[1][..64], resend.Body.Split('#')[1][..64]);
-            (await c.PostAsJsonAsync(Account + "/verify", new { token = first.Body.Split('#')[1][..64], password = Secret })).EnsureSuccessStatusCode();
+            (await c.PostAsJsonAsync(Account + "/verify", new { token = first.Body.Split('#')[1][..64] })).EnsureSuccessStatusCode();
             await Phase1ApiFactory.Login(c, address, Secret);
             await Sent(c, "forgot", new { email = address, language = "en" });
             var reset = await smtp.Next();

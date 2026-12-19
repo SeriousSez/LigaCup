@@ -64,7 +64,12 @@ export class Dashboard {
   passwords={password:'',confirmation:''};
 
   constructor(){
-    this.a.watchSession();
+    this.a.watchSession(()=>{
+      if(this.account()?.verifiedUtc===null) {
+        this.mail.set(null);
+        void this.reload();
+      }
+    });
     effect(()=>{
       if(!this.identity || this.auth.user()?.username!==this.identity){
         this.account.set(null);this.teams.set([]);this.entries.set([]);this.edit.set(null);

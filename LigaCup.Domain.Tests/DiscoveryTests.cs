@@ -92,7 +92,7 @@ public partial class RegistrationTests
         var place = new ClubLocation("Test IF", "Køge", "DK", 55.45802, 12.18214, null);
         var signup = SignupFor(Coach);
         (await c.PostAsJsonAsync(Account + "/signup", signup with { Team = Profile with { Location = place } })).EnsureSuccessStatusCode();
-        (await c.PostAsJsonAsync(Account + "/verify", new { token = mail.Token, password = Secret })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync(Account + "/verify", new { token = mail.Token })).EnsureSuccessStatusCode();
         await Phase1ApiFactory.Login(c, Coach, Secret);
         async Task<JsonNode> Team() => Assert.Single((await c.GetFromJsonAsync<JsonArray>(Account + "/teams"))!)!;
         var team = await Team();

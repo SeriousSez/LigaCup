@@ -71,16 +71,23 @@ export class Accounts {
     }
   }
   // Component-scoped checks keep private data out of an expired or switched session.
-  watchSession() {
+  watchSession(onVerified?:()=>void) {
     const auth=inject(AuthService);
     const destroy=inject(DestroyRef);
     const check=()=>{
-      if(this.enabled() && auth.isLoggedIn()) void this.get<Account>('').catch(()=>{
+      if(this.enabled() && auth.isLoggedIn()) void this.get<Account>('').then(profile=>{
+        if(profile.verifiedUtc && profile.username===auth.user()?.username) onVerified?.();
+      }).catch(()=>{
         // The interceptor handles revoked sessions. A failed profile probe cannot disable accounts.
       });
     };
+    const updated=(event:StorageEvent)=>{if(event.key==='ligacup.auth')check();};
     window.addEventListener('focus',check);
-    destroy.onDestroy(()=>window.removeEventListener('focus',check));
+    window.addEventListener('storage',updated);
+    destroy.onDestroy(()=>{
+      window.removeEventListener('focus',check);
+      window.removeEventListener('storage',updated);
+    });
     effect(cleanup=>{
       const session=auth.user();
       if(!session || !this.enabled())return;

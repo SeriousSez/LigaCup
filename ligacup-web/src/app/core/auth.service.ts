@@ -53,6 +53,21 @@ export class AuthService {
 
     forget(): void { this.clear(); }
 
+    async verifyEmail(token: string): Promise<string | null> {
+        // Renew before taking the snapshot so the bearer and refresh credentials agree.
+        await this.validToken();
+        const previous = this.session();
+        const result = await firstValueFrom(this.http.post<{ session: AuthResponse } | null>(
+            `${environment.apiBaseUrl}/api/account/verify`,
+            previous ? { token, refreshToken: previous.refreshToken } : { token }
+        ));
+        if (!result?.session || !previous || previous.username !== result.session.username ||
+            previous.refreshToken !== this.session()?.refreshToken ||
+            previous.refreshToken !== restore()?.refreshToken) return null;
+        this.store(result.session);
+        return result.session.username;
+    }
+
     /** Shared so several parallel requests trigger only one refresh call. */
     private inFlightRefresh: Promise<AuthResponse | null> | null = null;
 

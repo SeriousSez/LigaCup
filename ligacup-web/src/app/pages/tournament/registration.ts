@@ -151,7 +151,9 @@ export class Registration {
   constructor() {
     if(this.mode()!=='expired')void this.refreshListing();
     if(!this.manual && this.identity){
-      this.accounts.watchSession();
+      this.accounts.watchSession(()=>{
+        if(this.mode()==='unverified')void this.loadParticipant();
+      });
       effect(()=>{
         if(this.identity!==this.auth.user()?.username){
           this.mode.set('expired');this.managed.set([]);this.teams=[];this.club=this.notes=this.country='';

@@ -116,7 +116,7 @@ public class UserService(LigaCupContext dbContext)
             ?? throw new KeyNotFoundException($"User {id} was not found.");
 
         user.PasswordHash = PasswordHasher.Hash(password);
-        await RevokeSessionsAsync(user.Id, cancellationToken);
+        await RevokeSessionsAsync(user.Id, cancellationToken, passwordReset: true);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitOwnedAsync(cancellationToken);
     }
@@ -163,9 +163,10 @@ public class UserService(LigaCupContext dbContext)
             throw new InvalidOperationException("Assign another active organization owner first.");
     }
 
-    private async Task RevokeSessionsAsync(int userId, CancellationToken cancellationToken)
+    private async Task RevokeSessionsAsync(int userId, CancellationToken cancellationToken, bool passwordReset = false)
     {
-        await dbContext.AccountTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.AccountTokens.Where(t => t.UserId == userId &&
+            (passwordReset || t.Purpose != AccountPurpose.FirstSignIn)).ExecuteDeleteAsync(cancellationToken);
         await dbContext.RefreshTokens.Where(token => token.UserId == userId && token.RevokedUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedUtc, DateTime.UtcNow), cancellationToken);
 

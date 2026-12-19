@@ -1,4 +1,4 @@
-# Account email · LIGA-MAIL1-R1
+# Account email · LIGA-MAIL1-R2
 
 ## What changed
 
@@ -41,7 +41,7 @@ To rotate the mailbox credential, update only `SMTP_PASSWORD_STAGING` and run a 
 ## Ordinary browser testing
 
 1. Open [staging](https://staging.ligacupfodbold.dk/) and unlock the normal password gate. Create a participant with an unused mailbox you control. No helper, extension, operator login or address configuration is needed.
-2. Check the inbox and spam folder. After a minute you can request another verification. Confirm the email in the browser using the signup password. If necessary, unlock the gate first. Successful verification invalidates all outstanding links for the account.
+2. Check the inbox and spam folder. After a minute you can request another verification. Unlock the gate if necessary. Select **Verify email** on the confirmation page. The button sends the proof. Continue to My account if already signed in to that account, or sign in first in this browser. Successful verification invalidates all outstanding links for the account.
 3. For password recovery, use a browser in which you previously verified or signed in to that account. The existing recovery cookie is still required. For address changes use account settings and re-enter your password. Confirm at the new destination before signing in with it. A duplicate address never receives a change proof.
 4. For synthetic testing use a distinct address under `example.test`. The [reserved domains](../ligacup-web/src/app/core/synthetic-domains.json) and their subdomains always use private pickup. The API validates the destination independently. Do not make up addresses under public domains. An ordinary-looking name such as “test” on a real domain can deliver to a person.
 
@@ -49,10 +49,16 @@ To rotate the mailbox credential, update only `SMTP_PASSWORD_STAGING` and run a 
 
 - Only a committed signup, eligible verification resend, recovery or reauthenticated address change from the protected staging origin can enqueue SMTP. The authenticated user supplies the current password for changes. The destination selects the route. External mail uses a neutral greeting, fixed sender, predefined subject, localized content, purpose and action URL. Arbitrary headers, message text, names and return URLs cannot alter external messages.
 - The API checks the reserved domain boundary before enqueue, at the transport, when storing a private message and again on pickup. Real-address failures, blocks and missing SMTP never produce private testmail. Synthetic messages are encrypted in memory and scoped to the requesting session for one no-store pickup within ten minutes.
-- The existing one-per-minute and five-per-hour issuance checks use database history by account and purpose. Successful proof use clears this history. A separate request limiter allows 15 sensitive calls per IP per minute. Resends require the signup session or signed-in account. Reset requires a verified address and a bound browser. Verification and address proofs expire after 24 hours, reset after ten minutes. Single use, password policy and bearer and refresh revocation are unchanged.
+- The existing one-per-minute and five-per-hour issuance checks use database history by account and purpose. Successful proof use clears this history. A separate request limiter allows 15 sensitive calls per IP per minute. Resends require the signup session or signed-in account. Reset requires a verified address and a bound browser. Verification and address proofs expire after 24 hours, reset after ten minutes. See [initial verification](participant-accounts.md#initial-verification) for session rotation and protection against unsolicited signups.
 - [Persistent sending limits](../LigaCup.API/StagingMailLimits.cs) allow five attempts per normalized recipient, eight per account, twelve per connection IP and 24 overall per rolling hour. The daily site ceiling is 60 attempts in any 24 hours. Forwarded address headers are never accepted as quota keys. A shared IP shares its limit. Reservations precede enqueue. Failure, restart, password reset and proof consumption do not refund an attempt.
 - The single staging site stores only timestamps, keyed digests for account, recipient and IP, random correlation IDs and coarse outcomes in `App_Data/staging-mail/limits.json` outside the web root. An exclusive file lock covers overlapping IIS workers. Flushed atomic replacement protects the previous state. An unreadable, corrupt, locked or missing previously initialized ledger suppresses SMTP. Never delete or reset this directory during restart or deployment. The staging identity needs write access. The next accepted reservation prunes entries outside 24 hours. At most 60 entries remain at rest. The file, replacement scratch file and lock are runtime data outside release archives. A new host or separate server would need shared accounting before taking traffic.
 - The worker queue holds at most 100 messages. No automatic retry. A restart can lose pending submissions or captures. A lost connection may leave acceptance uncertain. Check spam before requesting another message. Development uses loopback capture under `App_Data/account-mail`. Testing uses captures or a fake SMTP transport. Neither loads staging credentials.
+
+## External deliverability before launch
+
+The owner received a LIGA CUP verification in Hotmail’s Junk folder. Message arrival and inbox placement are separate checks. The [approved sender-mailbox inspection](https://github.com/SeriousSez/LigaCup/actions/runs/50527371123/job/155905933256) and [R1 recovery inspection](https://github.com/SeriousSez/LigaCup/actions/runs/50537418755/job/155937348882) found SPF, DKIM and DMARC passes, aligned domains and selector `simplycom2` at Simply.com. Those checks cannot establish Microsoft’s verdict. No Hotmail authentication or filtering headers were supplied.
+
+Before launch, test both languages and every transactional template at approved external mailboxes. With permission, compare inbox and junk placement with the recipient’s Authentication-Results, alignment, selector and available filtering verdicts. Exclude action URLs, bodies, identifiers, credentials and personal information from evidence. Investigate with the provider if filtering persists. Keep production disabled pending review. R2 makes no DNS or provider changes.
 
 ## Operational evidence
 

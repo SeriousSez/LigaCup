@@ -196,12 +196,17 @@ def review(pw, password, site):
             goto('/review-spring/registration','.registration a[href="/account?view=settings"]')
             expect(button('Send igen')).to_be_visible()
             expect(page.locator('.registration fieldset')).to_have_count(0)
+            previous=credentials()
             mail('verify')
-            page.locator('#proof').fill(secret)
-            page.locator('form .primary').click()
+            expect(page.locator('.access input')).to_have_count(0)
+            page.locator('.verification button.primary').click()
             expect(page.locator('.access [role=status]')).to_be_visible()
-            assert credentials() is None
+            assert credentials()['username']==previous['username'] and credentials()['token']!=previous['token']
             shot('06-verified')
+            page.locator('.verification a.primary').click()
+            expect(page.locator('button.shortcut')).to_have_count(1)
+            page.locator('#site-nav button').click()
+            page.wait_for_url(base.WEB+'/')
             availability=base.API+'/api/account/availability'
             page.route(availability,lambda r:r.fulfill(status=503))
             login(account,secret)
@@ -557,7 +562,7 @@ def review(pw, password, site):
                 time.sleep(.1)
             assert len(matches)==1
             proof=matches[0]['Body'].split('#')[1][:64]
-            assert ctx.request.post(base.API+'/api/account/verify',data=dict(token=proof,password=initial)).ok
+            assert ctx.request.post(base.API+'/api/account/verify',data=dict(token=proof)).ok
             goto(destination,'.registration fieldset')
             page.locator('#site-nav .login-link').click()
             page.locator('input[name=username]').fill(other)

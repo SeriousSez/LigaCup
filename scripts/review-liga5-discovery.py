@@ -62,7 +62,7 @@ def seed(ctx, password, site):
         mails=[json.loads(path.read_text(encoding='utf8')) for path in (site/'App_Data/account-mail').glob('*.json')]
         if mails:break
         time.sleep(.1)
-    post('account/verify',dict(token=mails[0]['Body'].split('#')[1][:64],password=secret))
+    post('account/verify',dict(token=mails[0]['Body'].split('#')[1][:64]))
     participant=post('auth/login',dict(username=address,password=secret))
     post('account/teams',dict(name='Fjordby Rød',club='Fjordby IF',country='SE',teamType='Senior'),participant)
     return participant,admin

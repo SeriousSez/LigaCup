@@ -31,7 +31,7 @@ public partial class RegistrationTests
         var created = await client.PostAsJsonAsync(Account + "/signup", SignupFor(email));
         Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
         Assert.Empty(await created.Content.ReadAsStringAsync());
-        var proof = new { token = capture.Token, password = Secret };
+        var proof = new { token = capture.Token };
         (await client.PostAsJsonAsync(Account + "/verify", proof)).EnsureSuccessStatusCode();
         await Phase1ApiFactory.Login(client, email, Secret);
     }
@@ -86,10 +86,10 @@ public partial class RegistrationTests
         var message = await payload.Content.ReadFromJsonAsync<AccountMessage>();
         Assert.Contains(StageOrigin + "/account/verify#", message!.Body);
         Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(endpoint, pickup)).StatusCode);
-        var proof = new { token = message.Body.Split('#')[1][..64], password = Secret };
+        var proof = new { token = message.Body.Split('#')[1][..64] };
         var verify = await c.PostAsJsonAsync(Account + "/verify", proof);
         verify.EnsureSuccessStatusCode();
-        var cookie = Assert.Single(verify.Headers.GetValues("Set-Cookie"));
+        var cookie = Assert.Single(verify.Headers.GetValues("Set-Cookie"), value => value.StartsWith("__Host-LigaCupRecovery-"));
         foreach (var flag in new[] { "__Host-LigaCupRecovery-", "secure", "httponly", "samesite=strict" })
             Assert.Contains(flag, cookie, StringComparison.OrdinalIgnoreCase);
         await Phase1ApiFactory.Login(c, address, Secret);
@@ -174,7 +174,7 @@ public partial class RegistrationTests
         await Phase1ApiFactory.Login(c, "helper", "mnopqrstuvwx");
         c.DefaultRequestHeaders.Authorization = null;
         (await c.PostAsJsonAsync(Account + "/signup", signup with { Password = minimum, Confirmation = minimum })).EnsureSuccessStatusCode();
-        (await c.PostAsJsonAsync(Account + "/verify", new { token = mail.Token, password = minimum })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync(Account + "/verify", new { token = mail.Token })).EnsureSuccessStatusCode();
         await Phase1ApiFactory.Login(c, Coach, minimum);
         (await c.PostAsJsonAsync(Account + "/forgot", new { email = Coach, language = "en" })).EnsureSuccessStatusCode();
         var reset = new { token = mail.Token, password = shortValue, confirmation = shortValue };
@@ -289,7 +289,7 @@ public partial class RegistrationTests
         Assert.Contains("Bekræft", Assert.Single(capture.Messages).Subject);
         var proof = new { token = capture.Token, password = Secret, confirmation = Secret };
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync(Account + "/reset", proof)).StatusCode);
-        var replies = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => c.PostAsJsonAsync(Account + "/verify", proof)));
+        var replies = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => c.PostAsJsonAsync(Account + "/verify", new { proof.token })));
         Assert.Single(replies, r => r.IsSuccessStatusCode);
         Assert.Single(replies, r => r.StatusCode == HttpStatusCode.BadRequest);
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(Account)).StatusCode);

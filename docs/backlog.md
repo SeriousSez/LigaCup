@@ -23,7 +23,7 @@ Retain the scoped team memberships. An invited manager must be able to join an e
 
 ### Outstanding launch work
 
-- Obtain live SMTP authorization and verify the sender `info@ligacupfodbold.dk`. Use [protected staging capture](staging-participants.md) during testing.
+- **External inbox placement is a launch requirement.** The owner reported a Hotmail verification in Junk. Test signup, resend, recovery and address changes at approved external mailboxes, record placement, inspect the receiving system’s redacted authentication and filtering results with permission, and resolve or explicitly review any remaining junk placement before authorizing production. See [account email](account-mail.md). Production SMTP remains disabled.
 - Qualify effective client IP handling, trusted proxies and rate limits across workers.
 - Complete a full accessibility and screen-reader audit in both languages.
 - Agree account retention and deletion policies, including team history and backups. Implement cleanup for abandoned unverified accounts and expired tokens.

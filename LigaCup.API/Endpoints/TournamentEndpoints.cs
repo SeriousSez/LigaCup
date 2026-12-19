@@ -276,12 +276,14 @@ public static class TournamentEndpoints
             LigaCup.ApplicationService.Security.AuthService authService,
             CancellationToken cancellationToken) =>
         {
-            var response = await authService.LoginAsync(request, cancellationToken);
-            if (response != null && http.RequestServices.GetService<StagingCapture>() is { } staging)
+            var response = await authService.LoginAsync(request, cancellationToken,
+                id => http.Request.Cookies[AccountEndpoints.FirstSignInCookie(http, id)]);
+            if (response != null)
             {
                 var db = http.RequestServices.GetRequiredService<LigaCup.Infrastructure.LigaCupContext>();
                 var user = db.Users.Local.Single(u => u.Username == response.Username);
-                staging.Remember(http, user);
+                AccountEndpoints.ClearFirstSignInCookie(http, user.Id);
+                http.RequestServices.GetService<StagingCapture>()?.Remember(http, user);
             }
             return response is null ? Results.Unauthorized() : Results.Ok(response);
         }).WithTags("Auth").RequireRateLimiting("sign-in");
