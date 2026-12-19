@@ -1,6 +1,7 @@
 import { environment } from '../../environments/environment';
 
 export interface Point {lat:number; lng:number}
+export interface Prediction { text: { toString(): string }; toPlace(): GooglePlace }
 type Position = Point | {lat():number; lng():number};
 interface AddressComponent {types:string[]; longText:string; shortText:string}
 export interface GooglePlace {
@@ -15,6 +16,12 @@ interface AdvancedMarker {
 }
 interface Maps {
   importLibrary(name:'places'):Promise<{
+    AutocompleteSessionToken: new () => object;
+    AutocompleteSuggestion: {
+      fetchAutocompleteSuggestions(request: {
+        input:string; includedRegionCodes:string[]; sessionToken:object; language:string;
+      }): Promise<{suggestions:{placePrediction?:Prediction}[]}>;
+    };
     PlaceAutocompleteElement:new (options:object)=>HTMLElement;
     Place:{
       new (options:{id:string}):GooglePlace;

@@ -1,62 +1,141 @@
+@let s=applied();
 @if(!upcoming()){
-  <nav class="periods" [attr.aria-label]="c().dates">
-    @for(period of periods;track period){
-      <button [class.selected]="view()===period" [attr.aria-pressed]="view()===period" (click)="view.set(period)">{{c()[period]}}</button>
-    }
-  </nav>
-  <section class="filters">
-    <div class="top" [class.with-team]="teams().length>0">
-      @if(teams().length){
-        <label>{{da()?'Find stævner til':'Find tournaments for'}}
-          <app-select [label]="da()?'Find stævner til':'Find tournaments for'" [options]="teamOptions()" [ngModel]="selected()" (ngModelChange)="choose($event)"/>
-        </label>
+  <div class="toolbar">
+    <div class="search">
+      <fa-icon [icon]="icons.search" />
+      @let placeholder=da()?'Søg efter stævne eller spillested':'Search tournaments or venues';
+      <input type="search" maxlength="240" [placeholder]="placeholder" [attr.aria-label]="placeholder"
+        [ngModel]="s.query" (ngModelChange)="change({query:$event})">
+    </div>
+    <nav class="periods" [attr.aria-label]="c().dates">
+      @for(period of periods;track period){
+        <button type="button" [attr.aria-pressed]="s.period===period" (click)="change({period})">{{periodLabel(period)}}</button>
       }
-      <label>{{c().search}}<input type="search" maxlength="240" [(ngModel)]="query"></label>
-      <label>{{c().from}}<app-date-time-picker [dateOnly]="true" [placeholder]="c().showDate" [ariaLabel]="c().from" [(ngModel)]="from"/></label>
-      <label>{{da()?'Sortér efter':'Sort by'}}<app-select [label]="da()?'Sortér efter':'Sort by'" [options]="sorts()" [(ngModel)]="nearest"/></label>
+    </nav>
+    <button type="button" #trigger class="filter-toggle secondary" aria-haspopup="dialog" [attr.aria-expanded]="!!draft()" (click)="open(trigger)">
+      <fa-icon [icon]="icons.filter" /> {{da()?'Filtre':'Filters'}}
+      @if(filterCount()){<span>{{filterCount()}}</span>}
+    </button>
+  </div>
+  @if(chips().length){
+    <div class="chips">
+      @for(chip of chips();track chip.key){
+        <button type="button" [attr.data-filter]="chip.key" [attr.aria-label]="c().remove+' '+chip.label" (click)="remove(chip.key)">
+          <span>{{chip.label}}</span>
+          @if(chip.key==='location' && s.google){<small translate="no">Google Maps</small>}
+          <fa-icon [icon]="icons.close"/>
+        </button>
+      }
+      <button class="neutral clear" (click)="clear()">{{da()?'Ryd alle':'Clear all'}}</button>
     </div>
-    <div class="places">
-      <label>{{da()?'Land':'Country'}}<app-select [label]="da()?'Land':'Country'" [options]="countries()" [ngModel]="country()" (ngModelChange)="country.set($event);locate(null)"/></label>
-      <app-club-location [country]="country()" [discovery]="true" [value]="location()" (changed)="locate($event)"
-        [resolved]="!!googlePoint()" (coordinates)="googlePoint.set($event)"/>
-      <label>{{da()?'Afstand i luftlinje':'Straight-line distance'}}
-        <app-select [label]="da()?'Afstand i luftlinje':'Straight-line distance'" [options]="distances()" [disabled]="!origin()" [(ngModel)]="radius"/>
-      </label>
-    </div>
-    @if(location() && !origin() && !location()?.placeId){
-      <small>{{da()?'Vælg en by eller angiv koordinater for at se afstande.':'Select a city or enter coordinates to see distances.'}}</small>
-    }
-    <div class="categories">
-      <label>{{da()?'Holdtype':'Team type'}}<app-select [label]="da()?'Holdtype':'Team type'" [options]="types()" [ngModel]="filters().teamType" (ngModelChange)="filter('teamType',$event)"/></label>
-      @for(field of fields;track field){
-        @if(field!=='age' || filters().teamType!=='Senior'){
-          <label>{{c()[field]}}<app-select [label]="c()[field]" [options]="options(field)" [ngModel]="filters()[field]" (ngModelChange)="filter(field,$event)"/></label>
+  }
+  <div class="summary">
+    <strong role="status">@if(loading()){ {{t().common.loading}} }@else if(result();as data){ {{total(data.total)}} }</strong>
+    @let sortLabel=da()?'Sortér efter':'Sort by';
+    <label><span>{{sortLabel}}</span>
+      <app-select [label]="sortLabel" [options]="sorts()" [ngModel]="s.nearest" (ngModelChange)="change({nearest:$event})"/>
+    </label>
+  </div>
+  @if(s.location && !origin(s)){
+    <p class="hint" role="status">{{da()?'Stedet mangler koordinater. Åbn filtre og vælg et sted for at se afstande.':'This place has no coordinates. Open filters and select a location to see distances.'}}</p>
+  }@else if(s.radius){
+    <p class="hint">{{da()?'Stævner uden koordinater for spillestedet vises kun uden en afstandsgrænse.':'Venues without coordinates only appear when there is no distance limit.'}}</p>
+  }
+  <app-drawer [title]="da()?'Filtre':'Filters'" [closeLabel]="da()?'Luk filtre':'Close filters'"
+    [primaryLabel]="showLabel()" [secondaryLabel]="da()?'Nulstil filtre':'Reset filters'"
+    [busy]="!editing() && count()===undefined" [disabled]="editing()"
+    (dismissed)="discard()" (primary)="apply()" (secondary)="reset()">
+    @if(draft();as d){
+      <div class="filters">
+        @if(teams().length){
+          @let myTeam=da()?'Mit hold':'My team';
+          <section class="team">
+            <h3>{{myTeam}}</h3>
+            <app-select [label]="myTeam" [options]="teamOptions()" [ngModel]="d.team" (ngModelChange)="choose($event)"/>
+            @if(currentTeam()){
+              @if(changed()){
+                <small>{{da()?'Tilpassede filtre':'Customized filters'}}</small>
+                <button class="outlined restore" (click)="choose(d.team)">{{da()?'Gendan holdets filtre':'Restore team filters'}}</button>
+              }@else{
+                <small>{{da()?'Vi bruger holdets oplysninger. Ændringer her påvirker kun søgningen.':'Using your team’s preferences. Changes here only affect this search.'}}</small>
+              }
+            }
+          </section>
         }
-      }
-      <label>{{da()?'Spillemiljø':'Playing environment'}}<app-select [label]="da()?'Spillemiljø':'Playing environment'" [options]="environments()" [(ngModel)]="playingEnvironment"/></label>
-    </div>
-    <div class="summary">
-      <strong role="status">@if(result();as data){ {{data.total}} {{data.total===1?(da()?'stævne':'tournament'):(da()?'stævner':'tournaments')}} }</strong>
-      <button class="outlined" (click)="clear()">{{da()?'Ryd filtre og vis alle':'Clear filters and show all'}}</button>
-    </div>
-  </section>
+        <section class="places">
+          <h3>{{da()?'Placering':'Location'}}</h3>
+          @let country=da()?'Land':'Country';
+          <label>{{country}}<app-select [label]="country" [options]="countries()" [ngModel]="d.country"
+            (ngModelChange)="edit({country:$event});locate(null)"/></label>
+          <app-club-location [country]="d.country" [discovery]="true" [value]="d.location" (changed)="locate($event)"
+            [resolved]="!!d.google" (coordinates)="locate(draft()?.location??null,$event)" (editing)="editing.set($event)"/>
+          @let distance=da()?'Afstand i luftlinje':'Straight-line distance';
+          <label>{{distance}}
+            <app-select [label]="distance" [options]="distances()" [disabled]="!origin(d) || editing()" [ngModel]="d.radius"
+              (ngModelChange)="edit({radius:$event})"/>
+          </label>
+          @if(d.location && !origin(d)){
+            <small>{{da()?'Vælg en by eller brug et gemt sted for at se afstande.':'Choose a city or resolve a saved place to see distances.'}}</small>
+          }@else if(d.radius){
+            <small>{{da()?'Kun spillesteder med koordinater vises.':'Only venues with coordinates are included.'}}</small>
+          }
+        </section>
+        <section class="categories">
+          <h3>{{da()?'Hold og rækker':'Teams and categories'}}</h3>
+          @for(field of categoryFields;track field){
+            <label>{{c()[field]}}
+              <app-select [label]="c()[field]" [options]="choices()[field]"
+                [ngModel]="field==='age'?(d.age || (d.teamType==='Youth'?'*youth':d.teamType)):d[field]"
+                (ngModelChange)="filter(field,$event)"/>
+            </label>
+          }
+        </section>
+        <section class="details">
+          <h3>{{da()?'Stævneoplysninger':'Tournament details'}}</h3>
+          <label>{{c().from}}<app-date-time-picker class="inline-calendar" [dateOnly]="true" [placeholder]="c().showDate"
+            [ariaLabel]="c().from" [ngModel]="d.from" (ngModelChange)="edit({from:$event})"/></label>
+          <label>{{c().availability}}<app-select [label]="c().availability" [options]="choices().availability"
+            [ngModel]="d.availability" (ngModelChange)="edit({availability:$event})"/></label>
+          @let env=da()?'Spillemiljø':'Playing environment';
+          <label>{{env}}<app-select [label]="env" [options]="environments()" [ngModel]="d.environment" (ngModelChange)="edit({environment:$event})"/></label>
+        </section>
+        @if(count()===null){<p role="status">{{da()?'Antallet kunne ikke hentes. Du kan stadig søge.':'Count unavailable. You can still search.'}}</p>}
+      </div>
+    }
+  </app-drawer>
 }
 @if(result();as data){
   @for(section of sections();track section.label){
     @if(section.label){<h2>{{section.label}}</h2>}
-    <div class="cards">
+    <div class="cards" [class.home]="upcoming()" [attr.aria-busy]="loading()">
       @for(item of section.items;track item.listing.id){
-        <app-tournament-card [listing]="item.listing" [distance]="item.distanceKm" [showDistance]="!!origin()"
-          [matches]="active()?item.matchingIds:[]"/>
+        <app-tournament-card [listing]="item.listing" [distance]="item.distanceKm"
+          [showDistance]="!upcoming() && !loading() && !!origin(s) && item.distanceKm!==null"
+          [matches]="!upcoming() && !loading() && (s.age || s.teamType || s.level || s.playingFormat || s.availability || s.environment || s.radius)?item.matchingIds:[]"/>
       }
     </div>
   }
-  @if(!data.items.length){<p class="empty">{{upcoming()?t().brand.noUpcoming:c().noResults}}</p>}
+  @if(!loading() && !data.items.length){
+    <div class="empty" role="status"><p>{{emptyText()}}</p>
+      @if(!upcoming()){
+        @if(s.radius){
+          @if(nextRadius();as km){<button class="outlined" (click)="change({radius:km})">{{da()?'Udvid til':'Increase to'}} {{km}} km</button>}
+          <button class="outlined" (click)="remove('radius')">{{da()?'Fjern afstandsgrænsen':'Remove distance limit'}}</button>
+        }
+        @if(chips().length && (s.period!=='all' || filterCount() || s.query)){
+          <button class="neutral" (click)="clear()">{{da()?'Ryd alle':'Clear all'}}</button>
+        }
+        @if(s.period!=='all' || filterCount() || s.query){
+          <button class="primary" (click)="clear('all')">{{da()?'Se alle stævner':'Browse all tournaments'}}</button>
+        }
+      }
+    </div>
+  }
   @if(!upcoming() && data.total>size){
     <nav class="pages">
-      <button [disabled]="page()===1" (click)="page.set(page()-1)">{{da()?'Forrige':'Previous'}}</button>
-      {{da()?'Side':'Page'}} {{page()}}
-      <button [disabled]="page()*size>=data.total" (click)="page.set(page()+1)">{{da()?'Næste':'Next'}}</button>
+      <button [disabled]="loading() || s.page===1" (click)="change({page:s.page-1})">{{da()?'Forrige':'Previous'}}</button>
+      {{da()?'Side':'Page'}} {{s.page}}
+      <button [disabled]="loading() || s.page*size>=data.total" (click)="change({page:s.page+1})">{{da()?'Næste':'Next'}}</button>
     </nav>
   }
 }@else if(result()===null){

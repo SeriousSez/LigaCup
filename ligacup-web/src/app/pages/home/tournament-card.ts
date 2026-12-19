@@ -11,26 +11,30 @@ import { environment } from '../../../environments/environment';
   template: `
     @let event = listing();
     <article class="listing" [class.results-only]="event.resultsOnly">
-      @if (!event.resultsOnly) {
-        <div class="cover">@if(event.coverUrl){<img [src]="base + event.coverUrl" alt="" loading="lazy">}
-          @else {<div class="pitch-art"></div>}</div>
-      }
+      <div class="cover">@if(event.coverUrl){<img [src]="base + event.coverUrl" alt="" loading="lazy">}
+        @else {<div class="pitch-art"></div>}</div>
       <div class="body">
-        @if (dates()) { <time [attr.datetime]="event.tournamentDateUtc">{{ dates() }}</time> }
+        <div class="date">@if (dates()) { <time [attr.datetime]="event.tournamentDateUtc">{{ dates() }}</time> }</div>
         <h3><a [routerLink]="['/',event.slug]">{{ event.title }}</a></h3>
-        @if(event.venue){<p>{{ event.venue }}</p>}
-        @if(showDistance()){
+        <div class="venue">@if(event.venue){<p>{{ event.venue }}</p>}
+        @if(showDistance() && distance()!==null){
           <strong class="distance">{{distanceText()}}</strong>
         }
+        </div>
+        <div class="information">
         @if(relevant()){<p class="sports-meta">{{i18n.language()==='da'?'Matchende rækker':'Matching categories'}} · {{relevant()}}</p>}
         @if(conditions()){<strong class="sports-meta">{{ conditions() }}</strong>}
         @if(event.resultsOnly){
           <p class="sports-meta">{{ t().format[event.format] }} @if(event.teamCount !== null){ · {{ event.teamCount }} {{ c().publicTeams }} }</p>
-          <strong class="status">{{ earlierActive() ? c().pastActive : t().tournamentStatus[event.status] }}</strong>
         } @else {
           @if(event.summary){<p class="summary">{{ event.summary }}</p>}
           <div class="tags">@for(label of labels().slice(0,6);track label){<span>{{ label }}</span>} @if(labels().length > 6){<span>+{{ labels().length - 6 }}</span>}</div>
           @if(squad()){<small>{{ i18n.language()==='da'?'Maks. spillere pr. hold':'Maximum squad size' }} · {{ squad() }}</small>}
+        }
+        </div>
+        @if(event.resultsOnly){
+          <strong class="status">{{ earlierActive() ? c().pastActive : t().tournamentStatus[event.status] }}</strong>
+        } @else {
           <div class="terms">
             <span class="availability" [attr.data-state]="summary().state">{{ status() }}</span>
             <strong [class.money]="summary().price !== c().categoryPrices">{{ summary().price }}</strong>
@@ -40,12 +44,15 @@ import { environment } from '../../../environments/environment';
       </div>
     </article>`,
   styles: `
-    :host {display:block;min-width:0;width:100%;max-width:27rem}
-    .listing {display:flex;flex-direction:column;height:100%;background:white;border:1px solid var(--surface-line);border-radius:var(--radius);overflow:hidden}
-    .cover {position:relative;aspect-ratio:2.35;background:var(--forest);overflow:hidden}
+    :host,.listing,.body {display:grid;grid-template-rows:subgrid;grid-row:span 7;row-gap:0;min-width:0}
+    :host {width:100%;max-width:27rem}
+    .listing {background:white;color:var(--text);border:1px solid var(--surface-line);border-radius:var(--radius);overflow:hidden}
+    .cover {position:relative;aspect-ratio:2.35;width:100%;background:var(--forest);overflow:hidden}
     .cover img {width:100%;height:100%;object-fit:cover}
     .cover .pitch-art {--pitch-rotation:72deg;--pitch-scale:2;--pitch-opacity:.55}
-    .body {flex:1;display:flex;flex-direction:column;gap:.55rem;padding:1rem 1.15rem .65rem}
+    .body {grid-row:span 6;row-gap:.55rem;padding:1rem 1.15rem .55rem;overflow-wrap:anywhere}
+    .information,.venue{display:flex;flex-direction:column;gap:.4rem}
+    .distance{margin-top:auto}
     h3,p {margin:0} h3 {font:750 1.5rem/1.12 var(--display);overflow-wrap:break-word}
     h3 a {color:var(--text);text-decoration:none} h3 a:hover {text-decoration:underline}
     time,.status,.detail {font-weight:700;color:var(--forest)} time,.sports-meta,.status {font-size:.85rem}
@@ -53,9 +60,9 @@ import { environment } from '../../../environments/environment';
     .summary {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text-muted)}
     .tags,.terms {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}.tags:empty{display:none}
     .tags span {border:1px solid var(--surface-line);padding:.12rem .45rem;border-radius:.3rem;font-size:.8rem}
-    .terms {justify-content:space-between;margin-top:auto}
-    .detail {display:flex;align-items:center;justify-content:space-between;min-height:44px;border-top:1px solid var(--surface-line);margin-top:auto}
-    .results-only {border-top:3px solid var(--forest)}
+    .terms {justify-content:space-between;align-content:end;padding-block:.4rem}
+    .terms .money{white-space:normal}
+    .detail {display:flex;align-items:center;justify-content:space-between;min-height:44px;border-top:1px solid var(--surface-line)}
   `
 })
 export class TournamentCard {
@@ -70,7 +77,7 @@ export class TournamentCard {
   readonly relevant=computed(()=>this.matches().map(id=>this.listing().offerings.find(o=>o.id===id)?.name).filter(Boolean).join(' · '));
   readonly distanceText=computed(()=>{
     const km=this.distance(),da=this.i18n.language()==='da';
-    if(km===null)return da?'Afstand ukendt':'Distance unavailable';
+    if(km===null)return '';
     return new Intl.NumberFormat(this.i18n.locale(),{maximumFractionDigits:1}).format(km)+(da?' km i luftlinje':' km straight-line');
   });
   readonly dates = computed(() => dateRange(this.listing(), this.i18n.locale()));

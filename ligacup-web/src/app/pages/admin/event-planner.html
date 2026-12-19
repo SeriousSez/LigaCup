@@ -16,6 +16,13 @@
       <div><button class="outlined" #createVenue (click)="newVenue(createVenue)">+ {{ tr('Nyt spillested','New venue') }}</button></div>
       @if(creatingVenue){<app-venue-dialog [trigger]="venueTrigger" [venue]="creatingVenue" (saved)="venueSaved($event)" (cancel)="creatingVenue=null" />}
       @if(d.planning.venueSnapshot;as v){<div class="venue-summary"><strong>{{ venueLabel(v) }}</strong>@if(v.name){<span>{{ v.street }} · {{ v.postalCode }} {{ v.city }}</span>}
+        @if(d.address?.trim()){
+          <span>{{tr('Den offentlige adresse erstatter spillestedets placering. Fjern tilpasningen, hvis adressen på spillestedet er korrekt, for at bruge afstandsfilteret.',
+            'The public address overrides this venue’s location. If the venue address is correct, clear the override to enable distance filtering.')}}</span>
+        }@else if(v.latitude==null || v.longitude==null || v.latitude < -90 || v.latitude > 90 || v.longitude < -180 || v.longitude > 180){
+          <span>{{tr('Denne version mangler koordinater og vises ikke ved søgning med afstandsgrænse. Rediger spillestedet, træk markøren til indgangen og gem. Brug den opdaterede version og gem stævnet.',
+            'This version lacks coordinates and is excluded from radius searches. Edit the venue, drag the marker to the entrance and save. Use the updated version and save the tournament.')}}</span>
+        }
         @if(newerVenue();as updated){<span>{{ tr('Spillestedet har en nyere version.','An updated venue version is available.') }}</span>
           <button class="outlined" (click)="selectVenue(updated.versionId)">{{ tr('Brug den nye version','Use updated venue details') }}</button>}
         @if(editableVenue()){<button class="outlined" #editVenue (click)="editSelectedVenue(editVenue)">{{ tr('Rediger spillested','Edit venue') }}</button>}</div>

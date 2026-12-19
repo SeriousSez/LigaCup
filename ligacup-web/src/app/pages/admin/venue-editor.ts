@@ -16,6 +16,12 @@ import { VenueMap } from './venue-map';
   @let d=venue().details;
   <app-venue-map [details]="d" [confirmAddress]="!!lookup" (searching)="lookup=null" (selected)="selectPlace($event)"
     (moved)="d.latitude=$event.lat;d.longitude=$event.lng" />
+  @if(!lookup && (d.name || d.street)){
+    <small>{{d.latitude==null || d.longitude==null
+      ? tr('Afstandssøgning kræver koordinater. Vælg Placér markør og træk markøren til den rigtige indgang. Et stednavn eller en adresse er ikke nok.',
+        'Radius searches require coordinates. Choose Position marker and drag the marker to the correct entrance. A name or address alone is insufficient.')
+      : tr('Der er angivet koordinater til afstandssøgning.','Coordinates are set for radius searches.')}}</small>
+  }
   @let address=lookup?.fields ?? d;
   <div class="form-grid">@for(field of fields;track field[0]){<label>{{ tr(field[1],field[2]) }}<input [ngModel]="address[field[0]]" (ngModelChange)="editAddress(field[0],$event)" [required]="field[0]==='street' && !(address.name||'').trim()"></label>}</div>
   @if(lookup){<div class="lookup-review"><p>{{ tr('Kontrollér navn og adresse i klubbens egne oplysninger, før de gemmes til fremtidige stævner.',

@@ -220,6 +220,7 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly instance = nextId++;
+  private scrollPanel: Element | null = null;
 
   protected readonly listId = `select-list-${this.instance}`;
   protected readonly open = signal(false);
@@ -349,6 +350,8 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
     const selected = this.options().findIndex((option) => option.value === this.value());
     this.activeIndex.set(selected >= 0 && !this.options()[selected].disabled ? selected : this.options().findIndex(o => !o.disabled));
     this.open.set(true);
+    this.scrollPanel = this.host.nativeElement.closest('[data-scroll-panel]');
+    this.scrollPanel?.addEventListener('scroll', this.onPanelScroll);
     requestAnimationFrame(() => {
       if (!this.open()) return;
       this.updatePlacement();
@@ -363,8 +366,15 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
     }
 
     this.open.set(false);
+    this.scrollPanel?.removeEventListener('scroll', this.onPanelScroll);
     this.openUp.set(false);
     this.onTouched();
+  }
+
+  private readonly onPanelScroll = () => this.reposition();
+
+  ngOnDestroy() {
+    this.scrollPanel?.removeEventListener('scroll', this.onPanelScroll);
   }
 
   private updatePlacement(): void {
@@ -376,11 +386,13 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
 
     const panel = options as HTMLElement;
     if (getComputedStyle(panel).position === 'static') return;
-    const left = Math.max(8, Math.min(hostRect.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
+    const bounds = this.scrollPanel?.getBoundingClientRect();
+    if (bounds) panel.style.maxWidth = hostRect.width + 'px';
+    const left = bounds ? hostRect.left : Math.max(8, Math.min(hostRect.left, document.documentElement.clientWidth - panel.offsetWidth - 8));
     panel.style.setProperty('--panel-left', (left - hostRect.left) + 'px');
     const gap = 4;
-    const spaceAbove = hostRect.top - gap;
-    const spaceBelow = window.innerHeight - hostRect.bottom - gap;
+    const spaceAbove = hostRect.top - (bounds?.top ?? 0) - gap;
+    const spaceBelow = (bounds?.bottom ?? window.innerHeight) - hostRect.bottom - gap;
     const menuHeight = Math.min(options.scrollHeight, Math.min(window.innerHeight * 0.5, 320));
     const up = spaceBelow < menuHeight && spaceAbove > spaceBelow;
     this.openUp.set(up);

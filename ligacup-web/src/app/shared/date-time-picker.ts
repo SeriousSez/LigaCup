@@ -51,6 +51,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
       .picker-input fa-icon { color: var(--accent); }
     .calendar { position: absolute; top: calc(100% + 0.45rem); left: var(--calendar-shift, 0px); width: min(19rem, calc(100vw - 1rem)); padding: 0.8rem; border: 1px solid var(--surface-line); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); z-index: 50; }
 
+    :host(.inline-calendar) .calendar { position:static; width:100%; margin-top:.4rem; }
     .calendar-header, .weekdays, .days, .calendar-footer { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
     .calendar-header { grid-template-columns: auto 1fr auto; align-items: center; margin-bottom: 0.65rem; }
     .month-title { display: flex; justify-content: center; gap: 0.25rem; }
@@ -121,6 +122,10 @@ export class DateTimePicker implements ControlValueAccessor {
       const host: HTMLElement = this.element.nativeElement;
       const calendar = host.querySelector<HTMLElement>('.calendar');
       if (!calendar) return;
+      if (host.classList.contains('inline-calendar')) {
+        calendar.scrollIntoView({block:'nearest'});
+        return;
+      }
       const anchor = host.getBoundingClientRect();
       const lastLeft = document.documentElement.clientWidth - calendar.offsetWidth;
       const left = Math.max(0, Math.min(anchor.left, lastLeft));

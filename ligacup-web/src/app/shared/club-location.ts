@@ -1,13 +1,13 @@
-import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import type { ClubLocation } from '../core/accounts';
 import { ExternalContentConsent } from '../core/external-content-consent';
 import { I18nService } from '../core/i18n/i18n.service';
-import { GooglePlace, Point, googleMaps, point } from './google-location';
-import { SelectField } from './select-field';
+import { GooglePlace, Point, Prediction, googleMaps, point } from './google-location';
 
-type Cities = Record<string,[string,number,number][]>;
-let cities:Promise<Cities>|undefined;
+type City = [string,number,number];
+type Cities = Record<string,City[]>;
+let cities: Promise<Cities> | undefined;
+let nextId = 0;
 
 export function validLocation(p:ClubLocation|null,country:string) {
   if(!p)return true;
@@ -20,160 +20,238 @@ export async function resolvePlace(place:GooglePlace,country:string):Promise<Poi
   await place.fetchFields({fields:['location','addressComponents']});
   const code=place.addressComponents?.find(c=>c.types.includes('country'))?.shortText;
   if(!place.location || code?.toUpperCase()!==country)throw Error('location');
-  return point(place.location);
+  const p = point(place.location);
+  if (!(Math.abs(p.lat)<=90 && Math.abs(p.lng)<=180)) throw Error('location');
+  return p;
 }
 
+function fold(text:string) {
+  return text.toLowerCase().replaceAll('æ','ae').replaceAll('ø','oe').replaceAll('å','aa')
+    .normalize('NFD').replace(/\p{M}/gu,'').trim();
+}
+
+export function searchCities(data:Cities, country:string, term:string) {
+  const q = fold(term);
+  if (!q) return [];
+  // The catalogue is ordered by population. Use that order to break ties.
+  return (data[country] ?? []).flatMap(city => {
+    const names = city[0].split('/').flatMap(s => [fold(s),fold(s).replaceAll('aa','a').replaceAll('oe','o').replaceAll('ae','a')]);
+    const rank = names.some(n => n===q) ? 0 : names.some(n => n.startsWith(q)) ? 1 :
+      names.some(n => n.includes(q)) ? 2 : -1;
+    return rank<0 ? [] : [{city,rank}];
+  }).sort((a,b)=>a.rank-b.rank).slice(0,5).map(({city})=>city);
+}
+
+async function places(frame:HTMLIFrameElement, language:string, signal:AbortSignal) {
+  const maps = await googleMaps(language, frame.contentWindow!, signal);
+  signal.throwIfAborted();
+  const api = await maps.importLibrary('places');
+  return {api, sessionToken:new api.AutocompleteSessionToken()};
+}
+
+interface Suggestion { label:string; city?:City; prediction?:Prediction }
+
 @Component({
-  selector:'app-club-location',imports:[FormsModule,SelectField],
-  template:`
-    <label>{{label()}}
-      <app-select [label]="label()" [options]="choices()" [placeholder]="da()?'Vælg by eller sted':'Select a city or place'"
-        [ngModel]="value()?.displayName || null" (ngModelChange)="choose($event)"/>
-    </label>
-    @if(!discovery()){<small>{{da()?'Angiv klubbens by for at finde relevante stævner i nærheden.':'Choose your club’s city to find nearby tournaments.'}}</small>}
-    <div class="tools">
-      <button type="button" class="link" (click)="manual.set(!manual())">{{da()?'Angiv selv':'Enter manually'}}</button>
-      <button type="button" class="link" (click)="mode.set(mode()?'':'search')">{{da()?'Søg med Google Maps':'Search with Google Maps'}}</button>
-      @if(value()){<button type="button" class="link" (click)="clear()">{{da()?'Ryd sted':'Clear location'}}</button>}
-    </div>
-    @if(manual()){
-      <div class="manual">
-        <label>{{da()?'By eller klub':'City or club'}}<input maxlength="120" autocomplete="off" [ngModel]="value()?.displayName" (ngModelChange)="update('displayName',$event)"/></label>
-        <label>{{da()?'Breddegrad':'Latitude'}}<input type="number" step="any" min="-90" max="90" [ngModel]="value()?.latitude" (ngModelChange)="update('latitude',$event)"/></label>
-        <label>{{da()?'Længdegrad':'Longitude'}}<input type="number" step="any" min="-180" max="180" [ngModel]="value()?.longitude" (ngModelChange)="update('longitude',$event)"/></label>
-      </div>
-      <small>{{da()?'Brug kun klubbens placering. Begge koordinater kræves for at vise afstand.':'Use the club location only. Both coordinates are needed to show distances.'}}</small>
-      @if(!valid()){<small role="alert">{{da()?'Kontrollér sted og koordinater.':'Check location name and coordinates.'}}</small>}
-    }
-    @if(value()?.placeId){
-      <small>{{da()?'Sted tilknyttet via Google Maps':'Place linked through Google Maps'}}</small>
-      @if(discovery() && !resolved()){
-        <button type="button" class="outlined" (click)="mode.set('resolve')">{{da()?'Brug gemt sted':'Use saved place'}}</button>
-      }
-    }
-    @if(mode()){
-      <div class="provider">
-        @if(!consent.allows('googleMaps')){
-          <small>{{da()?'Google modtager din IP-adresse og din søgning.':'Google receives your IP address and search.'}}
-            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">{{da()?'Privatliv':'Privacy'}}</a></small>
-          <button type="button" class="outlined" (click)="consent.setAllowed('googleMaps',true)">{{da()?'Tillad Google Maps':'Allow Google Maps'}}</button>
-          <button type="button" class="neutral" (click)="mode.set('')">{{da()?'Nej tak':'No thanks'}}</button>
-        }@else if(failed()){
-          <small role="status">{{da()?'Stedet er utilgængeligt. Vælg en by eller angiv stedet selv.':'Place unavailable. Select a city or enter a location manually.'}}</small>
-        }@else{
-          @if(mode()==='search' && !discovery()){
-            <label>{{da()?'Dit navn for stedet':'Your label for this place'}}<input maxlength="120" [(ngModel)]="nickname" [placeholder]="club()"/></label>
-          }
-          <div #host [hidden]="mode()==='resolve'"></div>
-          <small>Google Maps · <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">{{da()?'Vilkår':'Terms'}}</a></small>
-        }
-      </div>
-    }
-    <small class="credit">{{da()?'Bydata':'City data'}} · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>
-  `,
-  styles:`
-    :host,label,.provider{display:grid;min-width:0;gap:.38rem;align-content:start}
-    .tools{display:flex;gap:.25rem .9rem;align-items:center;flex-wrap:wrap}
-    .tools button{padding:0;min-height:1.75rem;background:none;color:var(--forest);font-size:.87rem;text-decoration:underline;border:0}
-    .manual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem}
-    .provider{padding:.75rem;border:1px solid var(--surface-line);border-radius:var(--control-radius)}
-    small{color:var(--text-muted)}.credit{font-size:.72rem}.credit a{color:inherit}input,app-select{margin:0;width:100%;min-width:0}
-  `
+  selector:'app-club-location',
+  templateUrl:'./club-location.html',
+  styleUrl:'./club-location.scss'
 })
-export class ClubLocationField {
+export class ClubLocationField implements OnDestroy {
   readonly country=input.required<string>();
   readonly value=input.required<ClubLocation|null>();
   readonly changed=output<ClubLocation|null>();
   readonly discovery=input(false);
   readonly club=input('');
   readonly coordinates=output<Point|null>();
+  readonly editing=output<boolean>();
   readonly resolved=input(false);
   readonly i=inject(I18nService);
   readonly da=computed(()=>this.i.language()==='da');
   readonly label=computed(()=>this.discovery()?(this.da()?'Søg nær':'Search near'):(this.da()?'Klubbens placering':'Club location'));
   readonly consent=inject(ExternalContentConsent);
-  readonly manual=signal(false);
-  readonly mode=signal<''|'search'|'resolve'>('');
+  readonly allowed=computed(()=>this.consent.allows('googleMaps'));
+  readonly id='places-'+nextId++;
+  readonly term=signal<string|null>(null);
+  readonly expanded=signal(false);
+  readonly active=signal(-1);
+  readonly asking=signal(false);
   readonly failed=signal(false);
-  readonly host=viewChild<ElementRef<HTMLElement>>('host');
-  private readonly data=signal<Cities>({});
-  readonly places=computed(()=>this.data()[this.country()]??[]);
-  readonly choices=computed(()=>{
-    const list=this.places().map(([value])=>({value,label:value}));
-    const current=this.value()?.displayName;
-    if(current && !list.some(o=>o.value===current))list.unshift({value:current,label:current});
-    return list;
+  readonly busy=signal(false);
+  readonly resolving=signal(false);
+  private readonly profileSelection=signal<{id:string;label:string}|null>(null);
+  readonly display=computed(()=>{
+    const name=this.value()?.displayName;
+    const selection=this.profileSelection();
+    if(selection && this.allowed() && this.value()?.placeId===selection.id && this.term()===null)return selection.label;
+    return this.term() ?? (name==='Google Maps' ? '' : name ?? '');
   });
-  nickname='';
-  valid(){return validLocation(this.value(),this.country());}
-  private set(p:ClubLocation|null){
-    this.changed.emit(p);
-    this.mode.set('');
-    this.manual.set(false);
-  }
-  clear(){this.set(null);}
-  choose(name:string){
-    const city=this.places().find(([n])=>n===name);
-    if(city)this.set({displayName:name,locality:name,latitude:city[1],longitude:city[2],country:this.country(),placeId:null});
-  }
-  update(key:'displayName'|'latitude'|'longitude',v:string|number|null){
-    const prior=this.value();
-    const p={displayName:'',latitude:null,longitude:null,...prior,country:this.country(),placeId:null,locality:null,[key]:v};
-    if(key==='displayName' && prior?.locality)p.latitude=p.longitude=null;
-    this.changed.emit(!p.displayName && p.latitude==null && p.longitude==null?null:p);
-  }
+  private readonly data=signal<Cities|null>(null);
+  private readonly remote=signal<Suggestion[]>([]);
+  readonly results=computed<Suggestion[]>(()=>[
+    ...searchCities(this.data()??{},this.country(),this.term()??'').map(city=>({label:city[0],city})),
+    ...this.remote()
+  ]);
+  readonly open=computed(()=>this.expanded() && !!this.term()?.trim() && !!this.results().length);
+  readonly loaded=computed(()=>this.data()!==null);
+  private readonly host=viewChild.required<ElementRef<HTMLElement>>('host');
+  private readonly inputBox=viewChild.required<ElementRef<HTMLInputElement>>('inputBox');
+  private frame?:HTMLIFrameElement;
+  private session?:ReturnType<typeof places>;
+  private lifetime=new AbortController();
+  private revision=0;
+  private timer?:ReturnType<typeof setTimeout>;
 
   constructor(){
-    cities??=fetch('/assets/cities.json').then(r=>r.json()).catch(()=>({}));
+    cities??=fetch('/assets/cities.json').then(r=>r.json()).catch(()=>{cities=undefined;return {};});
     void cities.then(data=>this.data.set(data));
     effect(()=>{
       this.country();
-      this.mode.set('');this.manual.set(false);
+      this.value();
+      this.reset();
     });
     effect(()=>{
-      if(!this.mode())this.failed.set(false);
-      if(!this.consent.allows('googleMaps') && this.discovery())this.coordinates.emit(null);
+      if(!this.allowed()){
+        this.profileSelection.set(null);
+        this.stop();
+      }
     });
-    // Match the public venue consent boundary. Destroy the SDK context on withdrawal or completion.
-    effect(cleanup=>{
-      const host=this.host()?.nativeElement, country=this.country(), mode=this.mode();
-      const id=mode==='resolve'?this.value()?.placeId:null;
-      if(!host || !mode || !this.consent.allows('googleMaps'))return;
-      const frame=document.createElement('iframe'), language=this.i.language();
-      const session=new AbortController(), signal=session.signal;
-      const fail=()=>{if(!signal.aborted)this.failed.set(true);};
-      frame.title=this.label();
-      frame.style.cssText='width:100%;height:17rem;border:0;display:block';
-      frame.addEventListener('load',async()=>{
-        try{
-          const context=frame.contentWindow!;
-          context.addEventListener('ligacup-maps-error',fail,{signal});
-          const maps=await googleMaps(language,context,signal);
-          signal.throwIfAborted();
-          const {PlaceAutocompleteElement,Place}=await maps.importLibrary('places');
-          signal.throwIfAborted();
-          const select=async(place:GooglePlace)=>{
-            try{
-              const coords=await resolvePlace(place,country);
-              if(signal.aborted || !this.consent.allows('googleMaps'))return;
-              if(!id)this.set({country,displayName:this.nickname.trim()||this.club().trim()||'Google Maps',
-                locality:null,latitude:null,longitude:null,placeId:place.id});
-              if(this.discovery())this.coordinates.emit(coords);
-              this.mode.set('');
-            }catch{fail();}
-          };
-          if(id){await select(new Place({id}));return;}
-          const widget=new PlaceAutocompleteElement({includedRegionCodes:[country.toLowerCase()]});
-          widget.setAttribute('placeholder',this.da()?'Søg efter by eller klub':'Search for a city or club');
-          frame.contentDocument!.body.replaceChildren(widget);
-          widget.addEventListener('gmp-error',fail,{signal});
-          widget.addEventListener('gmp-select',e=>void select((e as Event & {placePrediction:{toPlace():GooglePlace}}).placePrediction.toPlace()),{signal});
-          widget.focus();
-        }catch{fail();}
+  }
+
+  private stop(){
+    this.invalidate();
+    this.lifetime.abort();
+    this.frame?.remove();
+    this.frame=undefined;
+    this.session=undefined;
+  }
+  private invalidate(){
+    ++this.revision;
+    clearTimeout(this.timer);
+    this.remote.set([]);
+    this.active.set(-1);
+    this.busy.set(false);
+    this.resolving.set(false);
+  }
+  ngOnDestroy(){this.stop();}
+  reset(){
+    this.stop();
+    this.term.set(null);
+    this.expanded.set(false);
+    this.failed.set(false);
+    this.asking.set(false);
+    this.editing.emit(false);
+  }
+  clear(){
+    this.reset();
+    this.profileSelection.set(null);
+    this.changed.emit(null);
+    this.inputBox().nativeElement.focus();
+  }
+  private provider(){
+    if(!this.allowed())throw Error('consent');
+    if(this.session)return this.session;
+    const frame=this.frame=document.createElement('iframe');
+    frame.hidden=true;
+    frame.title='Google Maps';
+    this.lifetime=new AbortController();
+    const signal=this.lifetime.signal;
+    this.session=new Promise<Awaited<ReturnType<typeof places>>>((resolve,reject)=>{
+      signal.addEventListener('abort',()=>reject(Error('closed')),{once:true});
+      frame.addEventListener('load',()=>{
+        frame.contentWindow!.addEventListener('ligacup-maps-error',()=>this.failure(),{signal});
+        resolve(places(frame,this.i.language(),signal));
       },{once:true,signal});
       frame.src='assets/venue-map.html';
-      host.appendChild(frame);
-      cleanup(()=>{session.abort();frame.remove();});
+      this.host().nativeElement.appendChild(frame);
     });
+    return this.session;
+  }
+  private failure(){
+    this.stop();
+    this.failed.set(true);
+  }
+  type(text:string){
+    this.invalidate();
+    this.failed.set(false);
+    this.term.set(text);
+    this.expanded.set(true);
+    this.editing.emit(!!text.trim());
+    if(!text.trim()){this.clear();return;}
+    if(this.allowed() && text.trim().length>=3){
+      const token=this.revision;
+      this.busy.set(true);
+      this.timer=setTimeout(()=>void this.suggest(text.trim(),token),300);
+    }
+  }
+  private current(token:number){return token===this.revision && this.allowed();}
+  private async suggest(text:string, token:number){
+    try{
+      const {api,sessionToken}=await this.provider();
+      if(!this.current(token))return;
+      const {suggestions}=await api.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+        input:text,sessionToken,language:this.i.language(),includedRegionCodes:[this.country().toLowerCase()]
+      });
+      if(!this.current(token))return;
+      this.remote.set(suggestions.flatMap(({placePrediction:p})=>p?[{label:p.text.toString(),prediction:p}]:[]));
+      this.busy.set(false);
+    }catch{if(this.current(token))this.failure();}
+  }
+  allow(){
+    this.consent.setAllowed('googleMaps',true);
+    this.asking.set(false);
+    if(this.term())this.type(this.term()!);
+    this.inputBox().nativeElement.focus();
+  }
+  withdraw(){
+    this.consent.setAllowed('googleMaps',false);
+    this.stop();
+  }
+  select(s:Suggestion){
+    if(s.city){
+      const [name,latitude,longitude]=s.city;
+      this.reset();
+      this.changed.emit({displayName:name,locality:name,latitude,longitude,country:this.country(),placeId:null});
+    }else if(s.prediction)void this.resolve(s.prediction);
+  }
+  async resolve(prediction?:Prediction){
+    if(!this.allowed())return;
+    this.invalidate();
+    this.resolving.set(true);
+    this.expanded.set(false);
+    this.failed.set(false);
+    const token=this.revision, country=this.country();
+    try{
+      const {api}=await this.provider();
+      if(!this.current(token))return;
+      const place=prediction ? prediction.toPlace() : new api.Place({id:this.value()!.placeId!});
+      const coords=await resolvePlace(place,country);
+      if(!this.current(token))return;
+      // Only a club-supplied label and place ID can leave the profile form.
+      const displayName=this.discovery() ? prediction?.text.toString() ||
+        place.addressComponents?.find(c=>c.types.includes('locality')||c.types.includes('postal_town'))?.longText ||
+        this.display() : this.club().trim();
+      if(!displayName || !place.id)throw Error('label');
+      if(!this.discovery() && prediction)this.profileSelection.set({id:place.id,label:prediction.text.toString()});
+      this.reset();
+      this.changed.emit({country,displayName,placeId:place.id,locality:null,latitude:null,longitude:null});
+      if(this.discovery())this.coordinates.emit(coords);
+    }catch{if(this.current(token)){this.failure();this.expanded.set(true);}}
+  }
+  key(event:KeyboardEvent){
+    const choices=this.results();
+    if(event.key==='Escape' && this.term()!==null){
+      event.preventDefault();event.stopPropagation();
+      if(this.open())this.expanded.set(false);
+      else this.reset();
+    }else if(choices.length && (event.key==='ArrowDown'||event.key==='ArrowUp')){
+      event.preventDefault();
+      this.expanded.set(true);
+      const n=choices.length;
+      this.active.set(event.key==='ArrowDown'?(this.active()+1)%n:(this.active()<1?n:this.active())-1);
+      requestAnimationFrame(()=>document.getElementById(this.id+'-'+this.active())?.scrollIntoView({block:'nearest'}));
+    }else if(this.open() && event.key==='Enter'){
+      event.preventDefault();
+      this.select(choices[Math.max(0,this.active())]);
+    }
   }
 }

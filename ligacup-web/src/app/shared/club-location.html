@@ -1,0 +1,60 @@
+<label [for]="id">{{label()}}</label>
+<div class="field">
+  <input #inputBox [id]="id" autocomplete="off" maxlength="160" role="combobox" aria-autocomplete="list"
+    [attr.aria-expanded]="open()" [attr.aria-controls]="open()?id+'-list':null"
+    [attr.aria-activedescendant]="open() && active()>=0?id+'-'+active():null"
+    [placeholder]="da()?'By eller sted':'City or place'" [value]="display()"
+    (input)="type(inputBox.value)" (keydown)="key($event)" (focus)="expanded.set(true)" (blur)="expanded.set(false)">
+  @if(value() || term()){
+    <button class="neutral clear" type="button" [attr.aria-label]="da()?'Ryd sted':'Clear location'" (click)="clear()">×</button>
+  }
+</div>
+@if(open()){
+  <ul role="listbox" [id]="id+'-list'" [attr.aria-label]="label()" (mousedown)="$event.preventDefault()">
+    @for(s of results();track $index;let n=$index){
+      <li role="option" [id]="id+'-'+n" [attr.aria-selected]="active()===n"
+        (mouseenter)="active.set(n)" (click)="select(s)">
+        {{s.label}} @if(s.prediction){<span class="source" translate="no">Google Maps</span>}
+      </li>
+    }
+  </ul>
+}
+<div #host hidden></div>
+@if(resolving() || busy()){<small role="status">{{i.t().common.loading}}</small>}
+@if(failed()){
+  <small role="alert">{{da()?'Stedet kunne ikke hentes. Vælg en by fra listen eller prøv igen.':'Place unavailable. Choose a listed city or try again.'}}</small>
+}@else if(term() && !busy() && !resolving() && loaded()){
+  <small role="status">{{results().length ? (da()?'Vælg et sted på listen.':'Choose a place from the list.') :
+    (da()?'Ingen steder fundet. Prøv en anden stavemåde eller et andet land.':'No places found. Try a different spelling or country.')}}</small>
+}
+@if(value()?.placeId && !term()){
+  <small><span class="source" translate="no">Google Maps</span>
+    @if(!discovery()){ · {{da()?'Gemt med klubbens navn':'Saved under your club name'}}}
+  </small>
+  @if(discovery() && !resolved()){
+    <button type="button" class="outlined" [disabled]="resolving()" (click)="allowed()?resolve():asking.set(true)">
+      {{da()?'Brug gemt sted':'Use saved place'}}
+    </button>
+  }
+}
+@if(!discovery()){
+  <small>{{da()?'Valgfrit. Vælg en by for at finde stævner tæt på klubben.':'Optional. Select a city to find tournaments near the club.'}}</small>
+}
+<div class="sources">
+  <small><a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> ·
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>
+  @if(allowed()){
+    <button type="button" class="link withdraw" (click)="withdraw()">{{da()?'Træk samtykke tilbage':'Withdraw consent'}}</button>
+    <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">{{da()?'Google Maps-vilkår':'Google Maps terms'}}</a>
+  }@else if(!asking()){
+    <button type="button" class="link more" (click)="asking.set(true)">{{da()?'Flere steder via Google Maps':'More places via Google Maps'}}</button>
+  }
+</div>
+@if(asking() && !allowed()){
+  <small>{{da()?'Google modtager din IP-adresse og din søgning.':'Google receives your IP address and search.'}}
+    <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">{{da()?'Privatliv':'Privacy'}}</a></small>
+  <div class="sources">
+    <button type="button" class="outlined allow" (click)="allow()">{{da()?'Tillad Google Maps':'Allow Google Maps'}}</button>
+    <button type="button" class="neutral decline" (click)="asking.set(false)">{{da()?'Nej tak':'No thanks'}}</button>
+  </div>
+}

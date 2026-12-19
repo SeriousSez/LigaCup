@@ -51,6 +51,15 @@ html {
     -webkit-text-size-adjust: 100%;
 }
 
+html:has(app-drawer dialog[open]) {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+.public-main:has(> app-directory) {
+    --container: 1680px;
+}
+
 body {
     background: var(--paper);
     color: var(--text);

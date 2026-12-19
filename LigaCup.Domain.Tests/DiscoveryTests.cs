@@ -43,6 +43,46 @@ public partial class RegistrationTests
     private const string Discover = "/api/listings/discover";
 
     [Fact]
+    public async Task OdenseRadiusRequiresCoordinatesEvenWithAnAddressAndPlaceId()
+    {
+        using var f = new Phase1ApiFactory();
+        await f.SeedTournament();
+        using var client = f.CreateClient();
+        await f.InDb(async db =>
+        {
+            foreach (var (id, longitude) in new (int, decimal?)[] { (31, null), (32, 12m), (33, 17m) })
+            {
+                var snapshot = Pin(0);
+                snapshot.Content = JsonSerializer.Serialize(snapshot.Read() with {
+                    Name = "Test Stadion", Street = "Testvej 1", PlaceId = "test-place",
+                    Latitude = longitude.HasValue ? 55.4m : null, Longitude = longitude
+                });
+                db.Listings.Add(new() {
+                    Tournament = new() { Id = id, OrganizationId = 1, Name = "Cup " + id, Slug = "cup-" + id },
+                    Publication = PublicationState.Published, VenueVersion = snapshot
+                });
+            }
+            await db.SaveChangesAsync();
+        });
+        async Task<JsonObject> Search(DiscoveryFilter filter)
+        {
+            var response = await client.PostAsJsonAsync(Discover, filter);
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<JsonObject>())!;
+        }
+        var odense = new DiscoveryFilter(55.39594, 10.38831, Nearest: true, Query: "stadion");
+        var all = await Search(odense);
+        Assert.Equal(3, (int)all["total"]!);
+        Assert.Equal(31, (int)all["items"]![2]!["listing"]!["id"]!);
+        Assert.Null(all["items"]![2]!["distanceKm"]);
+        Assert.True((double)all["items"]![1]!["distanceKm"]! > 250);
+        var nearby = await Search(odense with { Radius = 250, Size = 1 });
+        Assert.Equal(1, (int)nearby["total"]!);
+        Assert.Equal(32, (int)nearby["items"]![0]!["listing"]!["id"]!);
+        Assert.InRange((double)nearby["items"]![0]!["distanceKm"]!, 100, 103);
+    }
+
+    [Fact]
     public async Task TeamClassificationAndLocationAreConditionalPrivateAndEditable()
     {
         var mail = new Capture();
