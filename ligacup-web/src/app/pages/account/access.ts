@@ -1,4 +1,4 @@
-import { StagingMail } from './staging-mail';
+import { AccountMailNotice } from './staging-mail';
 import { takeAccountLink } from '../../core/account-link';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,7 +12,7 @@ import { WizardSteps } from '../../shared/wizard-steps';
 import { NewPassword, PersonFields, TeamFields } from './fields';
 
 @Component({
-  imports:[StagingMail,RouterLink,FormsModule,WizardSteps,PasswordControl,PasswordInput,NewPassword,PersonFields,TeamFields],
+  imports:[AccountMailNotice,RouterLink,FormsModule,WizardSteps,PasswordControl,PasswordInput,NewPassword,PersonFields,TeamFields],
   templateUrl:'./access.html',styleUrls:['./forms.scss','./access.scss']
 })
 export class Access {
@@ -57,7 +57,7 @@ export class Access {
     setTimeout(()=>document.getElementById('access-title')?.focus());
   }
   async submit(resend=false){
-    if(this.busy() || this.done() || (this.step()===4 && !resend))return;
+    if(this.busy() || (this.done() && !resend) || (this.step()===4 && !resend))return;
     const da=this.da(), lang=this.a.i.language(), email=this.person.email;
     const {password,confirmation}=this.passwords;
     this.problem.set('');
@@ -78,7 +78,7 @@ export class Access {
     this.busy.set(true);
     try {
       if(resend || this.action==='forgot'){
-        await this.a.post(resend?'/resend':'/forgot',{email,language:lang});
+        await this.a.post(this.action==='forgot'?'/forgot':'/resend',{email,language:lang});
         if(resend)this.resent.set(true);else this.done.set(true);
       }else if(this.action==='signup'){
         await this.a.post('/signup',{email,password,confirmation,person:this.person,team:this.team,language:lang});

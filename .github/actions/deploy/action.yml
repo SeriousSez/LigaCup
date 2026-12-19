@@ -4,12 +4,6 @@ inputs:
   mail-password:
     description: Protected staging mailbox credential
     required: false
-  mail-signup:
-    description: Approved staging account address
-    required: false
-  mail-change:
-    description: Approved staging change destination
-    required: false
   target:
     description: Hosted environment
     required: true
@@ -40,10 +34,8 @@ runs:
     - name: Verify target and archive a tested recovery point
       shell: bash
       env:
-        Email__Mode: ${{ inputs.target == 'Staging' && 'ApprovedStaging' || 'Disabled' }}
+        Email__Mode: ${{ inputs.target == 'Staging' && 'StagingSmtp' || 'Disabled' }}
         Email__Password: ${{ inputs.mail-password }}
-        Email__Signup: ${{ inputs.mail-signup }}
-        Email__Change: ${{ inputs.mail-change }}
         TARGET: ${{ inputs.target }}
         MANIFEST_SHA: ${{ inputs.manifest }}
       run: |

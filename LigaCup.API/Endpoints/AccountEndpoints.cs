@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using LigaCup.ApplicationService.Security;
@@ -56,10 +55,14 @@ public static class AccountEndpoints
             {
                 await db.SaveChangesAsync(ct);
                 await tx.CommitOwnedAsync(ct);
+                // Always issue the same opaque correlation header, including unknown and throttled requests.
+                var requestId = Guid.NewGuid().ToString("N");
+                if (capture != null && result is IStatusCodeHttpResult { StatusCode: 202 })
+                    http.Response.Headers["X-LigaCup-Mail-Request"] = requestId;
                 if (http.Items[typeof(Delivery)] is Delivery mail)
                 {
                     if (capture != null) http.RequestServices.GetRequiredService<AccountDelivery>()
-                        .Stage(http, mail.Message, mail.CurrentAddress, mail.Purpose, mail.UserId, capture);
+                        .Stage(http, mail.Message, mail.CurrentAddress, mail.Purpose, mail.UserId, capture, requestId);
                     else http.RequestServices.GetRequiredService<IAccountMail>().Enqueue(mail.Message);
                 }
                 if (capture != null && http.Items[typeof(StagingCapture)] is User verified)
@@ -137,8 +140,7 @@ public static class AccountEndpoints
     private static string Email(string? value)
     {
         var email = Text(value, "email", 200)!.ToLowerInvariant();
-        if (!MailAddress.TryCreate(email, out var address) || address.Address != email || !address.Host.Contains('.') ||
-            email.Any(char.IsControl)) throw Invalid("email");
+        if (!AccountAddress.Valid(email)) throw Invalid("email");
         return email;
     }
 
@@ -204,7 +206,8 @@ public static class AccountEndpoints
         var minutes = purpose == AccountPurpose.Reset ? settings.ResetMinutes : 1440;
         db.AccountTokens.Add(new AccountToken { UserId = user.Id, Address = address, Digest = Digest(purpose, token),
             IssuedUtc = now, ExpiresUtc = now.AddMinutes(minutes), Purpose = purpose });
-        var message = AccountTemplate.Render(settings, address, purpose, language, token, minutes, user.FirstName);
+        var message = AccountTemplate.Render(settings, address, purpose, language, token, minutes,
+            settings.Staging && AccountAddress.External(address) ? null : user.FirstName);
         h.Items[typeof(Delivery)] = new Delivery(message, purpose, user.Id, user.Email);
     }
 

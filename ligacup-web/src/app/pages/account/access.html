@@ -9,12 +9,12 @@
     </div>
     <form class="stack" (ngSubmit)="submit()" novalidate>
       @if(done()){
-        @if(action==='forgot' && a.staging()){
-          <app-staging-mail [address]="person.email" purpose="Reset"/>
+        @if(action==='forgot'){
+          @if(!busy()){<app-account-mail [address]="person.email" purpose="Reset" [resent]="resent()" />}
+          <button type="button" class="outlined" [disabled]="busy()" (click)="submit(true)">{{da()?'Send igen':'Resend'}}</button>
         }@else{
-        <p role="status">{{action==='forgot' ? (da()?'Hvis adressen er bekræftet, sender vi et link til at nulstille adgangskoden.':'If the address is verified, we will send a reset link.') :
-          action==='reset' ? (da()?'Din adgangskode er ændret. Log ind igen.':'Password updated. Sign in again.') :
-          (da()?'Din e-mail er bekræftet. Du kan nu logge ind.':'Email verified. You can now sign in.')}}</p>
+          <p role="status">{{action==='reset' ? (da()?'Din adgangskode er ændret. Log ind igen.':'Password updated. Sign in again.') :
+            (da()?'Din e-mail er bekræftet. Du kan nu logge ind.':'Email verified. You can now sign in.')}}</p>
         }
         <a class="action primary" routerLink="/login" [queryParams]="{returnUrl}">{{a.i.t().nav.signIn}}</a>
       }@else if(action==='signup'){
@@ -40,13 +40,8 @@
                 @if(team.squadSize){<p>{{team.squadSize}} {{da()?'spillere':'players'}}</p>}</div>
           }
           @case(4){
-            @if(a.staging()){
-              <app-staging-mail [address]="person.email" purpose="Verify"/>
-            }@else{
-            <p>{{da()?'Se efter en mail på':'Check your inbox at'}} <strong>{{person.email}}</strong>.</p>
-            }
+            @if(!busy()){<app-account-mail [address]="person.email" purpose="Verify" [resent]="resent()"/>}
             <p>{{da()?'Bekræft din e-mail for at få adgang til dine hold og tilmeldinger. Har du allerede en konto, kan du logge ind.':'Verify your email to access teams and registrations. If you already have an account, sign in.'}}</p>
-            @if(resent() && !a.staging()){<p role="status" class="note">{{da()?'Vi sender højst én mail i minuttet. Tjek også spam.':'We send at most one message per minute. Check your spam folder too.'}}</p>}
             <div class="actions"><button type="button" class="outlined" [disabled]="busy()" (click)="submit(true)">{{da()?'Send igen':'Resend'}}</button>
             <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a></div>
           }

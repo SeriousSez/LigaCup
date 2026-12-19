@@ -5,7 +5,12 @@ using MimeKit;
 
 namespace LigaCup.API;
 
-internal sealed class AccountSmtp(ILogger<AccountSmtp> logger)
+internal interface IAccountSmtp
+{
+    Task<Submission> Submit(StagingMailSettings settings, AccountMessage message, string reviewId, CancellationToken stopping);
+}
+
+internal sealed class AccountSmtp(ILogger<AccountSmtp> logger) : IAccountSmtp
 {
     internal static MimeMessage Compose(StagingMailSettings settings, AccountMessage message)
     {
@@ -21,7 +26,7 @@ internal sealed class AccountSmtp(ILogger<AccountSmtp> logger)
     public Task<Submission> Submit(StagingMailSettings settings, AccountMessage message, string reviewId, CancellationToken stopping)
     {
         settings.Validate();
-        if (settings.Mode != "ApprovedStaging" || message.To != settings.Signup && message.To != settings.Change)
+        if (settings.Mode != "StagingSmtp" || !AccountAddress.External(message.To))
             return Task.FromResult(Submission.PolicyBlocked);
         return Attempt(async ct =>
         {
@@ -32,8 +37,7 @@ internal sealed class AccountSmtp(ILogger<AccountSmtp> logger)
             await client.AuthenticateAsync(settings.User, settings.Password!, ct);
             if (!client.IsSecure || !client.IsAuthenticated) throw new AuthenticationException();
             await client.SendAsync(mail, ct);
-            // DATA has been accepted. A QUIT failure must not invite a duplicate submission.
-            try { await client.DisconnectAsync(true, ct); } catch (Exception) { }
+            // DATA is final. Dispose closes the connection without racing a slow QUIT against the deadline.
         }, TimeSpan.FromSeconds(settings.TimeoutSeconds), stopping);
     }
 

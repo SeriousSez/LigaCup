@@ -19,6 +19,21 @@ from transport import Directory, Remote, Target
 
 
 CONFIG = "appsettings.Staging.json"
+MAIL_LIMITS = "App_Data/staging-mail/limits.json"
+
+
+def submission_results(site, requests):
+    """Return bounded outcomes only for supplied opaque request IDs. Never export the ledger."""
+    require(re.fullmatch(r"[a-f0-9]{32}(,[a-f0-9]{32}){0,2}", requests), "Invalid mail request IDs")
+    require(site.staging and site.part == "api", "Wrong mail receipt target")
+    data = site.read(MAIL_LIMITS)
+    require(len(data) <= 65536, "Mail accounting size exceeded")
+    entries = json.loads(data)
+    allowed = {"Accepted", "Queued", "Busy", "AuthenticationFailed", "ConnectionFailed", "Timeout",
+               "TemporaryRejection", "RecipientRejected", "PermanentRejection", "Failed"}
+    require(isinstance(entries, list) and len(entries) <= 60, "Invalid mail accounting")
+    results = {item["Id"]: item["Result"] for item in entries if item["Result"] in allowed}
+    return [results.get(i, "Unconfirmed") for i in requests.split(",")]
 
 
 def status(target, gate):
@@ -92,6 +107,8 @@ def owner_inventory(site, managed):
                     continue
                 visit(directory + "/" + name, path + "/")
             elif path not in managed and path not in ("ligacup-target.txt", "ligacup-files.json", RECEIPT):
+                if site.part == "api" and path in (MAIL_LIMITS, MAIL_LIMITS + ".new", "App_Data/staging-mail/limits.lock"):
+                    continue  # Mutable host runtime state, never transferred or replaced by release tools.
                 hashes[path] = remote_digest(site.remote, directory + "/" + name)
     visit(site.root, "")
     return {"count": len(hashes), "sha256": hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}
@@ -142,8 +159,11 @@ def file_inventory(target, env, release, source=False):
                      for path in root.rglob("*") if path.is_file()}
         fingerprint = hashlib.sha256(json.dumps(media, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         verify_ready(target, env, release, MIGRATIONS[-1])
-        return {"release": release, "managed": summaries, "owners": owners, "uploads": len(media), "mediaSha256": fingerprint,
-                "applicationStdoutEnabled": stdout_enabled}
+        evidence = {"release": release, "managed": summaries, "owners": owners, "uploads": len(media),
+                    "mediaSha256": fingerprint, "applicationStdoutEnabled": stdout_enabled}
+        if env.get("REVIEW_IDS"):
+            evidence["submissions"] = submission_results(Directory(remote, target, "api"), env["REVIEW_IDS"])
+        return evidence
     finally:
         remote.close()
 

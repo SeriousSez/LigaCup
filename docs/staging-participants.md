@@ -4,11 +4,11 @@ Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging passwo
 
 ## Try the website
 
-1. Choose **Sign in → Create account**. Use a unique test address and create your first team. Avoid real participant information and reused passwords.
-2. Select **Open staging email** (Danish **Åbn testmail**), then **Verify your email**. Enter the signup password and sign in. Use **My teams** to add more teams.
+1. Choose **Sign in → Create account**. Use an unused mailbox you control or a unique address under `example.test` and create your first team. Avoid real participant information and reused passwords.
+2. For a real mailbox, check your inbox and spam folder. For synthetic addresses only, select **Open staging email** (Danish **Åbn testmail**). Choose **Verify your email**. Enter the signup password and sign in. Use **My teams** to add more teams.
 3. On the account overview, **Create tournament** opens the normal organizer wizard. A verified tester with no editable organization gets a separate staging organization on first use. The only owner added is the signed-in user. Existing organizers can use their normal workspace. Platform privileges, other organizations and team memberships stay separate.
 4. Publish a tournament with an active category and open registration dates. Use the directory to register a team. For waiting lists, set capacity, enable waiting and consent to queueing when full. Free a place and check the participant dashboard for the offer. Use the organizer's **Registrations** page to review and manage entries. Fees are test prices. No payments are taken.
-5. For recovery, sign out, select **Forgot your password?** and enter the verified address. Open the staging email in that browser and choose **Reset your password**. Sign in with the new password. Email changes and resends are available in account settings.
+5. For recovery, sign out, select **Forgot your password?** and enter the verified address. Open the message in your inbox or private testmail and choose **Reset your password**. Sign in with the new password. Email changes and resends are available in account settings.
 
 ## Finding a tournament
 
@@ -20,7 +20,9 @@ Choose a city for a straight-line distance and nearest-first sorting. Anyone ins
 
 The staging password alone cannot recover another tester's account. Use a private browser profile per tester. Successful password sign-in to a verified account or completing verification binds recovery to that browser for up to 30 days through a Secure, HttpOnly, SameSite=Strict, host-only cookie. Changing credentials invalidates old bindings. Clearing cookies, using a different device or losing server protection keys can require signing in again. Without proof of ownership and without SMTP, a forgotten password cannot be recovered on a new device. Create a fresh test account if necessary.
 
-Messages stay encrypted in bounded worker memory. Only the requesting staging session can pick a message up, once, by POST from the staging web origin within ten minutes. Reset links also expire after ten minutes. Verification requires the account password. The website hands the link to the form in memory. Keep credentials, cookies and message content out of logs, traces and screenshots. If the worker restarts or the message expires, request another after the one-minute cooldown. For verification, sign in with the unverified account and use **Resend verification**. Ordinary staging requests never submit mail externally. The owner can separately [review real email](account-mail.md) with two protected destinations. This does not change signup, registration, permission checks or testmail access. Both copies contain the same one-use link. Using one invalidates the other.
+Ordinary browsers request real transactional mail for valid non-synthetic addresses. An acknowledgement does not prove delivery. Wait a minute before resending. The address-change message follows the new address. Real links are never available in private testmail, even if SMTP fails.
+
+Synthetic messages stay encrypted in bounded worker memory. Only the requesting staging session can pick a message up, once, within ten minutes. Reset links expire after ten minutes and verification requires the account password. Keep credentials, cookies and links out of logs, traces and screenshots. See [account email](account-mail.md) for domains, sending limits and delivery checks.
 
 ## Release boundary
 

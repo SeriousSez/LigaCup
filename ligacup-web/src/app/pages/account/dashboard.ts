@@ -1,4 +1,4 @@
-import { StagingMail, type Purpose } from './staging-mail';
+import { AccountMailNotice, type Purpose } from './staging-mail';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +18,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
-  imports:[StagingMail,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  imports:[AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
   templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {
@@ -184,8 +184,7 @@ export class Dashboard {
         const address=kind==='email'?this.email:u.email;
         await this.a.post('/'+kind,{email:address,language:this.a.i.language(),password:kind==='email'?this.emailPassword:undefined});
         this.emailPassword='';
-        if(this.a.staging())this.mail.set({address,purpose:kind==='email'?'ChangeEmail':'Verify'});
-        else this.feedback.set(da?'Hvis adressen kan bruges, sender vi et link. Tjek din indbakke.':'If the address is eligible, we will send a link. Check your inbox.');
+        this.mail.set({address,purpose:kind==='email'?'ChangeEmail':'Verify'});
       }
     });
   }

@@ -26,6 +26,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LigaCup.Domain.Tests" />
     <Content Update="ligacup-mail.config" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <EmbeddedResource Include="../ligacup-web/src/app/core/synthetic-domains.json" LogicalName="LigaCup.SyntheticDomains" />
     <EmbeddedResource Include="../ligacup-web/src/app/core/playing-options.json" LogicalName="LigaCup.PlayingOptions" />
     <EmbeddedResource Include="../ligacup-web/src/app/core/iso-3166-alpha2.json" LogicalName="LigaCup.CountryCodes" />
     <AssemblyMetadata Include="LigaCupRelease" Value="$(LigaCupRelease)" Condition="'$(LigaCupRelease)' != ''" />

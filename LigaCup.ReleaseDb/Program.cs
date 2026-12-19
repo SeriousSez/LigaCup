@@ -10,12 +10,10 @@ try
 {
     if (args is ["seal-staging-mail", var release, var sealedPath])
     {
-        static string? Read(string name) => Environment.GetEnvironmentVariable("Email__" + name)?.Trim() is { Length: > 0 } s ? s.ToLowerInvariant() : null;
         var mail = new StagingMailSettings
         {
             Mode = Environment.GetEnvironmentVariable("Email__Mode") ?? "",
-            Password = Environment.GetEnvironmentVariable("Email__Password"),
-            Signup = Read("Signup"), Change = Read("Change")
+            Password = Environment.GetEnvironmentVariable("Email__Password")
         };
         var key = Environment.GetEnvironmentVariable("JWT_KEY")!;
         var sealedMail = mail.Seal(key, release);

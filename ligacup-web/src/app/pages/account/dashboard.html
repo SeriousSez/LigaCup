@@ -22,7 +22,6 @@
           <button type="button" class="outlined" [disabled]="busy()" (click)="createTournament()">{{da()?'Opret stævne':'Create tournament'}}</button>
         </div>
       }
-      @if(mail();as m){<app-staging-mail [address]="m.address" [purpose]="m.purpose"/>}
       @switch(panel()){
         @case(0){
           <div class="numbers">
@@ -97,6 +96,7 @@
             @if(!user.verifiedUtc){
               <p>{{da()?'Bekræft din e-mail for at få adgang til hold og tilmeldinger.':'Verify your email to access teams and registrations.'}}</p>
               @if(user.email){<button class="outlined" [disabled]="busy()" (click)="settings('resend')">{{da()?'Send igen':'Resend verification'}}</button>}
+              @if(mail()?.purpose==='Verify'){<app-account-mail [address]="user.email" purpose="Verify" [resent]="true"/>}
             }
             <app-person-fields [person]="user"/>
             <div class="actions"><button class="primary" [disabled]="busy()" (click)="settings('profile')">{{da()?'Gem oplysninger':'Save details'}}</button></div>
@@ -104,11 +104,15 @@
           <form class="card stack" (ngSubmit)="settings('email')">
             <h2>{{da()?'Skift e-mail':'Change email'}}</h2>
             <div class="fields">
-              <label>{{da()?'Ny e-mail':'New email'}}<input type="email" required autocomplete="email" name="email" [(ngModel)]="email"></label>
+              <label>{{da()?'Ny e-mail':'New email'}}<input type="email" required autocomplete="email" name="email" [(ngModel)]="email" (ngModelChange)="mail.set(null)"></label>
               <div><label for="email-proof">{{da()?'Nuværende adgangskode':'Current password'}}</label>
                 <app-password-input><input id="email-proof" appPassword type="password" autocomplete="current-password" name="email-proof" [(ngModel)]="emailPassword"/></app-password-input></div>
             </div>
-            <div class="actions"><button class="outlined" [disabled]="busy()">{{da()?'Send bekræftelse':'Send verification'}}</button></div>
+            <div class="actions"><button class="outlined" [disabled]="busy()">{{mail()?.purpose==='ChangeEmail'
+              ? (da()?'Send igen':'Resend verification') : (da()?'Send bekræftelse':'Send verification')}}</button></div>
+            @if(mail();as m){
+              @if(m.purpose==='ChangeEmail'){<app-account-mail [address]="m.address" purpose="ChangeEmail"/>}
+            }
           </form>
           <form class="card stack" (ngSubmit)="settings('password')">
             <h2>{{da()?'Skift adgangskode':'Change password'}}</h2>

@@ -57,7 +57,7 @@ Successful proof consumption deletes the user's outstanding account tokens and r
 
 Development captures one JSON message per delivery under the API content root in `App_Data/account-mail`, outside the web root. The test harness uses a disposable directory. Unit tests use an in-memory sink. Treat capture files as sensitive until destroyed. No API reads them. Do not retain request bodies, tokens, credentials or sensitive links in logs, analytics or screenshots. The delivery queue is bounded and in memory. An interruption can lose a queued message. Request another link after the cooldown. [LIGA6C](backlog.md) tracks durable delivery, retry monitoring, sensitive payload protection and retention.
 
-[Staging](staging-participants.md) always keeps a session-specific test inbox with one-time pickup and a ten-minute reset expiry. A signed owner request can also submit a copy to an explicitly approved address. The ordinary staging password alone never authorizes SMTP.
+[Staging](staging-participants.md) sends real transactional email from normal gated browsers. Reserved synthetic domains alone use session-specific private pickup. The ten-minute reset lifetime and browser binding remain in effect. See [sending limits and operational checks](account-mail.md).
 
 ## Migration and rollback
 

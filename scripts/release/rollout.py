@@ -115,7 +115,7 @@ class Rollout:
             # Reuse the exact sealed bytes for prepare, apply and any recovery.
             sealed = self.work / MAIL_FILE
             if not self.journal.exists():
-                require(self.mail.get("Email__Mode") in ("Capture", "ApprovedStaging"),
+                require(self.mail.get("Email__Mode") in ("Capture", "StagingSmtp"),
                         "Missing staging delivery mode")
                 subprocess.run(["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"),
                                 "seal-staging-mail", self.release, str(sealed)],

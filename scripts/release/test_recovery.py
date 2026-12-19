@@ -11,6 +11,26 @@ from recovery import DUMP, logical_digest, verify_dump
 
 
 class RegistrationFixtureTests(unittest.TestCase):
+    def test_mail_outcomes_are_read_only_scoped_and_redacted(self):
+        from unittest.mock import Mock
+        from staging_registration_ops import MAIL_LIMITS, submission_results
+        from transport import Directory
+        site = Mock(staging=True, part="api")
+        site.read.return_value = json.dumps([
+            dict(Id="a"*32, Result="Accepted", User="private"),
+            dict(Id="b"*32, Result="provider private response"),
+            dict(Id="c"*32, Result="Timeout")
+        ]).encode()
+        self.assertEqual(["Accepted", "Unconfirmed"], submission_results(site, "a"*32 + "," + "b"*32))
+        site.read.assert_called_once_with(MAIL_LIMITS)
+        with self.assertRaises(ValueError):
+            submission_results(site, "*")
+        with self.assertRaises(ValueError):
+            Directory.check(site, MAIL_LIMITS, write=True)
+        site.staging = False
+        with self.assertRaises(ValueError):
+            submission_results(site, "a"*32)
+
     def test_existing_tournament_cannot_be_cleaned(self):
         from registration_fixture_cleanup import cleanup
         with self.assertRaisesRegex(ValueError, "Protected tournament"):
@@ -67,6 +87,14 @@ class RegistrationFixtureTests(unittest.TestCase):
                 self.assertNotIn("owner.txt", json.dumps(before))
                 proof = file_inventory(target, {}, release)
                 self.assertEqual(before["owners"], proof["owners"])
+                state = api / "App_Data/staging-mail"
+                state.mkdir(parents=True)
+                (state / "limits.json").write_text("[]")
+                (state / "limits.lock").write_bytes(b"1")
+                self.assertEqual(before["owners"], file_inventory(target, {}, release)["owners"])
+                (state / "owner.txt").write_text("protected")
+                self.assertNotEqual(before["owners"], file_inventory(target, {}, release)["owners"])
+                (state / "owner.txt").unlink()
                 (api / "owner.txt").write_text("different")
                 self.assertNotEqual(before, file_inventory(target, {}, release, source=True))
                 self.assertEqual((proof["uploads"], proof["mediaSha256"]), (1, expected))

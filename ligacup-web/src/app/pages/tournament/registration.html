@@ -44,11 +44,7 @@
         <p>{{accounts.da()?'Bekræft din e-mail for at vælge eller oprette hold på din konto.':'Verify your email to select or create teams on your account.'}}</p>
         @if(participantError()){<p role="alert">{{participantError()}}</p>}
         @if(resent()){
-          @if(accounts.staging()){
-            <app-staging-mail [address]="verificationEmail()" purpose="Verify" [returnUrl]="returnUrl"/>
-          }@else{
-            <p role="status">{{accounts.da()?'Tjek din indbakke.':'Check your inbox.'}}</p>
-          }
+          <app-account-mail [address]="verificationEmail()" purpose="Verify" [resent]="true" [returnUrl]="returnUrl"/>
         }
         <div class="actions">
           @if(verificationEmail()){<button class="primary" [disabled]="busy()" (click)="resend()">{{accounts.da()?'Send igen':'Resend verification'}}</button>}

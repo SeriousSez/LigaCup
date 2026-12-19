@@ -62,7 +62,7 @@ var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Co
 builder.Services.AddSingleton(registrationLaunch);
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton(StagingMailPolicy.Load(builder.Environment, accounts, builder.Configuration, releaseId));
-builder.Services.AddSingleton<AccountSmtp>();
+builder.Services.AddSingleton<IAccountSmtp, AccountSmtp>();
 builder.Services.AddSingleton<AccountDelivery>();
 builder.Services.AddSingleton<IAccountMail>(sp => sp.GetRequiredService<AccountDelivery>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<AccountDelivery>());

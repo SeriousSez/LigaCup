@@ -19,11 +19,11 @@ import { RegistrationFees } from './registration-fees';
 import { AuthService } from '../../core/auth.service';
 import { classification, Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
 import { TeamFields } from '../account/fields';
-import { StagingMail } from '../account/staging-mail';
+import { AccountMailNotice } from '../account/staging-mail';
 import { AdultFields } from './adult-fields';
 
 @Component({
-  imports:[RegistrationStatus,TeamFields,StagingMail,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {

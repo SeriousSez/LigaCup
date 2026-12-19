@@ -70,16 +70,21 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
         http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == user.Id.ToString() ||
         http.Items[StagingAccess.SessionClaim] is string session && pending.TryGetValue(("verify", session, user.Id), out _);
 
-    private sealed record Envelope(DateTimeOffset Until, byte[] Data, SubmissionReport Report);
+    private sealed record Envelope(DateTimeOffset Until, byte[] Data);
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
-    internal void Capture(HttpContext http, AccountMessage message, AccountPurpose purpose, int userId, SubmissionReport report)
+    internal void RememberSignup(HttpContext http, AccountPurpose purpose, int userId)
     {
         if (http.Items[StagingAccess.SessionClaim] is not string session) return;
         if (purpose == AccountPurpose.Verify)
             pending.Set(("verify", session, userId), true,
                 new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(8) });
+    }
+
+    internal void Capture(HttpContext http, AccountMessage message, AccountPurpose purpose)
+    {
+        if (!AccountAddress.Synthetic(message.To) || http.Items[StagingAccess.SessionClaim] is not string session) return;
         var entry = new Envelope(clock.GetUtcNow() + Lifetime,
-            messages.Protect(JsonSerializer.SerializeToUtf8Bytes(message with { Html = null })), report);
+            messages.Protect(JsonSerializer.SerializeToUtf8Bytes(message with { Html = null })));
         lock (sync) pending.Set(Key(session, message.To, purpose), entry,
             new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = Lifetime });
     }
@@ -89,7 +94,7 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
     {
         http.Response.Headers.CacheControl = "private, no-store";
         if (http.Request.Headers.Origin != StagingAccess.WebOrigin ||
-            http.Items[StagingAccess.SessionClaim] is not string session || string.IsNullOrWhiteSpace(request.Address))
+            http.Items[StagingAccess.SessionClaim] is not string session || !AccountAddress.Synthetic(request.Address))
             return Results.NotFound();
         var key = Key(session, request.Address, request.Purpose);
         lock (sync)
@@ -99,7 +104,7 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
             if (item.Until <= clock.GetUtcNow()) return Results.NotFound();
             var mail = JsonSerializer.Deserialize<AccountMessage>(messages.Unprotect(item.Data))!;
             return Results.Ok(new { mail.To, mail.Subject, mail.Body, mail.Action,
-                submission = item.Report.Result.ToString(), item.Report.ReviewId });
+                submission = nameof(Submission.Capture) });
         }
     }
 

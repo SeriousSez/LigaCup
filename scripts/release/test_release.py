@@ -72,9 +72,10 @@ class ProtectionTests(unittest.TestCase):
         self.assertEqual(header_job.count("secrets."), 1)
         self.assertIn("secrets.SMTP_PASSWORD_STAGING", header_job)
         staging, after = staging.split("\n  review:\n")
-        for secret in ("SMTP_SIGNUP_STAGING", "SMTP_CHANGE_STAGING", "SMTP_PASSWORD_STAGING"):
-            self.assertNotIn(secret, before + rest + after)
-            self.assertEqual(staging.count("secrets." + secret), 1)
+        for old in ("SMTP_SIGNUP_STAGING", "SMTP_CHANGE_STAGING"):
+            self.assertNotIn(old, workflow)
+        self.assertNotIn("SMTP_PASSWORD_STAGING", before + rest + after)
+        self.assertEqual(staging.count("secrets.SMTP_PASSWORD_STAGING"), 1)
 
     def test_browser_runtime_and_local_maps_configuration_are_excluded_from_candidates(self):
         for part in bundle.PARTS:
@@ -227,14 +228,12 @@ class CandidateTests(unittest.TestCase):
         output = self.root / MAIL_FILE
         command = ["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"), "seal-staging-mail",
                    self.manifest["release"], str(output)]
-        env = dict(os.environ, JWT_KEY="s" * 48, Email__Mode="ApprovedStaging", Email__Signup="owner@sample.dk",
-                   Email__Change="other@sample.dk", Email__Password="fixture-only-do-not-log")
+        env = dict(os.environ, JWT_KEY="s" * 48, Email__Mode="StagingSmtp", Email__Password="fixture-only-do-not-log")
         for valid in (False, True):
             run = subprocess.run(command, env=env if valid else dict(env, Email__Password=""), capture_output=True)
             self.assertEqual(valid, run.returncode == 0)
             self.assertEqual(valid, output.exists())
-            for key in ("Email__Password", "Email__Signup", "Email__Change"):
-                self.assertNotIn(env[key].encode(), run.stdout + run.stderr + (output.read_bytes() if valid else b""))
+            self.assertNotIn(env["Email__Password"].encode(), run.stdout + run.stderr + (output.read_bytes() if valid else b""))
 
     def setUp(self):
         self.candidate = Path(os.environ["TEST_CANDIDATE"]).resolve()

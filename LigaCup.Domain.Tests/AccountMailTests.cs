@@ -9,6 +9,8 @@ using LigaCup.Infrastructure.Configuration;
 using MailKit.Net.Smtp;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -23,7 +25,7 @@ public class AccountMailTests
     private const string Sensitive = "fixture-never-log-this";
     private static readonly AccountLaunch Launch = new(false, StagingAccess.WebOrigin, DateTimeOffset.MaxValue, 10, null) { Staging = true };
     private static readonly StagingMailSettings Settings = new()
-        { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, Change = Change };
+        { Mode = "StagingSmtp", Password = Sensitive };
 
     [Fact]
     public void StagingConfigurationIsSealedToTheInstalledRelease()
@@ -43,56 +45,53 @@ public class AccountMailTests
     public void MissingSecretsInvalidDestinationsAndUnsafeOverridesFailClosed()
     {
         new StagingMailSettings().Validate();
-        foreach (var bad in new [] { new StagingMailSettings { Mode = "ApprovedStaging" },
-            new() { Mode = "ApprovedStaging", Signup = Source, Password = "" },
-            new() { Mode = "Smtp", Password = Sensitive, Signup = Source },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, Host = "smtp.simply.com" },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, Tls = "Auto" },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, Port = 25 },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, TimeoutSeconds = 0 },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, Sender = Change },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, ReplyTo = Change },
-            new() { Mode = "ApprovedStaging", Password = Sensitive, Signup = Source, User = Change } })
+        foreach (var bad in new [] { new StagingMailSettings { Mode = "StagingSmtp" },
+            new() { Mode = "StagingSmtp", Password = "" },
+            new() { Mode = "Smtp", Password = Sensitive },
+            new() { Mode = "StagingSmtp", Password = Sensitive, Host = "smtp.simply.com" },
+            new() { Mode = "StagingSmtp", Password = Sensitive, Tls = "Auto" },
+            new() { Mode = "StagingSmtp", Password = Sensitive, Port = 25 },
+            new() { Mode = "StagingSmtp", Password = Sensitive, TimeoutSeconds = 0 },
+            new() { Mode = "StagingSmtp", Password = Sensitive, Sender = Change },
+            new() { Mode = "StagingSmtp", Password = Sensitive, ReplyTo = Change },
+            new() { Mode = "StagingSmtp", Password = Sensitive, User = Change } })
             Assert.Throws<InvalidOperationException>(bad.Validate);
-        foreach (var invalid in new[] { "other@test.invalid", "person@example.org", "x@example.test", "*@sample.dk",
-            "x@localhost", "Name <a@sample.dk>", Source+"\r\nBcc: "+Change, Source+","+Change })
-            Assert.Throws<InvalidOperationException>(() =>
-                new StagingMailSettings { Mode="ApprovedStaging", Password=Sensitive, Signup=invalid }.Validate());
-    }
-
-    private static DefaultHttpContext Request(string path, string destination)
-    {
-        var http = new DefaultHttpContext();
-        http.Items[StagingAccess.SessionClaim] = "session";
-        http.Request.Headers.Origin = StagingAccess.WebOrigin;
-        http.Request.Path = "/api/account/" + path;
-        http.Request.Headers.Cookie = "__Host-LigaCupStageApi=session-cookie";
-        var key = HMACSHA256.HashData(Encoding.UTF8.GetBytes(Root), "LigaCup/Staging/mail-approval/v1"u8);
-        var payload = Encoding.UTF8.GetBytes($"{Release}\nsession-cookie\n{http.Request.Path}\n{destination}");
-        http.Request.Headers["X-LigaCup-Mail-Approval"] = Convert.ToHexString(HMACSHA256.HashData(key, payload));
-        return http;
+        foreach (var invalid in new[] { "other@test.invalid", "person@example.org", "x@example.test",
+            "x@localhost", "*@sample.dk", "Name <a@sample.dk>", Source+"\r\nBcc: "+Change, Source+","+Change, "x@host..dk",
+            "x@ex.test.", "x@-abc.dk", "a..b@my.net", "x@ex。test" })
+            Assert.False(AccountAddress.External(invalid));
+        foreach (var address in new[] { "x@sub.EXAMPLE.net", "x@ordinary.invalid", "x@example.test", "x@ex。test" })
+            Assert.True(AccountAddress.Synthetic(address));
+        foreach (var address in new[] { Source, Change, "name+tag@my-domain.dk", "x@example.test.dk", "a@kløb.dk" })
+            Assert.True(AccountAddress.External(address));
     }
 
     [Fact]
-    public void OnlyAnApprovedBrowserAndExactPurposePairCanLeaveCapture()
+    public void NormalGatedRequestsRequireTheCorrectActionAndNoOperatorSignature()
     {
-        var policy = new StagingMailPolicy(Settings, Release, Root, TimeProvider.System);
-        var request = Request("signup", Source);
-        Assert.Equal(Submission.Capture, new StagingMailPolicy(new(), null, null, TimeProvider.System)
-            .Decide(request, Source, Source, AccountPurpose.Verify));
-        Assert.Equal(Submission.Queued, policy.Decide(request, Source, Source, AccountPurpose.Verify));
-        request.Request.Headers.Remove("X-LigaCup-Mail-Approval");
-        Assert.Equal(Submission.PolicyBlocked, policy.Decide(request, Source, Source, AccountPurpose.Verify));
-        var stolen = Request("resend", Source);
-        stolen.Request.Headers.Cookie = "__Host-LigaCupStageApi=another";
-        Assert.Equal(Submission.PolicyBlocked, policy.Decide(stolen, Source, Source, AccountPurpose.Verify));
-        Assert.Equal(Submission.PolicyBlocked, policy.Decide(Request("forgot", Change), Change, Change, AccountPurpose.Reset));
-        Assert.Equal(Submission.PolicyBlocked, policy.Decide(Request("email", Change), "test@x.invalid", Change, AccountPurpose.ChangeEmail));
-        Assert.Equal(Submission.PolicyBlocked, policy.Decide(Request("email", "x@sample.dk"), Source, "x@sample.dk", AccountPurpose.ChangeEmail));
-        Assert.Equal(Submission.Queued, policy.Decide(Request("email", Change), Source, Change, AccountPurpose.ChangeEmail));
-        for (var i = 0; i < 4; i++)
-            Assert.Equal(Submission.Queued, policy.Decide(Request("forgot", Source), Source, Source, AccountPurpose.Reset));
-        Assert.Equal(Submission.Limited, policy.Decide(Request("resend", Source), Source, Source, AccountPurpose.Verify));
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var http = new DefaultHttpContext();
+            http.Request.Method = "POST";
+            http.Request.Path = "/api/account/signup";
+            http.Request.Headers.Origin = StagingAccess.WebOrigin;
+            var policy = new StagingMailPolicy(Settings, new StagingMailLimits(folder.FullName, Root, TimeProvider.System));
+            Submission Check(string address = Source, AccountPurpose purpose = AccountPurpose.Verify) =>
+                policy.Reserve(http, address, address, purpose, 3, Guid.NewGuid().ToString("N"));
+            Assert.Equal(Submission.PolicyBlocked, Check());
+            http.Items[StagingAccess.SessionClaim] = "session";
+            Assert.Equal(Submission.PolicyBlocked, Check("x@test.invalid"));
+            Assert.Equal(Submission.PolicyBlocked, Check(Source, AccountPurpose.Reset));
+            Assert.Equal(Submission.Queued, Check());
+            Assert.Equal(Submission.Queued, Check(Change));
+            http.Request.Path = "/api/account/email";
+            Assert.Equal(Submission.PolicyBlocked, Check(Change, AccountPurpose.ChangeEmail));
+            http.Request.Path = "/api/account/resend";
+            http.Request.Headers.Origin = "https://other.invalid";
+            Assert.Equal(Submission.PolicyBlocked, Check());
+        }
+        finally { folder.Delete(true); }
     }
 
     [Theory]
@@ -103,7 +102,7 @@ public class AccountMailTests
     {
         var env = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = name }).Environment;
         using var config = new ConfigurationManager { ["Accounts:Enabled"]="true", ["urls"]="http://localhost:5099",
-            ["Email:ExternalDelivery"]="true", ["Email:Mode"]="ApprovedStaging", ["Email:Password"]=Sensitive };
+            ["Email:ExternalDelivery"]="true", ["Email:Mode"]="StagingSmtp", ["Email:Password"]=Sensitive };
         var launch = AccountLaunch.From(env, config, Release);
         Assert.Equal(name != "Production", launch.Enabled);
         Assert.Equal(name == "Development", launch.Capture != null);
@@ -171,6 +170,142 @@ public class AccountMailTests
 
 public partial class RegistrationTests
 {
+    [Theory]
+    [InlineData("recipient", 5)]
+    [InlineData("account", 8)]
+    [InlineData("ip", 12)]
+    [InlineData("global", 24)]
+    [InlineData("day", 60)]
+    public void SendingBudgetsSurviveWorkerReplacementAndFailedSends(string scope, int maximum)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var clock = new Clock();
+            StagingMailLimits Restart() => new(folder.FullName, "unit-test-key-for-budget-test-only", clock);
+            bool Try(int i)
+            {
+                var id = Guid.NewGuid().ToString("N");
+                var ok = Restart().Reserve(id, scope == "account" ? 1 : i + 1,
+                    scope == "recipient" ? "fixed@sample.dk" : $"new{i}@sample.dk", scope == "ip" ? "fixed-client" : $"ip{i}");
+                if (ok) Restart().Complete(id, Submission.AuthenticationFailed);
+                return ok;
+            }
+            for (var i = 0; i < maximum; i++)
+            {
+                if (scope == "day" && i % 20 == 0) clock.Now += TimeSpan.FromMinutes(61);
+                Assert.True(Try(i));
+            }
+            Assert.False(Try(maximum));
+            var state = System.IO.Path.Combine(folder.FullName, "limits.json");
+            var data = File.ReadAllText(state);
+            Assert.DoesNotContain("sample.dk", data);
+            Assert.DoesNotContain("fixed-client", data);
+            clock.Now += TimeSpan.FromHours(scope == "day" ? 24 : 1);
+            Assert.True(Try(maximum));
+            File.Delete(state);
+            Assert.Throws<FileNotFoundException>(() => Try(0));
+            File.WriteAllText(state, "corrupt");
+            Assert.Throws<System.Text.Json.JsonException>(() => Try(0));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    private sealed class MailSink : IAccountSmtp
+    {
+        internal readonly System.Threading.Channels.Channel<AccountMessage> Messages =
+            System.Threading.Channels.Channel.CreateUnbounded<AccountMessage>();
+        public Task<Submission> Submit(StagingMailSettings settings, AccountMessage message, string reviewId, CancellationToken stopping)
+        {
+            Messages.Writer.TryWrite(message);
+            return Task.FromResult(Submission.ConnectionFailed);
+        }
+        public Task<AccountMessage> Next() => Messages.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task RealAddressesNeverReachTestmailEvenOnFailureAndSyntheticNeverUsesSmtp()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var smtp = new MailSink();
+            using var f = new Phase1ApiFactory();
+            using var stage = StageFixture(f);
+            using var app = stage.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IAccountSmtp>(smtp);
+                services.AddSingleton(new StagingMailPolicy(new() { Mode = "StagingSmtp", Password = "unit-test-only" },
+                    new StagingMailLimits(folder.FullName, "fixture-only-isolated-test-key-for-mail", TimeProvider.System)));
+            }));
+            using var c = Tester(app, true);
+            using var other = Tester(app, true);
+            await Unlock(c, true);
+            await Unlock(other, true);
+            const string address = "normal@sample.dk", changed = "new@sample.dk";
+            async Task Sent(HttpClient client, string path, object payload)
+            {
+                var reply = await client.PostAsJsonAsync(Account + "/" + path, payload);
+                Assert.Equal(HttpStatusCode.Accepted, reply.StatusCode);
+                Assert.Empty(await reply.Content.ReadAsStringAsync());
+                Assert.Matches("^[a-f0-9]{32}$", Assert.Single(reply.Headers.GetValues("X-LigaCup-Mail-Request")));
+            }
+            async Task NoPickup(HttpClient client, string target, string purpose)
+            {
+                var reply = await client.PostAsJsonAsync(Account + "/staging-mail", new { address = target, purpose });
+                Assert.Equal(HttpStatusCode.NotFound, reply.StatusCode);
+            }
+            await Sent(c, "signup", SignupFor(address));
+            var first = await smtp.Next();
+            Assert.Equal(address, first.To);
+            await NoPickup(c, address, "Verify");
+            await NoPickup(other, address, "Verify");
+            await Sent(c, "resend", new { email = address });
+            await Sent(other, "forgot", new { email = "unknown@sample.dk" });
+            Assert.False(smtp.Messages.Reader.TryRead(out _));
+            using (var scope = app.Services.CreateScope())
+                await scope.ServiceProvider.GetRequiredService<LigaCup.Infrastructure.LigaCupContext>().AccountTokens
+                    .ExecuteUpdateAsync(update => update.SetProperty(t => t.IssuedUtc, DateTime.UtcNow.AddMinutes(-2)));
+            await Sent(other, "resend", new { email = address, language = "da" });
+            await Sent(c, "resend", new { email = address, language = "en" });
+            var resend = await smtp.Next();
+            Assert.Equal("Verify your email address with LIGA CUP", resend.Subject);
+            Assert.NotEqual(first.Body.Split('#')[1][..64], resend.Body.Split('#')[1][..64]);
+            (await c.PostAsJsonAsync(Account + "/verify", new { token = first.Body.Split('#')[1][..64], password = Secret })).EnsureSuccessStatusCode();
+            await Phase1ApiFactory.Login(c, address, Secret);
+            await Sent(c, "forgot", new { email = address, language = "en" });
+            var reset = await smtp.Next();
+            Assert.Contains("Reset", reset.Subject);
+            await NoPickup(c, address, "Reset");
+            await Sent(c, "email", new { email = changed, password = Secret, language = "da" });
+            var change = await smtp.Next();
+            Assert.Equal(changed, change.To);
+            await NoPickup(c, changed, "ChangeEmail");
+            await Sent(other, "signup", SignupFor(Coach));
+            await NoPickup(c, Coach, "Verify");
+            var pickup = await other.PostAsJsonAsync(Account + "/staging-mail", new { address = Coach, purpose = "Verify" });
+            Assert.Equal(HttpStatusCode.OK, pickup.StatusCode);
+            Assert.False(smtp.Messages.Reader.TryRead(out _));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task MissingSmtpDoesNotConvertRealAddressesIntoCapture()
+    {
+        using var f = new Phase1ApiFactory();
+        using var stage = StageFixture(f);
+        using var c = Tester(stage, true);
+        await Unlock(c, true);
+        const string address = "normal@sample.dk";
+        var result = await c.PostAsJsonAsync(Account + "/signup", SignupFor(address));
+        Assert.Equal(HttpStatusCode.Accepted, result.StatusCode);
+        Assert.Empty(await result.Content.ReadAsStringAsync());
+        var reply = await c.PostAsJsonAsync(Account + "/staging-mail", new { address, purpose = "Verify" });
+        Assert.Equal(HttpStatusCode.NotFound, reply.StatusCode);
+        Assert.True(reply.Headers.CacheControl!.NoStore);
+    }
+
     [Fact]
     public async Task ExpiredRecoveryProofsStillCountAgainstHourlyLimit()
     {

@@ -204,6 +204,7 @@ jobs:
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
           REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
+          REVIEW_IDS: ${{ inputs.mail_ids }}
           REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
           JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
           APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
@@ -318,8 +319,6 @@ jobs:
           artifact: ${{ needs.candidate.outputs.artifact }}
           manifest: ${{ needs.candidate.outputs.manifest }}
           mail-password: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_PASSWORD_STAGING || '' }}
-          mail-signup: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_SIGNUP_STAGING || '' }}
-          mail-change: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_CHANGE_STAGING || '' }}
         env:
           STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
           PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}

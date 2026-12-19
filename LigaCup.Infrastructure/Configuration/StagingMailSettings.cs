@@ -1,8 +1,6 @@
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace LigaCup.Infrastructure.Configuration;
 
@@ -22,25 +20,13 @@ public sealed class StagingMailSettings
     public string DisplayName { get; init; } = "LIGA CUP";
     public string? ReplyTo { get; init; }
     public string? Password { get; init; }
-    public string? Signup { get; init; }
-    public string? Change { get; init; }
-
-    private static bool RealAddress(string value)
-    {
-        if (value.Length > 200 || !Regex.IsMatch(value, @"\A[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}\z") ||
-            !MailAddress.TryCreate(value, out var address) || address.Address != value ||
-            Uri.CheckHostName(address.Host) != UriHostNameType.Dns) return false;
-        return !new[] { "localhost", "local", "invalid", "test", "example", "example.org", "example.net", "example.com" }
-            .Any(domain => address.Host == domain || address.Host.EndsWith("." + domain, StringComparison.Ordinal));
-    }
 
     public void Validate()
     {
-        if (Mode == "Capture" && Password == null && Signup == null && Change == null) return;
-        if (Mode != "ApprovedStaging" || Host != "websmtp.simply.com" || Port != 587 || Tls != "StartTls" ||
+        if (Mode == "Capture" && Password == null) return;
+        if (Mode != "StagingSmtp" || Host != "websmtp.simply.com" || Port != 587 || Tls != "StartTls" ||
             TimeoutSeconds is < 3 or > 30 || Sender != Mailbox || User != Sender || DisplayName != "LIGA CUP" ||
-            ReplyTo is not (null or Mailbox) || string.IsNullOrWhiteSpace(Password) ||
-            Signup == null || !RealAddress(Signup) || Change != null && (!RealAddress(Change) || Change == Signup))
+            ReplyTo is not (null or Mailbox) || string.IsNullOrWhiteSpace(Password))
             throw new InvalidOperationException("Invalid restricted staging mail configuration.");
     }
 
