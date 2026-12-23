@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using LigaCup.API;
 using LigaCup.API.Endpoints;
 using LigaCup.API.Hubs;
+using LigaCup.API.Payments;
 using LigaCup.ApplicationService.Security;
 using LigaCup.ApplicationService.Services;
 using LigaCup.Domain.Entities;
@@ -60,6 +61,7 @@ builder.Services.AddSingleton(accounts);
 if (accounts.Staging) builder.Services.AddSingleton<StagingCapture>();
 var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Configuration, releaseId);
 builder.Services.AddSingleton(registrationLaunch);
+builder.AddPayments();
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton(StagingMailPolicy.Load(builder.Environment, accounts, builder.Configuration, releaseId));
 builder.Services.AddSingleton<IAccountSmtp, AccountSmtp>();
@@ -204,7 +206,8 @@ if (string.IsNullOrEmpty(app.Environment.WebRootPath))
     app.Lifetime.ApplicationStopped.Register(files.Dispose);
 }
 app.Use(async (http, next) => {
-    if (http.Request.Path.StartsWithSegments("/api/account") || http.Request.Path.StartsWithSegments("/api/auth")
+    if (http.Request.Path.StartsWithSegments("/api/payments") || http.Request.Path.StartsWithSegments("/api/admin/payments")
+        || http.Request.Path.StartsWithSegments("/api/account") || http.Request.Path.StartsWithSegments("/api/auth")
         || http.Request.Path.StartsWithSegments("/api/place-offers") || http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
         || http.Request.Path.StartsWithSegments("/api/contact") || http.Request.Path.StartsWithSegments("/api/tournaments"))
         http.Response.Headers.CacheControl = "private, no-store";
@@ -237,6 +240,7 @@ app.MapAccounts();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();
 app.MapRegistrationEndpoints();
+app.MapPayments();
 app.MapOrganizerEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();
@@ -264,6 +268,7 @@ static async Task InitializeDatabaseAsync(WebApplication app, HostedDatabase? ho
 
         app.Logger.LogInformation("LigaCup database ready using {Provider}.", dbContext.Database.ProviderName);
         await using var transaction = await dbContext.BeginWriteAsync();
+        await scope.ServiceProvider.GetRequiredService<PaymentPolicy>().ValidateStore(dbContext);
         await InitialAccount.CreateAsync(dbContext, app.Configuration["Admin:Username"], app.Configuration["Admin:Password"],
             app.Configuration["Admin:Email"], app.Logger);
         await OrganizationBootstrap.AssignAsync(dbContext, app.Configuration["Bootstrap:OwnerUserId"],

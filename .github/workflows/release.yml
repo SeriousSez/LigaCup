@@ -159,7 +159,7 @@ jobs:
           MIGRATION: ${{ vars.APPROVED_MIGRATION }}
         run: |
           test "$GITHUB_SHA" = "$APPROVED"
-          test "$MIGRATION" = '20261217052333_TeamDiscovery'
+          test "$MIGRATION" = '20261223152020_SharedPayments'
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false

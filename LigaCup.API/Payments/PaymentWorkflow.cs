@@ -1,0 +1,235 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Serialization;
+using LigaCup.API.Endpoints;
+using LigaCup.ApplicationService.Payments;
+using LigaCup.ApplicationService.Security;
+using LigaCup.ApplicationService.Services;
+using LigaCup.Domain.Entities;
+using LigaCup.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace LigaCup.API.Payments;
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public record PaymentCommand(string Action, string Revision, string? Checkout = null, string? Currency = null,
+    string? Provider = null, int? EntryId = null, long? RefundMinor = null);
+
+public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, PaymentProviders providers, AuthService auth,
+    AccountLaunch accounts)
+{
+    private sealed record Dispatch(IPaymentProvider Provider, PaymentAction Action, ProviderRequest Request);
+    private static RequestConflictException Conflict() => new("paymentUnavailable");
+
+    private static string? GuestDigest(HttpContext context)
+    {
+        var access = context.Request.Headers["X-Checkout-Access"].ToString();
+        return access.Length == 64 && access.All(char.IsAsciiHexDigit)
+            ? Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("checkout/v1/" + access))) : null;
+    }
+
+    public async Task Enroll(TeamRegistration r, HttpContext h, CancellationToken ct)
+    {
+        var config = await policy.Latest(db, r.OrganizationId, ct);
+        if (config?.Active != true || !policy.Compatible(config, r.OrganizationId)) return;
+        var f = new RegistrationFinance { Registration = r, RegistrationId = r.Id, Realm = policy.Realm,
+            GuestDigest = r.Source == RegistrationSource.Online && r.Entries.All(e => e.SubmittedById == null) ? GuestDigest(h) : null };
+        PaymentLedger.Synchronize(f, db.Now(), db.ActorId);
+        db.Add(f);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task<RegistrationFinance> Access(HttpContext h, string reference, string? slug, CancellationToken ct)
+    {
+        if (!policy.CanSimulate) throw new KeyNotFoundException();
+        var query = PaymentLedger.Books(db).Where(f => f.Realm == policy.Realm && f.Registration.Reference == reference &&
+            db.Tournaments.Any(t => t.Id == f.Registration.TournamentId && t.OrganizationId == f.Registration.OrganizationId) &&
+            db.Organizations.Any(o => o.Id == f.Registration.OrganizationId && o.IsActive));
+        if (slug != null)
+        {
+            // The editing middleware holds a transaction until the response. Authorize here under
+            // each local lock instead so the provider call never runs under that transaction.
+            if (!await auth.IsSessionValidAsync(h.User, ct) ||
+                !await AuthorizationPolicies.AuthorizeAsync(h, db, Permission.Settings)) throw new UnauthorizedAccessException();
+            query = query.Where(f => f.Registration.OrganizationId == db.OrganizationScope &&
+                db.Tournaments.Any(t => t.Slug == slug && t.Id == f.Registration.TournamentId));
+        }
+        else
+        {
+            query = query.Where(f => f.Registration.Source == RegistrationSource.Online);
+            if (GuestDigest(h) is string digest)
+                query = query.Where(f => f.GuestDigest == digest && !f.Registration.Entries.Any(e => e.SubmittedById != null));
+            else
+            {
+                if (!accounts.Allows(h) || h.User.Identity?.IsAuthenticated != true ||
+                    !await auth.IsSessionValidAsync(h.User, ct)) throw new KeyNotFoundException();
+                var actor = h.AccountId();
+                var memberships = ManagedTeams.Memberships(db, actor).Where(m => m.User.VerifiedUtc != null);
+                query = query.Where(f => f.Registration.Entries.Any() && f.Registration.Entries.All(e =>
+                    e.SubmittedById == actor && memberships.Any(m => m.ManagedTeamId == e.ManagedTeamId)));
+            }
+        }
+        var book = await query.SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
+        foreach (var a in book.Attempts) providers.Resolve(a, book.Registration.OrganizationId);
+        return book;
+    }
+
+    private async Task Refresh(RegistrationFinance f, CancellationToken ct)
+    {
+        var now = db.Now();
+        var l = await CommercialEndpoints.Listings(db).SingleAsync(l => l.TournamentId == f.Registration.TournamentId
+            && l.Tournament.OrganizationId == f.Registration.OrganizationId, ct);
+        await CategoryCapacity.Reconcile(db, l, now, ct);
+        PaymentLedger.Synchronize(f, now, db.ActorId);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private Dispatch Work(RegistrationFinance f, PaymentAttempt a, PaymentOperation op) =>
+        new(providers.Resolve(a, f.Registration.OrganizationId), op.Action,
+            new(a.Configuration, a.ProviderReference, op.ProviderKey, a.Currency, op.AmountMinor, a.ExpiresUtc));
+
+    private async Task<Dispatch?> Prepare(HttpContext h, string reference, string? slug, PaymentCommand? command, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        await using var tx = await db.BeginWriteAsync(ct);
+        var f = await Access(h, reference, slug, ct);
+        await Refresh(f, ct);
+        var current = await policy.Latest(db, f.Registration.OrganizationId, ct);
+        var pending = f.Attempts.SingleOrDefault(a => a.Unresolved);
+        if (command == null)
+        {
+            await tx.CommitOwnedAsync(ct);
+            return pending == null ? null : Work(f, pending, pending.Operations.Single(o => o.CompletedUtc == null));
+        }
+
+        if (!Guid.TryParseExact(h.Request.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty ||
+            !Enum.TryParse<PaymentAction>(command.Action, out var action) || action.ToString() != command.Action ||
+            !Enum.IsDefined(action)) throw new RequestValidationException("operation", "invalid");
+        var admin = slug != null;
+        if (!admin && action == PaymentAction.Refund) throw new UnauthorizedAccessException();
+        if (admin && action != PaymentAction.Refund && f.Registration.Source != RegistrationSource.Manual)
+            throw new UnauthorizedAccessException();
+        int? actor = admin || f.GuestDigest == null ? h.AccountId() : null;
+        var fingerprint = PaymentLedger.Digest(new { command, actor, admin });
+        var requestKey = key.ToString("N");
+        var replay = f.Attempts.SelectMany(a => a.Operations).SingleOrDefault(o => o.RequestKey == requestKey);
+        if (replay != null)
+        {
+            if (replay.Fingerprint != fingerprint) throw Conflict();
+            await tx.CommitOwnedAsync(ct);
+            return null;
+        }
+        if (pending != null || current?.Active != true || !policy.Compatible(current, f.Registration.OrganizationId)
+            || command.Revision != PaymentSummary.Revision(f, current)) throw Conflict();
+
+        var now = db.Now();
+        PaymentAttempt attempt;
+        if (action == PaymentAction.Checkout)
+        {
+            if (command.Provider != current.Provider || command.Currency == null || command.Checkout != null) throw Conflict();
+            attempt = PaymentLedger.Reserve(f, current, command.Currency, now);
+        }
+        else
+        {
+            attempt = f.Attempts.SingleOrDefault(a => a.CheckoutToken == command.Checkout) ?? throw Conflict();
+            if (command.Provider != null || command.Currency != null || !PaymentTransitions.Allowed(attempt.State, action) ||
+                current.Merchant != attempt.Configuration.Merchant || !current.Currencies.Split(',').Contains(attempt.Currency) ||
+                action != PaymentAction.Refund && (attempt.OpenRegistrationId == null || attempt.ExpiresUtc <= now ||
+                    attempt.ConfigurationId != current.Id || attempt.ReviewReason != null)) throw Conflict();
+        }
+
+        long amount = attempt.AmountMinor;
+        int? obligation = null;
+        if (action == PaymentAction.Refund)
+        {
+            if (command.EntryId.HasValue)
+                obligation = f.Obligations.SingleOrDefault(o => o.RegisteredTeamId == command.EntryId)?.Id ?? throw Conflict();
+            var available = attempt.Refundable(obligation);
+            amount = command.RefundMinor ?? available;
+            if (amount < 1 || amount > available || command.EntryId == null && amount != available) throw Conflict();
+        }
+        else if (command.RefundMinor != null || command.EntryId != null) throw Conflict();
+        var op = new PaymentOperation
+        {
+            RegistrationId = f.RegistrationId, Action = action, CreatedUtc = now, RequestKey = requestKey,
+            Fingerprint = fingerprint, ActorId = actor, AmountMinor = amount, ObligationId = obligation,
+            ProviderKey = $"{current.Merchant}/{Guid.NewGuid():N}"
+        };
+        attempt.Operations.Add(op);
+        attempt.Record(now, "requested:" + action);
+        var work = Work(f, attempt, op);
+        if (!PaymentProviders.Supports(work.Provider, action, amount != attempt.AmountMinor)) throw Conflict();
+        await db.SaveChangesAsync(ct);
+        await tx.CommitOwnedAsync(ct);
+        return work;
+    }
+
+    public async Task<IResult> Run(HttpContext h, string reference, string? slug, PaymentCommand? command, CancellationToken ct)
+    {
+        try
+        {
+            var work = await Prepare(h, reference, slug, command, ct);
+            if (work != null)
+            {
+                db.ChangeTracker.Clear();
+                PaymentNotice? result;
+                try
+                {
+                    var r = work.Request;
+                    result = (command, work.Provider, work.Action) switch
+                    {
+                        (null, IReconcilePayment p, _) => await p.Reconcile(r, ct),
+                        (null, var p, _) => await p.Status(r, ct),
+                        (_, var p, PaymentAction.Checkout) => await p.CreateCheckout(r, ct),
+                        (_, IAuthorizePayment p, PaymentAction.Authorize) => await p.Authorize(r, ct),
+                        (_, ICapturePayment p, PaymentAction.Capture) => await p.Capture(r, ct),
+                        (_, ICancelPayment p, PaymentAction.Cancel) => await p.Cancel(r, ct),
+                        (_, IRefundPayment p, PaymentAction.Refund) => await p.Refund(r, ct),
+                        (_, ISimulatePayment p, var outcome) when policy.CanSimulate => await p.Simulate(r, outcome, ct),
+                        _ => throw Conflict()
+                    };
+                }
+                catch (Exception ex) when (ex is TimeoutException or HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+                {
+                    result = null; // Outstanding intent blocks all financial mutations until authoritative recovery.
+                }
+                if (result != null) await Receive(result, ct);
+            }
+            db.ChangeTracker.Clear();
+            await using var tx = await db.BeginWriteAsync(ct);
+            var f = await Access(h, reference, slug, ct);
+            var c = await policy.Latest(db, f.Registration.OrganizationId, ct);
+            var available = c?.Active == true && policy.Compatible(c, f.Registration.OrganizationId);
+            var summary = PaymentSummary.View(f, available ? c : null, slug != null);
+            await tx.CommitOwnedAsync(ct);
+            return Results.Ok(summary);
+        }
+        catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
+    }
+
+    public async Task Receive(PaymentNotice notice, CancellationToken ct, bool webhook = false)
+    {
+        if (!policy.CanSimulate || notice.Realm != policy.Realm) throw Conflict();
+        db.ChangeTracker.Clear();
+        await using var tx = await db.BeginWriteAsync(ct);
+        var f = await PaymentLedger.Books(db).SingleOrDefaultAsync(f => f.Realm == policy.Realm &&
+            f.Attempts.Any(a => a.ProviderReference == notice.Reference), ct) ?? throw new KeyNotFoundException();
+        var a = f.Attempts.Single(a => a.ProviderReference == notice.Reference);
+        var op = a.Operations.SingleOrDefault(o => o.ProviderKey == notice.OperationKey) ?? throw Conflict();
+        providers.Resolve(a, f.Registration.OrganizationId);
+        if (notice.Merchant != a.Configuration.Merchant || notice.Provider != a.Configuration.Provider) throw Conflict();
+        var events = db.Set<PaymentEvent>().Where(e => e.AttemptId == a.Id);
+        var handled = await events.AnyAsync(e => e.EventKey == notice.EventKey, ct);
+        if (webhook)
+        {
+            var receiptKey = "webhook/" + PaymentLedger.Digest(notice.EventKey);
+            if (await events.AnyAsync(e => e.EventKey == receiptKey, ct)) return;
+            a.Record(db.Now(), handled ? "webhookAlreadyApplied" : "webhookVerified", receiptKey);
+        }
+        else if (handled) return;
+        if (!handled) PaymentTransitions.Apply(f, a, op, notice, db.Now());
+        await db.SaveChangesAsync(ct);
+        await Refresh(f, ct);
+        await tx.CommitOwnedAsync(ct);
+    }
+}

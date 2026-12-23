@@ -190,6 +190,7 @@ internal static class ManagedTeams
         var rows = await (from e in Mine(db, h.AccountId()).AsNoTracking()
             orderby e.Registration.CreatedUtc descending, e.Id
             select new { entry = e, e.Registration.Reference, e.Registration.CreatedUtc, e.Registration.TournamentId,
+                paymentEnabled = e.SubmittedById == h.AccountId() && db.Set<RegistrationFinance>().Any(f => f.RegistrationId == e.RegistrationId),
                 e.Registration.EventSnapshot,
                 slug = db.PublishedTournaments.Where(t => t.Id == e.Registration.TournamentId).Select(t => t.Slug).FirstOrDefault(),
                 schedule = db.PublishedTournaments.Where(t => t.Matches.Any() &&
@@ -206,7 +207,7 @@ internal static class ManagedTeams
             var status = e.Allocation is AllocationStatus.Offered or AllocationStatus.CheckoutReserved && e.ExpiresUtc <= now
                 ? AllocationStatus.Expired : e.Allocation;
             var allowed = launch.PublicEnabled;
-            return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor,
+            return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor, r.paymentEnabled,
                 e.CurrentPlayers, status, e.ExpiresUtc, r.Reference, r.CreatedUtc, info.Title, info.TournamentDateUtc, info.EndsUtc,
                 r.TournamentId, r.slug, r.competition, r.schedule,
                 canCancel = allowed && e.SportingTeamId == null && status is AllocationStatus.Submitted or AllocationStatus.Waiting or AllocationStatus.Accepted,

@@ -1,0 +1,18 @@
+:host { display:block; min-width:0; margin:1rem 0; overflow-wrap:anywhere }
+.checkout { padding:clamp(.85rem,3vw,1.5rem); background:#f6faf6; border:1px solid #c6d9cd; border-radius:.9rem; color:#183c30 }
+.top,.line,.controls { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; justify-content:space-between }
+.test { font-size:.8rem; font-weight:700; color:#71440a; background:#ffedc5; padding:.35rem .65rem; border-radius:1rem }
+.refresh { padding:.35rem; min-height:2rem; background:transparent; color:var(--forest); text-decoration:underline; border:0 }
+h3 { margin:.7rem 0; font-size:1.55rem; line-height:1.18; letter-spacing:-.03em }
+.line { padding:.8rem 0; border-top:1px solid #d6e3db; font-variant-numeric:tabular-nums }
+.line div { flex:1 1 11rem; min-width:0 }
+small { display:block; font-size:.9rem; margin-top:.3rem; color:#465b53 }
+.total { font-size:1.12rem }
+label { display:grid; gap:.4rem; margin:1rem 0; font-weight:600 }
+select,input { min-width:0; width:100%; box-sizing:border-box; font:inherit; border:1px solid #afc2b9; border-radius:.55rem; padding:.7rem; background:white; color:#183c30 }
+.controls button { flex:auto }
+p { line-height:1.45; font-size:.92rem }
+details { margin-top:.9rem }
+summary { cursor:pointer; font-weight:600 }
+details button { margin:.25rem .4rem .25rem 0 }
+button { max-width:100%; white-space:normal }

@@ -510,3 +510,9 @@ app-password-input > input[appPassword] {
 input[appPassword]::-ms-reveal { display: none; }
 
 .money { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+
+/* Keep the floating guide clear of the active checkout and its action buttons. */
+body:has(app-payment-panel .checkout) app-admin-guide .guide-hint { display:none; }
+@media (max-width: 760px) {
+    body:has(app-payment-panel .checkout) app-admin-guide .guide-help { display:none; }
+}

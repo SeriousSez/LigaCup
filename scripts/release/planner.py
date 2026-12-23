@@ -13,6 +13,7 @@ MODES = {"full": PARTS, "coordinated": PARTS, "frontend": ("web",), "backend": (
 WEB = "ligacup-web/"
 CORE = WEB + "src/app/core/"
 SHARED = (
+    "LigaCup.API/Payments/", "LigaCup.ApplicationService/Payments/",
     "LigaCup.ApplicationService/Contracts/", "LigaCup.ApplicationService/Mapping/",
     "LigaCup.ApplicationService/Services/ParticipationPricing.", "LigaCup.ApplicationService/Services/RequestValidation.",
     "LigaCup.ApplicationService/Services/ILiveUpdateBroadcaster.", "LigaCup.ApplicationService/Security/NewPasswordPolicy.",

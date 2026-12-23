@@ -15,14 +15,44 @@ import { price } from '../../core/commercial';
 import { Confirmation } from '../../shared/confirmation';
 import { SelectField } from '../../shared/select-field';
 import { AdultFields } from '../tournament/adult-fields';
+import { AuthService } from '../../core/auth.service';
+import { PaymentPanel } from '../../shared/payment-panel';
 
 type Panel = 'detail'|'correct'|'transfer'|'convert'|'policy'|'decision';
+interface Simulation { active:boolean; version:number; reservationMinutes:number; currencies:string[] }
 @Component({
-  imports:[DatePipe, FormsModule, RouterLink, SelectField, AdultFields],
+  imports:[PaymentPanel,DatePipe, FormsModule, RouterLink, SelectField, AdultFields],
   templateUrl:'./registration-list.html', styleUrl:'./registration-list.scss'
 })
 export class RegistrationList implements OnDestroy {
   readonly workspace=inject(AdminSetup);
+  readonly auth=inject(AuthService);
+  readonly simulation=signal<Simulation|null>(null);
+  private readonly configUrl=environment.apiBaseUrl+'/api/admin/payments/configuration';
+  private async loadSimulation(scope:number){
+    this.simulation.set(null);
+    if(this.auth.organization()?.role!=='Owner')return;
+    try {
+      const config=await firstValueFrom(this.http.get<Simulation>(this.configUrl));
+      if(scope===this.scope)this.simulation.set(config);
+    } catch { /* No configuration controls outside simulation environments. */ }
+  }
+  async toggleSimulation(config:Simulation){
+    const scope=this.scope;
+    const org=this.auth.organization();
+    if(!org || org.role!=='Owner' || this.busy())return;
+    const action=config.active?this.tr('Slå simulering fra','Disable simulation'):this.tr('Aktivér simulering','Enable simulation');
+    if(!await this.confirm.ask(action+' · '+org.name+'?',false) || scope!==this.scope || org.id!==this.auth.organization()?.id)return;
+    this.busy.set(true);
+    try {
+      const currencies=config.currencies.length?config.currencies:['DKK','EUR','SEK'];
+      await firstValueFrom(this.http.post(this.configUrl,{...config,currencies,active:!config.active}));
+    } catch {
+      if(scope===this.scope)this.error.set(this.tr('Kontrollér indstillingerne igen.', 'Check the settings again.'));
+    } finally {
+      if(scope===this.scope){await this.loadSimulation(scope);this.busy.set(false);}
+    }
+  }
   private readonly http=inject(HttpClient);
   private readonly confirm=inject(Confirmation);
   private readonly route=inject(ActivatedRoute);
@@ -73,6 +103,7 @@ export class RegistrationList implements OnDestroy {
       try{preference=sessionStorage.getItem(this.capacityKey());}catch{}
       this.capacityPreference.set(preference===null?null:preference==='open');
       this.scope++; this.queryId++; clearTimeout(this.timer); this.close(); this.board.set(null);this.pageData.set(null);
+      void this.loadSimulation(this.scope);
       this.page=1;this.category=null;this.status='';this.search='';void this.refresh();
     });});
   }

@@ -1,4 +1,5 @@
 using LigaCup.Domain.Entities;
+using LigaCup.ApplicationService.Payments;
 using LigaCup.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -86,10 +87,13 @@ public static class CategoryCapacity
         if (ids.Length == 0) return;
         var entries = db.RegisteredTeams.Include(e => e.Registration).Where(e => e.OfferingId.HasValue && ids.Contains(e.OfferingId.Value)
             && (e.Registration.Status == RegistrationStatus.Submitted || e.Registration.Status == RegistrationStatus.Accepted));
-        foreach (var entry in await entries.Where(e => (e.Allocation == AllocationStatus.Offered || e.Allocation == AllocationStatus.CheckoutReserved)
-            && e.ExpiresUtc <= now).ToListAsync(ct))
+        var expired = await entries.Where(e => (e.Allocation == AllocationStatus.Offered || e.Allocation == AllocationStatus.CheckoutReserved)
+            && e.ExpiresUtc <= now).ToListAsync(ct);
+        foreach (var entry in expired)
             Transition(entry, AllocationStatus.Expired, now);
         await db.SaveChangesAsync(ct);
+        foreach (var registration in expired.Select(e => e.RegistrationId).Distinct())
+            await PaymentLedger.RegistrationChanged(db, registration, now, ct);
         if (!await db.PublishedTournaments.AnyAsync(t => t.Id == listing.TournamentId, ct)) return;
         var counts = await Read(db, ids, now, ct);
         foreach (var o in listing.Offerings)

@@ -15,11 +15,22 @@ PREFIX = [
     "20261213021155_PublicTeamRegistration", "20261213031016_CategoryAllocation",
     "20261213034310_OrganizerRegistrationManagement",
     "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions",
-    "20261217010747_ParticipantAccounts",
+    "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
 ]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261217052333_TeamDiscovery"]
-NEW_COLUMNS = {"TeamType", "AgeGroup", "LocationName", "Locality", "PlaceId", "Latitude", "Longitude"}
+MIGRATIONS = ["20261223152020_SharedPayments"]
+NEW_TABLES = {
+    "MerchantConfiguration": set("Id OrganizationId Realm Mode Onboarding Active Provider Merchant Methods Currencies CredentialReference SigningKeyReference Callback ReservationMinutes ActorId AtUtc".split()),
+    "RegistrationFinance": set("RegistrationId Realm GuestDigest".split()),
+    "SimulatedResult": set("ProviderKey ProviderReference Merchant Realm State AmountMinor Currency AtUtc".split()),
+    "PaymentAttempt": set("Id RegistrationId OpenRegistrationId ConfigurationId ProviderReference CheckoutToken Revision Currency AmountMinor ExpiresUtc State ReviewReason".split()),
+    "PaymentObligation": set("Id RegistrationId RegisteredTeamId Currency UnitPriceMinor PricingModel".split()),
+    "PaymentEvent": set("Id AttemptId State Outcome EventKey AtUtc".split()),
+    "PaymentOperation": set("Id AttemptId RegistrationId RequestKey Fingerprint ProviderKey Action ActorId ObligationId AmountMinor CreatedUtc CompletedUtc".split()),
+    "ObligationChange": set("Id ObligationId Version Revision Quantity DeltaMinor AtUtc ActorId".split()),
+    "PaymentAllocation": set("AttemptId ObligationId RegistrationId AmountMinor HoldsPlace".split()),
+    "PaymentMovement": set("Id AttemptId ObligationId Kind AmountMinor TransactionReference AtUtc".split()),
+}
 HISTORY = PREFIX + MIGRATIONS
 DATABASE = "ligacupfodbold_dk_db_staging"
 
@@ -66,10 +77,9 @@ def validate_plan(plan):
 
 def check_upgrade(query):
     require(migration_history(query) == HISTORY, "Unexpected upgraded migration history")
-    # Do not backfill classifications, place IDs, or coordinates, even on archived teams.
-    for column in sorted(NEW_COLUMNS):
-        require(query(f"SELECT COUNT(*) FROM `ManagedTeams` WHERE `{column}` IS NOT NULL").strip() == b"0",
-                f"Unexpected historical values in ManagedTeams.{column}")
+    for table in sorted(NEW_TABLES):
+        require(query(f"SELECT COUNT(*) FROM `{table}`").strip() == b"0",
+                f"Unexpected historical values in {table}")
 
 
 def verify_live(cnf, proof, upgraded):
@@ -109,8 +119,8 @@ def rehearse(name, base, env, database, folder, executable):
     check_upgrade(query)
     upgraded = catalog(query)
     expected = {name: set(columns) for name, columns in tables.items()}
-    require(not expected["ManagedTeams"].intersection(NEW_COLUMNS), "Unexpected source profile schema")
-    expected["ManagedTeams"].update(NEW_COLUMNS)
+    require(not set(expected).intersection(NEW_TABLES), "Unexpected source payment schema")
+    expected.update(NEW_TABLES)
     require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
     proof = {"network": "none", "from": BASELINE, "prefix": before, "applied": MIGRATIONS,

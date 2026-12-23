@@ -215,6 +215,8 @@ def main():
     base.OUT.mkdir(parents=True,exist_ok=True)
     base.WEB='http://127.0.0.1:42905'
     base.API='http://127.0.0.1:52905'
+    # Match the discovery harness. Parallel Angular chunks can exhaust the default Windows backlog.
+    base.ThreadingHTTPServer.request_queue_size = 64
     os.environ.update(Accounts__Enabled='true',Email__ExternalDelivery='false',Payments__Enabled='false')
     def exercise(pw, _, site):
         def capture(p,address):

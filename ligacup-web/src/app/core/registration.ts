@@ -13,6 +13,7 @@ export interface Review {
   totals: Fee[]; reviewToken: string;
 }
 export interface Receipt {
+  paymentEnabled?: boolean;
   reference: string; status: RegistrationStatus; event: RegistrationEvent;
   teams: (Fee & { name: string; allocation: Allocation; category: string })[]; totals: Fee[];
 }

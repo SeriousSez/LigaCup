@@ -141,6 +141,7 @@
         <p>{{feeLabel(e)}} · {{price(e,a.i.locale())}}
           @if(e.status==='Waiting'){<br>{{cap().noDue}}}</p>
         <small>{{e.reference}} · {{da()?'Tilmeldt':'Registered'}} {{e.createdUtc|date:'mediumDate':undefined:a.i.locale()}}</small>
+        @if(e.paymentEnabled){<app-payment-panel [reference]="e.reference"/>}
       }
       @if(e.canDecide){
         <div class="row"><button class="primary" (click)="decide(e,'accept',da()?'Acceptér plads':'Accept place')">{{da()?'Acceptér plads':'Accept place'}}</button>

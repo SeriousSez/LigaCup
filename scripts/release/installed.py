@@ -12,7 +12,7 @@ import deploy
 import planner
 from bundle import RELEASE, require
 from planner import PARTS, canonical, sha
-from registration_rehearsal import HISTORY
+from registration_rehearsal import PREFIX
 from transport import Directory, Remote, Target
 
 RECEIPT = "ligacup-deployment.config"
@@ -43,7 +43,7 @@ def decode(raw, env):
 
 def legacy():
     contract = planner.fingerprint(planner.inputs(LEGACY[:40]))
-    return dict(history=HISTORY, components={
+    return dict(history=PREFIX, components={
         p: dict(release=LEGACY, inventory=hashes[0], archive=hashes[1], contract=contract,
                 manifest="bac54f3efa7853c718540d12de43e5a3e9327f4e9aa5bab7c81a857b2020ad9f",
                 artifact="17133017417") for p, hashes in ANCHOR.items()})

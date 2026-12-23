@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RegistrationStatus } from '../../shared/registration-status';
+import { PaymentPanel } from '../../shared/payment-panel';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear } from '@fortawesome/free-solid-svg-icons';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,7 +19,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
-  imports:[AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  imports:[PaymentPanel,AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
   templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {

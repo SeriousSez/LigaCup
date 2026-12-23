@@ -476,6 +476,119 @@ namespace LigaCup.Infrastructure.Migrations
                     b.ToTable("MatchEvents");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.MerchantConfiguration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ActorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Callback")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CredentialReference")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currencies")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Merchant")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Methods")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Onboarding")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Realm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ReservationMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SigningKeyReference")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Realm", "Provider", "Id");
+
+                    b.ToTable("MerchantConfiguration", t =>
+                        {
+                            t.HasCheckConstraint("CK_Merchant_Minutes", "ReservationMinutes BETWEEN 1 AND 1440");
+                        });
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.ObligationChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("DeltaMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ObligationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Revision")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ObligationId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ObligationChange", t =>
+                        {
+                            t.HasCheckConstraint("CK_Change_Delta", "DeltaMinor <> 0 AND Quantity >= 0");
+                        });
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.Organization", b =>
                 {
                     b.Property<int>("Id")
@@ -732,6 +845,276 @@ namespace LigaCup.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentAllocation", b =>
+                {
+                    b.Property<int>("AttemptId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ObligationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HoldsPlace")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("AttemptId", "ObligationId");
+
+                    b.HasIndex("AttemptId", "RegistrationId");
+
+                    b.HasIndex("ObligationId", "RegistrationId");
+
+                    b.ToTable("PaymentAllocation", t =>
+                        {
+                            t.HasCheckConstraint("CK_Allocation_Amount", "AmountMinor BETWEEN 1 AND 2147483647");
+                        });
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CheckoutToken")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ConfigurationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("OpenRegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProviderReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(48)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Revision")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("State")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckoutToken")
+                        .IsUnique();
+
+                    b.HasIndex("ConfigurationId");
+
+                    b.HasIndex("OpenRegistrationId")
+                        .IsUnique();
+
+                    b.HasIndex("ProviderReference")
+                        .IsUnique();
+
+                    b.HasIndex("RegistrationId");
+
+                    b.ToTable("PaymentAttempt", t =>
+                        {
+                            t.HasCheckConstraint("CK_Attempt_Amount", "AmountMinor BETWEEN 1 AND 42949672940 AND length(Currency) = 3 AND (OpenRegistrationId IS NULL OR OpenRegistrationId = RegistrationId)");
+                        });
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AttemptId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EventKey")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("State")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptId");
+
+                    b.HasIndex("EventKey")
+                        .IsUnique();
+
+                    b.ToTable("PaymentEvent");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AttemptId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ObligationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TransactionReference")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptId", "ObligationId");
+
+                    b.HasIndex("TransactionReference", "ObligationId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("PaymentMovement", t =>
+                        {
+                            t.HasCheckConstraint("CK_Movement_Amount", "AmountMinor BETWEEN 1 AND 2147483647");
+                        });
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentObligation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PricingModel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RegisteredTeamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UnitPriceMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegisteredTeamId")
+                        .IsUnique();
+
+                    b.HasIndex("RegistrationId");
+
+                    b.ToTable("PaymentObligation", t =>
+                        {
+                            t.HasCheckConstraint("CK_Obligation_Unit", "UnitPriceMinor > 0 AND length(Currency) = 3");
+                        });
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentOperation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AttemptId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CompletedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ObligationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProviderKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RequestKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedUtc");
+
+                    b.HasIndex("ProviderKey")
+                        .IsUnique();
+
+                    b.HasIndex("AttemptId", "RegistrationId");
+
+                    b.HasIndex("RegistrationId", "RequestKey")
+                        .IsUnique();
+
+                    b.ToTable("PaymentOperation", t =>
+                        {
+                            t.HasCheckConstraint("CK_Operation_Amount", "AmountMinor BETWEEN 1 AND 42949672940");
+                        });
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.Player", b =>
                 {
                     b.Property<int>("Id")
@@ -940,6 +1323,63 @@ namespace LigaCup.Infrastructure.Migrations
                     b.HasIndex("OfferingId", "Allocation", "ExpiresUtc");
 
                     b.ToTable("RegisteredTeams");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationFinance", b =>
+                {
+                    b.Property<int>("RegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GuestDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Realm")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RegistrationId");
+
+                    b.ToTable("RegistrationFinance");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.SimulatedResult", b =>
+                {
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Merchant")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Realm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("State")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ProviderKey");
+
+                    b.HasIndex("ProviderReference");
+
+                    b.ToTable("SimulatedResult");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.Team", b =>
@@ -1488,6 +1928,24 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.MerchantConfiguration", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.ObligationChange", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.PaymentObligation", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.OrganizationContact", b =>
                 {
                     b.HasOne("LigaCup.Domain.Entities.Organization", null)
@@ -1539,6 +1997,89 @@ namespace LigaCup.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Competition");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentAllocation", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.PaymentAttempt", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("AttemptId", "RegistrationId")
+                        .HasPrincipalKey("Id", "RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LigaCup.Domain.Entities.PaymentObligation", null)
+                        .WithMany()
+                        .HasForeignKey("ObligationId", "RegistrationId")
+                        .HasPrincipalKey("Id", "RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentAttempt", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.MerchantConfiguration", "Configuration")
+                        .WithMany()
+                        .HasForeignKey("ConfigurationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LigaCup.Domain.Entities.RegistrationFinance", null)
+                        .WithMany("Attempts")
+                        .HasForeignKey("RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Configuration");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentEvent", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.PaymentAttempt", null)
+                        .WithMany("Events")
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentMovement", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.PaymentAttempt", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LigaCup.Domain.Entities.PaymentAllocation", null)
+                        .WithMany()
+                        .HasForeignKey("AttemptId", "ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentObligation", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.RegisteredTeam", null)
+                        .WithMany()
+                        .HasForeignKey("RegisteredTeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LigaCup.Domain.Entities.RegistrationFinance", null)
+                        .WithMany("Obligations")
+                        .HasForeignKey("RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentOperation", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.PaymentAttempt", null)
+                        .WithMany("Operations")
+                        .HasForeignKey("AttemptId", "RegistrationId")
+                        .HasPrincipalKey("Id", "RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.Player", b =>
@@ -1605,6 +2146,17 @@ namespace LigaCup.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("SubmittedById")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Registration");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationFinance", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.TeamRegistration", "Registration")
+                        .WithOne()
+                        .HasForeignKey("LigaCup.Domain.Entities.RegistrationFinance", "RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Registration");
                 });
@@ -1728,9 +2280,32 @@ namespace LigaCup.Infrastructure.Migrations
                     b.Navigation("Versions");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentAttempt", b =>
+                {
+                    b.Navigation("Allocations");
+
+                    b.Navigation("Events");
+
+                    b.Navigation("Movements");
+
+                    b.Navigation("Operations");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.PaymentObligation", b =>
+                {
+                    b.Navigation("Changes");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.RegisteredTeam", b =>
                 {
                     b.Navigation("History");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationFinance", b =>
+                {
+                    b.Navigation("Attempts");
+
+                    b.Navigation("Obligations");
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.Team", b =>

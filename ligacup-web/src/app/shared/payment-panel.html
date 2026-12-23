@@ -1,0 +1,81 @@
+@if (data(); as p) {
+  <section class="checkout" [attr.aria-busy]="busy()">
+    <div class="top">
+      <span class="test">{{ text('Simulering · Ingen rigtige penge', 'Simulation · No real money') }}</span>
+      <button class="refresh" type="button" (click)="send()" [disabled]="busy()">{{ text('Opdater','Refresh') }}</button>
+    </div>
+    <h3 aria-live="polite">{{ state(p) }}</h3>
+    @for (l of p.lines; track $index) {
+      <div class="line">
+        <div>
+          <strong>{{ l.name }}</strong> · {{ l.category }}
+          @if (l.amountMinor) {
+            <small>{{ l.quantity }} {{ l.pricingModel==='PerPlayer' ? text('spillere','players') : text('hold','team') }} × {{ money(l.unitPriceMinor,l.currency) }}</small>
+          } @else { <small>{{ allocation(l.allocation) }}</small> }
+          @if (l.creditMinor) { <small>{{ text('Til gode','Credit') }} {{ money(l.creditMinor,l.currency) }}</small> }
+        </div>
+        <b>{{ money(l.amountMinor,l.currency) }}</b>
+      </div>
+    }
+    @for (t of p.totals; track t.currency) {
+      @if (t.capturedMinor) { <div class="line">{{ text('Betalt','Paid') }} <b>{{ money(t.capturedMinor,t.currency) }}</b></div> }
+      @if (t.refundedMinor) { <div class="line">{{ text('Refunderet','Refunded') }} <b>{{ money(t.refundedMinor,t.currency) }}</b></div> }
+      @if (t.dueMinor) {
+        <div class="line total">
+          <strong>{{ text('Til betaling','Amount due') }}</strong><b>{{ money(t.dueMinor,t.currency) }}</b>
+        </div>
+        @if (!t.supported) { <p>{{ text('Kontakt arrangøren om betaling.', 'Contact the organizer about payment.') }}</p> }
+      }
+    }
+    @if (p.state==='ReconciliationRequired') {
+      <p class="notice">{{ text('Betal ikke igen. Opdater status, eller kontakt arrangøren med din reference.', 'Do not pay again. Refresh the status or contact the organizer with your reference.') }}</p>
+    } @else if (p.checkout) {
+      <p>{{ text('Betalingsfrist','Checkout expires') }} · {{ p.expiresUtc | date:'short':undefined:i.locale() }} · {{ p.checkoutCurrency }}</p>
+    }
+    @if (p.canAct && (!slug() || manual())) {
+      @if (!p.checkout) {
+        @for (t of p.totals; track t.currency) {
+          @if (t.supported && t.dueMinor) {
+            <p>{{ text('Nye pladser er reserveret i','New places are reserved for') }} {{ p.reservationMinutes }} {{ text('minutter fra betalingsstart. Derefter kan de gå til ventelisten.', 'minutes after checkout starts. They may then go to the waiting list.') }}</p>
+            <button type="button" class="primary" [disabled]="busy()" (click)="send('Checkout',{provider:'simulation',currency:t.currency})">
+              {{ text('Gå til betaling','Start checkout') }} · {{ money(t.dueMinor,t.currency) }}
+            </button>
+          }
+        }
+      } @else {
+        @if (p.state==='Pending') {
+          <label>{{ text('Vælg testforløb','Test outcome') }}
+            <select #scenario [value]="outcome()" (change)="outcome.set(scenario.value)">
+              @for (s of scenarios; track s[0]) { <option [value]="s[0]">{{ text(s[1],s[2]) }}</option> }
+            </select>
+          </label>
+        }
+        <div class="controls">
+          <button type="button" class="primary" [disabled]="busy()" (click)="send(p.state==='Authorized' ? 'Capture' : outcome())">
+            {{ p.state==='Authorized' ? text('Hæv beløb','Capture payment') : text('Simulér betaling','Simulate payment') }}
+          </button>
+          <button type="button" class="outlined" [disabled]="busy()" (click)="send('Cancel')">{{ text('Annuller', 'Cancel checkout') }}</button>
+        </div>
+      }
+    }
+    @for (r of p.receipts; track r.checkout) {
+      <details>
+        <summary>{{ text('Simulér refundering','Simulate refund') }} · {{ money(r.refundableMinor,r.currency) }}</summary>
+        @for (line of r.lines; track line.entryId) {
+          @if (line.refundableMinor) {
+            <label>{{ team(line.entryId) }} · {{ text('Beløb i øre/cent','Amount in minor units') }} ({{ r.currency }})
+              <input #amount type="number" min="1" step="1" [max]="line.refundableMinor" [value]="line.refundableMinor" required>
+            </label>
+            <button class="outlined" type="button" [disabled]="busy()" (click)="amount.reportValidity() && send('Refund',{checkout:r.checkout,entryId:line.entryId,refundMinor:amount.valueAsNumber})">{{ text('Refundér hold','Refund team') }}</button>
+          }
+        }
+        <button type="button" class="outlined" [disabled]="busy()" (click)="send('Refund',{checkout:r.checkout})">{{ text('Refundér restbeløb','Refund remaining balance') }}</button>
+      </details>
+    }
+  </section>
+} @else if (unavailable()) {
+  <small>{{ text('Ingen onlinebetaling tilgængelig.', 'No online payment available.') }}</small>
+} @else {
+  @if (problem()) { <p role="alert">{{ text('Kontrollér status, før du prøver igen.', 'Check the current status before trying again.') }}</p> }
+  <button type="button" class="outlined" [disabled]="busy()" (click)="send()">{{ text('Se betaling','View payment') }} · {{ reference() }}</button>
+}

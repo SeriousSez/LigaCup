@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using LigaCup.ApplicationService.Services;
+using LigaCup.ApplicationService.Payments;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -122,6 +123,7 @@ internal static class CapacityEndpoints
         if (r.Entries.All(e => e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired)
             && r.Entries.Any(e => e.Allocation == AllocationStatus.Cancelled)) r.Status = RegistrationStatus.Cancelled;
         await db.SaveChangesAsync(ct);
+        await PaymentLedger.RegistrationChanged(db, r.Id, now, ct, actor);
         await CategoryCapacity.Reconcile(db, l, now, ct);
     }
 
@@ -173,6 +175,7 @@ internal static class CapacityEndpoints
         {
             CategoryCapacity.Transition(e, action == "accept" ? AllocationStatus.Accepted : AllocationStatus.Declined, now, actor: actor);
             await db.SaveChangesAsync(ct);
+            await PaymentLedger.RegistrationChanged(db, e.RegistrationId, now, ct, actor);
             await CategoryCapacity.Reconcile(db, l, now, ct);
         }
         return Results.Ok(new { e.Name, e.Category, feeMinor = e.CurrentFeeMinor, e.Currency, e.Allocation, e.ExpiresUtc, canAccept,

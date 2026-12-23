@@ -21,9 +21,10 @@ import { classification, Accounts, Account, ManagedTeam, newProfile } from '../.
 import { TeamFields } from '../account/fields';
 import { AccountMailNotice } from '../account/staging-mail';
 import { AdultFields } from './adult-fields';
+import { PaymentPanel } from '../../shared/payment-panel';
 
 @Component({
-  imports:[RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[PaymentPanel,RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -40,6 +41,9 @@ export class Registration {
   private readonly url = environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(this.slug);
   private readonly submitUrl = this.manual ? environment.apiBaseUrl+'/api/admin/registrations/'+encodeURIComponent(this.slug)+'/manual' : this.url+'/registration';
   private readonly operation = crypto.randomUUID();
+  readonly guestAccess = Array.from(crypto.getRandomValues(new Uint8Array(32)), x => x.toString(16).padStart(2,'0')).join('');
+  private readonly resumeKey = 'ligacup.checkout.' + this.slug;
+  readonly previous = signal<{reference:string; access:string} | null>(null);
   readonly listing = signal<Listing | null>(null);
   readonly review = signal<Review | null>(null);
   readonly receipt = signal<Receipt | null>(null);
@@ -149,6 +153,9 @@ export class Registration {
   draft=newProfile();
 
   constructor() {
+    if (!this.manual && !this.identity) {
+      try { this.previous.set(JSON.parse(sessionStorage.getItem(this.resumeKey) ?? 'null')); } catch { /* private browsing */ }
+    }
     if(this.mode()!=='expired')void this.refreshListing();
     if(!this.manual && this.identity){
       this.accounts.watchSession(()=>{
@@ -312,10 +319,14 @@ export class Registration {
       notes:this.notes, teams:this.teams, acknowledgeWaiting:this.acknowledgeWaiting, reviewToken:review.reviewToken};
     try {
       const receipt = await firstValueFrom(this.http.post<Receipt>(this.submitUrl,body,{
-        headers:{'Idempotency-Key':this.operation}
+        headers:{'Idempotency-Key':this.operation, ...(!this.manual && !this.linked() ? {'X-Checkout-Access':this.guestAccess} : {})}
       }));
       if(this.identity!==this.auth.user()?.username && this.identity)return;
       this.receipt.set(receipt);
+      if(receipt.paymentEnabled && !this.linked()) {
+        try { sessionStorage.setItem(this.resumeKey, JSON.stringify({reference:receipt.reference, access:this.guestAccess})); }
+        catch { /* The current receipt remains usable without storage. */ }
+      }
       this.go(3);
     } catch (e) {
       this.ambiguous.set(!(e instanceof HttpErrorResponse) || !e.status || e.status>=500);

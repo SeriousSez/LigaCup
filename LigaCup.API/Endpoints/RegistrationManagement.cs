@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using LigaCup.ApplicationService.Services;
+using LigaCup.ApplicationService.Payments;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -183,7 +184,8 @@ internal static partial class RegistrationManagement
         var local = new List<string>(shared);
         if (input.PlayerCount is int players && players != e.CurrentPlayers)
         {
-            if (Terminal(e) || e.Allocation == AllocationStatus.CheckoutReserved) throw new RequestConflictException("ineligible");
+            if (Terminal(e) || e.Allocation == AllocationStatus.CheckoutReserved && e.ExpiresUtc <= db.CapacityClock.GetUtcNow().UtcDateTime)
+                throw new RequestConflictException("ineligible");
             var category = l.Offerings.SingleOrDefault(o => o.Id == e.OfferingId) ?? throw new RequestConflictException("ineligible");
             var amount = ParticipationPricing.Total(e.PricingModel, e.UnitPriceMinor, players, category.MaxPlayers(l));
             if (e.SportingTeamId is int teamId)
@@ -204,6 +206,7 @@ internal static partial class RegistrationManagement
             if (fields.Count > 0) CategoryCapacity.Record(team, db.CapacityClock.GetUtcNow().UtcDateTime, "correct", db.ActorId, string.Join(", ", fields));
         }
         await db.SaveChangesAsync(ct);
+        await PaymentLedger.RegistrationChanged(db, r.Id, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
         return Results.NoContent();
     }
 
@@ -230,6 +233,7 @@ internal static partial class RegistrationManagement
         if (e.Registration.Entries.All(Terminal))
             e.Registration.Status = e.Registration.Entries.Any(t => t.Allocation == AllocationStatus.Cancelled) ? RegistrationStatus.Cancelled : RegistrationStatus.Declined;
         await db.SaveChangesAsync(ct);
+        await PaymentLedger.RegistrationChanged(db, e.RegistrationId, now, ct);
         await CategoryCapacity.Reconcile(db, l, now, ct);
         return Results.NoContent();
     }
@@ -283,6 +287,7 @@ internal static partial class RegistrationManagement
         e.QueueTicket = canWait ? await CategoryCapacity.NextTicket(db, ct) : null;
         CategoryCapacity.Transition(e, result, now, "transfer", db.ActorId, $"{from} → {dest.Name}");
         await db.SaveChangesAsync(ct);
+        await PaymentLedger.RegistrationChanged(db, e.RegistrationId, now, ct);
         await CategoryCapacity.Reconcile(db, l, now, ct);
         return Results.NoContent();
     }

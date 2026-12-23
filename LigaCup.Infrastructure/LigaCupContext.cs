@@ -9,6 +9,17 @@ public class LigaCupContext : DbContext
     public LigaCupContext(DbContextOptions<LigaCupContext> options, TimeProvider? clock = null) : base(options) => CapacityClock = clock ?? TimeProvider.System;
     protected LigaCupContext(DbContextOptions options, TimeProvider? clock = null) : base(options) => CapacityClock = clock ?? TimeProvider.System;
     public TimeProvider CapacityClock { get; }
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        PaymentModel.ProtectHistory(this);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        PaymentModel.ProtectHistory(this);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     /// <summary>
     /// SQLite hands dates back with an unspecified kind, which JSON then serialises without a
@@ -65,6 +76,7 @@ public class LigaCupContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CommercialModel.Configure(modelBuilder);
+        PaymentModel.Configure(modelBuilder);
         modelBuilder.Entity<AccountToken>().HasIndex(t => new { t.UserId, t.Purpose, t.IssuedUtc });
         modelBuilder.Entity<ManagedTeam>().HasIndex(t => t.CreationKey).IsUnique();
         var membership = modelBuilder.Entity<TeamMembership>();

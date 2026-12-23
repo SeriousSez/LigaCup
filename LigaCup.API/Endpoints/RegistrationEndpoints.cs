@@ -190,7 +190,7 @@ public static class RegistrationEndpoints
         }
         var saved = await db.Registrations.Include(r => r.Entries).SingleOrDefaultAsync(r => r.OperationHash == operation, ct);
         if (saved != null)
-            return saved.RequestHash == hash ? Results.Ok(Receipt(saved)) : Results.Conflict(new { message = "operation" });
+            return saved.RequestHash == hash ? Results.Ok(await Receipt(saved, db, ct)) : Results.Conflict(new { message = "operation" });
 
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
         var (listing, review) = await Quote(db, launch, slug, input.Teams.Select(t => new QuoteInput(t.OfferingId, t.PlayerCount)).ToArray(), now, ct);
@@ -250,12 +250,14 @@ public static class RegistrationEndpoints
         }
         db.Registrations.Add(registration);
         await db.SaveChangesAsync(ct);
+        await context.RequestServices.GetRequiredService<Payments.PaymentWorkflow>().Enroll(registration, context, ct);
         await tx.CommitOwnedAsync(ct);
-        return Results.Ok(Receipt(registration));
+        return Results.Ok(await Receipt(registration, db, ct));
     }
 
-    private static object Receipt(TeamRegistration r) => new
+    private static async Task<object> Receipt(TeamRegistration r, LigaCupContext db, CancellationToken ct) => new
     {
+        paymentEnabled = r.Source == RegistrationSource.Online && await db.Set<RegistrationFinance>().AnyAsync(f => f.RegistrationId == r.Id, ct),
         r.Reference, status = RegistrationStatus.Submitted, r.CreatedUtc, @event = JsonSerializer.Deserialize<RegistrationEvent>(r.EventSnapshot),
         teams = r.Entries.OrderBy(e => e.Id).Select(e => new { Name = e.OriginalName ?? e.Name, Category = e.OriginalCategory ?? e.Category, e.PricingModel, e.UnitPriceMinor, e.PlayerCount, e.FeeMinor, e.Currency,
             allocation = e.InitiallyWaiting ? AllocationStatus.Waiting : AllocationStatus.Submitted }),

@@ -5,6 +5,7 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 - Backend: ASP.NET Core 10 minimal APIs, EF Core, SignalR
 - Frontend: Angular 21 standalone components with signals
 - Persistence uses SQLite or MySQL 8.4 with independent EF Core migrations.
+- [Shared payments and local checkout review](docs/reviews/LIGA6A-shared-payments.md) covers owner-enabled simulation, recovery and the future merchant activation checklist. Production payments remain disabled.
 
 ## How it is put together
 
