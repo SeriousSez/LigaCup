@@ -10,6 +10,14 @@ Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging passwo
 4. Publish a tournament with an active category and open registration dates. Use the directory to register a team. For waiting lists, set capacity, enable waiting and consent to queueing when full. Free a place and check the participant dashboard for the offer. Use the organizer's **Registrations** page to review and manage entries. Fees are test prices. No payments are taken.
 5. For recovery, sign out, select **Forgot your password?** and enter the verified address. Open the message in your inbox or private testmail and choose **Reset your password**. Sign in with the new password. Email changes and resends are available in account settings.
 
+## Try simulated payments
+
+1. Sign in through the usual [staging gate](https://staging.ligacupfodbold.dk/). Use your own organization or create a separate staging tournament as described above. Set an open registration period and a category with a per-team or per-player price. Publish the tournament.
+2. As organization owner, open the tournament’s **Registrations**, expand **Simulated payments** and confirm activation. This applies to new registrations across the selected organization. Existing registrations remain unchanged. No live merchant, card or banking details are needed.
+3. Use a second browser profile for the participant. Open the public tournament and register a team as a guest or verified team manager. For per-player pricing, enter the squad size. Choose an available place. A free or queued team has nothing to pay.
+4. On the receipt, check the amount and choose **Start checkout**. Try a failure and retry, then simulate success or authorize and capture. The provisional hold is 15 minutes. To test a lost response choose **Interrupt response**, then refresh the payment status. Keep the guest tab open. Signed-in participants can return via **My account**.
+5. In registration details the owner can inspect payment history and simulate a refund. In this interim screen a partial refund of 1,000 minor units is DKK 10.00. The remaining-refund action reverses the rest. No money changes hands.
+
 ## Finding a tournament
 
 In **Mine hold / My teams**, choose **Find stævner til dette hold / Find tournaments for this team**. You can also pick any active team in the [directory](https://staging.ligacupfodbold.dk/staevner/oversigt). Change any filter or clear all to return to the full list. These preferences never determine who may register.

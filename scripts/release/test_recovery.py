@@ -110,6 +110,19 @@ class RegistrationFixtureTests(unittest.TestCase):
 
 
 class ParticipationUpgradeTests(unittest.TestCase):
+    def test_payment_indexes_foreign_keys_and_enforced_checks(self):
+        from registration_rehearsal import check_financial_schema, INDEXES, FOREIGN_KEYS, CHECKS
+        from unittest.mock import Mock
+        groups = [s.strip().encode("ascii") for s in (INDEXES, FOREIGN_KEYS, CHECKS)]
+        self.assertEqual(check_financial_schema(Mock(side_effect=groups)),
+                         dict(indexes=32, restrictForeignKeys=13, enforcedChecks=7))
+        for i, (old, new) in enumerate([(b"UQ OpenRegistrationId", b"IX OpenRegistrationId"), (b"Id,RegistrationId", b"Id"),
+                                        (b"1440", b"1441")]):
+            broken = groups.copy()
+            broken[i] = broken[i].replace(old, new)
+            with self.subTest(group=i), self.assertRaises(ValueError):
+                check_financial_schema(Mock(side_effect=broken))
+
     def test_only_discovery_and_pending_payment_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)

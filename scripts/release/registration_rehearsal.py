@@ -82,12 +82,105 @@ def check_upgrade(query):
                 f"Unexpected historical values in {table}")
 
 
+# Ordered column lists include composite keys that bind financial records to one enrollment.
+INDEXES = """
+MerchantConfiguration IX OrganizationId,Realm,Provider,Id
+MerchantConfiguration PK Id
+ObligationChange PK Id
+ObligationChange UQ ObligationId,Version
+PaymentAllocation IX AttemptId,RegistrationId
+PaymentAllocation IX ObligationId,RegistrationId
+PaymentAllocation PK AttemptId,ObligationId
+PaymentAttempt IX ConfigurationId
+PaymentAttempt IX RegistrationId
+PaymentAttempt PK Id
+PaymentAttempt UQ CheckoutToken
+PaymentAttempt UQ Id,RegistrationId
+PaymentAttempt UQ OpenRegistrationId
+PaymentAttempt UQ ProviderReference
+PaymentEvent IX AttemptId
+PaymentEvent PK Id
+PaymentEvent UQ EventKey
+PaymentMovement IX AttemptId,ObligationId
+PaymentMovement PK Id
+PaymentMovement UQ TransactionReference,ObligationId,Kind
+PaymentObligation IX RegistrationId
+PaymentObligation PK Id
+PaymentObligation UQ Id,RegistrationId
+PaymentObligation UQ RegisteredTeamId
+PaymentOperation IX AttemptId,RegistrationId
+PaymentOperation IX CompletedUtc
+PaymentOperation PK Id
+PaymentOperation UQ ProviderKey
+PaymentOperation UQ RegistrationId,RequestKey
+RegistrationFinance PK RegistrationId
+SimulatedResult IX ProviderReference
+SimulatedResult PK ProviderKey
+"""
+FOREIGN_KEYS = """
+MerchantConfiguration OrganizationId Organizations Id
+ObligationChange ObligationId PaymentObligation Id
+PaymentAllocation AttemptId,RegistrationId PaymentAttempt Id,RegistrationId
+PaymentAllocation ObligationId,RegistrationId PaymentObligation Id,RegistrationId
+PaymentAttempt ConfigurationId MerchantConfiguration Id
+PaymentAttempt RegistrationId RegistrationFinance RegistrationId
+PaymentEvent AttemptId PaymentAttempt Id
+PaymentMovement AttemptId PaymentAttempt Id
+PaymentMovement AttemptId,ObligationId PaymentAllocation AttemptId,ObligationId
+PaymentObligation RegisteredTeamId RegisteredTeams Id
+PaymentObligation RegistrationId RegistrationFinance RegistrationId
+PaymentOperation AttemptId,RegistrationId PaymentAttempt Id,RegistrationId
+RegistrationFinance RegistrationId Registrations Id
+"""
+CHECKS = """
+MerchantConfiguration CK_Merchant_Minutes (ReservationMinutes between 1 and 1440)
+ObligationChange CK_Change_Delta ((DeltaMinor <> 0) and (Quantity >= 0))
+PaymentAllocation CK_Allocation_Amount (AmountMinor between 1 and 2147483647)
+PaymentAttempt CK_Attempt_Amount ((AmountMinor between 1 and 42949672940) and (length(Currency) = 3) and ((OpenRegistrationId is null) or (OpenRegistrationId = RegistrationId)))
+PaymentMovement CK_Movement_Amount (AmountMinor between 1 and 2147483647)
+PaymentObligation CK_Obligation_Unit ((UnitPriceMinor > 0) and (length(Currency) = 3))
+PaymentOperation CK_Operation_Amount (AmountMinor between 1 and 42949672940)
+"""
+
+
+def check_financial_schema(query):
+    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES))
+
+    def rows(sql):
+        return sorted(line.replace("`", "").replace("\t", " ") for line in query(sql).decode("ascii").splitlines())
+
+    indexes = rows(f"""
+        SELECT TABLE_NAME, IF(INDEX_NAME='PRIMARY','PK',IF(NON_UNIQUE,'IX','UQ')),
+               GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
+        FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ({names}) AND IS_VISIBLE='YES' AND SUB_PART IS NULL
+        GROUP BY TABLE_NAME,INDEX_NAME,NON_UNIQUE""")
+    links = rows(f"""
+        SELECT k.TABLE_NAME,GROUP_CONCAT(k.COLUMN_NAME ORDER BY k.ORDINAL_POSITION),
+               k.REFERENCED_TABLE_NAME,GROUP_CONCAT(k.REFERENCED_COLUMN_NAME ORDER BY k.ORDINAL_POSITION)
+        FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r
+        USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME,TABLE_NAME)
+        WHERE k.TABLE_SCHEMA=DATABASE() AND k.REFERENCED_TABLE_SCHEMA=DATABASE()
+          AND k.TABLE_NAME IN ({names}) AND r.DELETE_RULE='RESTRICT'
+        GROUP BY k.TABLE_NAME,k.CONSTRAINT_NAME,k.REFERENCED_TABLE_NAME""")
+    checks = rows(f"""
+        SELECT t.TABLE_NAME,t.CONSTRAINT_NAME,c.CHECK_CLAUSE
+        FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c
+        USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME)
+        WHERE t.TABLE_SCHEMA=DATABASE() AND t.TABLE_NAME IN ({names}) AND t.ENFORCED='YES'""")
+    require(indexes == sorted(INDEXES.strip().splitlines()), "Unexpected payment indexes")
+    require(links == sorted(FOREIGN_KEYS.strip().splitlines()), "Unexpected payment foreign keys or delete rules")
+    require(checks == sorted(CHECKS.strip().splitlines()), "Unexpected payment check constraints")
+    return {"indexes": len(indexes), "restrictForeignKeys": len(links), "enforcedChecks": len(checks)}
+
+
 def verify_live(cnf, proof, upgraded):
     from registration_fixture_cleanup import mysql_session
     with mysql_session(cnf) as query:
         query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
         if upgraded:
             check_upgrade(query)
+            require(check_financial_schema(query) == proof["financialSchema"], "Live financial schema mismatch")
         else:
             require(migration_history(query) == PREFIX, "Source migration history changed")
         require(inventory(query, catalog(query)) == proof["upgradedTables" if upgraded else "preservedTables"],
@@ -125,6 +218,7 @@ def rehearse(name, base, env, database, folder, executable):
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
     proof = {"network": "none", "from": BASELINE, "prefix": before, "applied": MIGRATIONS,
              "bundleSha256": digest(executable), "preservedTables": preserved,
+             "financialSchema": check_financial_schema(query),
              "upgradedTables": inventory(query, upgraded), "afterMigration": business_inventory(query)}
     (folder / "registration-rehearsal.json").write_text(json.dumps(proof, indent=2))
     print(f"Registration migration rehearsal preserved {len(preserved)} table inventories.", flush=True)

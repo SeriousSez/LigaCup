@@ -9,7 +9,19 @@
 - Keep verification, password recovery, manual organizer registration and direct sporting team entry. The [R1 review](reviews/LIGA5-ACCOUNTS-R1.md) covers the shared team fields, participation states and fee wording. See the [current credential policy](participant-accounts.md) for FIX1.
 - Future account security improvements include compromised-password screening and optional multi-factor authentication (MFA).
 - [LIGA5-ACCOUNTS-INT](reviews/LIGA5-ACCOUNTS-INT.md) records the original deployment and migration. [Persistent staging access](staging-participants.md) supersedes the earlier activation proposal.
-- [LIGA6A payment work](LIGA6A-registration-handoff.md) remains deferred until after integration and separate authorization. A confirmed place records participation only. Keep guest availability unchanged pending a separate decision. Machine-enforced age eligibility also needs a business decision.
+- [LIGA6A](reviews/LIGA6A-shared-payments.md) adds opt-in simulation on staging. A confirmed place alone records participation only. Keep guest availability unchanged pending a separate decision. Machine-enforced age eligibility also needs a business decision.
+
+### Payment milestone acceptance criteria
+
+The [owner guide](staging-participants.md#try-simulated-payments) covers the current foundation. Staging must never move real money. Production payments stay disabled until CVR registration, provider approval for the merchant, validated isolated configuration and explicit activation. Missing or invalid configuration must leave payments disabled.
+
+| Milestone | Required before acceptance |
+| --- | --- |
+| LIGA6B1 Stripe and LIGA6B2 direct Vipps MobilePay, each independently | Scope non-interactive webhook access to the exact official provider test callback. Keep the staging gate everywhere else. Authenticate the provider-specific payload, merchant, realm and mode. Reject live events and mismatched references. Demonstrate duplicate and out-of-order delivery, restart-safe reconciliation of uncertain operations and zero real funds. |
+| LIGA6B3 unified checkout and LIGA6C notifications | Recover guest checkout securely by email beyond the original tab. Possession of a registration reference alone must reveal no financial information. Prove time-limited, scoped recovery and safe retries. Deliver durable transactional payment notifications and receipts. Schedule reconciliation independently of participant or organizer status requests and verify restart recovery. |
+| LIGA6D financial administration | Accept human-readable refund amounts formatted for Danish and English. Convert exactly to integer minor units internally. Organizers must never have to enter minor units. Verify explicit confirmation, authorization, refundable balance and audit history. Provide a reconciliation and resolution workspace and apply owner-approved refund and adjustment policies. |
+
+The configurable **15-minute checkout hold** is provisional. It is separate from any registration payment deadline. The owner still needs to approve both durations, refund eligibility, cancellation and withdrawal rules, external payment recording and who may make manual financial adjustments.
 
 ### LIGA6C · durable email delivery
 

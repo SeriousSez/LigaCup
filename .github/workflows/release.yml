@@ -174,7 +174,7 @@ jobs:
         run: |
           bash scripts/release/build-registration-rehearsal.sh
           sudo apt-get update -qq && sudo apt-get install -y age
-      - name: Verify the inventory and rehearse the team discovery migration
+      - name: Verify the inventory and rehearse the shared payment migration
         if: inputs.registration_operation == 'preflight'
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
