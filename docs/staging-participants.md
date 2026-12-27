@@ -12,14 +12,29 @@ Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging passwo
 
 ## Try simulated payments
 
-**Version note.** The following navigation is for the [local LIGA6B3-R1 candidate](reviews/LIGA6B3-unified-checkout.md#try-it-locally). It has not been installed on staging. On the earlier LIGA6B2 staging revision, simulation controls are still in **Team registrations** and checkout starts from the receipt. Use the local preview for R1 review.
+### Dansk · afprøv betaling som ejer
 
-1. As organization owner, choose **Participants → Registration settings** (**Deltagere → Tilmeldingsindstillinger**). Below the category terms, **Registration confirmation** applies to this tournament only. Start with **Manual confirmation**.
-2. In **Payment** (**Betaling**), check the organization name, currencies and reservation time. **Enable simulation** and **Disable simulation** affect the entire organization. Confirm the organization before changing the setting. Use the simulator only. It needs no merchant account, card details or app.
-3. Use the separate participant profile or guest window. A payable place shows **Continue to payment** (**Fortsæt til betaling**). Free, waiting-only and offline registrations show **Submit registration**. A waiting team's quoted fee applies only if the team accepts a place. Check the allocated total separately.
-4. On mobile, use **Show order summary** to inspect the teams and reference. Press **Refresh** and check that it stays open. Collapse it, choose a simulated method and press **Pay now**. The default 15-minute hold starts here. Try **Cancel checkout** and retry. Under **Advanced testing**, try failure or **Authorize only**. Use **Approve test payment** to capture an authorization. After **Interrupt response**, check status before trying again.
-5. In **Team registrations** (**Holdtilmeldinger**), filter by payment status and open a team. Check payment history, manual confirmation and the separate sporting transfer. Return to **Registration settings** to enable automatic confirmation and save. Previously paid teams stay unchanged. Settle a different unpaid team and check that its eligible place is confirmed once.
-6. The owner can simulate refunds in team details. A partial refund of 1,000 minor units is DKK 10.00. A refund leaves confirmation unchanged. Signed-in participants can return through **My registrations**. Guests should keep the original tab open and save their reference. If that tab is lost on staging, contact the organizer before paying again. Guest recovery by email is local only.
+1. Åbn [staging](https://staging.ligacupfodbold.dk/) med den sædvanlige adgangskode og log ind. Vælg et teststævne, du ejer, eller opret et. Brug en åben række med ledige pladser og et gebyr. Udgiv stævnet.
+2. Gå til **Deltagere → Tilmeldingsindstillinger**. Under **Bekræftelse af tilmeldinger** skal du starte med **Manuel bekræftelse**. Indstillingen gælder kun dette stævne.
+3. Under **Betaling** kan du vælge **Aktivér simulering**, hvis det er nødvendigt. **Aktivering og deaktivering gælder hele den viste organisation.** Du skal hverken bruge bankoplysninger, betalingskort, en ekstra betalingskonto eller et særligt tidsrum.
+4. Åbn en anden browserprofil som deltager. Log ind med din testbruger, vælg stævnet og tilmeld et hold. Tjek beløbet og vælg **Fortsæt til betaling**. Vælg **Betalingskort** eller **MobilePay**, tryk **Betal nu** og **Godkend testbetaling**. Der overføres ingen penge.
+5. Se **Mine tilmeldinger**. Betalingen er modtaget, men holdet afventer bekræftelse. Find holdet under **Holdtilmeldinger** som ejer, filtrér på **Betalt**, og bekræft pladsen manuelt. Overførsel til turneringen er en separat handling.
+6. Vælg **Automatisk bekræftelse efter betaling** under **Tilmeldingsindstillinger**, og tryk **Gem indstilling**. Betal for et andet hold med en gyldig plads. Kontrollér begge statusser i de to profiler. Ændringen bekræfter ikke tidligere betalte hold med tilbagevirkende kraft.
+
+På mobilen viser **Vis ordreoversigt** hold, reference og priser. Et hold på venteliste betaler først ved accept af en tilbudt plads. Gratis tilmeldinger, ren venteliste og tilmelding uden onlinebetaling bruger **Send tilmelding**. Gæster skal gemme referencen og beholde den oprindelige fane åben. Hvis fanen går tabt, så kontakt arrangøren før en ny betaling. Gendannelse af gæsteadgang via mail er ikke slået til på staging.
+
+### English · test checkout as an owner
+
+1. Open [staging](https://staging.ligacupfodbold.dk/) with the usual password and sign in. Select or create a test tournament you own. Publish it with an open, priced category that has places available.
+2. Open **Participants → Registration settings**. Under **Registration confirmation**, start with **Manual confirmation**. This choice applies only to this tournament.
+3. Under **Payment**, choose **Enable simulation** if needed. **Enabling or disabling simulation affects the entire named organization.** No bank details, payment credentials, additional payment accounts or temporary access windows are required.
+4. In a separate participant browser profile, sign in with your test user, find the tournament and register a team. Check the fee and choose **Continue to payment**. Select **Debit or credit card** or **MobilePay**, then **Pay now** and **Approve test payment**. No money changes hands.
+5. Check **My registrations** for a paid team awaiting confirmation. As owner, open **Team registrations**, filter by **Paid** and confirm the place manually. Sporting transfer remains separate.
+6. In **Registration settings** select **Automatic confirmation after payment** and **Save setting**. Pay for another eligible team. Check both statuses in both profiles. Switching policy leaves previously paid teams unchanged.
+
+On mobile, open **Show order summary** to inspect the teams, reference and fees. A waiting team owes nothing until it accepts a place. Free, waiting-only and offline registrations use **Submit registration**. Guests should save the reference and keep the original tab open. If the tab is lost, contact the organizer before paying again. Hosted guest recovery by email remains disabled.
+
+The default hold is 15 minutes. Try **Cancel checkout** and retry. Under **Advanced testing**, try failure or **Authorize only**. Use **Approve test payment** to capture an authorization. After **Interrupt response**, check status before trying again. Owners can simulate refunds in team details. A partial refund of 1,000 minor units is DKK 10.00. Refunds leave confirmation unchanged.
 
 ## Finding a tournament
 

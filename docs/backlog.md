@@ -40,11 +40,13 @@ The configurable **15-minute checkout hold** is provisional. It is separate from
 
 ### LIGA6B3 · unified checkout handoff
 
-The owner accepted the LIGA6B3 direction and architecture. [LIGA6B3-R1](reviews/LIGA6B3-unified-checkout.md) is awaiting local visual review of the registration links, payment wording, expandable mobile summary, organizer settings and conditional waiting-list fees. [Compare Danish and English screenshots](reviews/LIGA6B3-screens/index.html). No push, staging integration or schema change on the host has been approved. After approval, use the existing protected migration and recovery procedure, then verify the installed pair and run authorized simulator acceptance separately.
+The owner accepted [LIGA6B3 and R1](reviews/LIGA6B3-unified-checkout.md) for staging integration. Use the [bilingual owner guide](staging-participants.md#try-simulated-payments) for simulated card and MobilePay acceptance. The [local gallery](reviews/LIGA6B3-screens/index.html) is the visual baseline. Record the installed component identities, migration rehearsal, before-test business comparison and final publication audit separately. Owner sign-off on hosted staging remains open.
 
 The existing journal drives checkout, participant summaries and owner filtering. Preserve server-side method eligibility, provider versions, the independent 15-minute hold and the separate sporting transfer. Confirmation stays manual unless the owner explicitly enables automatic confirmation for a tournament. Test cases do not qualify either external provider. Guest recovery is verified only with a disposable local mailbox.
 
 ### LIGA6C · durable email delivery
+
+Start from the integrated unified checkout with MySQL `20261227153946_UnifiedCheckout` and SQLite `20261227153952_UnifiedCheckout`. Reuse the [SMTP account delivery and Danish and English templates](account-mail.md), registration and allocation history, per-tournament automatic confirmation and existing payment, settlement and refund transitions. Derive notifications from committed changes in the authoritative journal. A payment receipt and a participation confirmation convey different facts. A paid team may still need manual approval. Preserve separate registration, offer, payment, participation, refund and receipt messages.
 
 Carry the [scoped guest recovery exchange](reviews/LIGA6B3-unified-checkout.md#guest-access-and-liga6c) into a reviewed, protected delivery path. Verify actual mailbox ownership, contact changes, expiry, replay, multi-device recovery, loss of a browser session and restart-safe delivery. Same-browser staging pickup cannot establish mailbox ownership. Keep hosted recovery disabled until qualified. Include authoritative payment and refund notifications and distinguish payment from participation confirmation. Scheduled financial reconciliation also remains a separate launch gate.
 
