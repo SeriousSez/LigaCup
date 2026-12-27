@@ -15,12 +15,12 @@
 
 The owner accepted [LIGA6B1 local Stripe sandbox acceptance](reviews/LIGA6B1-stripe.md#sandbox-acceptance). Keep the single sandbox local. Staging regression uses only simulation. Production has no payment provider or fallback.
 
-[LIGA6B2 direct Vipps MobilePay](reviews/LIGA6B2-vipps.md) is a local review candidate. Keep MT credentials and callbacks off staging and GitHub. Hosted sandbox configuration is rejected. Before live activation, complete these additional checks.
+The owner accepted the [LIGA6B2 implementation and automated fixtures](reviews/LIGA6B2-vipps.md) for staging integration. Actual Merchant Test (MT) acceptance remains open and does not block development. Keep credentials off staging and GitHub. No external callbacks or payment controls on staging. Complete the [acceptance checklist](reviews/LIGA6B2-vipps.md#external-acceptance-checklist) before live activation.
 
-- Obtain authorized access to one Danish MT sales unit and test user. Qualify the actual landing page, app approval and cancellation, expiration, capture, line and remaining refunds, restart recovery and journal comparison. Repeat on mobile and desktop for guest, signed-in and manual registration, including app return to another tab.
-- Verify public signed MT webhooks in a separately approved setup. Prove exact target and host forwarding, secret rotation, delayed and duplicate delivery, outage recovery, provider limits and cash reconciliation after a late authorization or capture. Monitor unresolved and mismatched provider adjustments independently of IIS and user activity.
-- Confirm each merchant's market, currency and capture terms. Resolve tournament advance-payment timing, refund eligibility and cancellation with the owner. Review provider agreements, legal and accounting obligations, privacy, retention, access, incident handling, scheduled reconciliation and recovery. Obtain explicit approval before changing any live allowlist.
-- Recheck the [announced 12 January 2027 brand transition](https://developer.vippsmobilepay.com/docs/knowledge-base/brand-change/), approved artwork, actual MT domains and browser restrictions before switching Danish copy or links. Keep MobilePay until the change.
+- Run the secure local procedure with one authorized Danish MT sales unit, matching test credentials and a synthetic test user. Verify creation, landing page, app approval, authorization, capture, customer cancellation, natural expiry, partial and full refunds, authoritative reconciliation and exact journal agreement after restart. Cover desktop, mobile, guest, signed-in and manual registrations, app return, a different tab and secure recovery after tab loss.
+- Qualify authenticated public MT webhooks separately. Verify target and host forwarding, signatures, merchant and sales unit isolation, rotation, retry, delayed, duplicate and out-of-order events and outage recovery. Test natural expiry, late authorization, safe cancellation of uncaptured funds and late capture after reassignment. Protect the new place. Schedule independent reconciliation, monitor provider limits, alert on discrepancies and resolve them.
+- Obtain merchant approval for market, currency, settlement, authorization and capture timing. Application-triggered capture is for MT evaluation only. Agree tournament advance-payment terms, cancellations and refunds. Review processor agreements, privacy, accounting, retention, access, incidents and recovery. Require explicit live approval.
+- At LIGA6B3 and final pre-launch review, verify the [announced 12 January 2027 brand transition](https://developer.vippsmobilepay.com/docs/knowledge-base/brand-change/), artwork, buttons, approved redirect domains, Danish and English terminology and browser and app restrictions. Retest existing journeys before any switch. Keep Danish MobilePay wording and the current redirect allowlist meanwhile.
 
 Before any live activation, retain the following [Stripe acceptance requirements](reviews/LIGA6B1-stripe.md#deferred-stripe-acceptance).
 
@@ -32,11 +32,15 @@ The [owner guide](staging-participants.md#try-simulated-payments) covers the cur
 
 | Milestone | Required before acceptance |
 | --- | --- |
-| LIGA6B1 Stripe and LIGA6B2 direct Vipps MobilePay, each independently | Scope non-interactive webhook access to the exact official provider test callback. Keep the staging gate everywhere else. Authenticate the provider-specific payload, merchant, realm and mode. Reject live events and mismatched references. Demonstrate duplicate and out-of-order delivery, restart-safe reconciliation of uncertain operations and zero real funds. |
+| LIGA6B1 Stripe and LIGA6B2 direct Vipps MobilePay, each independently | In a separately approved test setup, scope non-interactive webhook access to the exact official provider callback. Keep the entire staging gate intact for this integration. Authenticate the provider-specific payload, merchant, realm and mode. Reject live events and mismatched references. Demonstrate duplicate and out-of-order delivery, restart-safe reconciliation of uncertain operations and zero real funds. |
 | LIGA6B3 unified checkout and LIGA6C notifications | Recover guest checkout securely by email beyond the original tab. Possession of a registration reference alone must reveal no financial information. Prove time-limited, scoped recovery and safe retries. Deliver durable transactional payment notifications and receipts. Schedule reconciliation independently of participant or organizer status requests and verify restart recovery. |
 | LIGA6D financial administration | Accept human-readable refund amounts formatted for Danish and English. Convert exactly to integer minor units internally. Organizers must never have to enter minor units. Verify explicit confirmation, authorization, refundable balance and audit history. Provide a reconciliation and resolution workspace and apply owner-approved refund and adjustment policies. |
 
 The configurable **15-minute checkout hold** is provisional. It is separate from any registration payment deadline. The owner still needs to approve both durations, refund eligibility, cancellation and withdrawal rules, external payment recording and who may make manual financial adjustments.
+
+### LIGA6B3 · unified checkout handoff
+
+The simulator, Stripe-hosted Checkout and direct Vipps MobilePay share a financial journal. Determine eligible methods on the server from the organization, environment, currency and provider rules. Preserve the original provider and credential version on retries and unresolved operations. Hide technical scenarios, provider operations and minor-unit inputs from ordinary customer controls. Keep the simulator fully testable by ordinary staging owners. Any future simulated journey must clearly identify itself as simulation and cannot establish external acceptance. Revisit the branding checks above before changing links or copy.
 
 ### LIGA6C · durable email delivery
 

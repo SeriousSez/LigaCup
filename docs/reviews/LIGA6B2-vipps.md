@@ -1,12 +1,12 @@
 # LIGA6B2 · Direct Vipps MobilePay
 
-Local owner review · 27 December 2026 · Based on `9e2297619e34ceac9293b3a149f4f27197fa66a3`
+LIGA6B2-INT · Owner accepted local implementation `d21464e8b1ac4d8e9b9fa6ee95bafbf5ff31a450` and automated fixtures for staging integration · 27 December 2026
 
-**Implementation and fixtures are local. External acceptance is open.** No MT credentials or authorized test user were available. No authenticated Vipps API request, real app approval, MT capture, refund, timed expiry, public webhook delivery or external journal comparison was completed. No funds moved. No deployment, hosting, DNS or merchant account changes were made.
+**Actual Merchant Test acceptance remains open.** No MT credentials or authorized test user were available. The HTTP fixtures, intercepted browser journeys and credential-free HTTPS rehearsal below are independent local checks. Hosted staging exercises only the simulator. None of these establishes actual provider acceptance or approval for live use. Development can continue without merchant onboarding.
 
 ## Owner setup and local review
 
-The [Danish business requirements](https://help.vippsmobilepay.com/en-DK/articles/what-do-i-need-before-applying) include an active CVR. Vipps offers a [Merchant Test environment (MT)](https://developer.vippsmobilepay.com/docs/knowledge-base/test-environment/) with synthetic users, simulated cards and a separate app. Merchant access depends on an active customer relationship and API access. A reviewed partner application can provide test credentials independently of a live merchant integration. I found no documented public self-service option for an unregistered individual. Partner eligibility for LIGA CUP is unconfirmed. **There is nothing to provide in chat.** Without existing authorized access, the only initial step is to ask [Vipps MobilePay support](https://developer.vippsmobilepay.com/docs/contact/) whether it can provision a single Danish MT-only unit and test user for pre-onboarding evaluation. Do not start a live application for this review.
+The [Danish business requirements](https://help.vippsmobilepay.com/en-DK/articles/what-do-i-need-before-applying) include an active CVR. Vipps offers a [Merchant Test environment (MT)](https://developer.vippsmobilepay.com/docs/knowledge-base/test-environment/) with synthetic users, simulated cards and a separate app. Merchant access depends on an active customer relationship and API access. The current milestone requires no CVR, support contact, merchant application or new credentials. Retain the local procedure for later authorized testing.
 
 ### Without provider access
 
@@ -155,6 +155,16 @@ No new tables, columns, migration or snapshot. Both EF contexts report no pendin
 | External MT | Blocked by access. No external acceptance claimed |
 
 The portable skips are nine database-specific cases, the optional load benchmark and external Stripe smoke. The [MT fixture suite](../../LigaCup.Domain.Tests/VippsPaymentTests.cs) exercises HTTP contracts, tenant separation, credential versions, concurrency, restart, timing, guest, participant and manual prices, refund allocation, waiting-list reassignment and signed events. Existing shared regressions cover paid and sporting places. Initial fixture runs exposed missing in-memory raw targets and a missing squad count. Corrected and rerun. During browser harness development an interception pattern missed two synthetic URLs. The Stripe and MobilePay MT error pages loaded with dummy identifiers. No payment API credentials were involved. The corrected suites intercept HTTPS with a regular expression.
+
+## External acceptance checklist
+
+- [ ] Use the [prepared runner](../../scripts/prepare-vipps-mt.ps1) with one authorized Danish MT sales unit, its test credentials and one authorized synthetic user. Additional units require a demonstrated need. Keep secrets local. The credential-free run exercises only simulation.
+- [ ] Verify actual creation, provider landing page, MobilePay or Vipps test app approval, authorization, capture, customer cancellation, natural expiry, partial and full refunds. Retrieve authoritative state, restart the API and match every operation, amount, currency and identifier to the journal. Authorization alone must record no cash.
+- [ ] Qualify guest, signed-in participant and manual organizer flows on desktop and mobile, including app-to-browser return, a different tab and secure recovery when the original tab is gone.
+- [ ] Under separate approval, prove authenticated public MT delivery, exact target and host forwarding, provider signatures, duplicates, out-of-order events, delays, retries, signing secret rotation, downtime recovery and merchant and sales unit isolation. No staging gate exception is part of this milestone.
+- [ ] After natural expiry and capacity reassignment, verify late authorization, safe cancellation of uncaptured reservations and handling of late captured funds without taking back a place. Demonstrate independent scheduled reconciliation, monitoring, alerts and documented discrepancy resolution.
+- [ ] Obtain approved merchant onboarding, market, currency and settlement configuration. Agree tournament advance-payment requirements, authorization and capture timing, cancellation and refund policies. Application-triggered capture is accepted for MT evaluation only. Complete privacy, processor, accounting and retention reviews and obtain explicit live authorization.
+- [ ] During [LIGA6B3](../backlog.md#liga6b3--unified-checkout-handoff) and again before launch, recheck the announced Danish transition date of 12 January 2027 with the provider. Verify approved artwork, buttons, redirect domains, Danish and English copy, browser and app redirect restrictions and existing payment journeys before changing branding. Keep MobilePay terminology and reject unverified hosts.
 
 ### Before any production decision
 
