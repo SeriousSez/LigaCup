@@ -8,6 +8,7 @@ export interface RegistrationEvent extends Pick<Listing,'title'|'venue'|'address
 }
 export type Allocation = 'Submitted'|'Accepted'|'Waiting'|'Offered'|'CheckoutReserved'|'Cancelled'|'Declined'|'Expired';
 export interface Review {
+  checkoutEligible: boolean;
   event: RegistrationEvent;
   lines: (Fee & { offeringId: number; allocation: Allocation; category: string; closesUtc: string | null })[];
   totals: Fee[]; reviewToken: string;

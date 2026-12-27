@@ -44,6 +44,8 @@ internal static class PaymentSummary
             {
                 entryId = owner ? (int?)e.Id : null, e.Name, e.Category, e.PricingModel, e.UnitPriceMinor,
                 quantity = e.PricingModel == PricingModel.PerPlayer ? e.CurrentPlayers : 1,
+                conditionalFeeMinor = e.Allocation is AllocationStatus.Waiting or AllocationStatus.Offered && e.CurrentFeeMinor > 0
+                    ? (int?)e.CurrentFeeMinor : null,
                 e.Allocation, availability = availability.GetValueOrDefault(e.Id), e.Currency, amountMinor = o?.Amount ?? 0, dueMinor = o == null ? 0 : f.Due(o),
                 capturedMinor = o == null ? 0 : f.Total(o, MovementKind.Capture),
                 refundedMinor = o == null ? 0 : f.Total(o, MovementKind.Refund),
@@ -65,7 +67,8 @@ internal static class PaymentSummary
             lines.Any(l => l.capturedMinor > 0) ? "Paid" :
             latest?.State == PaymentState.Expired ? "Expired" :
             lines.All(l => l.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired)
-                ? "Cancelled" : lines.All(l => l.PricingModel == PricingModel.Free) ? "Free" : "NothingDue";
+                ? "Cancelled" : lines.All(l => l.PricingModel == PricingModel.Free &&
+                    l.Allocation is not (AllocationStatus.Waiting or AllocationStatus.Offered)) ? "Free" : "NothingDue";
         var info = JsonSerializer.Deserialize<RegistrationEvent>(f.Registration.EventSnapshot)!;
         return new
         {

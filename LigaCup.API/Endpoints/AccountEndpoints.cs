@@ -35,7 +35,11 @@ public static class AccountEndpoints
     public static void MapAccounts(this WebApplication app)
     {
         var launch = app.Services.GetRequiredService<AccountLaunch>();
-        app.MapGet("/api/account/availability", (HttpContext http) => new { enabled = launch.Allows(http), staging = launch.Staging });
+        var recovery = launch.Local && app.Services.GetRequiredService<RegistrationLaunch>().PublicEnabled;
+        app.MapGet("/api/account/availability", (HttpContext http) => new
+        {
+            enabled = launch.Allows(http), staging = launch.Staging, guestRecovery = recovery && launch.Allows(http)
+        });
         if (!launch.Enabled) return;
         var capture = launch.Staging ? app.Services.GetRequiredService<StagingCapture>() : null;
         if (capture != null)

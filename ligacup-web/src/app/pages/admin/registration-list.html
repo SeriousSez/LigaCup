@@ -2,50 +2,6 @@
 @if(!mode() && error()){<p role="alert" class="notice">{{ error() }} <button class="outlined" (click)="refresh()">{{ c().refresh }}</button></p>}
 @if(changed() && !mode()){<p role="status">{{ c().updated }}</p>}
 @if(board();as b){
-@if(auth.organization()?.role==='Owner'){
- <details class="confirmation-settings panel">
-   <summary>{{tr('Bekræftelse af tilmeldinger','Registration confirmation')}} · {{b.confirmation.afterPayment?tr('Efter betaling','After payment'):tr('Manuel','Manual')}}</summary>
-   <fieldset [disabled]="busy()">
-     <legend>{{tr('Hvornår skal en plads bekræftes?','When should a place be confirmed?')}}</legend>
-     <label><input type="radio" name="confirmation" [value]="false" [(ngModel)]="afterPayment">
-       <span>{{tr('Manuel bekræftelse','Manual confirmation')}}<small>{{tr('Du gennemgår tilmeldingerne og bekræfter hvert hold, også efter betaling.','Review each team and confirm its place yourself, even after payment.')}}</small></span></label>
-     <label><input type="radio" name="confirmation" [value]="true" [(ngModel)]="afterPayment">
-       <span>{{tr('Automatisk bekræftelse efter betaling','Automatic confirmation after payment')}}<small>{{tr('Når hele gebyret er modtaget, bekræftes holdets gyldige plads. Ventelistehold og gratis hold ændres ikke.','Full payment confirms a valid allocated place. Free teams and teams on the waiting list are unaffected.')}}</small></span></label>
-   </fieldset>
-   <p>{{tr('Gælder fremtidige betalinger. Du skal stadig overføre hold til turneringen.','Applies to future payments. You still transfer teams to the tournament separately.')}}</p>
-   <button class="primary" [disabled]="busy() || afterPayment===b.confirmation.afterPayment" (click)="saveConfirmation()">{{tr('Gem indstilling','Save setting')}}</button>
- </details>
-}
-@if(vipps();as config){
- <details>
-  <summary>MobilePay · {{tr('Testbetaling','Test payments')}} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
-  <p>{{tr('Kun DKK og testappen. Gælder hele organisationen. Ingen rigtige penge.',
-    'DKK and the test app only. Applies to the entire organization. No real money.')}}</p>
-  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config,'vipps')">
-   {{config.active?tr('Slå MobilePay-test fra','Disable MobilePay test'):tr('Aktivér MobilePay-test','Enable MobilePay test')}}
-  </button>
- </details>
-}
-@if(stripe();as config){
- <details>
-  <summary>Stripe · {{tr('Testbetaling','Test payments')}} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
-  <p>{{tr('Kun testkort. Gælder hele organisationen. Ingen rigtige penge.',
-    'Test cards only. Applies to the entire organization. No real money.')}}</p>
-  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config,'stripe')">
-   {{config.active?tr('Slå Stripe-test fra','Disable Stripe test'):tr('Aktivér Stripe-test','Enable Stripe test')}}
-  </button>
- </details>
-}
-@if(simulation();as config){
- <details>
-  <summary>{{ tr('Simuleret betaling','Simulated payments') }} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
-  <p>{{tr('Gælder hele organisationen. Nye tilmeldinger kan afprøve betaling uden rigtige penge. Tidligere tilmeldinger ændres ikke.',
-    'Applies to the entire organization. New registrations can test checkout without real money. Existing registrations keep their payment history.')}}</p>
-  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config)">
-   {{config.active?tr('Slå simulering fra','Disable simulation'):tr('Aktivér simulering','Enable simulation')}}
-  </button>
- </details>
-}
 <section class="metrics" [attr.aria-label]="tr('Overblik','Summary')">
   <button (click)="metric('registered')" [attr.aria-pressed]="status==='registered'"><span>{{ tr('Tilmeldte hold','Registered teams') }}</span><strong>{{ b.metrics.registered }}</strong></button>
   <div><span>{{ tr('Ledige pladser','Available places') }}</span><strong>{{ b.metrics.available ?? '∞' }}</strong></div>
@@ -87,7 +43,9 @@
  <td [attr.data-label]="s().club">{{ row.club }}</td><td [attr.data-label]="categoryLabel()">{{ row.category }}</td><td [attr.data-label]="s().country">{{ countryName(row.country,i.locale()) }}</td>
  <td data-label="Status"><span class="state" [attr.data-state]="row.allocation">{{ statusLabel(row.allocation) }}</span>
  @if(result.positions[row.id]){ <small>#{{ result.positions[row.id] }}</small>}</td>
- <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')">@if(row.allocation==='Waiting'){<small>{{ c().potential + ': ' }}</small>}<span class="money">{{ row.pricingModel==='Free'?tr('Gratis','Free'):price(row,i.locale()) }}</span></td>
+ <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')">@if(row.allocation==='Waiting' || row.allocation==='Offered'){
+   @if(row.feeMinor>0){<small>{{c().potential}}</small><span class="money">{{price(row,i.locale())}}</span>} @else { {{c().noDue}} }
+ } @else {<span class="money">{{ row.pricingModel==='Free'?tr('Gratis','Free'):price(row,i.locale()) }}</span>}</td>
  @if(result.payments;as payments){
  <td [attr.data-label]="tr('Betaling','Payment')">@if(payments[row.id];as p){
    <span class="state" [attr.data-state]="p.state">{{paymentLabel(p.state,i.language())}}</span>
@@ -110,17 +68,21 @@
  @if(changed()){<p role="status">{{ c().updated }}</p>}
  @if(panelMode==='detail' && detail();as d){
  <div class="bar"><span class="state" [attr.data-state]="d.allocation">{{ statusLabel(d.allocation) }}</span><span>{{ d.source==='Manual'?tr('Manuel','Manual'):'Online' }} · {{ d.reference }}</span></div>
+ @let conditional = d.allocation==='Waiting' || d.allocation==='Offered';
+ @if(conditional){<app-conditional-fee [feeMinor]="d.feeMinor" [currency]="d.currency"/>}
  @if(auth.organization()?.role==='Owner'){
    <details class="finance-section">
-     <summary>{{tr('Betaling','Payment')}} @if(pageData()?.payments?.[d.id];as p){ · {{paymentLabel(p.state,i.language())}} }</summary>
+     <summary>{{tr('Betaling','Payment')}} @if(pageData()?.payments?.[d.id];as p){
+       @if(!conditional || p.state!=='NothingDue'){ · {{paymentLabel(p.state,i.language())}} }
+     }</summary>
      @if(pageData()?.payments?.[d.id];as p){
-       @if(p.enrolled){
+       @if(p.enrolled && (!conditional || p.capturedMinor || p.refundedMinor || p.dueMinor)){
        <dl>
         @for(item of [[tr('Oprindeligt gebyr','Original fee'),p.originalMinor],[tr('Aktuelt beløb','Current fee'),p.amountMinor],[tr('Betalt','Paid'),p.capturedMinor],[tr('Restbeløb','Outstanding'),p.dueMinor],[tr('Refunderet','Refunded'),p.refundedMinor]];track $index){
           <dt>{{item[0]}}</dt><dd>{{price({feeMinor:+item[1],currency:d.currency},i.locale())}}</dd>
         }
        </dl>
-       } @else {
+       } @else if(!p.enrolled){
          <p>{{tr('Der er ingen betalingshistorik for denne tilmelding.','There is no payment history for this registration.')}}</p>
        }
      }
@@ -130,9 +92,13 @@
    </details>
  }
  <dl><dt>{{ s().club }}</dt><dd>{{ d.club }} · {{ countryName(d.country,i.locale()) }} {{ d.clubIdentifier }}</dd><dt>{{ categoryLabel() }}</dt><dd>{{ d.category }}</dd>
- <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price({feeMinor:d.originalFeeMinor,currency:d.currency},i.locale()) }}</dd>
+ @if(!conditional || d.originalFeeMinor!==d.feeMinor){
+   <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price({feeMinor:d.originalFeeMinor,currency:d.currency},i.locale()) }}</dd>
+ }
  @if(d.playerCount){<dt>{{ tr('Antal spillere','Players') }}</dt><dd>{{ d.playerCount }} @if(d.pricingModel==='PerPlayer'){ × {{ price({feeMinor:d.unitPriceMinor!,currency:d.currency},i.locale()) }} = {{ price(d,i.locale()) }} }</dd>}
- <dt>{{ tr('Tilmelding i alt · tildelte pladser','Registration total · allocated places') }}</dt><dd>@for(f of d.totals;track f.currency){ {{ price(f,i.locale()) }} }@empty{0}</dd>
+ @if(d.totals.length || !conditional){
+   <dt>{{ tr('Tilmelding i alt · tildelte pladser','Registration total · allocated places') }}</dt><dd>@for(f of d.totals;track f.currency){ {{ price(f,i.locale()) }} }@empty{ {{c().noDue}} }</dd>
+ }
  <dt>{{ tr('Tilmeldingsdato','Registration date') }}</dt><dd>{{ d.createdUtc|date:'medium':undefined:i.locale() }}</dd>
  @if(d.position){<dt>{{ c().position }}</dt><dd>#{{ d.position }}</dd>}
  @if(d.allocation==='Offered'){<dt>{{ c().offer }}</dt><dd>{{ d.reservedUtc|date:'short':undefined:i.locale() }} – {{ d.expiresUtc|date:'short':undefined:i.locale() }}</dd>}

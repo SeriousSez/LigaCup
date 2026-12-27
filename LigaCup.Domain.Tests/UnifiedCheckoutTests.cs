@@ -15,6 +15,35 @@ namespace LigaCup.Domain.Tests;
 public partial class RegistrationTests
 {
     [Fact]
+    public async Task CheckoutQuoteRechecksMerchantAndAllocationBeforeCreatingOneRegistration()
+    {
+        using var f = new Phase1ApiFactory();
+        await Seed(f);
+        using var owner = f.CreateClient();
+        using var guest = f.CreateClient();
+        async Task<JsonObject> Review(params int[] ids) => await JsonResult(await guest.PostAsJsonAsync(
+            Path + "/quote", ids.Select(offeringId => new { offeringId })));
+
+        var initial = await Review(92);
+        Assert.False((bool)initial["checkoutEligible"]!);
+        await Phase1ApiFactory.Login(owner);
+        await JsonResult(await owner.PostAsJsonAsync(Config, new { active = true, currencies = new[] { "DKK" } }));
+        Assert.False((bool)(await Review(91))["checkoutEligible"]!); // EUR only
+        Assert.False((bool)(await Management(owner, "/manual/review", new[] { 92 }))["checkoutEligible"]!);
+        var key = Guid.NewGuid();
+        var changed = await Submit(guest, (string)initial["reviewToken"]!, key, 92);
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        var refreshed = (await changed.Content.ReadFromJsonAsync<JsonObject>())!["review"]!;
+        Assert.True((bool)refreshed["checkoutEligible"]!);
+        await f.InDb(async db => Assert.Empty(await db.Registrations.ToListAsync()));
+        var token = (string)refreshed["reviewToken"]!;
+        var receipt = await JsonResult(await Submit(guest, token, key, 92));
+        Assert.True((bool)receipt["paymentEnabled"]!);
+        Assert.Equal((string)receipt["reference"]!, (string)(await JsonResult(await Submit(guest, token, key, 92)))["reference"]!);
+        await f.InDb(async db => Assert.Single(await db.Registrations.ToListAsync()));
+    }
+
+    [Fact]
     public async Task UnifiedCheckoutConfirmsNewlySettledLinesOnceAndFiltersByPaymentWithinTheSelectedCategory()
     {
         using var f = new Phase1ApiFactory();
@@ -24,10 +53,12 @@ public partial class RegistrationTests
         await ConfigurePayments(owner);
         await Settings(owner, 2);
         Assert.False((bool)(await Board(owner))["confirmation"]!["afterPayment"]!);
+        Assert.False((bool)(await owner.GetFromJsonAsync<JsonObject>(Admin + "/confirmation"))!["afterPayment"]!);
         var original = ParticipantPay + await GuestPayment(guest, 91);
         var first = await Pay(guest, original, await Status(guest, original), "Checkout", "Pending");
         await Pay(guest, original, first, "Succeed", "Paid");
         (await Command(owner, "/confirmation", new { version = 0, afterPayment = true }, Guid.NewGuid())).EnsureSuccessStatusCode();
+        Assert.True((bool)(await owner.GetFromJsonAsync<JsonObject>(Admin + "/confirmation"))!["afterPayment"]!);
         Assert.Equal("Submitted", (string?)(await Status(guest, original))["lines"]![0]!["allocation"]);
         var url = ParticipantPay + await GuestPayment(guest, 91, 91, 92);
         var due = await Status(guest, url);

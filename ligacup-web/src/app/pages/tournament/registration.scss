@@ -11,7 +11,9 @@ small,.reference,.address{display:block}.reference{letter-spacing:.08em}.notice{
 app-registration-status{margin-block:.45rem}
 .line { flex-wrap: wrap; }
 .line > :first-child { flex: 1 1 10rem; min-width: 0; }
-.line .potential { display:inline; }
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+nav a:focus-visible{outline:3px solid #2469b5;outline-offset:3px}
 .line .money { margin-inline-start: auto; white-space: normal; font-weight:650 }
 .copy-status { margin-inline-start: .5rem; }
 .reference { user-select: all; }

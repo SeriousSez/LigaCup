@@ -21,7 +21,6 @@ export interface Category extends Policy {
   remaining:number|null; over:number; activeOffers:number;
 }
 export interface CapacityBoard {
-  confirmation:{version:number;afterPayment:boolean};
   offersEnabled:boolean;
   version:number; defaultCapacity:number|null; defaultWaitingList:boolean; defaultWaitingLimit:number|null;
   defaultOfferMinutes:number; categories:Category[];

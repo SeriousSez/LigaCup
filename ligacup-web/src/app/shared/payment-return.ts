@@ -46,7 +46,7 @@ export function returnContext(handle: string, outcome: string): ReturnContext | 
         [manual]="s.manual" [slug]="s.slug" [returning]="handle" [cancelled]="outcome==='cancel'"/>
     } @else {
       <h1>{{da()?'Betalingsstatus':'Payment status'}}</h1>
-      @if(accounts.enabled() && !accounts.staging()){
+      @if(accounts.guestRecovery()){
         <a routerLink="/checkout/recover">{{da()?'Find din gæstetilmelding':'Find your guest registration'}}</a>
       }
       <p role="alert">{{ da() ? 'Åbn betalingen i den oprindelige fane eller fra din konto. Kontakt arrangøren, før du betaler igen.'

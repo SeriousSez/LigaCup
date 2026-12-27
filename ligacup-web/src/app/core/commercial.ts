@@ -47,11 +47,16 @@ export function price(offer: Pick<Offering, 'feeMinor'|'currency'>, locale: stri
     .map(p => p.type === 'fraction' ? fraction : p.value).join('');
 }
 
-export function unitPrice(o:Pick<Offering,'feeMinor'|'currency'|'pricingModel'>,locale:string){
+export function unitPriceParts(o:Pick<Offering,'feeMinor'|'currency'|'pricingModel'>,locale:string){
   const da=locale.startsWith('da');
-  if(o.pricingModel==='Free')return da?'Gratis':'Free';
+  if(o.pricingModel==='Free')return {amount:da?'Gratis':'Free',unit:''};
   const unit=o.pricingModel==='PerPlayer'?(da?' pr. spiller':' per player'):o.pricingModel==='PerTeam'?(da?' pr. hold':' per team'):'';
-  return price(o,locale)+unit;
+  return {amount:price(o,locale),unit};
+}
+
+export function unitPrice(o:Pick<Offering,'feeMinor'|'currency'|'pricingModel'>,locale:string){
+  const {amount,unit}=unitPriceParts(o,locale);
+  return amount+unit;
 }
 
 export function dateRange(event: Pick<Listing,'tournamentDateUtc' | 'endsUtc'>, locale: string): string {

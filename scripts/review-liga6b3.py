@@ -21,6 +21,7 @@ screens = base.OUT / 'screens'
 os.environ.update(Accounts__Enabled='true', Registration__Public='true', Registration__Offers='true',
                   Email__ExternalDelivery='false', LIGACUP_REVIEW_WEB_DIST=str(base.OUT/'web/browser'))
 admin_path = '/admin/tournaments/review-spring/registrations'
+settings_path = '/admin/org/plan/review-spring/registration'
 admin_api = '/api/admin/registrations/review-spring'
 register = '/api/listings/review-spring/registration'
 
@@ -74,20 +75,87 @@ def review(pw, password, site):
             page.goto(base.WEB+path)
             return page
 
+        def check_links(page):
+            links=page.locator('.registration nav a')
+            expect(links).to_have_count(2)
+            assert links.evaluate_all('''links=>{
+                const [a,b]=links.map(e=>e.getBoundingClientRect());
+                return a.height>=44 && b.height>=44 && (b.left-a.right>=16 || b.top-a.bottom>=3)
+                    && links.every(e=>e.tabIndex===0 && e.getBoundingClientRect().right<=innerWidth);
+            }'''),page.viewport_size
+            links.first.focus()
+            page.keyboard.press('Tab')
+            expect(links.last).to_be_focused()
+            assert links.last.evaluate("e=>getComputedStyle(e).outlineStyle!=='none'")
+            links.last.blur()
+
+        def wizard_widths(page):
+            for _ in range(2):
+                for width in (320,360,390,768,1366,1920):
+                    page.set_viewport_size(dict(width=width,height=920))
+                    check_links(page)
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+                page.locator('button[appLanguage]:visible').first.click()
+            page.set_viewport_size(dict(width=1366,height=920))
+
+        def check_order(page,lang,width,opened):
+            order=page.locator('.checkout aside')
+            toggle=order.locator('button.order-toggle')
+            info=order.locator('.order-info')
+            assert order.count()==info.count()==1 and page.locator('.checkout .jump').count()==0
+            assert info.get_attribute('id')==toggle.get_attribute('aria-controls')
+            if width>760:
+                assert info.is_visible() and not toggle.is_visible()
+                assert order.bounding_box()['x']>page.locator('.checkout .main').bounding_box()['x']
+                return
+            assert toggle.is_visible() and toggle.bounding_box()['height']>=44
+            assert order.bounding_box()['y']<page.locator('.checkout .main').bounding_box()['y']
+            assert toggle.get_attribute('aria-expanded')==str(opened).lower()
+            assert info.is_visible()==opened and toggle.locator('.amounts').inner_text().strip()
+            label=('Skjul ordreoversigt' if opened else 'Vis ordreoversigt') if lang=='da' else ('Hide order summary' if opened else 'Show order summary')
+            assert label in toggle.inner_text() and 'Forårscup i Sundby' in toggle.inner_text()
+            if opened:
+                for selector in ('.date','.reference','app-registration-status','.line.total','app-conditional-fee'):
+                    assert info.locator(selector).first.is_visible(),selector
+                assert info.locator('app-registration-status').count()==3
+                assert '9 ' in info.inner_text() and '×' in info.inner_text() and 'Sundby IF Hvid' in info.inner_text()
+
         def shoot(page, name, popup=False, dropdown=False):
             if args.owner_review or args.check_preview:
                 return
             print(name, flush=True)
             for lang in ('en','da'):
                 widths = (320,360,768,1920,1366,390)
-                if name=='organizer':
+                if name in ('organizer','confirmation-settings'):
                     widths = (900,1024,1200) + widths
                 for width in widths:
                     page.set_viewport_size(dict(width=width,height=920 if width>500 else 844))
                     page.wait_for_timeout(65)
+                    if page.locator('.registration nav').count():
+                        check_links(page)
+                        action=page.locator('.registration .actions .primary')
+                        if name=='registration-review':
+                            expect(action).to_have_text('Fortsæt til betaling' if lang=='da' else 'Continue to payment')
+                            expect(page.locator('.registration')).to_contain_text('Din tilmelding oprettes, og du fortsætter derefter til betaling.' if lang=='da' else 'Your registration will be created before you continue to payment.')
+                        else:
+                            expect(action).to_have_text('Send tilmelding' if lang=='da' else 'Submit registration')
+                    if page.locator('.checkout:not(.embedded)').count():
+                        check_order(page,lang,width,name=='order-expanded')
+                    if name in ('registration-review','checkout','order-expanded','awaiting-organizer','my-registrations','waiting-review'):
+                        fee=page.locator('app-conditional-fee').first
+                        expect(fee).to_contain_text(re.compile(r'Gebyr ved accepteret plads:\s*400\s*kr' if lang=='da' else r'Fee if a place is accepted:\s*DKK\s*400'))
+                        if name!='my-registrations':
+                            expect(fee).to_contain_text('Intet at betale nu' if lang=='da' else 'Nothing to pay now')
+                    if name in ('checkout','order-expanded','card','mobilepay','failed','cancelled','awaiting-organizer','unresolved'):
+                        expect(page.locator('.amounts')).to_contain_text('757,25' if lang=='da' else '757.25')
+                    if name in ('card','mobilepay','processing'):
+                        expect(page.get_by_role('timer')).to_be_visible()
                     if name=='organizer' and page.locator('thead').is_visible():
                         assert page.locator('th button,.row-action button').evaluate_all(
                             "els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)")
+                    if name=='confirmation-settings':
+                        assert page.locator('app-registration-settings label,app-registration-settings button').evaluate_all(
+                            "els=>els.every(e=>e.offsetHeight>=44 && e.scrollWidth<=e.clientWidth+1)")
                     if name in ('checkout','method-selection','card','mobilepay','failed'):
                         assert page.locator('.checkout .pay').evaluate("e => e.offsetHeight >= 44")
                         assert page.locator('.checkout .method').evaluate_all("els => els.every(e=>e.offsetHeight>=44)")
@@ -102,7 +170,7 @@ def review(pw, password, site):
                         raise AssertionError((name,lang,width))
                     if popup:
                         assert page.locator('dialog[open]').first.evaluate('el=>el.scrollWidth<=el.clientWidth+1'),(name,width)
-                    if width not in (1366,390):
+                    if width not in (1366,390) and not (width==320 and name in ('registration-review','checkout','order-expanded','confirmation-settings','organizer')):
                         continue
                     if dropdown:
                         trigger=page.locator('.filters app-select').last.locator('.trigger')
@@ -111,24 +179,38 @@ def review(pw, password, site):
                         expect(page.get_by_role('option').first).to_be_visible()
                     else:
                         page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+                    if not (popup or dropdown) and (name.endswith('-review') or name in ('confirmation-settings','organizer','my-registrations')):
+                        # Keep the actual fixed help control in the bottom margin of full-page evidence.
+                        page.set_viewport_size(dict(width=width,height=page.evaluate('document.documentElement.scrollHeight')))
                     file=f'{name}-{lang}-{width}.jpg'
                     page.screenshot(path=screens/file, full_page=not (popup or dropdown), animations='disabled', quality=89)
                     shots.append(file)
                     if dropdown:
                         page.keyboard.press('Escape')
                 page.set_viewport_size(dict(width=1366,height=920))
+                if popup:
+                    page.keyboard.press('Escape')
                 page.locator('button[appLanguage]:visible').first.click()
                 page.wait_for_timeout(90)
+                if popup and lang=='en':
+                    page.get_by_role('button',name='Sundby IF Sort',exact=True).click()
+                    expect(page.locator('dialog[open] .dialog-body > app-conditional-fee')).to_contain_text('Gebyr ved accepteret plads')
             assert not errors, errors
 
-        def form(category, team, multi=False):
+        def form(category, team, multi=False, *, payable=True, capture=None, submit=True, second_currency=False):
             page = new('/review-spring/registration?category='+str(category['id']))
             def click(label):
                 page.get_by_role('button',name=label,exact=True).click()
             def fill(label,value):
                 page.get_by_label(label,exact=True).fill(value)
             fill('Team name',team)
+            if second_currency:
+                click('Add another team')
+                page.get_by_role('combobox').last.click()
+                page.get_by_role('option',name=re.compile('U13')).click()
+                page.get_by_label('Team name',exact=True).last.fill('Sundby IF Lilla')
             if multi:
+                wizard_widths(page)
                 for age, name in [('U11','Sundby IF Grøn'),('U10','Sundby IF Hvid')]:
                     click('Add another team')
                     page.get_by_role('combobox').last.click()
@@ -137,16 +219,25 @@ def review(pw, password, site):
                     if age=='U11':
                         page.locator('fieldset input[type=number]').last.fill('9')
             click('Continue')
+            if multi:
+                wizard_widths(page)
             fill('Club name','Sundby IF')
             fill('Full name','Kim Jensen')
             fill('Email address','kim@example.test')
             fill('Telephone number','+45 4444 0001')
             click('Review registration')
-            expect(page.get_by_role('button',name='Submit registration')).to_be_visible()
-            if multi:
+            action='Continue to payment' if payable else 'Submit registration'
+            expect(page.get_by_role('button',name=action,exact=True)).to_be_visible()
+            if multi or category==u10:
+                expect(page.get_by_role('button',name=action,exact=True)).to_be_disabled()
                 page.locator('.registration .check input').check()
+            if multi:
+                expect(page.locator('.registration')).to_contain_text('You pay only for teams that have a place and owe a fee.')
                 shoot(page,'registration-review')
-            click('Submit registration')
+            if capture:
+                shoot(page,capture)
+            if submit:
+                click(action)
             return page
 
         def state(page, status):
@@ -196,7 +287,7 @@ def review(pw, password, site):
                         raise
             return
 
-        historical=form(u9,'Sundby IF Orange')
+        historical=form(u9,'Sundby IF Orange',payable=False,capture='offline-review')
         expect(historical.locator('.confirmation .reference')).to_be_visible()
         assert '/registration' in historical.url and not historical.locator('.checkout').count()
         historical.context.close()
@@ -209,6 +300,23 @@ def review(pw, password, site):
         assert '/checkout/LC-' in page.url
         reference = page.url.split('/')[-1]
         shoot(page,'checkout')
+        page.set_viewport_size(dict(width=320,height=844))
+        toggle=page.locator('.order-toggle')
+        toggle.focus()
+        page.keyboard.press('Enter')
+        expect(toggle).to_be_focused()
+        assert toggle.evaluate("e=>getComputedStyle(e).outlineStyle!=='none'")
+        check_order(page,'en',320,True)
+        with page.expect_response('**/api/payments/*/status'):
+            page.locator('.checkout .top .refresh').click()
+        expect(page.locator('.checkout')).to_have_attribute('aria-busy','false')
+        check_order(page,'en',320,True)
+        shoot(page,'order-expanded')
+        page.set_viewport_size(dict(width=360,height=844))
+        toggle.focus()
+        page.keyboard.press('Space')
+        check_order(page,'en',360,False)
+        page.set_viewport_size(dict(width=1366,height=920))
         first=page.locator('.method input').first
         first.focus()
         page.keyboard.press('ArrowDown')
@@ -233,6 +341,7 @@ def review(pw, password, site):
         shoot(page,'mobilepay')
         page.get_by_role('button',name='Cancel checkout').click()
         state(page,'Cancelled')
+        shoot(page,'cancelled')
         pay(page)
         state(page,'Pending')
         page.context.close()
@@ -257,11 +366,16 @@ def review(pw, password, site):
         device.get_by_role('button',name='Open registration').click()
         state(device,'Pending')
         assert device.url.endswith(reference)
+        device.set_viewport_size(dict(width=390,height=844))
+        check_order(device,'en',390,False)
+        device.set_viewport_size(dict(width=1366,height=920))
         scanner.get_by_role('button',name='Open registration').click()
         expect(scanner.get_by_role('alert')).to_be_visible()
         scanner.context.close()
         scenario(device,'Interrupt response')
         state(device,'ReconciliationRequired')
+        expect(device.locator('.main .notice')).to_contain_text('Do not pay again')
+        assert not device.locator('.pay').count()
         shoot(device,'unresolved')
         state(device,'Paid')
         shoot(device,'awaiting-organizer')
@@ -279,19 +393,41 @@ def review(pw, password, site):
         expect(expired).to_have_url(base.WEB+'/review-spring')
         expired.go_back()
         state(expired,'Expired')
-        free=form(u12,'Sundby IF Gul')
+        free=form(u12,'Sundby IF Gul',payable=False,capture='free-review')
+        expect(free.locator('.registration .line .money')).to_have_text('Free')
+        expect(free.locator('.registration .total .money')).to_contain_text(re.compile(r'DKK\s*0$'))
         expect(free.locator('.confirmation .reference')).to_be_visible()
         assert '/registration' in free.url and not free.locator('.checkout').count()
 
+        waiting=form(u10,'Sundby IF Sort',payable=False,capture='waiting-review')
+        expect(waiting.locator('.confirmation .reference')).to_be_visible()
+        expect(waiting.locator('.confirmation app-conditional-fee')).to_contain_text('Nothing to pay now')
+        assert not waiting.locator('.checkout,.confirmation .total').count()
+
         admin=new(admin_path,auth)
+        expect(admin.locator('tbody .team-link').first).to_be_visible()
+        assert not admin.locator('.payment-settings,.confirmation-settings').count()
+        admin.locator('a[href="'+settings_path+'"]:visible').first.click()
         settings=admin.locator('.confirmation-settings')
-        settings.locator('summary').click()
+        config_panel=admin.locator('.payment-settings')
+        expect(settings.locator('input').first).to_be_checked()
+        expect(settings).to_contain_text('Applies only to this tournament')
+        expect(config_panel).to_contain_text('entire organization')
+        expect(config_panel).to_contain_text('DKK, EUR, SEK')
+        expect(config_panel).to_contain_text('15 minutes')
+        for action in ('Disable simulation','Enable simulation'):
+            config_panel.get_by_role('button',name=action).click()
+            admin.locator('dialog[open] .confirm-action').click()
+            expect(config_panel.locator('h3')).to_contain_text('Disabled' if action.startswith('Disable') else 'Enabled')
         settings.locator('input').last.check()
-        shoot(admin,'confirmation-settings')
         settings.get_by_role('button').click()
+        expect(settings.get_by_role('status')).to_contain_text('Setting saved')
+        admin.reload()
+        expect(settings.locator('input').last).to_be_checked()
         expect(settings.get_by_role('button')).to_be_disabled()
-        expect(settings.locator('summary')).to_contain_text('After payment')
-        settings.locator('summary').click()
+        expect(config_panel.locator('h3')).to_contain_text('Enabled')
+        shoot(admin,'confirmation-settings')
+        admin.goto(base.WEB+admin_path)
 
         enter(u9)
         participant=new('/account?view=registrations',manager)
@@ -329,6 +465,9 @@ def review(pw, password, site):
         admin.reload()
         expect(admin.locator('tbody .team-link').first).to_be_visible()
         shoot(admin,'organizer')
+        admin.get_by_role('button',name='Sundby IF Sort',exact=True).click()
+        expect(admin.locator('dialog[open] .dialog-body > app-conditional-fee')).to_contain_text('Fee if a place is accepted')
+        shoot(admin,'waiting-details',popup=True)
         shoot(admin,'payment-filter',dropdown=True)
         admin.locator('.filters app-select').last.locator('.trigger').click()
         admin.get_by_role('option',name='Paid',exact=True).click()
@@ -360,7 +499,12 @@ def review(pw, password, site):
         admin.locator('dialog[open] .confirm-action').click()
         expect(panel.locator('h3')).to_have_text('Partially refunded')
         participant.reload()
-        expect(participant.locator('.registration-entry').filter(has_text='Partially refunded')).to_have_count(1)
+        partial=participant.locator('.registration-entry').filter(has_text='Partially refunded')
+        expect(partial).to_have_count(1)
+        partial.get_by_role('link',name='Payment details').click()
+        state(participant,'PartiallyRefunded')
+        shoot(participant,'partial-refund')
+        participant.get_by_role('link',name='View my registrations').click()
         panel.get_by_role('button',name='Refund remaining balance').click()
         admin.locator('dialog[open] .confirm-action').click()
         expect(panel.locator('h3')).to_have_text('Refunded')
@@ -371,6 +515,45 @@ def review(pw, password, site):
         refunded.get_by_role('link',name='Payment details').click()
         state(participant,'Refunded')
         shoot(participant,'refunded')
+
+        # A second currency settles separately. Use the actual simulator to exercise both totals.
+        config=request(editor.removeprefix(base.API))
+        config['offerings'].append(dict(id=0,name='U13 · Ottemands',age='U13',playingFormat='8v8',
+            feeMinor=5000,pricingModel='PerTeam',currency='EUR',capacity=8,active=True,sortOrder=13))
+        request(editor.removeprefix(base.API),config)
+        split=form(u9,'Sundby IF Turkis',second_currency=True)
+        state(split,'Outstanding')
+        pay(split)
+        state(split,'Pending')
+        pay(split)
+        state(split,'PartiallyPaid')
+        expect(split.locator('.amounts')).to_contain_text('Paid')
+        expect(split.locator('.amounts')).to_contain_text('Amount due')
+        shoot(split,'partial-payment')
+
+        # Fill the last places between quote and submit. The same operation may be reviewed again.
+        changed=form(u9,'Sundby IF Violet',submit=False)
+        metrics=request(admin_api+'/capacity',{})
+        request(admin_api+'/settings',dict(version=metrics['version'],offeringId=u9['id'],capacity=0,
+                                             waitingList=True,offerMinutes=15))
+        changed.get_by_role('button',name='Continue to payment').click()
+        expect(changed.locator('.registration [role=alert]')).to_contain_text('Review the updated summary')
+        submit=changed.get_by_role('button',name='Submit registration')
+        expect(submit).to_be_disabled()
+        assert request(admin_api+'/entries/search',dict(q='Sundby IF Violet'))['count']==0
+        changed.locator('.registration .check input').check()
+        keys=[]
+        def lose_reply(route):
+            keys.append(route.request.headers['idempotency-key'])
+            assert route.fetch().ok
+            route.abort()
+        changed.route('**/api/listings/*/registration',lose_reply,times=1)
+        submit.click()
+        with changed.expect_request('**/api/listings/*/registration') as retry:
+            changed.get_by_role('button',name='Retry this submission').click()
+        assert keys==[retry.value.headers['idempotency-key']]
+        expect(changed.locator('.confirmation .reference')).to_be_visible()
+        assert request(admin_api+'/entries/search',dict(q='Sundby IF Violet'))['count']==1
         assert not errors,errors
         print(browser.version, len(shots),'captures. No external requests or page errors.',flush=True)
 

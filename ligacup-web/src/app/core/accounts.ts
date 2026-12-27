@@ -53,6 +53,7 @@ export class Accounts {
   readonly availability=signal<'loading'|'enabled'|'disabled'|'error'>('loading');
   readonly enabled=computed(()=>this.availability()==='enabled');
   readonly staging=signal(false);
+  readonly guestRecovery=signal(false);
   readonly unavailable=computed(()=>this.da()?'Kontooplysninger er ikke tilgængelige lige nu.':'Account information is unavailable right now.');
   private pending=this.checkAvailability();
   get ready(){return this.pending;}
@@ -62,10 +63,12 @@ export class Accounts {
   }
   private async checkAvailability(){
     this.availability.set('loading');
+    this.guestRecovery.set(false);
     try {
-      const result=await this.get<{enabled:boolean;staging?:boolean}>('/availability');
+      const result=await this.get<{enabled:boolean;staging?:boolean;guestRecovery?:boolean}>('/availability');
       if(typeof result?.enabled!=='boolean')throw new Error();
       this.staging.set(result.enabled && !!result.staging);
+      this.guestRecovery.set(result.enabled && !result.staging && result.guestRecovery===true);
       this.availability.set(result.enabled?'enabled':'disabled');
     }catch{
       this.staging.set(false);

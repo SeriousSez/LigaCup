@@ -40,7 +40,7 @@ The configurable **15-minute checkout hold** is provisional. It is separate from
 
 ### LIGA6B3 · unified checkout handoff
 
-[Local review candidate](reviews/LIGA6B3-unified-checkout.md) · [Danish and English screenshot gallery](reviews/LIGA6B3-screens/index.html). The owner still needs to review the design and exercise the workflows. No push, staging integration or schema change on the host has been approved. After approval, use the existing protected migration and recovery procedure, then verify the installed pair and run authorized simulator acceptance separately.
+The owner accepted the LIGA6B3 direction and architecture. [LIGA6B3-R1](reviews/LIGA6B3-unified-checkout.md) is awaiting local visual review of the registration links, payment wording, expandable mobile summary, organizer settings and conditional waiting-list fees. [Compare Danish and English screenshots](reviews/LIGA6B3-screens/index.html). No push, staging integration or schema change on the host has been approved. After approval, use the existing protected migration and recovery procedure, then verify the installed pair and run authorized simulator acceptance separately.
 
 The existing journal drives checkout, participant summaries and owner filtering. Preserve server-side method eligibility, provider versions, the independent 15-minute hold and the separate sporting transfer. Confirmation stays manual unless the owner explicitly enables automatic confirmation for a tournament. Test cases do not qualify either external provider. Guest recovery is verified only with a disposable local mailbox.
 

@@ -1,0 +1,47 @@
+@if(failed()){
+  <p role="alert">{{tr('Kontrollér indstillingerne igen.','Check the settings again.')}}
+    <button class="outlined" [disabled]="busy()" (click)="load()">{{tr('Opdater','Refresh')}}</button>
+  </p>
+}
+@if(policy();as current){
+  <section class="panel confirmation-settings">
+    <h2>{{tr('Bekræftelse af tilmeldinger','Registration confirmation')}}</h2>
+    <p>{{tr('Gælder kun dette stævne.','Applies only to this tournament.')}}</p>
+    <fieldset [disabled]="busy()">
+      <legend>{{tr('Hvornår skal en plads bekræftes?','When should a place be confirmed?')}}</legend>
+      <label><input type="radio" name="confirmation" [value]="false" [(ngModel)]="afterPayment" (ngModelChange)="saved.set(false)">
+        <span>{{tr('Manuel bekræftelse','Manual confirmation')}}<small>{{tr('Du gennemgår tilmeldingerne og bekræfter hvert hold, også efter betaling.','Review each team and confirm its place yourself, even after payment.')}}</small></span></label>
+      <label><input type="radio" name="confirmation" [value]="true" [(ngModel)]="afterPayment" (ngModelChange)="saved.set(false)">
+        <span>{{tr('Automatisk bekræftelse efter betaling','Automatic confirmation after payment')}}<small>{{tr('Når hele gebyret er modtaget, bekræftes holdets gyldige plads. Ventelistehold og gratis hold ændres ikke.','Full payment confirms a valid allocated place. Free teams and teams on the waiting list are unaffected.')}}</small></span></label>
+    </fieldset>
+    <p>{{tr('Gælder fremtidige betalinger. Du skal stadig overføre hold til turneringen.','Applies to future payments. You still transfer teams to the tournament separately.')}}</p>
+    <button type="button" class="primary" [disabled]="busy() || afterPayment===current.afterPayment" (click)="saveConfirmation(current)">{{tr('Gem indstilling','Save setting')}}</button>
+    @if(saved()){<span role="status">{{tr('Indstillingen er gemt.','Setting saved.')}}</span>}
+  </section>
+}
+@if(configs().length){
+  <section class="panel payment-settings">
+    <h2>{{tr('Betaling','Payment')}}</h2>
+    <p>{{tr('Disse betalingsindstillinger gælder for hele organisationen.','These payment settings apply to the entire organization.')}} <strong>{{organization.name}}</strong></p>
+    @for(item of configs();track item.provider){
+      @let config = item.config;
+      <div>
+        <h3>
+          @switch(item.provider){
+            @case('simulation'){ {{tr('Simuleret betaling','Simulated payments')}} }
+            @case('stripe'){ Stripe · {{tr('Testbetaling','Test payments')}} }
+            @case('vipps'){ MobilePay · {{tr('Testbetaling','Test payments')}} }
+          }
+          · {{config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled')}}
+        </h3>
+        @switch(item.provider){
+          @case('simulation'){<p>{{tr('Nye tilmeldinger kan afprøve betaling uden rigtige penge. Tidligere tilmeldinger beholder deres betalingshistorik.','New registrations can test checkout without real money. Existing registrations keep their payment history.')}}</p>}
+          @case('stripe'){<p>{{tr('Kun testkort. Ingen rigtige penge.','Test cards only. No real money.')}}</p>}
+          @case('vipps'){<p>{{tr('Kun DKK og testappen. Ingen rigtige penge.','DKK and the test app only. No real money.')}}</p>}
+        }
+        <p>{{config.currencies.join(', ') || 'DKK, EUR, SEK'}} · {{tr('Reservation','Reservation')}} {{config.reservationMinutes}} {{tr('minutter','minutes')}}</p>
+        <button type="button" class="outlined" [disabled]="busy()" (click)="toggle(item.provider,config)">{{action(item.provider,config.active)}}</button>
+      </div>
+    }
+  </section>
+}

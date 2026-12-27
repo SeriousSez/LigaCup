@@ -12,11 +12,14 @@ Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging passwo
 
 ## Try simulated payments
 
-1. Sign in through the usual [staging gate](https://staging.ligacupfodbold.dk/). Use your own organization or create a separate staging tournament as described above. Set an open registration period and a category with a per-team or per-player price. Publish the tournament.
-2. As organization owner, open the tournament’s **Registrations**, expand **Simulated payments** and confirm activation. This applies to new registrations across the selected organization. Existing registrations remain unchanged. No live merchant, card or banking details are needed.
-3. Use a second browser profile for the participant. Open the public tournament and register a team as a guest or verified team manager. For per-player pricing, enter the squad size. Choose an available place. A free or queued team has nothing to pay.
-4. On the receipt, check the amount and choose **Start checkout**. Try a failure and retry, then simulate success or authorize and capture. The provisional hold is 15 minutes. To test a lost response choose **Interrupt response**, then refresh the payment status. Keep the guest tab open. Signed-in participants can return via **My account**.
-5. In registration details the owner can inspect payment history and simulate a refund. In this interim screen a partial refund of 1,000 minor units is DKK 10.00. The remaining-refund action reverses the rest. No money changes hands.
+**Version note.** The following navigation is for the [local LIGA6B3-R1 candidate](reviews/LIGA6B3-unified-checkout.md#try-it-locally). It has not been installed on staging. On the earlier LIGA6B2 staging revision, simulation controls are still in **Team registrations** and checkout starts from the receipt. Use the local preview for R1 review.
+
+1. As organization owner, choose **Participants → Registration settings** (**Deltagere → Tilmeldingsindstillinger**). Below the category terms, **Registration confirmation** applies to this tournament only. Start with **Manual confirmation**.
+2. In **Payment** (**Betaling**), check the organization name, currencies and reservation time. **Enable simulation** and **Disable simulation** affect the entire organization. Confirm the organization before changing the setting. Use the simulator only. It needs no merchant account, card details or app.
+3. Use the separate participant profile or guest window. A payable place shows **Continue to payment** (**Fortsæt til betaling**). Free, waiting-only and offline registrations show **Submit registration**. A waiting team's quoted fee applies only if the team accepts a place. Check the allocated total separately.
+4. On mobile, use **Show order summary** to inspect the teams and reference. Press **Refresh** and check that it stays open. Collapse it, choose a simulated method and press **Pay now**. The default 15-minute hold starts here. Try **Cancel checkout** and retry. Under **Advanced testing**, try failure or **Authorize only**. Use **Approve test payment** to capture an authorization. After **Interrupt response**, check status before trying again.
+5. In **Team registrations** (**Holdtilmeldinger**), filter by payment status and open a team. Check payment history, manual confirmation and the separate sporting transfer. Return to **Registration settings** to enable automatic confirmation and save. Previously paid teams stay unchanged. Settle a different unpaid team and check that its eligible place is confirmed once.
+6. The owner can simulate refunds in team details. A partial refund of 1,000 minor units is DKK 10.00. A refund leaves confirmation unchanged. Signed-in participants can return through **My registrations**. Guests should keep the original tab open and save their reference. If that tab is lost on staging, contact the organizer before paying again. Guest recovery by email is local only.
 
 ## Finding a tournament
 

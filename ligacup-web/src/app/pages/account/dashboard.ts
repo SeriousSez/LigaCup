@@ -2,6 +2,7 @@ import { AccountMailNotice, type Purpose } from './staging-mail';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ConditionalFee } from '../../shared/conditional-fee';
 import { RegistrationStatus } from '../../shared/registration-status';
 import { paymentLabel } from '../../core/payment';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -19,7 +20,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
-  imports:[AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  imports:[ConditionalFee,AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
   templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {
@@ -87,7 +88,6 @@ export class Dashboard {
     void this.reload();
   }
   feeLabel(e:Entry){
-    if(e.status==='Waiting' || e.status==='Offered')return this.cap().potential;
     if(['Cancelled','Expired','Declined'].includes(e.status))
       return this.da()?'Tidligere oplyst gebyr':'Previously quoted fee';
     return this.da()?'Deltagergebyr':'Participation fee';

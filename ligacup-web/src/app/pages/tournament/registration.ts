@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Listing, dateRange, price, unitPrice } from '../../core/commercial';
+import { Listing, dateRange, price, unitPriceParts } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { capacityText } from '../../core/i18n/capacity';
 import { RegistrationMessage, registrationText } from '../../core/i18n/registration';
@@ -15,6 +15,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { WizardSteps } from '../../shared/wizard-steps';
 import { SelectField } from '../../shared/select-field';
 import { RegistrationStatus } from '../../shared/registration-status';
+import { ConditionalFee } from '../../shared/conditional-fee';
 import { RegistrationFees } from './registration-fees';
 import { AuthService } from '../../core/auth.service';
 import { classification, Accounts, Account, ManagedTeam, newProfile } from '../../core/accounts';
@@ -24,7 +25,7 @@ import { AdultFields } from './adult-fields';
 import { guestAccess, rememberGuest } from '../../core/checkout-access';
 
 @Component({
-  imports:[RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[ConditionalFee,RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
@@ -56,7 +57,8 @@ export class Registration {
   readonly ambiguous = signal(false);
   readonly error = signal<RegistrationMessage | null>(null);
   readonly options = computed(()=>(this.listing()?.offerings ?? []).map(o=>({
-    value:o.id, label:o.name+(o.canWait?' · '+this.cap().wait:o.availability==='Open'?'':' · '+this.i.t().commercial[o.availability]), amount:unitPrice(o,this.i.locale()),
+    value:o.id, label:o.name+(o.canWait?' · '+this.cap().wait:o.availability==='Open'?'':' · '+this.i.t().commercial[o.availability]),
+    ...unitPriceParts(o,this.i.locale()),
     disabled:o.availability!=='Open' && !o.canWait
   })));
   teams: TeamEntry[] = [{name:'', offeringId:Number(this.route.snapshot.queryParamMap.get('category')), contact:null}];
@@ -101,6 +103,7 @@ export class Registration {
   ifGuestClearCount(team:TeamEntry){if(!this.linked())team.playerCount=null;}
   needsCount(team:TeamEntry){const o=this.category(team);return !!team.managedTeamId||o?.pricingModel==='PerPlayer'||!!o?.squadLimit;}
   linePrice(line:Fee){
+    if(line.pricingModel==='Free')return this.accounts.da()?'Gratis':'Free';
     return (line.pricingModel==='PerPlayer'?line.playerCount+' × '+price({feeMinor:line.unitPriceMinor!,currency:line.currency},this.i.locale())+' = ':'')+price(line,this.i.locale());
   }
   private fieldIssue(): string | null {
@@ -334,7 +337,7 @@ export class Registration {
         catch { /* The current receipt remains usable without storage. */ }
       }
       this.go(3);
-      if(receipt.paymentEnabled && this.hasFee(receipt.totals)) {
+      if(review.checkoutEligible && receipt.paymentEnabled && this.hasFee(receipt.totals)) {
         if(!this.linked()) rememberGuest(receipt.reference,this.guestAccess);
         await this.router.navigate(['/checkout',receipt.reference],{replaceUrl:true});
       }
@@ -355,12 +358,13 @@ export class Registration {
       this.acknowledgeWaiting = false;
       this.review.set(e.error.review);
       this.error.set('reviewChanged');
+      window.scrollTo(0,0);
     } else if (e.status===409 && ['Full','Closed','NotYetOpen','Unavailable'].includes(reason)) {
       this.go(0);
       this.conflictedSelection = this.selectionKey();
       this.attempted.set(true);
-      this.error.set(reason);
       await this.refreshListing();
+      if(this.listing()?.registrationEnabled)this.error.set(reason);
     } else if (e.status===404) {
       this.listing.set(null); this.error.set('unavailable');
     } else if (e.status===400) {

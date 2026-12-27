@@ -11,13 +11,13 @@ import { rememberGuest, takeCheckoutLink } from '../core/checkout-access';
   template:`<section>
     <a routerLink="/">{{t('← Til forsiden','← Back to home')}}</a>
     <h1>{{t('Find din tilmelding','Find your registration')}}</h1>
-    @if(proof()){
+    @if(accounts.guestRecovery() && proof()){
       <p>{{t('Åbn betalingsoversigten for denne tilmelding. Linket kan bruges én gang.','View the payment summary for this registration. The link can be used once.')}}</p>
       <button class="primary" [disabled]="busy()" (click)="exchange()">{{t('Åbn tilmelding','Open registration')}}</button>
     } @else if(sent()){
       <p role="status">{{t('Hvis oplysningerne passer, sender vi et link til kontaktadressen. Det virker i 15 minutter.','If the details match, we’ll send a link to the contact address. It expires in 15 minutes.')}}</p>
       <button class="outlined" (click)="sent.set(false)">{{t('Prøv igen','Try again')}}</button>
-    } @else if(accounts.enabled() && !accounts.staging()){
+    } @else if(accounts.guestRecovery()){
       <p>{{t('Brug referencen og den mailadresse, du oplyste som gæst. Du kan se din betaling eller fortsætte, hvor du slap.','Use your registration reference and the email you gave as a guest. Check your payment or pick up where you left off.')}}</p>
       <form (submit)="$event.preventDefault();request(code.value,email.value)">
         <label>{{t('Tilmeldingsreference','Registration reference')}}<input #code required maxlength="32" placeholder="LC-XXXX-XXXX" autocomplete="off"></label>

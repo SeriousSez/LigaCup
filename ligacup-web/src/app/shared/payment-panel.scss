@@ -18,7 +18,7 @@ aside h2{margin-top:0}
 .date,.reference{margin:.35rem 0}
 .date fa-icon,.security fa-icon{margin-right:.35rem}
 .line{padding:1rem 0;border-top:1px solid #d6e0d9;font-variant-numeric:tabular-nums;align-items:baseline}
-aside .line:first-of-type,.history{margin-top:1.25rem}
+.order-info .line:first-of-type,.history{margin-top:1.25rem}
 .line div{flex:1 1 11rem}
 .line:last-child{padding-bottom:0}
 .line b{max-width:100%}
@@ -53,16 +53,25 @@ details button{margin:.25rem .4rem .25rem 0}
 details label{display:grid;gap:.4rem;font-weight:600;margin:.6rem 0}
 details input{min-width:0;width:100%}
 .embedded{margin:.7rem 0;padding:0}
-.embedded .layout{display:block}
 .embedded .main{margin:.8rem 0}
 .embedded aside{padding:1rem}
-.jump{display:none}
-.main,aside{scroll-margin-top:6rem}
+.order-toggle{display:none}
+.checkout:not(.embedded) aside{grid-area:1 / 2}
+.embedded .layout{display:flex;flex-direction:column;gap:0;align-items:stretch}
+.embedded aside{order:1}
 @media(max-width:760px){
-  .jump{display:flex;align-items:center;text-align:left;justify-content:space-between;font:inherit;font-weight:650;gap:.45rem;flex-wrap:wrap;width:100%;padding:.85rem 1rem;margin-bottom:1rem;background:white;color:var(--forest);border-radius:.7rem;border:1px solid var(--surface-line)}
-  .jump small{text-decoration:underline;font-weight:500;margin:0}
-  .jump b{font-size:1.13rem}
-  aside .jump{margin:1rem 0 0;justify-content:center}
+  .checkout:not(.embedded) aside{grid-area:1 / 1;padding:0;border-radius:.85rem}
+  .order-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.32rem .6rem;
+    width:100%;padding:.85rem 1rem;border:0;border-radius:inherit;background:transparent;
+    text-align:left;color:var(--forest);font:inherit;line-height:1.35;cursor:pointer}
+  .order-title,.amounts{grid-column:1/-1;font-weight:650}
+  .amounts{display:flex;gap:.2rem .8rem;flex-wrap:wrap;font-size:.96rem;font-variant-numeric:tabular-nums}
+  .disclosure{font-size:.92rem;text-decoration:underline;text-underline-offset:.2rem}
+  .order-toggle::after{content:'';width:.55rem;height:.55rem;border:solid currentColor;border-width:0 2px 2px 0;
+    transform:translateY(-.14rem) rotate(45deg);margin-right:.25rem}
+  .order-toggle[aria-expanded=true]::after{transform:translateY(.14rem) rotate(225deg)}
+  .order-toggle + .order-info{padding:0 1rem 1rem}
+  .order-toggle + .order-info:not(.open),.order-toggle + .order-info h2{display:none}
   .test{font-size:.77rem;padding:.4rem .55rem}
   .layout{grid-template-columns:minmax(0,1fr);gap:1rem}
   .top{gap:0}

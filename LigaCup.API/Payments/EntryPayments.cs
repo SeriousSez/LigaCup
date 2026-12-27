@@ -50,7 +50,8 @@ internal static class EntryPayments
             var pending = open != null && open.ExpiresUtc > now && open.Allocations.Any(a => a.ObligationId == o?.Id);
             var total = f?.Obligations.Where(line => line.Currency == e.Currency).Sum(line => f.Due(line)) ?? 0;
             var available = active[e.OrganizationId].Any(c => PaymentSummary.Supports(c, e.Currency, total));
-            var state = e.PricingModel == PricingModel.Free ? "Free" : f == null ? "Unavailable" :
+            var state = e.Allocation is AllocationStatus.Waiting or AllocationStatus.Offered && o == null ? "NothingDue" :
+                e.PricingModel == PricingModel.Free ? "Free" : f == null ? "Unavailable" :
                 review && o != null ? "ReconciliationRequired" : pending ? "Pending" :
                 due > 0 && paid > 0 ? "PartiallyPaid" : due > 0 ? available ? "Outstanding" : "Unavailable" :
                 refund > 0 ? refund == paid ? "Refunded" : "PartiallyRefunded" : paid > 0 ? "Paid" :

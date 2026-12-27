@@ -73,12 +73,6 @@ dialog[open] { display:flex;flex-direction:column;overflow:hidden }
 .dialog-body>*{min-width:0}
 .dialog-body details{border-top:1px solid var(--surface-line)}
 summary{min-height:44px;padding:.7rem 0;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
-.confirmation-settings{padding-block:.3rem}
-.confirmation-settings fieldset{margin:.5rem 0;padding:0;border:0;min-width:0}
-.confirmation-settings label{display:flex;align-items:flex-start;gap:.8rem;margin-top:.85rem}
-.confirmation-settings input[type=radio]{appearance:auto;accent-color:var(--forest);width:1.2rem;height:1.2rem;min-height:0;flex:none;margin:.1rem 0}
-.confirmation-settings small{display:block;font-weight:400;margin-top:.2rem}
-.confirmation-settings button{margin-bottom:1rem}
 @media(max-width:500px){
  .filters{grid-template-columns:minmax(0,1fr)}
  .mobile-sort{flex-wrap:wrap}

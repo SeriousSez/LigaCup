@@ -29,11 +29,10 @@ def review(pw, password, media):
         admin.goto(base.WEB)
         admin.evaluate("localStorage.setItem('ligacup.language','en')")
         admin.evaluate("auth=>localStorage.setItem('ligacup.auth',JSON.stringify(auth))", auth)
-        admin.goto(base.WEB + "/admin/tournaments/review-spring/registrations")
-        admin.locator("summary").filter(has_text="Simulated payments").click()
+        admin.goto(base.WEB + "/admin/org/plan/review-spring/registration")
         admin.get_by_role("button", name="Enable simulation").click()
         admin.locator('dialog[open] button.primary').click()
-        expect(admin.locator("summary").filter(has_text="Simulated payments")).to_contain_text("Enabled")
+        expect(admin.locator(".payment-settings h3").filter(has_text="Simulated payments")).to_contain_text("Enabled")
         errors = []
         for lang, width in [("en", 1366), ("da", 390)]:
             en = lang == "en"
@@ -70,7 +69,7 @@ def review(pw, password, media):
             fill("Email address" if en else "Mailadresse", "kim@example.test")
             fill("Telephone number" if en else "Telefonnummer", "+45 4444 0001")
             button("Review registration" if en else "Gennemse tilmelding")
-            button("Submit registration" if en else "Send tilmelding")
+            button("Continue to payment" if en else "Fortsæt til betaling")
             panel = page.locator(".checkout")
             expect(panel).to_contain_text("Awaiting payment" if en else "Afventer betaling")
             if en:
@@ -93,7 +92,7 @@ def review(pw, password, media):
             ctx.close()
 
         page = admin
-        page.reload()
+        page.goto(base.WEB + "/admin/tournaments/review-spring/registrations")
         page.get_by_role("button", name="Fjord IF Blå", exact=True).click()
         page.locator(".finance-section > summary").click()
         panel = page.locator(".checkout")

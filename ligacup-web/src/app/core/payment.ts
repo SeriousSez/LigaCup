@@ -12,7 +12,7 @@ export const paymentStates = {
   PartiallyRefunded: ['Delvist refunderet', 'Partially refunded'],
   Free: ['Gratis', 'Free'],
   Unavailable: ['Onlinebetaling ikke tilgængelig','Online payment unavailable'],
-  NothingDue: ['Intet at betale nu', 'Nothing due now'],
+  NothingDue: ['Intet at betale nu', 'Nothing to pay now'],
   ReconciliationRequired: ['Kræver afklaring', 'Needs review'],
 };
 

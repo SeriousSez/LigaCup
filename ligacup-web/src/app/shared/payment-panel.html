@@ -8,16 +8,61 @@
     <h1 tabindex="-1">@if(p.state==='Paid'){<fa-icon [icon]="icons.faCircleCheck" aria-hidden="true"/> {{text('Betaling modtaget','Payment received')}} }
     @else { {{text('Betaling','Checkout')}} }</h1>
   }
-  @if(!slug()){
-    <button class="jump" type="button" (click)="order.focus();order.scrollIntoView({block:'start'})">
-      <span>{{p.title}}<small>{{text('Se oversigt','View summary')}} ↓</small></span>
-      @for(t of p.totals;track t.currency){
-        @if(t.dueMinor || t.capturedMinor){<b>{{money(t.dueMinor||t.capturedMinor,t.currency)}}</b>}
-      }
-    </button>
-  }
   <div class="layout">
-    <div class="main" #main tabindex="-1">
+    <aside>
+      @if(!slug() || returning()){
+        <button type="button" class="order-toggle" [attr.aria-expanded]="orderOpen()"
+          [attr.aria-controls]="'order-'+reference()" (click)="orderOpen.set(!orderOpen())">
+          <span class="order-title">{{p.title}}</span>
+          <span class="amounts">
+            @for(t of p.totals;track t.currency){
+              @if(t.dueMinor){<b>{{text('Til betaling','Amount due')}} · {{money(t.dueMinor,t.currency)}}</b>}
+              @else if(t.capturedMinor){<b>{{text('Betalt','Paid')}} · {{money(t.capturedMinor,t.currency)}}</b>}
+              @if(t.refundedMinor){<b>{{text('Refunderet','Refunded')}} · {{money(t.refundedMinor,t.currency)}}</b>}
+            }
+            @if(!hasDue() && !hasCaptured()){<b>{{p.state==='Free'?text('Gratis','Free'):text('Intet at betale nu','Nothing to pay now')}}</b>}
+          </span>
+          <span class="disclosure">{{orderOpen()?text('Skjul ordreoversigt','Hide order summary'):text('Vis ordreoversigt','Show order summary')}}</span>
+        </button>
+      }
+      <div class="order-info" [id]="'order-'+reference()" [class.open]="orderOpen()">
+        <h2>{{p.title}}</h2>
+        @if(p.tournamentDateUtc){<p class="date"><fa-icon [icon]="icons.faCalendarDays" aria-hidden="true"/> {{p.tournamentDateUtc|date:'longDate':undefined:i.locale()}}</p>}
+        <p class="reference">{{text('Reference','Reference')}} · <strong>{{reference()}}</strong></p>
+        @if(p.guest && p.recoveryEnabled){<small>{{text('Gem referencen, så du kan finde tilmeldingen igen.','Save this reference to find your registration later.')}}</small>}
+        @if(waiting()){<p class="notice">{{text('Du betaler kun for tildelte pladser. Hold på venteliste eller med et åbent tilbud betaler ikke nu.','Only allocated places are payable. Teams waiting or considering an offer are not charged now.')}}</p>}
+        @for(l of p.lines;track $index){
+          <div class="line">
+            <div><strong>{{l.name}}</strong> · {{l.category}}
+              <app-registration-status [state]="l.allocation"/>
+              @if(l.amountMinor || l.conditionalFeeMinor){<small>{{l.quantity}} {{l.pricingModel==='PerPlayer'?text('spillere','players'):text('hold','team')}} × {{money(l.unitPriceMinor,l.currency)}}</small>}
+              @if(l.capturedMinor && (hasDue() || l.refundedMinor)){
+                <small>{{text('Betalt','Paid')}} · {{money(l.capturedMinor,l.currency)}}
+                  @if(l.refundedMinor){ · {{text('Refunderet','Refunded')}} {{money(l.refundedMinor,l.currency)}} }
+                </small>
+              }
+              @if(l.creditMinor){<small>{{text('Til gode','Credit')}} {{money(l.creditMinor,l.currency)}}</small>}
+              @if(l.allocation==='Expired'){<small>{{l.availability==='Waiting'?text('Rækken er fuld. Tilmeld holdet til ventelisten på stævnesiden.','Category full. Join the waiting list on the tournament page.'):l.availability==='Open'?text('Der er plads nu. Tilmeld holdet igen på stævnesiden.','There is space now. Register again on the tournament page.'):text('Pladsen er ikke tilgængelig. Kontakt arrangøren.','Place unavailable. Contact the organizer.')}}</small>}
+            </div>
+            @if(l.allocation==='Waiting' || l.allocation==='Offered'){
+              <app-conditional-fee [feeMinor]="l.conditionalFeeMinor" [currency]="l.currency"/>
+            } @else if(l.pricingModel==='Free'){
+              <b>{{text('Gratis','Free')}}</b>
+            } @else if(l.amountMinor){
+              <b>{{money(l.amountMinor,l.currency)}}</b>
+            } @else {
+              <b>{{text('Intet at betale nu','Nothing to pay now')}}</b>
+            }
+          </div>
+        }
+        @for(t of p.totals;track t.currency){
+          @if(t.capturedMinor){<div class="line total">{{text('Betalt','Paid')}} · {{t.currency}}<b>{{money(t.capturedMinor,t.currency)}}</b></div>}
+          @if(t.refundedMinor){<div class="line">{{text('Refunderet','Refunded')}}<b>{{money(t.refundedMinor,t.currency)}}</b></div>}
+          @if(t.dueMinor){<div class="line total">{{text('Til betaling','Amount due')}} · {{t.currency}}<b>{{money(t.dueMinor,t.currency)}}</b></div>}
+        }
+      </div>
+    </aside>
+    <div class="main">
       <h3 aria-live="polite" [attr.data-state]="p.state">{{state(p)}}</h3>
       @if(busy()){
         <p role="status">{{redirecting()?text('Åbner sikker betaling…','Opening secure checkout…'):text('Kontrollerer betalingen…','Checking payment…')}}</p>
@@ -139,6 +184,9 @@
         @if(hasDue() || p.state==='Paid'){
           <p class="terms">{{text('Ved afbud vurderer arrangøren en eventuel refundering særskilt.','If you cancel, the organizer reviews any refund separately.')}}</p>
         }
+        @if(p.guest && !p.recoveryEnabled){
+          <p class="terms">{{text('Gem referencen, og behold denne fane åben. Hvis du mister fanen, så kontakt arrangøren, før du betaler igen.','Save your reference and keep this tab open. If you lose the tab, contact the organizer before paying again.')}}</p>
+        }
         <nav>
           @if(!p.guest){
             <a routerLink="/account" [queryParams]="{view:'registrations'}">{{text('Se mine tilmeldinger','View my registrations')}}</a>
@@ -150,32 +198,6 @@
         </nav>
       }
     </div>
-    <aside #order tabindex="-1">
-      <h2>{{p.title}}</h2>
-      @if(p.tournamentDateUtc){<p class="date"><fa-icon [icon]="icons.faCalendarDays" aria-hidden="true"/> {{p.tournamentDateUtc|date:'longDate':undefined:i.locale()}}</p>}
-      <p class="reference">{{text('Reference','Reference')}} · <strong>{{reference()}}</strong></p>
-      @if(p.guest){<small>{{p.recoveryEnabled?text('Gem referencen, så du kan finde tilmeldingen igen.','Save this reference to find your registration later.'):text('Gem referencen, og behold denne fane åben.','Save this reference and keep this tab open.')}}</small>}
-      @if(waiting()){<p class="notice">{{text('Du betaler kun for tildelte pladser. Hold på venteliste eller med et åbent tilbud betaler ikke nu.','Only allocated places are payable. Teams waiting or considering an offer are not charged now.')}}</p>}
-      @for(l of p.lines;track $index){
-        <div class="line">
-          <div><strong>{{l.name}}</strong> · {{l.category}}
-            <app-registration-status [state]="l.allocation"/>
-            @if(l.amountMinor){<small>{{l.quantity}} {{l.pricingModel==='PerPlayer'?text('spillere','players'):text('hold','team')}} × {{money(l.unitPriceMinor,l.currency)}}</small>}
-            @if(l.creditMinor){<small>{{text('Til gode','Credit')}} {{money(l.creditMinor,l.currency)}}</small>}
-            @if(l.allocation==='Expired'){<small>{{l.availability==='Waiting'?text('Rækken er fuld. Tilmeld holdet til ventelisten på stævnesiden.','Category full. Join the waiting list on the tournament page.'):l.availability==='Open'?text('Der er plads nu. Tilmeld holdet igen på stævnesiden.','There is space now. Register again on the tournament page.'):text('Pladsen er ikke tilgængelig. Kontakt arrangøren.','Place unavailable. Contact the organizer.')}}</small>}
-          </div>
-          <b>{{money(l.amountMinor,l.currency)}}</b>
-        </div>
-      }
-      @for(t of p.totals;track t.currency){
-        @if(t.capturedMinor){<div class="line total">{{text('Betalt','Paid')}} · {{t.currency}}<b>{{money(t.capturedMinor,t.currency)}}</b></div>}
-        @if(t.refundedMinor){<div class="line">{{text('Refunderet','Refunded')}}<b>{{money(t.refundedMinor,t.currency)}}</b></div>}
-        @if(t.dueMinor){<div class="line total">{{text('Til betaling','Amount due')}} · {{t.currency}}<b>{{money(t.dueMinor,t.currency)}}</b></div>}
-      }
-      @if(!slug() && hasDue()){
-        <button class="jump" type="button" (click)="main.focus();main.scrollIntoView({block:'start'})">↑ {{text('Til betaling','Back to payment')}}</button>
-      }
-    </aside>
   </div>
     @for (r of p.receipts; track r.checkout) {
       <details>
@@ -197,7 +219,10 @@
     @if(busy()){<p role="status">{{text('Henter betalingsstatus…','Checking payment status…')}}</p>}
     @else if(unavailable()){
       <p role="alert">{{text('Betalingen kan ikke vises. Kontrollér din adgang, eller kontakt arrangøren.','Payment information unavailable. Check your access or contact the organizer.')}}</p>
-      @if(!slug()){<a routerLink="/checkout/recover">{{text('Find din tilmelding','Find your registration')}}</a>}
+      @if(!slug()){
+        @if(accounts.guestRecovery()){<a routerLink="/checkout/recover">{{text('Find din tilmelding','Find your registration')}}</a>}
+        <p>{{text('Brug den oprindelige fane eller din konto. Kontakt arrangøren, før du betaler igen.','Use the original tab or your account. Contact the organizer before paying again.')}}</p>
+      }
     } @else {
       @if(problem()){<p role="alert">{{text('Betal ikke igen. Hent den seneste status.','Do not pay again. Check the current status.')}}</p>}
       <button type="button" class="outlined" (click)="send()">{{text('Se betaling','View payment')}} · {{reference()}}</button>

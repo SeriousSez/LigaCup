@@ -13,6 +13,8 @@ import { faCircleCheck, faClock, faCreditCard, faLock, faCalendarDays } from '@f
 import { RouterLink } from '@angular/router';
 import { RegistrationStatus } from './registration-status';
 import { Balance, Choice, Method, PaymentState, Provider, choices, mobileBrand, paymentLabel, timeLeft } from '../core/payment';
+import { Accounts } from '../core/accounts';
+import { ConditionalFee } from './conditional-fee';
 import { Confirmation } from './confirmation';
 
 interface Summary {
@@ -23,14 +25,14 @@ interface Summary {
   testMode: boolean; provider: string; canAct: boolean; checkoutCurrency: string | null;
   detail: string | null; redirect: string | null; refundFailed: boolean;
   lines: (Balance & { name: string; category: string; availability:string|null; allocation: Allocation; quantity: number;
-    unitPriceMinor: number; pricingModel: string; entryId: number | null; creditMinor: number })[];
+    conditionalFeeMinor: number | null; unitPriceMinor: number; pricingModel: string; entryId: number | null; creditMinor: number })[];
   totals: (Balance & { providers:Provider[] })[];
   receipts: { checkout: string; provider: string; currency: string; refundableMinor: number;
     lines: { entryId: number; refundableMinor: number }[] }[] | null;
 }
 
 @Component({
-  selector: 'app-payment-panel', imports: [DatePipe,RouterLink,RegistrationStatus,FontAwesomeModule],
+  selector: 'app-payment-panel', imports: [DatePipe,RouterLink,RegistrationStatus,ConditionalFee,FontAwesomeModule],
   templateUrl: './payment-panel.html', styleUrl: './payment-panel.scss',
 })
 export class PaymentPanel implements OnInit, OnDestroy {
@@ -39,6 +41,8 @@ export class PaymentPanel implements OnInit, OnDestroy {
   readonly manual = input(false);
   readonly access = input('');
   readonly expanded = input(false);
+  readonly orderOpen = signal(false);
+  readonly accounts = inject(Accounts);
   readonly returning = input('');
   readonly cancelled = input(false);
   readonly i = inject(I18nService);
@@ -57,6 +61,7 @@ export class PaymentPanel implements OnInit, OnDestroy {
   readonly heldExpiry = computed(()=>this.data()?.lines.some(l=>l.allocation==='Expired'));
   readonly multipleCurrencies = computed(()=>(this.data()?.totals.filter(t=>t.dueMinor).length ?? 0)>1);
   readonly hasDue = computed(()=>this.data()?.totals.some(t=>t.dueMinor));
+  readonly hasCaptured = computed(()=>this.data()?.totals.some(t=>t.capturedMinor));
   checkoutAmount(){
     const data=this.data();
     const total=data?.totals.find(t=>t.currency===data.checkoutCurrency);

@@ -139,6 +139,7 @@
       }
       @if(panel()===2 || e.canDecide){
         <small>{{e.reference}} · {{da()?'Tilmeldt':'Registered'}} {{e.createdUtc|date:'mediumDate':undefined:a.i.locale()}}</small>
+        @let conditional = e.status==='Waiting' || e.status==='Offered';
         @if(e.payment;as p){
           <div class="spread payment">
             <span>{{da()?'Betaling':'Payment'}} · <strong>{{paymentLabel(p.state,a.i.language())}}</strong>
@@ -154,9 +155,13 @@
           @if(p.state==='ReconciliationRequired' || p.state==='Pending'){
             <small>{{da()?'Betal ikke igen. Tjek status for den igangværende betaling.':'Do not pay again. Check the existing payment.'}}</small>
           }
-          @if(p.state==='Unavailable' || e.status==='Waiting'){<small>{{feeLabel(e)}} · {{price(e,a.i.locale())}}</small>}
-        } @else {<small>{{feeLabel(e)}} · {{price(e,a.i.locale())}}</small>}
-        @if(e.status==='Waiting'){<small>{{cap().noDue}}</small>}
+          @if(!conditional && (p.state==='Unavailable' || (!p.enrolled && e.feeMinor>0))){
+            <small>{{feeLabel(e)}} · {{price(e,a.i.locale())}}</small>
+          }
+        } @else if(!conditional){<small>{{feeLabel(e)}} · {{price(e,a.i.locale())}}</small>}
+        @if(conditional){
+          <app-conditional-fee [feeMinor]="e.feeMinor" [currency]="e.currency" [showCurrent]="e.payment?.state!=='NothingDue'"/>
+        }
       }
       @if(e.canDecide){
         <div class="row"><button class="primary" (click)="decide(e,'accept',da()?'Acceptér plads':'Accept place')">{{da()?'Acceptér plads':'Accept place'}}</button>

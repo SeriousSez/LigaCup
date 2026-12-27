@@ -2,7 +2,7 @@
 <html lang="da">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LIGA CUP · LIGA6B3</title>
+<title>LIGA CUP · LIGA6B3-R1</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#f4f6f1;color:#123629;font:16px/1.5 system-ui,sans-serif}
@@ -33,6 +33,7 @@
     <select id="step"></select>
     <button id="previous">←</button>
     <button id="next">→</button>
+    <button id="narrow" aria-pressed="false">320 px</button>
   </nav>
   <section>
     <a id="wide"><span></span><img alt=""></a>
@@ -41,26 +42,34 @@
 </main>
 <script>
 const scenes = [
-  ['registration-review','Gennemse tilmelding','Review registration'],
-  ['checkout','Betaling','Checkout'],
+  ['registration-review','Tilmelding med betaling og venteliste','Payable registration with waiting list',320],
+  ['free-review','Gratis tilmelding','Free registration'],
+  ['waiting-review','Kun venteliste','Waiting list only'],
+  ['offline-review','Tilmelding uden onlinebetaling','Registration without online payment'],
+  ['checkout','Betaling · lukket ordreoversigt på mobil','Checkout · collapsed mobile order',320],
+  ['order-expanded','Betaling · åben ordreoversigt på mobil','Checkout · expanded mobile order',320],
   ['method-selection','Valg af betalingskort','Card selection'],
   ['card','Betalingskort i simulatoren','Simulated card approval'],
   ['failed','Mislykket betaling og nyt forsøg','Failure and retry'],
   ['mobilepay','MobilePay i simulatoren','Simulated MobilePay approval'],
+  ['cancelled','Annulleret betaling','Cancelled payment'],
   ['guest-recovery','Find en gæstetilmelding','Find a guest registration'],
   ['guest-exchange','Åbn gæstetilmeldingen','Open the guest registration'],
   ['unresolved','Afbrudt svar','Interrupted response'],
   ['awaiting-organizer','Betalt, afventer bekræftelse','Paid, awaiting organizer'],
   ['expired','Udløbet reservation','Expired reservation'],
-  ['confirmation-settings','Bekræftelse af tilmeldinger','Confirmation settings'],
+  ['confirmation-settings','Tilmeldingsindstillinger · bekræftelse og betaling','Registration settings · confirmation and payment',320],
   ['processing','Betaling behandles','Checking payment'],
   ['automatic-confirmation','Automatisk bekræftelse','Automatic confirmation'],
   ['success','Betalingsoversigt efter genindlæsning','Success after reload'],
   ['my-registrations','Mine tilmeldinger','My registrations'],
-  ['organizer','Holdtilmeldinger','Team registrations'],
+  ['organizer','Holdtilmeldinger','Team registrations',320],
+  ['waiting-details','Venteliste · holdoplysninger','Waiting list · team details'],
   ['payment-filter','Filtrering efter betaling','Payment filter'],
   ['registration-details','Holdoplysninger','Registration details'],
   ['payment-details','Betalingsoplysninger','Payment details'],
+  ['partial-payment','Delvist betalt · to valutaer','Partially paid · two currencies'],
+  ['partial-refund','Delvist refunderet','Partial refund'],
   ['refunded','Refunderet betaling','Refunded payment']
 ];
 const el=id=>document.getElementById(id);
@@ -81,13 +90,21 @@ function show(i=index,lang=document.documentElement.lang){
   el('next').disabled=index===scenes.length-1;
   el('previous').setAttribute('aria-label',da?'Forrige':'Previous');
   el('next').setAttribute('aria-label',da?'Næste':'Next');
-  for(const [id,width,label] of [['wide',1366,'Desktop'],['phone',390,da?'Mobil':'Mobile']]){
+  const narrow=el('narrow');
+  narrow.hidden=!scenes[index][3];
+  narrow.setAttribute('aria-label',da?'Vis mobil ved 320 px':'Show mobile at 320 px');
+  const phoneWidth=!narrow.hidden && narrow.getAttribute('aria-pressed')==='true'?320:390;
+  for(const [id,width,label] of [['wide',1366,'Desktop'],['phone',phoneWidth,da?'Mobil':'Mobile']]){
     const target=el(id),img=target.querySelector('img');
     target.firstElementChild.textContent=label+' · '+width+' px ↗';
     target.href=img.src=scenes[index][0]+'-'+lang+'-'+width+'.jpg';
     img.alt=scenes[index][col]+' · '+label;
   }
 }
+el('narrow').onclick=()=>{
+  el('narrow').setAttribute('aria-pressed',String(el('narrow').getAttribute('aria-pressed')!=='true'));
+  show();
+};
 el('step').onchange=e=>show(Number(e.target.value));
 el('next').onclick=()=>show(index+1);
 el('previous').onclick=()=>show(index-1);

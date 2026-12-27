@@ -171,14 +171,24 @@ public partial class RegistrationTests
         var url = ParticipantPay + await GuestPayment(guest, 91);
         var pending = await Pay(guest, url, await Status(guest, url), "Checkout", "Pending");
         var next = ParticipantPay + await GuestPayment(waiting, 91);
-        Assert.Equal("NothingDue", (string?)(await Status(waiting, next))["state"]);
+        var queued = await Status(waiting, next);
+        Assert.Equal("NothingDue", (string?)queued["state"]);
+        Assert.Equal(2500, (int)queued["lines"]![0]!["conditionalFeeMinor"]!);
+        Assert.Equal(0, (int)queued["totals"]![0]!["dueMinor"]!);
         await Pay(guest, url, pending, "Uncertain", "ReconciliationRequired");
         clock.Now += TimeSpan.FromMinutes(16);
         await Board(owner);
         int id = 0;
         await f.InDb(async db => id = (await db.RegisteredTeams.SingleAsync(e => e.Allocation == AllocationStatus.Offered)).Id);
+        var offered = await Status(waiting, next);
+        Assert.Equal("Offered", (string?)offered["lines"]![0]!["allocation"]);
+        Assert.Equal(2500, (int)offered["lines"]![0]!["conditionalFeeMinor"]!);
+        Assert.Equal(0, (int)offered["totals"]![0]!["dueMinor"]!);
         (await Decide(waiting, await Access(owner, id), "accept")).EnsureSuccessStatusCode();
-        Assert.Equal("Outstanding", (string?)(await Status(waiting, next))["state"]);
+        var accepted = await Status(waiting, next);
+        Assert.Equal("Outstanding", (string?)accepted["state"]);
+        Assert.Null(accepted["lines"]![0]!["conditionalFeeMinor"]);
+        Assert.Equal(2500, (int)accepted["totals"]![0]!["dueMinor"]!);
         using var restart = f.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<TimeProvider>(clock)));
         using var recovered = restart.CreateClient();
         recovered.DefaultRequestHeaders.Add("X-Checkout-Access", guest.DefaultRequestHeaders.GetValues("X-Checkout-Access"));
@@ -233,7 +243,10 @@ public partial class RegistrationTests
         Assert.Null((await Management(owner, "/entries/search", new { }))["payments"]);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Admin + "/entries/search", new { payment = "Paid" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Command(owner, "/confirmation", new { version = 0, afterPayment = true }, Guid.NewGuid())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync(Admin + "/confirmation")).StatusCode);
+        Assert.Null((await Board(owner))["confirmation"]);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync(Config)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Config, new { active = false, currencies = new[] { "DKK" } })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(OrganizerPay + reference + "/status", new { })).StatusCode);
     }
 }

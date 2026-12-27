@@ -11,6 +11,7 @@ const { preferences } = await import('../src/app/pages/home/tournament-list');
 const { Accounts, newProfile, classification } = await import('../src/app/core/accounts');
 const { TeamFields } = await import('../src/app/pages/account/fields');
 const { RegistrationFees } = await import('../src/app/pages/tournament/registration-fees');
+const { ConditionalFee } = await import('../src/app/shared/conditional-fee');
 const { I18nService } = await import('../src/app/core/i18n/i18n.service');
 
 test('New credentials count Unicode characters without trimming, truncation or composition rules', () => {
@@ -82,11 +83,34 @@ test('Conditional fees group waiting teams by currency without changing the allo
   const lines=[{...allocated[0],allocation:'Submitted'},
     {allocation:'Waiting',currency:'DKK',feeMinor:25000},{allocation:'Waiting',currency:'DKK',feeMinor:15000},
     {allocation:'Waiting',currency:'EUR',feeMinor:0}];
-  Object.assign(fees,{lines:signal(lines),totals:signal(allocated)});
-  assert.deepEqual(fees.waiting(),[{currency:'DKK',feeMinor:40000},{currency:'EUR',feeMinor:0}]);
+  const entries=signal(lines);
+  Object.assign(fees,{lines:entries,totals:signal(allocated)});
+  assert.deepEqual(fees.waiting(),[{currency:'DKK',feeMinor:40000}]);
   assert.deepEqual(fees.totals(),[{currency:'DKK',feeMinor:40000}]);
   assert.equal(fees.totalLabel(),'Samlet deltagergebyr');
   language.set('en');
   assert.equal(fees.totalLabel(),'Total participation fee');
-  assert.match(fees.price(fees.waiting()[1],'en-GB'),/€\s*0/);
+  assert.equal(fees.multipleWaiting(),false);
+  entries.set(lines.slice(0,3));
+  assert.equal(fees.multipleWaiting(),true);
+});
+
+test('Only known, positive waiting-list prices get a conditional currency label', () => {
+  const language=signal('da');
+  const providers=[{provide:I18nService,useValue:{language,locale:()=>language()==='da'?'da':'en-GB'}}];
+  const display=runInInjectionContext(Injector.create({providers}),()=>new ConditionalFee());
+  const feeMinor=signal<number|null>(40000), currency=signal('DKK');
+  Object.assign(display,{feeMinor,currency});
+  assert.match(display.amount()!,/^400\s*kr\.$/);
+  assert.equal(display.text().noDue,'Intet at betale nu');
+  language.set('en');
+  assert.match(display.amount()!,/^DKK\s*400$/);
+  assert.equal(display.text().potential,'Fee if a place is accepted');
+  currency.set('XXX');
+  assert.equal(display.amount(),null);
+  currency.set('DKK');
+  for(const unknown of [null,0,-1,1.2,NaN]) {
+    feeMinor.set(unknown);
+    assert.equal(display.amount(),null);
+  }
 });

@@ -3,6 +3,7 @@ using System.Text;
 using LigaCup.ApplicationService.Services;
 using LigaCup.ApplicationService.Payments;
 using LigaCup.Domain.Entities;
+using LigaCup.Domain.Enums;
 using LigaCup.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,12 @@ internal static class CapacityEndpoints
         var admin = app.MapGroup("/api/admin/registrations/{slug}").RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
         admin.MapPost("/capacity", Dashboard);
+        admin.MapGet("/confirmation", async (string slug, LigaCupContext db, CancellationToken ct) =>
+        {
+            var tournament = await db.Tournaments.Where(t => t.Slug == slug && t.OrganizationId == db.OrganizationScope)
+                .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
+            return Results.Ok(await Confirmation(db, tournament, ct));
+        }).WithMetadata(new OrganizationPolicy(Permission.Settings, ReadOnly: true));
         admin.MapPost("/confirmation", async (string slug, ConfirmationSettings input, LigaCupContext db, CancellationToken ct) =>
         {
             var listing = await Listing(slug, db, ct);
@@ -54,7 +61,11 @@ internal static class CapacityEndpoints
         System.Linq.Expressions.Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
         await source.SingleOrDefaultAsync(predicate, ct) ?? throw new KeyNotFoundException();
 
-    private static async Task<IResult> Dashboard(string slug, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct, bool compact = false)
+    private static async Task<ConfirmationSettings> Confirmation(LigaCupContext db, int tournament, CancellationToken ct) =>
+        await db.Set<RegistrationConfirmation>().Where(p => p.TournamentId == tournament)
+            .Select(p => new ConfirmationSettings(p.Version, p.AfterPayment)).SingleOrDefaultAsync(ct) ?? new ConfirmationSettings(0, false);
+
+    private static async Task<IResult> Dashboard(string slug, HttpContext http, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct, bool compact = false)
     {
         var l = await Listing(slug, db, ct);
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
@@ -75,8 +86,7 @@ internal static class CapacityEndpoints
             cancelled = await registrations.CountAsync(r=>r.Status==RegistrationStatus.Cancelled,ct)
         };
         return Results.Ok(new {
-            confirmation = await db.Set<RegistrationConfirmation>().Where(p => p.TournamentId == l.TournamentId)
-                .Select(p => new ConfirmationSettings(p.Version, p.AfterPayment)).SingleOrDefaultAsync(ct) ?? new ConfirmationSettings(0, false),
+            confirmation = http.Items[typeof(OrganizationRole)] is OrganizationRole.Owner ? await Confirmation(db, l.TournamentId, ct) : null,
             metrics, launch.OffersEnabled, l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
             categories = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => {
                 var c = counts.GetValueOrDefault(o.Id);

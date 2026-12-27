@@ -84,6 +84,13 @@ test('availability errors are retryable, independent of permissions and explicit
   http.get=()=>of({enabled:true,staging:true});
   await accounts.retry();
   assert.ok(accounts.enabled() && accounts.staging());
+  assert.equal(accounts.guestRecovery(),false);
+  http.get=()=>of({enabled:true,staging:true,guestRecovery:true});
+  await accounts.retry();
+  assert.equal(accounts.guestRecovery(),false);
+  http.get=()=>of({enabled:true,guestRecovery:true});
+  await accounts.retry();
+  assert.equal(accounts.guestRecovery(),true);
 });
 
 test('a shared refresh rotates once, preserves sessions on outage and clears a rejected credential',async()=>{

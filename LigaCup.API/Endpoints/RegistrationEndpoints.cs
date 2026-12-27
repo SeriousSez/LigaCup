@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
+using LigaCup.API.Payments;
 using LigaCup.ApplicationService.Services;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
@@ -27,7 +28,7 @@ public record RegistrationEvent(string Title, DateTime? TournamentDateUtc, DateT
 public record QuotedCategory(int OfferingId, string Category, int FeeMinor, string Currency, DateTime? ClosesUtc, AllocationStatus Allocation,
     PricingModel PricingModel, int UnitPriceMinor, int? PlayerCount);
 public record FeeTotal(string Currency, long FeeMinor);
-public record RegistrationReview(RegistrationEvent Event, QuotedCategory[] Lines, FeeTotal[] Totals, string ReviewToken);
+public record RegistrationReview(RegistrationEvent Event, QuotedCategory[] Lines, FeeTotal[] Totals, string ReviewToken, bool CheckoutEligible);
 
 public static class RegistrationEndpoints
 {
@@ -86,19 +87,21 @@ public static class RegistrationEndpoints
         group.MapPost("/", Submit);
     }
 
-    private static async Task<IResult> Review(string slug, int[] offeringIds, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct)
+    private static async Task<IResult> Review(string slug, int[] offeringIds, LigaCupContext db, [FromServices] RegistrationLaunch launch,
+        [FromServices] PaymentPolicy payments, CancellationToken ct)
     {
-        return await ReviewTeams(slug, offeringIds.Select(id => new QuoteInput(id, null)).ToArray(), db, launch, ct);
+        return await ReviewTeams(slug, offeringIds.Select(id => new QuoteInput(id, null)).ToArray(), db, launch, payments, ct);
     }
 
-    private static async Task<IResult> ReviewTeams(string slug, QuoteInput[] teams, LigaCupContext db, [FromServices] RegistrationLaunch launch, CancellationToken ct)
+    private static async Task<IResult> ReviewTeams(string slug, QuoteInput[] teams, LigaCupContext db, [FromServices] RegistrationLaunch launch,
+        [FromServices] PaymentPolicy payments, CancellationToken ct)
     {
-        var (_, review) = await Quote(db, launch, slug, teams, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
+        var (_, review) = await Quote(db, launch, payments, slug, teams, db.CapacityClock.GetUtcNow().UtcDateTime, ct);
         return Results.Ok(review);
     }
 
     private static async Task<(CommercialListing Listing, RegistrationReview Review)> Quote(
-        LigaCupContext db, RegistrationLaunch launch, string slug, QuoteInput[] teams, DateTime now, CancellationToken ct)
+        LigaCupContext db, RegistrationLaunch launch, PaymentPolicy payments, string slug, QuoteInput[] teams, DateTime now, CancellationToken ct)
     {
         if (teams.Length is < 1 or > 20 || teams.Any(t => t == null)) throw Invalid("teams");
         var ids = teams.Select(t => t.OfferingId).ToArray();
@@ -133,8 +136,13 @@ public static class RegistrationEndpoints
         var info = new RegistrationEvent(l.PublicTitle ?? l.Tournament.Name, l.Tournament.TournamentDateUtc, l.EndsUtc,
             l.Venue ?? venue?.Label(), l.Address ?? venue?.Address(), LigaCup.ApplicationService.Security.RichHtml.Sanitize(l.Tournament.Rules), l.Details,
             CommercialEndpoints.Assigned(l, contacts).Select(c => c.Email).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-        var token = Hash(JsonSerializer.Serialize(new { l.TournamentId, info, lines }));
-        return (l, new RegistrationReview(info, lines.ToArray(), Totals(lines.Where(o => o.Allocation != AllocationStatus.Waiting).Select(o => new FeeTotal(o.Currency, o.FeeMinor))), token));
+        var totals = Totals(lines.Where(o => o.Allocation == AllocationStatus.Submitted).Select(o => new FeeTotal(o.Currency, o.FeeMinor)));
+        // Bind the next step to the reviewed allocation and merchant eligibility. Live readiness stays at checkout.
+        var checkoutEligible = !manual && totals.Any(t => t.FeeMinor > 0) &&
+            (await payments.Active(db, l.Tournament.OrganizationId, ct))
+                .Any(c => totals.Any(t => PaymentSummary.Supports(c, t.Currency, t.FeeMinor)));
+        var token = Hash(JsonSerializer.Serialize(new { l.TournamentId, info, lines, checkoutEligible }));
+        return (l, new RegistrationReview(info, lines.ToArray(), totals, token, checkoutEligible));
     }
 
     private static FeeTotal[] Totals(IEnumerable<FeeTotal> fees) => fees.GroupBy(p => p.Currency)
@@ -164,7 +172,8 @@ public static class RegistrationEndpoints
     }
 
     private static async Task<IResult> Submit(string slug, RegistrationInput input, HttpRequest http, LigaCupContext db,
-        [FromServices] NewRegistrationReference nextReference, [FromServices] RegistrationLaunch launch, CancellationToken ct)
+        [FromServices] NewRegistrationReference nextReference, [FromServices] RegistrationLaunch launch,
+        [FromServices] PaymentPolicy payments, CancellationToken ct)
     {
         if (!Guid.TryParseExact(http.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty)
             throw Invalid("operation");
@@ -196,7 +205,7 @@ public static class RegistrationEndpoints
             return saved.RequestHash == hash ? Results.Ok(await Receipt(saved, db, ct)) : Results.Conflict(new { message = "operation" });
 
         var now = db.CapacityClock.GetUtcNow().UtcDateTime;
-        var (listing, review) = await Quote(db, launch, slug, input.Teams.Select(t => new QuoteInput(t.OfferingId, t.PlayerCount)).ToArray(), now, ct);
+        var (listing, review) = await Quote(db, launch, payments, slug, input.Teams.Select(t => new QuoteInput(t.OfferingId, t.PlayerCount)).ToArray(), now, ct);
         if (review.ReviewToken != input.ReviewToken) return Results.Conflict(new { message = "reviewChanged", review });
         if (review.Lines.Any(l => l.Allocation == AllocationStatus.Waiting) && !input.AcknowledgeWaiting)
             throw Invalid("acknowledgeWaiting");

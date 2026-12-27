@@ -9,6 +9,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Editor, Publication, PricingModel, unitPrice, price, selectedContacts } from '../../core/commercial';
+import { RegistrationSettings } from './registration-settings';
 import { ConditionsEditor } from './conditions-editor';
 import { conditionLabel, conditionText, resolveConditions, suggestedEnvironment, suitable } from '../../core/playing-conditions';
 import { Pitch, PlanEditor, Venue, venueLabel, ageGroups, playingFormats, playingLevels, emptyVenue, emptyPlan, emptyCategory, minorUnits, moneyText } from '../../core/organizer';
@@ -24,7 +25,7 @@ import { ContactEmails } from './contact-emails';
 type Category=Editor['offerings'][number];
 type Property='age'|'level'|'playingFormat';
 @Component({
- imports:[ConditionsEditor,WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
+ imports:[RegistrationSettings,ConditionsEditor,WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
  templateUrl:'./event-planner.html',
  styleUrl:'./event-planner.scss'
 })

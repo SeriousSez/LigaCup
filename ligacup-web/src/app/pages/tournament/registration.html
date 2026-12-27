@@ -1,5 +1,10 @@
 <div class="registration">
-  <a [routerLink]="manual ? ['/admin/tournaments',slug,'registrations'] : ['/',slug]">← {{ manual ? s().list : s().returned }}</a>
+  <nav [attr.aria-label]="s().action">
+    <a [routerLink]="manual ? ['/admin/tournaments',slug,'registrations'] : ['/',slug]">← {{ manual ? s().list : s().returned }}</a>
+    @if(!receipt() && !manual && accounts.guestRecovery() && !linked()){
+      <a routerLink="/checkout/recover">{{accounts.da()?'Find din gæstetilmelding':'Find your guest registration'}}</a>
+    }
+  </nav>
   @if (receipt(); as saved) {
     <section class="card confirmation">
       <h1>{{ manual ? (i.language()==='da'?'Tilmelding gemt':'Registration saved') : s().received }}</h1>
@@ -11,14 +16,19 @@
       <button class="outlined" type="button" (click)="copyReference()">{{ s().copy }}</button>
       <span class="copy-status" role="status">@if(copyStatus(); as status){ {{ s()[status] }} }</span>
       <h2>{{ saved.event.title }}</h2><p>{{ dates(saved.event,i.locale()) }} · {{ saved.event.venue }} {{ saved.event.address!==saved.event.venue?saved.event.address:'' }}</p>
-      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<app-registration-status [state]="team.allocation"/></span><span>@if(team.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(team) }}</span></span></div>}
+      @for(team of saved.teams; track $index){<div class="line"><span><strong>{{ team.name }}</strong><br>{{ team.category }}<app-registration-status [state]="team.allocation"/>
+        @if(team.allocation==='Waiting' && team.pricingModel==='PerPlayer'){<small>{{team.playerCount}} × {{price({feeMinor:team.unitPriceMinor!,currency:team.currency},i.locale())}}</small>}
+        </span>
+        @if(team.allocation === 'Waiting'){<app-conditional-fee [feeMinor]="team.feeMinor" [currency]="team.currency"/>}
+        @else{<span class="money">{{ linePrice(team) }}</span>}
+      </div>}
       <app-registration-fees [lines]="saved.teams" [totals]="saved.totals" />
       @if(manual){
         <p>{{ manualNotice() }}</p>
         <a class="action secondary" [routerLink]="['/admin/tournaments',slug,'registrations']">{{ s().list }} →</a>
       } @else {
         <p>{{ linked()?(accounts.da()?'Oplys referencen, når du kontakter arrangøren.':'Include the reference when contacting the organizer.'):s().nextSteps }}</p>
-        @if(saved.paymentEnabled && hasFee(saved.totals)){
+        @if(review()?.checkoutEligible && saved.paymentEnabled && hasFee(saved.totals)){
           <a class="action primary" [routerLink]="['/checkout',saved.reference]">{{accounts.da()?'Gå til betaling':'Go to checkout'}}</a>
         } @else if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
         @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
@@ -27,9 +37,6 @@
   } @else {
     @if(previous(); as saved){
       <button type="button" class="outlined" (click)="resume(saved)">{{accounts.da()?'Se tidligere tilmelding':'View previous registration'}} · {{saved.reference}}</button>
-    }
-    @if(!manual && accounts.enabled() && !accounts.staging() && !linked()){
-      <a routerLink="/checkout/recover">{{accounts.da()?'Find din gæstetilmelding':'Find your guest registration'}}</a>
     }
     <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ manual ? (i.language()==='da'?'Manuel tilmelding':'Manual registration') : s().action }}</h1>
     @if (mode()==='expired') {
@@ -123,16 +130,21 @@
             <h2>{{ s().review }}</h2><h3>{{ q.event.title }}</h3><p>{{ dates(q.event,i.locale()) }} · {{ q.event.venue }} {{ q.event.address!==q.event.venue?q.event.address:'' }}</p>
             @for(line of q.lines; track $index){<div class="line"><div><strong>{{ teams[$index].name }}</strong><br>{{ line.category }}@if(teams[$index].managedTeamId){ · {{line.playerCount}} {{accounts.da()?'spillere':'players'}}}<app-registration-status [state]="line.allocation"/>
               @if(line.closesUtc){<small>{{ s().deadline }} · {{ line.closesUtc|date:'mediumDate':undefined:i.locale() }} · {{ line.closesUtc|date:'shortTime':undefined:i.locale() }}</small>}
+              @if(line.allocation==='Waiting' && line.pricingModel==='PerPlayer'){<small>{{line.playerCount}} × {{price({feeMinor:line.unitPriceMinor!,currency:line.currency},i.locale())}}</small>}
               @if(teams[$index].contact;as adult){<small>{{ adult.name }}<br>{{ adult.email }}<br>{{ adult.phone }}</small>}</div>
-              <span>@if(line.allocation === 'Waiting'){<small class="potential">{{ cap().potential + ': ' }}</small>}<span class="money">{{ linePrice(line) }}</span></span></div>}
+              @if(line.allocation === 'Waiting'){<app-conditional-fee [feeMinor]="line.feeMinor" [currency]="line.currency"/>}
+              @else{<span class="money">{{ linePrice(line) }}</span>}
+            </div>}
             <app-registration-fees [lines]="q.lines" [totals]="q.totals" />
             <h3>{{ s().details }}</h3><p>{{ club }} · {{ countryName(country,i.locale()) }}</p><p>{{ contact.name }}<br>{{ contact.email }}<br>{{ contact.phone }}</p>
             @if(notes){<p>{{ notes }}</p>}
             @if(q.event.conditions || q.event.rules){<h3>{{ s().conditions }}</h3><p>{{ q.event.conditions }}</p><div class="rules-content" [innerHTML]="q.event.rules"></div>}
             @if(hasWaiting()){<label class="check"><input type="checkbox" [disabled]="busy() || ambiguous()" [(ngModel)]="acknowledgeWaiting">{{ cap().consent }}</label>}
-            @if(manual){<p>{{ manualNotice() }}</p>} @else if(hasFee(q.totals)){<p>{{ accounts.da()?'Du betaler ikke ved indsendelse.':'Submitting this form does not charge you.' }}</p>}
+            @if(manual){<p>{{ manualNotice() }}</p>} @else if(q.checkoutEligible){
+              <p>{{ s().checkout }} @if(hasWaiting() || q.lines.length>1){ {{ s().allocatedOnly }} }</p>
+            } @else if(hasFee(q.totals)){<p>{{ s().payment }}</p>}
             <div class="actions"><button class="neutral" [disabled]="busy() || ambiguous()" (click)="go(1)">{{ s().back }}</button>
-              <button class="primary" [disabled]="busy() || (hasWaiting() && !acknowledgeWaiting)" (click)="submit()">{{ ambiguous()?s().retry:manual?(i.language()==='da'?'Gem tilmelding':'Save registration'):s().submit }}</button></div>
+              <button class="primary" [disabled]="busy() || (hasWaiting() && !acknowledgeWaiting)" (click)="submit()">{{ ambiguous()?s().retry:manual?(i.language()==='da'?'Gem tilmelding':'Save registration'):q.checkoutEligible?s().pay:s().submit }}</button></div>
           }}
         }
       </section>

@@ -79,7 +79,7 @@ def open_event(ctx, language):
     page.evaluate("""lang => {localStorage.setItem('ligacup.language',lang);
         localStorage.setItem('ligacup-guide-hint-dismissed','true')}""", language)
     page.goto(base.WEB + "/review-spring")
-    expect(page.locator("app-listing-detail .options")).to_be_visible()
+    expect(page.locator("app-listing-detail .options")).to_be_visible(timeout=15000)
     return page
 
 
@@ -198,7 +198,7 @@ def review(pw, password, media):
                 config["offerings"][0]["feeMinor"] += 500
                 assert owner.request.post(editor, data=config, headers=headers).ok
                 click("Submit registration")
-                expect(page.get_by_role("alert")).to_contain_text("fee, place allocation or event details changed")
+                expect(page.get_by_role("alert")).to_contain_text("Places, payment or event details have changed")
                 shot("changed","Revised fee requires another review")
             if en:
                 # The API commits the first request but the browser loses the acknowledgment.
@@ -285,6 +285,7 @@ def review(pw, password, media):
         page.get_by_label("Telephone number",exact=True).fill("+45 4444 0002")
         page.get_by_role("combobox").click()
         expect(page.get_by_role("option", name=re.compile("21,474,836.47"))).to_be_visible()
+        assert page.locator('.registration .trigger .value').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         capture(page, "narrow-category", "Largest category fee at 320 px", viewport=True)
         page.keyboard.press("Escape")
         page.get_by_role("button", name="Continue", exact=True).click()

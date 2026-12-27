@@ -17,54 +17,17 @@ import { SelectField } from '../../shared/select-field';
 import { AdultFields } from '../tournament/adult-fields';
 import { AuthService } from '../../core/auth.service';
 import { paymentLabel, PaymentState } from '../../core/payment';
+import { ConditionalFee } from '../../shared/conditional-fee';
 import { PaymentPanel } from '../../shared/payment-panel';
 
 type Panel = 'detail'|'correct'|'transfer'|'convert'|'policy'|'decision';
-interface Simulation { active:boolean; version:number; reservationMinutes:number; currencies:string[] }
 @Component({
-  imports:[PaymentPanel,DatePipe, FormsModule, RouterLink, SelectField, AdultFields],
+  imports:[ConditionalFee,PaymentPanel,DatePipe, FormsModule, RouterLink, SelectField, AdultFields],
   templateUrl:'./registration-list.html', styleUrl:'./registration-list.scss'
 })
 export class RegistrationList implements OnDestroy {
   readonly workspace=inject(AdminSetup);
   readonly auth=inject(AuthService);
-  readonly simulation=signal<Simulation|null>(null);
-  readonly stripe=signal<Simulation|null>(null);
-  readonly vipps=signal<Simulation|null>(null);
-  private readonly configUrl=environment.apiBaseUrl+'/api/admin/payments/configuration';
-  private async loadSimulation(scope:number){
-    this.simulation.set(null);
-    this.stripe.set(null);
-    this.vipps.set(null);
-    if(this.auth.organization()?.role!=='Owner')return;
-    try {
-      const config=await firstValueFrom(this.http.get<Simulation>(this.configUrl));
-      if(scope===this.scope)this.simulation.set(config);
-      if(scope!==this.scope)return;
-      await Promise.allSettled((['stripe','vipps'] as const).map(async provider=>{
-        const external=await firstValueFrom(this.http.get<Simulation>(this.configUrl+'/'+provider));
-        if(scope===this.scope)this[provider].set(external);
-      }));
-    } catch { /* No configuration controls outside simulation environments. */ }
-  }
-  async toggleSimulation(config:Simulation, provider:'stripe'|'vipps'|''=''){
-    const scope=this.scope;
-    const org=this.auth.organization();
-    if(!org || org.role!=='Owner' || this.busy())return;
-    const action=provider==='vipps'? (config.active?this.tr('Slå MobilePay-test fra','Disable MobilePay test'):this.tr('Aktivér MobilePay-test','Enable MobilePay test'))
-      : provider==='stripe' ? (config.active?this.tr('Slå Stripe-test fra','Disable Stripe test'):this.tr('Aktivér Stripe-test','Enable Stripe test'))
-      : config.active?this.tr('Slå simulering fra','Disable simulation'):this.tr('Aktivér simulering','Enable simulation');
-    if(!await this.confirm.ask(action+' · '+org.name+'?',false) || scope!==this.scope || org.id!==this.auth.organization()?.id)return;
-    this.busy.set(true);
-    try {
-      const currencies=config.currencies.length?config.currencies:['DKK','EUR','SEK'];
-      await firstValueFrom(this.http.post(this.configUrl+(provider?'/'+provider:''),{...config,currencies,active:!config.active}));
-    } catch {
-      if(scope===this.scope)this.error.set(this.tr('Kontrollér indstillingerne igen.', 'Check the settings again.'));
-    } finally {
-      if(scope===this.scope){await this.loadSimulation(scope);this.busy.set(false);}
-    }
-  }
   private readonly http=inject(HttpClient);
   private readonly confirm=inject(Confirmation);
   private readonly route=inject(ActivatedRoute);
@@ -93,7 +56,7 @@ export class RegistrationList implements OnDestroy {
   readonly paymentOptions=computed(()=>[{value:'',label:this.tr('Alle betalingsstatusser','All payment statuses')},
     ...(['Outstanding','Pending','Paid','PartiallyPaid','PartiallyRefunded','Refunded','ReconciliationRequired','Free','Unavailable','NothingDue','Expired'] as PaymentState[])
       .map(value=>({value,label:paymentLabel(value,this.i.language())}))]);
-  payment=''; afterPayment=false;
+  payment='';
   search=''; status=''; category:number|null=null; sort='date'; desc=true; page=1; size=25;
   readonly statuses:Allocation[]=['Submitted','Accepted','Waiting','Offered','CheckoutReserved','Cancelled','Declined','Expired'];
   readonly categoryOptions=computed(()=>[{value:null,label:this.tr('Alle rækker','All categories')},...(this.board()?.categories??[]).map(o=>({value:o.id,label:o.name}))]);
@@ -120,7 +83,6 @@ export class RegistrationList implements OnDestroy {
       try{preference=sessionStorage.getItem(this.capacityKey());}catch{}
       this.capacityPreference.set(preference===null?null:preference==='open');
       this.scope++; this.queryId++; clearTimeout(this.timer); this.close(); this.board.set(null);this.pageData.set(null);
-      void this.loadSimulation(this.scope);
       this.page=1;this.category=null;this.status='';this.payment='';this.search='';void this.refresh();
     });});
   }
@@ -133,7 +95,7 @@ export class RegistrationList implements OnDestroy {
   }
   tr(da:string,en:string){return this.i.language()==='da'?da:en;}
   statusLabel(s:Allocation){
-    return ({Submitted:this.tr('Tilmeldt','Registered'),Accepted:this.tr('Plads bekræftet','Place confirmed'),Waiting:this.c().wait,
+    return ({Submitted:this.tr('Tilmeldt','Registered'),Accepted:this.tr('Plads bekræftet','Place confirmed'),Waiting:this.tr('På venteliste','On waiting list'),
       Offered:this.tr('Plads tilbudt','Place offered'),CheckoutReserved:this.c().reservation,Expired:this.tr('Udløbet','Expired'),
       Cancelled:this.s().Cancelled,Declined:this.s().Declined})[s];
   }
@@ -192,7 +154,7 @@ export class RegistrationList implements OnDestroy {
   private post<T>(path:string,body:unknown={}){return firstValueFrom(this.http.post<T>(this.url+path,body));}
   async refresh(){
     const scope=this.scope;this.error.set('');
-    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);this.afterPayment=b.confirmation.afterPayment;await this.load();
+    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);await this.load();
       const id=Number(this.route.snapshot.queryParamMap.get('convert'));
       if(id && !this.conversion && b.categories.some(c=>c.id===id))await this.previewConversion(id);}
     catch(e){if(scope===this.scope)this.failure(e);}
@@ -269,12 +231,6 @@ export class RegistrationList implements OnDestroy {
   canConvert(){const lines=this.conversion?.preview.lines??[];return lines.some(l=>!l.sportingTeamId)&&lines.every(l=>!l.blocked);}
   applyConversion(){return this.task(async()=>{await this.post('/conversion',{category:this.convertCategory,entryId:this.convertEntry,preview:this.conversion!.token});await this.saved(this.convertEntry??undefined);});}
   categoryName(id:number){return this.board()?.categories.find(c=>c.id===id)?.name??'';}
-  saveConfirmation(){
-    return this.task(async()=>{
-      await this.post('/confirmation',{version:this.board()!.confirmation.version,afterPayment:this.afterPayment});
-      await this.saved();
-    });
-  }
   editPolicy(o?:Category){const b=this.board()!;this.policyId=o?.id??null;this.policy=o?{...o}:{capacity:b.defaultCapacity,inheritCapacity:false,
     waitingList:b.defaultWaitingList,waitingLimit:b.defaultWaitingLimit,inheritWaitingLimit:false,offerMinutes:b.defaultOfferMinutes};this.mode.set('policy');}
   savePolicy(){return this.task(async()=>{const p=this.policy;await this.post('/settings',{capacity:p.capacity,inheritCapacity:p.inheritCapacity,waitingList:p.waitingList,

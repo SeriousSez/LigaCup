@@ -433,7 +433,7 @@ def review(pw, password, site):
             def check_mixed():
                 fees=page.locator('app-registration-fees')
                 expect(fees).to_contain_text(re.compile(r'Gebyr for tildelte pladser\s*400\s*kr'))
-                expect(fees).to_contain_text(re.compile(r'Muligt gebyr ved tilbud om plads\s*800\s*kr'))
+                expect(fees).to_contain_text(re.compile(r'Gebyr, hvis alle ventelistehold accepterer en plads\s*800\s*kr'))
                 expect(page.locator('[data-state=Waiting]')).to_have_count(2)
                 expect(page.locator('[data-state=Submitted]')).to_have_count(1)
             check_mixed()
@@ -467,6 +467,7 @@ def review(pw, password, site):
                 page.locator('app-adult-fields input').nth(index).fill(value)
             button('Gennemse tilmelding').click()
             expect(page.locator('.total')).to_contain_text(re.compile(r'0\s*kr'))
+            expect(page.locator('.line .money')).to_have_text('Gratis')
             button('Send tilmelding').click()
             expect(page.locator('.reference')).to_be_visible()
             expect(page.locator('.total')).to_contain_text(re.compile(r'0\s*kr'))
@@ -490,6 +491,11 @@ def review(pw, password, site):
             expect(page.locator('.numbers')).to_be_visible()
             assert credentials()['username']==participant['username']
             evidence['combined']='same session opens organizer and participant workspaces'
+            goto('/admin/org/plan/'+park+'/registration','.terms')
+            assert not page.locator('app-registration-settings,.confirmation-settings,.payment-settings').count()
+            goto('/admin/tournaments/'+park+'/registrations','.metrics')
+            expect(page.locator('.filters app-select')).to_have_count(2)
+            assert not page.locator('.confirmation-settings,.payment-settings').count()
             goto('/account','.numbers')
             button('Kontoindstillinger').click()
             shot('16-settings')

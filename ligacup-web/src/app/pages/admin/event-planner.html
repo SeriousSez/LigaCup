@@ -154,5 +154,8 @@
   <button class="outlined" [class.primary]="editor && step!==5 || step === 5 && d.publication === 'Published'" [disabled]="busy() || !!creatingVenue || addingContact" (click)="save()">{{ recoveryNeeded ? tr('Kontrollér lagring','Recover save') : !editor && d.publication==='Draft' ? tr('Gem kladde','Save draft') : t().commercial.save }}</button>
   @if(!editor && step<5){<button class="primary" [disabled]="blocked() || stepIssues(step).length>0" (click)="go(step+1)">{{ tr('Næste','Next') }} →</button>}
   <span role="status">{{ busy()?t().workspace.saving:dirty()?tr('Ikke-gemte ændringer','Unsaved changes'):message() }}</span></footer>
+  @if(editor===3 && id && auth.organization()?.role==='Owner'){
+    <app-registration-settings [slug]="slug" />
+  }
 }
 @if(error()){<p role="alert">{{ error() }}</p>}
