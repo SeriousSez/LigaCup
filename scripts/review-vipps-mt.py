@@ -111,7 +111,7 @@ def exercise(args, key, pw, password, site, restart):
         config = base.API + "/api/admin/payments/configuration" + ("/vipps" if key else "")
         require(owner.request.post(config, data=dict(active=True, currencies=["DKK"]), headers=headers).ok)
         if not key:
-            guest(browser, base, multi=True, method="Start checkout")
+            guest(browser, base, multi=True, method="Simulation")
             restart()
             print("PASS  Local HTTPS, synthetic guest, DKK 757.25, simulation and restart. No MT requests.")
             return
@@ -137,7 +137,7 @@ def exercise(args, key, pw, password, site, restart):
             raise TimeoutError()
 
         for scenario in ["cancel", "approve"] + (["expiry"] if args.expiry else []):
-            ctx, page, panel = guest(browser, base, multi=scenario == "approve", method="Pay with MobilePay")
+            ctx, page, panel = guest(browser, base, multi=scenario == "approve", method="MobilePay")
             with page.expect_response(lambda r: r.url.startswith(base.API + "/api/payments/") and
                                       r.url.endswith("/command") and r.request.method == "POST", timeout=45000) as receipt:
                 panel.locator("button.primary").click()

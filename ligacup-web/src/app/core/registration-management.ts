@@ -21,12 +21,13 @@ export interface Category extends Policy {
   remaining:number|null; over:number; activeOffers:number;
 }
 export interface CapacityBoard {
+  confirmation:{version:number;afterPayment:boolean};
   offersEnabled:boolean;
   version:number; defaultCapacity:number|null; defaultWaitingList:boolean; defaultWaitingLimit:number|null;
   defaultOfferMinutes:number; categories:Category[];
   metrics:{registered:number;available:number|null;waiting:number;offered:number;occupied:number;reserved:number;cancelled:number};
 }
-export interface EntryPage {rows:ManagedEntry[];count:number;positions:Record<number,number>}
+export interface EntryPage {payments:Record<number,import('./payment').EntryPayment>|null;rows:ManagedEntry[];count:number;positions:Record<number,number>}
 export interface TransferPreview {token:string;preview:{from:string;to:string;remaining:number|null;availability:string;
   result:Allocation;feeMinor:number;currency:string;originalFeeMinor:number;originalCurrency:string;blocked:string|null}}
 export interface ConversionPreview {token:string;preview:{competition:string;create:boolean;category:string;

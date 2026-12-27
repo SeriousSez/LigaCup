@@ -24,6 +24,11 @@ internal static class PaymentModel
     internal static void Configure(ModelBuilder model)
     {
         const DeleteBehavior keep = DeleteBehavior.Restrict;
+        model.Entity<RegistrationConfirmation>().HasOne<Tournament>().WithOne()
+            .HasForeignKey<RegistrationConfirmation>(p => p.TournamentId).OnDelete(keep);
+        model.Entity<CheckoutRecovery>().HasOne<RegistrationFinance>().WithOne()
+            .HasForeignKey<CheckoutRecovery>(r => r.RegistrationId).OnDelete(keep);
+
         var config = model.Entity<MerchantConfiguration>();
         config.HasOne<Organization>().WithMany().HasForeignKey(c => c.OrganizationId).OnDelete(keep);
         config.HasIndex(c => new { c.OrganizationId, c.Realm, c.Provider, c.Id });

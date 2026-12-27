@@ -18,15 +18,18 @@
         <a class="action secondary" [routerLink]="['/admin/tournaments',slug,'registrations']">{{ s().list }} →</a>
       } @else {
         <p>{{ linked()?(accounts.da()?'Oplys referencen, når du kontakter arrangøren.':'Include the reference when contacting the organizer.'):s().nextSteps }}</p>
-        @if(saved.paymentEnabled){
-          <app-payment-panel [reference]="saved.reference" [access]="linked() ? '' : guestAccess" [expanded]="true"/>
+        @if(saved.paymentEnabled && hasFee(saved.totals)){
+          <a class="action primary" [routerLink]="['/checkout',saved.reference]">{{accounts.da()?'Gå til betaling':'Go to checkout'}}</a>
         } @else if(hasFee(saved.totals)){<p>{{ s().payment }}</p>}
         @for(email of saved.event.contacts; track email){<a class="address" [href]="'mailto:'+email">{{ email }}</a>}
       }
     </section>
   } @else {
     @if(previous(); as saved){
-      <app-payment-panel [reference]="saved.reference" [access]="saved.access"/>
+      <button type="button" class="outlined" (click)="resume(saved)">{{accounts.da()?'Se tidligere tilmelding':'View previous registration'}} · {{saved.reference}}</button>
+    }
+    @if(!manual && accounts.enabled() && !accounts.staging() && !linked()){
+      <a routerLink="/checkout/recover">{{accounts.da()?'Find din gæstetilmelding':'Find your guest registration'}}</a>
     }
     <p class="eyebrow">{{ listing()?.title }}</p><h1>{{ manual ? (i.language()==='da'?'Manuel tilmelding':'Manual registration') : s().action }}</h1>
     @if (mode()==='expired') {

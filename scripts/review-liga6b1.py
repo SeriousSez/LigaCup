@@ -52,13 +52,14 @@ def review(pw, password, media, *, mobilepay=False):
                     status = "Cancelled"
                 balance = dict(amountMinor=35000, capturedMinor=35000 if status == "Paid" else 0,
                                dueMinor=0 if status == "Paid" else 35000, currency="DKK", refundedMinor=0)
-                data = dict(testMode=True, state=status, revision="fixture", canAct=True, provider=provider,
+                method = "mobilepay" if mobilepay else "card"
+                data = dict(testMode=True, method=method, guest=True, history=[], title="Forårscup", state=status, revision="fixture", canAct=True, provider=provider,
                             checkout=handle if status in ("Pending","Authorized") else None, checkoutCurrency="DKK",
                             expiresUtc="2026-12-27T13:15:00Z", receipts=None,
                             redirect=destination if status == "Pending" else None,
                             lines=[dict(balance, name="Fjord IF Blå", category="U11", pricingModel="PerTeam",
                                         quantity=1, unitPriceMinor=35000, allocation="Submitted", creditMinor=0)],
-                            totals=[dict(balance, providers=[dict(provider=provider, reservationMinutes=15)])])
+                            totals=[dict(balance, providers=[dict(provider=provider, methods=[method], reservationMinutes=15)])])
                 route.fulfill(json=data, headers={"access-control-allow-origin": base.WEB,
                               "access-control-allow-credentials": "true", "cache-control": "private, no-store"})
 
@@ -102,7 +103,7 @@ def review(pw, password, media, *, mobilepay=False):
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
                 panel.screenshot(path=base.OUT / (language + "-" + stage + ".png"), animations="disabled")
             if mobilepay:
-                expect(panel.locator("button.primary")).to_contain_text("MobilePay")
+                expect(panel.locator(".method")).to_contain_text("MobilePay")
                 shot("due")
             with page.expect_request(checkout):
                 panel.locator("button.primary").click()

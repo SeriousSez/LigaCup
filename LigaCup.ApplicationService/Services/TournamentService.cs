@@ -245,6 +245,7 @@ public class TournamentService(LigaCupContext dbContext)
         await dbContext.Set<ParticipationOffering>().Where(o => o.CompetitionId == tournament.Id)
             .ExecuteUpdateAsync(set => set.SetProperty(o => o.CompetitionId, (int?)null), cancellationToken);
         // Scope was resolved above under the writer lock. Use the exact parent key for this set-based delete.
+        await dbContext.Set<RegistrationConfirmation>().Where(p => p.TournamentId == tournament.Id).ExecuteDeleteAsync(cancellationToken);
         await dbContext.Matches.IgnoreQueryFilters().Where(m => m.TournamentId == tournament.Id).ExecuteDeleteAsync(cancellationToken);
         dbContext.Tournaments.Remove(tournament);
         await dbContext.SaveChangesAsync(cancellationToken);

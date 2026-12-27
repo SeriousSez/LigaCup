@@ -33,6 +33,8 @@ const accountGuard: CanActivateFn = async (route,state) => {
 };
 
 export const routes: Routes = [
+    { path: 'checkout/recover', loadComponent: () => import('./shared/guest-recovery').then(m => m.GuestRecovery) },
+    { path: 'checkout/:reference', loadComponent: () => import('./shared/payment-return').then(m => m.Checkout) },
     { path: 'payment/:handle/:outcome', loadComponent: () => import('./shared/payment-return').then(m => m.PaymentReturn) },
     { path: 'payment', loadComponent: () => import('./shared/payment-return').then(m => m.PaymentReturn) },
     ...['signup','forgot','verify','reset','confirm-email'].map(action=>({

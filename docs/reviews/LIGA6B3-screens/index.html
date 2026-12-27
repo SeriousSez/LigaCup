@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="da">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIGA CUP · LIGA6B3</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f6f1;color:#123629;font:16px/1.5 system-ui,sans-serif}
+  main{max-width:1700px;margin:auto;padding:clamp(12px,3vw,44px)}
+  header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header{justify-content:space-between}
+  h1{font-size:clamp(21px,3vw,34px);letter-spacing:-.04em;margin:0}
+  p{margin:8px 0 22px}
+  select,button{padding:10px 14px;min-height:44px;background:white;color:inherit;font:inherit;border:1px solid #9aae9d;border-radius:10px;max-width:100%}
+  button{font-weight:700;cursor:pointer;min-width:50px}
+  button[aria-pressed=true]{background:#14362a;color:white}
+  button:disabled{opacity:.45}
+  button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #2469b5;outline-offset:3px}
+  #step{flex:1;min-width:min(100%,240px);font-weight:600}
+  #next{background:#c9f962}
+  section{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,1fr);gap:clamp(10px,2vw,30px);align-items:start}
+  a{color:inherit;text-underline-offset:4px;font-weight:600;display:block;padding:18px 0}
+  img{display:block;width:100%;margin-top:12px;border:1px solid #cfdbd0;border-radius:8px}
+  @media(max-width:850px){section{grid-template-columns:1fr}#phone img{max-width:390px}#phone{grid-row:1}}
+</style>
+<main>
+  <header>
+    <h1>LIGA CUP · <span id="heading"></span></h1>
+    <div><button id="da" lang="da">Dansk</button> <button id="en" lang="en">English</button></div>
+  </header>
+  <p id="context"></p>
+  <nav>
+    <select id="step"></select>
+    <button id="previous">←</button>
+    <button id="next">→</button>
+  </nav>
+  <section>
+    <a id="wide"><span></span><img alt=""></a>
+    <a id="phone"><span></span><img alt=""></a>
+  </section>
+</main>
+<script>
+const scenes = [
+  ['registration-review','Gennemse tilmelding','Review registration'],
+  ['checkout','Betaling','Checkout'],
+  ['method-selection','Valg af betalingskort','Card selection'],
+  ['card','Betalingskort i simulatoren','Simulated card approval'],
+  ['failed','Mislykket betaling og nyt forsøg','Failure and retry'],
+  ['mobilepay','MobilePay i simulatoren','Simulated MobilePay approval'],
+  ['guest-recovery','Find en gæstetilmelding','Find a guest registration'],
+  ['guest-exchange','Åbn gæstetilmeldingen','Open the guest registration'],
+  ['unresolved','Afbrudt svar','Interrupted response'],
+  ['awaiting-organizer','Betalt, afventer bekræftelse','Paid, awaiting organizer'],
+  ['expired','Udløbet reservation','Expired reservation'],
+  ['confirmation-settings','Bekræftelse af tilmeldinger','Confirmation settings'],
+  ['processing','Betaling behandles','Checking payment'],
+  ['automatic-confirmation','Automatisk bekræftelse','Automatic confirmation'],
+  ['success','Betalingsoversigt efter genindlæsning','Success after reload'],
+  ['my-registrations','Mine tilmeldinger','My registrations'],
+  ['organizer','Holdtilmeldinger','Team registrations'],
+  ['payment-filter','Filtrering efter betaling','Payment filter'],
+  ['registration-details','Holdoplysninger','Registration details'],
+  ['payment-details','Betalingsoplysninger','Payment details'],
+  ['refunded','Refunderet betaling','Refunded payment']
+];
+const el=id=>document.getElementById(id);
+let index=Math.max(0,scenes.findIndex(s=>s[0]===location.hash.slice(1)));
+function show(i=index,lang=document.documentElement.lang){
+  index=i;
+  document.documentElement.lang=lang;
+  const da=lang==='da';
+  const col=da?1:2;
+  el('da').setAttribute('aria-pressed',String(da));
+  el('en').setAttribute('aria-pressed',String(!da));
+  el('heading').textContent=da?'Tilmelding og betaling':'Registration and checkout';
+  el('context').textContent=da?'Skærmbilleder fra den lokale app med fiktive hold og testbetalinger. Vælg et billede for at se det i fuld størrelse.':
+    'Local app screenshots with synthetic teams and simulated payments. Select an image to view it at full size.';
+  el('step').setAttribute('aria-label',da?'Skærmbillede':'Screen');
+  el('step').replaceChildren(...scenes.map((s,n)=>new Option((n+1)+' / '+scenes.length+'   ·   '+s[col],n,false,n===index)));
+  el('previous').disabled=index===0;
+  el('next').disabled=index===scenes.length-1;
+  el('previous').setAttribute('aria-label',da?'Forrige':'Previous');
+  el('next').setAttribute('aria-label',da?'Næste':'Next');
+  for(const [id,width,label] of [['wide',1366,'Desktop'],['phone',390,da?'Mobil':'Mobile']]){
+    const target=el(id),img=target.querySelector('img');
+    target.firstElementChild.textContent=label+' · '+width+' px ↗';
+    target.href=img.src=scenes[index][0]+'-'+lang+'-'+width+'.jpg';
+    img.alt=scenes[index][col]+' · '+label;
+  }
+}
+el('step').onchange=e=>show(Number(e.target.value));
+el('next').onclick=()=>show(index+1);
+el('previous').onclick=()=>show(index-1);
+for(const lang of ['da','en']) el(lang).onclick=()=>show(index,lang);
+show();
+</script>
+</html>

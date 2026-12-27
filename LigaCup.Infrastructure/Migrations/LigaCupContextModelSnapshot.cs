@@ -80,6 +80,35 @@ namespace LigaCup.Infrastructure.Migrations
                     b.ToTable("AllocationChange");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.CheckoutRecovery", b =>
+                {
+                    b.Property<int>("RegistrationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccessDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("AccessExpiresUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LinkDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LinkExpiresUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RegistrationId");
+
+                    b.ToTable("CheckoutRecovery");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.CommandReceipt", b =>
                 {
                     b.Property<string>("Id")
@@ -1325,6 +1354,22 @@ namespace LigaCup.Infrastructure.Migrations
                     b.ToTable("RegisteredTeams");
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationConfirmation", b =>
+                {
+                    b.Property<int>("TournamentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AfterPayment")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TournamentId");
+
+                    b.ToTable("RegistrationConfirmation");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationFinance", b =>
                 {
                     b.Property<int>("RegistrationId")
@@ -1813,6 +1858,15 @@ namespace LigaCup.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.CheckoutRecovery", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.RegistrationFinance", null)
+                        .WithOne()
+                        .HasForeignKey("LigaCup.Domain.Entities.CheckoutRecovery", "RegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.CommandReceipt", b =>
                 {
                     b.HasOne("LigaCup.Domain.Entities.Organization", null)
@@ -2148,6 +2202,15 @@ namespace LigaCup.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Registration");
+                });
+
+            modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationConfirmation", b =>
+                {
+                    b.HasOne("LigaCup.Domain.Entities.Tournament", null)
+                        .WithOne()
+                        .HasForeignKey("LigaCup.Domain.Entities.RegistrationConfirmation", "TournamentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LigaCup.Domain.Entities.RegistrationFinance", b =>

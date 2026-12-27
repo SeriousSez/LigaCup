@@ -131,17 +131,32 @@
 
 <ng-template #rows let-items>
   @for(e of items;track e.id){
-    <article class="card stack" [class.offer]="e.canDecide">
+    <article class="card stack registration-entry" [class.offer]="e.canDecide">
       <div class="spread"><h3>{{e.title}}</h3><app-registration-status [state]="e.status"/></div>
       <p><strong class="team-name">{{e.name}}</strong> · {{e.category}} @if(e.tournamentDateUtc){ · {{e.tournamentDateUtc|date:'mediumDate':undefined:a.i.locale()}}}</p>
       @if(e.status==='Offered' && e.expiresUtc){
         <strong class="deadline">{{cap().expiry}} {{e.expiresUtc|date:'mediumDate':undefined:a.i.locale()}} · {{e.expiresUtc|date:'shortTime':undefined:a.i.locale()}}</strong>
       }
       @if(panel()===2 || e.canDecide){
-        <p>{{feeLabel(e)}} · {{price(e,a.i.locale())}}
-          @if(e.status==='Waiting'){<br>{{cap().noDue}}}</p>
         <small>{{e.reference}} · {{da()?'Tilmeldt':'Registered'}} {{e.createdUtc|date:'mediumDate':undefined:a.i.locale()}}</small>
-        @if(e.paymentEnabled){<app-payment-panel [reference]="e.reference"/>}
+        @if(e.payment;as p){
+          <div class="spread payment">
+            <span>{{da()?'Betaling':'Payment'}} · <strong>{{paymentLabel(p.state,a.i.language())}}</strong>
+              @if(p.state==='PartiallyPaid'){ · {{da()?'Rest':'Due'}} }
+              @if(p.dueMinor || p.capturedMinor){ {{price({feeMinor:p.dueMinor||p.refundedMinor||p.capturedMinor,currency:e.currency},a.i.locale())}} }
+            </span>
+            @if(e.paymentEnabled && p.canPay){
+              <a class="action primary" [routerLink]="['/checkout',e.reference]">{{p.state==='Pending'?(da()?'Fortsæt betaling':'Continue payment'):(da()?'Gå til betaling':'Go to checkout')}}</a>
+            } @else if(e.paymentEnabled && p.state!=='Free'){
+              <a [routerLink]="['/checkout',e.reference]">{{da()?'Se betaling':'Payment details'}}</a>
+            }
+          </div>
+          @if(p.state==='ReconciliationRequired' || p.state==='Pending'){
+            <small>{{da()?'Betal ikke igen. Tjek status for den igangværende betaling.':'Do not pay again. Check the existing payment.'}}</small>
+          }
+          @if(p.state==='Unavailable' || e.status==='Waiting'){<small>{{feeLabel(e)}} · {{price(e,a.i.locale())}}</small>}
+        } @else {<small>{{feeLabel(e)}} · {{price(e,a.i.locale())}}</small>}
+        @if(e.status==='Waiting'){<small>{{cap().noDue}}</small>}
       }
       @if(e.canDecide){
         <div class="row"><button class="primary" (click)="decide(e,'accept',da()?'Acceptér plads':'Accept place')">{{da()?'Acceptér plads':'Accept place'}}</button>

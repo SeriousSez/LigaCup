@@ -16,10 +16,15 @@ PREFIX = [
     "20261213034310_OrganizerRegistrationManagement",
     "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions",
     "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
+    "20261223152020_SharedPayments",
 ]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261223152020_SharedPayments"]
+MIGRATIONS = ["20261227153946_UnifiedCheckout"]
 NEW_TABLES = {
+    "CheckoutRecovery": set("RegistrationId ContactDigest LinkDigest LinkExpiresUtc AccessDigest AccessExpiresUtc".split()),
+    "RegistrationConfirmation": set("TournamentId AfterPayment Version".split()),
+}
+FINANCE_TABLES = {
     "MerchantConfiguration": set("Id OrganizationId Realm Mode Onboarding Active Provider Merchant Methods Currencies CredentialReference SigningKeyReference Callback ReservationMinutes ActorId AtUtc".split()),
     "RegistrationFinance": set("RegistrationId Realm GuestDigest".split()),
     "SimulatedResult": set("ProviderKey ProviderReference Merchant Realm State AmountMinor Currency AtUtc".split()),
@@ -84,6 +89,7 @@ def check_upgrade(query):
 
 # Ordered column lists include composite keys that bind financial records to one enrollment.
 INDEXES = """
+CheckoutRecovery PK RegistrationId
 MerchantConfiguration IX OrganizationId,Realm,Provider,Id
 MerchantConfiguration PK Id
 ObligationChange PK Id
@@ -113,11 +119,13 @@ PaymentOperation IX CompletedUtc
 PaymentOperation PK Id
 PaymentOperation UQ ProviderKey
 PaymentOperation UQ RegistrationId,RequestKey
+RegistrationConfirmation PK TournamentId
 RegistrationFinance PK RegistrationId
 SimulatedResult IX ProviderReference
 SimulatedResult PK ProviderKey
 """
 FOREIGN_KEYS = """
+CheckoutRecovery RegistrationId RegistrationFinance RegistrationId
 MerchantConfiguration OrganizationId Organizations Id
 ObligationChange ObligationId PaymentObligation Id
 PaymentAllocation AttemptId,RegistrationId PaymentAttempt Id,RegistrationId
@@ -130,6 +138,7 @@ PaymentMovement AttemptId,ObligationId PaymentAllocation AttemptId,ObligationId
 PaymentObligation RegisteredTeamId RegisteredTeams Id
 PaymentObligation RegistrationId RegistrationFinance RegistrationId
 PaymentOperation AttemptId,RegistrationId PaymentAttempt Id,RegistrationId
+RegistrationConfirmation TournamentId Tournaments Id
 RegistrationFinance RegistrationId Registrations Id
 """
 CHECKS = """
@@ -144,7 +153,7 @@ PaymentOperation CK_Operation_Amount (AmountMinor between 1 and 42949672940)
 
 
 def check_financial_schema(query):
-    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES))
+    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES | FINANCE_TABLES))
 
     def rows(sql):
         return sorted(line.replace("`", "").replace("\t", " ") for line in query(sql).decode("ascii").splitlines())
@@ -213,6 +222,7 @@ def rehearse(name, base, env, database, folder, executable):
     upgraded = catalog(query)
     expected = {name: set(columns) for name, columns in tables.items()}
     require(not set(expected).intersection(NEW_TABLES), "Unexpected source payment schema")
+    require(all(expected.get(k) == v for k, v in FINANCE_TABLES.items()), "Unexpected baseline payment schema")
     expected.update(NEW_TABLES)
     require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")

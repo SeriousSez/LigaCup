@@ -94,7 +94,13 @@ public class CommercialTests
         foreach (var path in new[] { "/api/listings/local-event", "/api/tournaments/local-event" })
             Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(editor)).StatusCode);
+        await factory.InDb(async db =>
+        {
+            db.Add(new RegistrationConfirmation { TournamentId = 10, Version = 1, AfterPayment = true });
+            await db.SaveChangesAsync();
+        });
         (await owner.DeleteAsync("/api/admin/tournaments/10")).EnsureSuccessStatusCode();
+        await factory.InDb(async db => Assert.False(await db.Set<RegistrationConfirmation>().AnyAsync(p => p.TournamentId == 10)));
         var preserved = (await owner.GetFromJsonAsync<JsonObject>(editor))!;
         Assert.Null(preserved["offerings"]![1]!["competitionId"]);
         Assert.Equal(18000, (int?)preserved["offerings"]![1]!["feeMinor"]);

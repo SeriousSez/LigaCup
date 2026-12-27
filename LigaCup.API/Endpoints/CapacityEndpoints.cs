@@ -11,6 +11,7 @@ namespace LigaCup.API.Endpoints;
 
 public record CapacitySettings(int Version, int? OfferingId, bool InheritCapacity, int? Capacity,
     bool? WaitingList, bool InheritWaitingLimit, int? WaitingLimit, int? OfferMinutes);
+public record ConfirmationSettings(int Version, bool AfterPayment);
 public record OfferDecision(string Credential, string Action);
 
 internal static class CapacityEndpoints
@@ -20,6 +21,21 @@ internal static class CapacityEndpoints
         var admin = app.MapGroup("/api/admin/registrations/{slug}").RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Edit));
         admin.MapPost("/capacity", Dashboard);
+        admin.MapPost("/confirmation", async (string slug, ConfirmationSettings input, LigaCupContext db, CancellationToken ct) =>
+        {
+            var listing = await Listing(slug, db, ct);
+            var policy = await db.Set<RegistrationConfirmation>().SingleOrDefaultAsync(p => p.TournamentId == listing.TournamentId, ct);
+            if ((policy?.Version ?? 0) != input.Version) return Results.Conflict();
+            if (policy == null)
+            {
+                policy = new RegistrationConfirmation { TournamentId = listing.TournamentId };
+                db.Add(policy);
+            }
+            policy.AfterPayment = input.AfterPayment;
+            policy.Version++;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new ConfirmationSettings(policy.Version, policy.AfterPayment));
+        }).WithMetadata(new OrganizationPolicy(Permission.Settings, true));
         admin.MapPost("/settings", Settings).WithMetadata(new OrganizationPolicy(Permission.Edit, true));
         admin.MapPost("/{reference}/cancel", (string slug, string reference, LigaCupContext db, CancellationToken ct) =>
             Cancel(slug, reference, null, db, ct));
@@ -59,6 +75,8 @@ internal static class CapacityEndpoints
             cancelled = await registrations.CountAsync(r=>r.Status==RegistrationStatus.Cancelled,ct)
         };
         return Results.Ok(new {
+            confirmation = await db.Set<RegistrationConfirmation>().Where(p => p.TournamentId == l.TournamentId)
+                .Select(p => new ConfirmationSettings(p.Version, p.AfterPayment)).SingleOrDefaultAsync(ct) ?? new ConfirmationSettings(0, false),
             metrics, launch.OffersEnabled, l.Version, l.DefaultCapacity, l.DefaultWaitingList, l.DefaultWaitingLimit, l.DefaultOfferMinutes,
             categories = l.Offerings.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => {
                 var c = counts.GetValueOrDefault(o.Id);

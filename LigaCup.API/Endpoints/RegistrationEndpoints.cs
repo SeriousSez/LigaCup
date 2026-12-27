@@ -45,6 +45,9 @@ public static class RegistrationEndpoints
         options.AddPolicy("sign-in", http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        options.AddPolicy("guest-recovery", http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 12, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
         options.AddPolicy("account", http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));

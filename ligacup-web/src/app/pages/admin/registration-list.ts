@@ -16,6 +16,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { SelectField } from '../../shared/select-field';
 import { AdultFields } from '../tournament/adult-fields';
 import { AuthService } from '../../core/auth.service';
+import { paymentLabel, PaymentState } from '../../core/payment';
 import { PaymentPanel } from '../../shared/payment-panel';
 
 type Panel = 'detail'|'correct'|'transfer'|'convert'|'policy'|'decision';
@@ -76,7 +77,7 @@ export class RegistrationList implements OnDestroy {
   readonly categoryLabel=computed(()=>this.tr('Række','Category'));
   readonly sortOptions=computed(()=>[
     {value:'name',label:this.tr('Hold','Team')},{value:'club',label:this.s().club},{value:'category',label:this.categoryLabel()},
-    {value:'country',label:this.s().country},{value:'status',label:'Status'},{value:'date',label:this.tr('Tilmeldingsdato','Registration date')},
+    {value:'country',label:this.s().country},{value:'status',label:'Status'},{value:'date',label:this.tr('Tilmeldt','Registered')},
     {value:'fee',label:this.tr('Gebyr','Fee')}
   ]);
   private readonly capacityPreference=signal<boolean|null>(null);
@@ -88,6 +89,11 @@ export class RegistrationList implements OnDestroy {
   readonly mode=signal<Panel|null>(null);
   readonly error=signal(''); readonly busy=signal(false); readonly loading=signal(false);
   readonly changed=signal(false);
+  readonly paymentLabel=paymentLabel;
+  readonly paymentOptions=computed(()=>[{value:'',label:this.tr('Alle betalingsstatusser','All payment statuses')},
+    ...(['Outstanding','Pending','Paid','PartiallyPaid','PartiallyRefunded','Refunded','ReconciliationRequired','Free','Unavailable','NothingDue','Expired'] as PaymentState[])
+      .map(value=>({value,label:paymentLabel(value,this.i.language())}))]);
+  payment=''; afterPayment=false;
   search=''; status=''; category:number|null=null; sort='date'; desc=true; page=1; size=25;
   readonly statuses:Allocation[]=['Submitted','Accepted','Waiting','Offered','CheckoutReserved','Cancelled','Declined','Expired'];
   readonly categoryOptions=computed(()=>[{value:null,label:this.tr('Alle rækker','All categories')},...(this.board()?.categories??[]).map(o=>({value:o.id,label:o.name}))]);
@@ -115,7 +121,7 @@ export class RegistrationList implements OnDestroy {
       this.capacityPreference.set(preference===null?null:preference==='open');
       this.scope++; this.queryId++; clearTimeout(this.timer); this.close(); this.board.set(null);this.pageData.set(null);
       void this.loadSimulation(this.scope);
-      this.page=1;this.category=null;this.status='';this.search='';void this.refresh();
+      this.page=1;this.category=null;this.status='';this.payment='';this.search='';void this.refresh();
     });});
   }
   ngOnDestroy(){this.scope++; this.queryId++;clearTimeout(this.timer);}
@@ -140,6 +146,7 @@ export class RegistrationList implements OnDestroy {
     const labels:Record<string,string>={manual:this.tr('Oprettet af arrangør','Added by organizer'),submitted:this.s().received,
       correct:this.tr('Oplysninger rettet','Information corrected'),transfer:this.tr('Flyttet til anden række','Category transferred'),
       convert:this.tr('Hold overført til turneringen','Team transferred to tournament'),withdraw:this.tr('Hold trukket fra turneringen','Team withdrawn from tournament'),
+      confirmedAfterPayment:this.tr('Plads bekræftet efter betaling','Place confirmed after payment'),
       confirm:this.tr('Plads bekræftet af arrangør','Place confirmed by organizer'),cancel:this.c().cancelTeam,cancelAll:this.c().cancelAll,reject:this.tr('Hold afvist','Team rejected'),
       rejectAll:this.tr('Tilmelding afvist','Registration rejected')};
     return labels[action??'']??this.statusLabel(status);
@@ -185,7 +192,7 @@ export class RegistrationList implements OnDestroy {
   private post<T>(path:string,body:unknown={}){return firstValueFrom(this.http.post<T>(this.url+path,body));}
   async refresh(){
     const scope=this.scope;this.error.set('');
-    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);await this.load();
+    try{const b=await this.post<CapacityBoard>('/capacity?compact=true');if(scope!==this.scope)return;this.board.set(b);this.afterPayment=b.confirmation.afterPayment;await this.load();
       const id=Number(this.route.snapshot.queryParamMap.get('convert'));
       if(id && !this.conversion && b.categories.some(c=>c.id===id))await this.previewConversion(id);}
     catch(e){if(scope===this.scope)this.failure(e);}
@@ -193,7 +200,7 @@ export class RegistrationList implements OnDestroy {
   async load(){
     const request=++this.queryId;this.loading.set(true);
     try{
-      const params={q:this.search,status:this.status,...(this.category?{category:this.category}:{}),sort:this.sort,desc:this.desc,page:this.page,size:this.size};
+      const params={q:this.search,payment:this.payment,status:this.status,...(this.category?{category:this.category}:{}),sort:this.sort,desc:this.desc,page:this.page,size:this.size};
       const data=await this.post<EntryPage>('/entries/search',params);
       if(request!==this.queryId)return;
       if(this.page>1 && !data.rows.length){this.page=Math.max(1,Math.ceil(data.count/this.size));await this.load();return;}
@@ -209,6 +216,15 @@ export class RegistrationList implements OnDestroy {
   close(){this.mode.set(null);this.detail.set(null);this.error.set('');}
   async task(fn:()=>Promise<void>){if(this.busy())return;this.busy.set(true);this.error.set('');this.changed.set(false);
     try{await fn();}catch(e){this.failure(e);}finally{this.busy.set(false);}}
+  async paymentUpdated(id:number){
+    const scope=this.scope;
+    await this.refresh();
+    if(scope!==this.scope || this.detail()?.id!==id || this.mode()!=='detail')return;
+    try{
+      const latest=await this.post<EntryDetail>('/entries/'+id+'/detail');
+      if(scope===this.scope && this.detail()?.id===id && this.mode()==='detail')this.detail.set(latest);
+    }catch(e){if(scope===this.scope)this.failure(e);}
+  }
   async show(id:number){
     const scope=this.scope;
     const d=await this.post<EntryDetail>('/entries/'+id+'/detail');if(scope!==this.scope)return;
@@ -253,6 +269,12 @@ export class RegistrationList implements OnDestroy {
   canConvert(){const lines=this.conversion?.preview.lines??[];return lines.some(l=>!l.sportingTeamId)&&lines.every(l=>!l.blocked);}
   applyConversion(){return this.task(async()=>{await this.post('/conversion',{category:this.convertCategory,entryId:this.convertEntry,preview:this.conversion!.token});await this.saved(this.convertEntry??undefined);});}
   categoryName(id:number){return this.board()?.categories.find(c=>c.id===id)?.name??'';}
+  saveConfirmation(){
+    return this.task(async()=>{
+      await this.post('/confirmation',{version:this.board()!.confirmation.version,afterPayment:this.afterPayment});
+      await this.saved();
+    });
+  }
   editPolicy(o?:Category){const b=this.board()!;this.policyId=o?.id??null;this.policy=o?{...o}:{capacity:b.defaultCapacity,inheritCapacity:false,
     waitingList:b.defaultWaitingList,waitingLimit:b.defaultWaitingLimit,inheritWaitingLimit:false,offerMinutes:b.defaultOfferMinutes};this.mode.set('policy');}
   savePolicy(){return this.task(async()=>{const p=this.policy;await this.post('/settings',{capacity:p.capacity,inheritCapacity:p.inheritCapacity,waitingList:p.waitingList,

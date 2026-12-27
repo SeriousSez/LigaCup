@@ -119,7 +119,7 @@ export class App {
         this.registrationReturn.set(leaf.routeConfig?.path===':slug/registration' ? {returnUrl:event.urlAfterRedirects} : null);
         this.routePath.set(path);
         this.workspace.set(path === '/admin' || path.startsWith('/admin/'));
-        this.showGuide.set(!page && !path.startsWith('/account') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
+        this.showGuide.set(!page && !path.startsWith('/account') && !path.startsWith('/checkout/') && !path.startsWith('/payment') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
       });
   }
   protected skip(event: Event): void {

@@ -30,6 +30,7 @@ export interface ManagedTeam extends Profile {
 }
 export interface Entry extends Fee {
   paymentEnabled?: boolean;
+  payment?:import('./payment').EntryPayment;
   id:number; tournamentId:number; managedTeamId:number; name:string; category:string; title:string; reference:string;
   createdUtc:string; tournamentDateUtc:string|null; endsUtc:string|null; expiresUtc:string|null;
   slug:string|null; competition:string|null; schedule:string|null; status:Allocation; canCancel:boolean; canDecide:boolean;

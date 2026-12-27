@@ -11,7 +11,7 @@ spec=importlib.util.spec_from_file_location("workspace",Path(__file__).with_name
 workspace=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(workspace)
 base,registration,capacity=workspace.base,workspace.registration,workspace.capacity
-OUT=base.ROOT/"artifacts/liga5c-r1"
+OUT=base.ROOT/"artifacts/liga5c-r1-local"
 
 
 def seed(ctx,password,media):
@@ -71,8 +71,8 @@ def exercise(page,mobile):
     page.goto(base.WEB+capacity.OWNER)
     expect(toggle).to_have_attribute("aria-expanded","true")
     toggle.click()
-    page.get_by_role("link",name=re.compile(t("Tilføj hold","Add teams"))).click()
-    expect(page.get_by_role("heading",name=t("Tilføj hold","Add teams"))).to_be_visible()
+    page.get_by_role("link",name=re.compile(t("Opret manuel tilmelding","Create manual registration"))).click()
+    expect(page.get_by_role("heading",name=t("Manuel tilmelding","Manual registration"))).to_be_visible()
     page.go_back()
     expect(toggle).to_have_attribute("aria-expanded","false")
     search=page.get_by_role("searchbox")
@@ -97,11 +97,14 @@ def exercise(page,mobile):
     page.get_by_role("button",name="Elm 01",exact=True).click()
     body=dlg.locator(".dialog-body")
     expect(dlg.get_by_role("heading",name="Elm 01",exact=True)).to_be_visible()
+    for section in ("Sportslig deltagelse" if mobile else "Sporting participation",
+                    "Afslut deltagelse" if mobile else "End participation"):
+        dlg.locator("summary").filter(has_text=section).click()
     assert body.evaluate("el=>el.scrollHeight>el.clientHeight")
-    for action in dlg.locator("button:enabled").all():reachable(action)
+    for action in dlg.locator("button:enabled:visible").all():reachable(action)
     end=dlg.locator(".end-actions")
     expect(end.locator("button.danger")).to_have_count(4)
-    end.locator("h3").evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+    end.locator("h4").first.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
     shot("actions","Team management, sporting participation and destructive actions by scope")
     end.get_by_role("button",name=t("Afvis hele tilmeldingen","Reject entire registration")).click()
     expect(dlg.get_by_role("heading",name=t("Afvis hele tilmeldingen","Reject entire registration"))).to_be_visible()
@@ -140,6 +143,17 @@ def review(pw,password,media):
             page=capacity.owner_page(ctx,auth,"da" if mobile else "en")
             page.on("pageerror",lambda e:errors.append(str(e)))
             exercise(page,mobile)
+            if mobile:
+                page.get_by_role("button",name="Elm 01",exact=True).click()
+                dialog=page.get_by_role("dialog")
+                dialog.locator("summary").filter(has_text="Sportslig deltagelse").click()
+                dialog.get_by_role("button",name="Overfør til turnering",exact=True).click()
+                expect(dialog.locator(".conversion")).to_contain_text("Tilføjes")
+                dialog.get_by_role("button",name="Bekræft overførsel").click()
+                dialog.locator("summary").filter(has_text="Sportslig deltagelse").click()
+                expect(dialog.get_by_role("button",name="Træk hold fra turneringen")).to_be_visible()
+                dialog.locator("summary").filter(has_text="Historik").click()
+                expect(dialog.locator(".history")).to_contain_text("Hold overført til turneringen")
             ctx.close()
         configure(0,3,1440)
         offered=post("/entries/search",dict(status="Offered"))["rows"]
@@ -161,7 +175,7 @@ def review(pw,password,media):
             expect(offer.get_by_role("button",name="Accepter plads")).to_be_visible()
             if decision=="accept":registration.capture(offer,"anonymous-offer","Unauthenticated participant viewing a reserved place",viewport=True)
             offer.get_by_role("button",name="Accepter plads" if decision=="accept" else "Afslå plads").click()
-            expect(offer.locator(".badge")).to_have_text("Plads accepteret" if decision=="accept" else "Afvist")
+            expect(offer.locator("app-registration-status")).to_have_text("Bekræftet" if decision=="accept" else "Afvist")
             assert len(requests)==2 and all(r.method=="POST" and not r.header_value("authorization") and not r.header_value("cookie") for r in requests)
             assert offer.url==base.WEB+"/registration/place-offer" and not anon.cookies()
             registration.capture(offer,"anonymous-"+decision,"Anonymous participant outcome · "+decision,viewport=True)

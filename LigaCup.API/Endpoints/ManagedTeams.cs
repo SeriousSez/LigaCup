@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LigaCup.API.Payments;
 using LigaCup.ApplicationService.Services;
 using LigaCup.ApplicationService.Security;
 using LigaCup.Domain.Entities;
@@ -184,9 +185,15 @@ internal static class ManagedTeams
         return db.RegisteredTeams.Where(e => e.ManagedTeamId != null && memberships.Any(m => m.ManagedTeamId == e.ManagedTeamId));
     }
 
-    private static async Task<IResult> Entries(HttpContext h, LigaCupContext db, RegistrationLaunch launch, CancellationToken ct)
+    private static async Task<IResult> Entries(HttpContext h, LigaCupContext db, PaymentPolicy policy, RegistrationLaunch launch, CancellationToken ct)
     {
         var now = db.Now();
+        var actor = h.AccountId();
+        var memberships = Memberships(db, actor);
+        var authorized = Mine(db, actor).Where(e => e.Registration.Source == RegistrationSource.Online &&
+            db.Organizations.Any(o => o.Id == e.Registration.OrganizationId && o.IsActive) &&
+            e.Registration.Entries.All(t => t.SubmittedById == actor && memberships.Any(m => m.ManagedTeamId == t.ManagedTeamId)));
+        var payments = await EntryPayments.Read(db, policy, authorized, now, ct);
         var rows = await (from e in Mine(db, h.AccountId()).AsNoTracking()
             orderby e.Registration.CreatedUtc descending, e.Id
             select new { entry = e, e.Registration.Reference, e.Registration.CreatedUtc, e.Registration.TournamentId,
@@ -207,7 +214,7 @@ internal static class ManagedTeams
             var status = e.Allocation is AllocationStatus.Offered or AllocationStatus.CheckoutReserved && e.ExpiresUtc <= now
                 ? AllocationStatus.Expired : e.Allocation;
             var allowed = launch.PublicEnabled;
-            return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor, r.paymentEnabled,
+            return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor, paymentEnabled = r.paymentEnabled && payments.ContainsKey(e.Id), payment = payments.GetValueOrDefault(e.Id),
                 e.CurrentPlayers, status, e.ExpiresUtc, r.Reference, r.CreatedUtc, info.Title, info.TournamentDateUtc, info.EndsUtc,
                 r.TournamentId, r.slug, r.competition, r.schedule,
                 canCancel = allowed && e.SportingTeamId == null && status is AllocationStatus.Submitted or AllocationStatus.Waiting or AllocationStatus.Accepted,

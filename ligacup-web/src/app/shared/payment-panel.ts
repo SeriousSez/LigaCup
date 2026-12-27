@@ -1,49 +1,39 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { price } from '../core/commercial';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { Allocation } from '../core/registration';
-import { capacityText } from '../core/i18n/capacity';
+import { AuthService } from '../core/auth.service';
 
-const states = {
-  Outstanding: ['Afventer betaling', 'Awaiting payment'],
-  Pending: ['Betaling i gang', 'Payment pending'],
-  Authorized: ['Beløb reserveret', 'Payment authorized'],
-  Paid: ['Betalt', 'Paid'],
-  PartiallyPaid: ['Delvist betalt', 'Partially paid'],
-  Cancelled: ['Annulleret', 'Cancelled'],
-  Expired: ['Reservation udløbet', 'Reservation expired'],
-  Failed: ['Betaling mislykkedes', 'Payment failed'],
-  Refunded: ['Refunderet', 'Refunded'],
-  RefundPending: ['Afventer refundering', 'Refund pending'],
-  PartiallyRefunded: ['Delvist refunderet', 'Partially refunded'],
-  Free: ['Gratis deltagelse', 'Free participation'],
-  NothingDue: ['Intet at betale nu', 'Nothing due now'],
-  ReconciliationRequired: ['Skal kontrolleres', 'Needs review'],
-};
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { faCircleCheck, faClock, faCreditCard, faLock, faCalendarDays } from '@fortawesome/free-solid-svg-icons';
+import { RouterLink } from '@angular/router';
+import { RegistrationStatus } from './registration-status';
+import { Balance, Choice, Method, PaymentState, Provider, choices, mobileBrand, paymentLabel, timeLeft } from '../core/payment';
+import { Confirmation } from './confirmation';
 
-interface Balance {
-  currency: string; amountMinor: number; dueMinor: number; capturedMinor: number; refundedMinor: number;
-}
 interface Summary {
-  revision: string; state: keyof typeof states; checkout: string | null; expiresUtc: string | null;
+  revision: string; state: PaymentState; checkout: string | null; expiresUtc: string | null;
+  title:string; tournamentDateUtc:string|null; slug:string|null; guest:boolean; recoveryEnabled:boolean;
+  method:Method|null; serverUtc:string;
+  history:{atUtc:string;refund:boolean;method:Method|null;currency:string;amountMinor:number;simulation:boolean}[];
   testMode: boolean; provider: string; canAct: boolean; checkoutCurrency: string | null;
   detail: string | null; redirect: string | null; refundFailed: boolean;
-  lines: (Balance & { name: string; category: string; allocation: Allocation; quantity: number;
+  lines: (Balance & { name: string; category: string; availability:string|null; allocation: Allocation; quantity: number;
     unitPriceMinor: number; pricingModel: string; entryId: number | null; creditMinor: number })[];
-  totals: (Balance & { mobilePayLimited?: boolean; providers: {provider: string; reservationMinutes: number}[] })[];
+  totals: (Balance & { providers:Provider[] })[];
   receipts: { checkout: string; provider: string; currency: string; refundableMinor: number;
     lines: { entryId: number; refundableMinor: number }[] }[] | null;
 }
 
 @Component({
-  selector: 'app-payment-panel', imports: [DatePipe],
+  selector: 'app-payment-panel', imports: [DatePipe,RouterLink,RegistrationStatus,FontAwesomeModule],
   templateUrl: './payment-panel.html', styleUrl: './payment-panel.scss',
 })
-export class PaymentPanel implements OnInit {
+export class PaymentPanel implements OnInit, OnDestroy {
   readonly reference = input.required<string>();
   readonly slug = input('');
   readonly manual = input(false);
@@ -55,20 +45,95 @@ export class PaymentPanel implements OnInit {
   private readonly http = inject(HttpClient);
   readonly data = signal<Summary | null>(null);
   readonly busy = signal(false);
-  readonly openingMobilePay = signal(false);
+  readonly updated = output<void>();
+  readonly icons = { faCircleCheck,faClock,faCreditCard,faLock,faCalendarDays };
+  readonly brand = mobileBrand;
+  readonly redirecting = signal(false);
+  readonly selected = signal('');
+  readonly methods = computed(()=>choices(this.data()?.totals ?? []));
+  readonly current = computed(()=>this.methods().find(m=>m.id===this.selected()) ?? this.methods()[0]);
+  readonly hasSubmitted = computed(()=>this.data()?.lines.some(l=>l.allocation==='Submitted'));
+  readonly provisional = computed(()=>!this.manual() && this.data()?.lines.some(l=>l.allocation==='Submitted' && l.dueMinor && !l.capturedMinor));
+  readonly heldExpiry = computed(()=>this.data()?.lines.some(l=>l.allocation==='Expired'));
+  readonly multipleCurrencies = computed(()=>(this.data()?.totals.filter(t=>t.dueMinor).length ?? 0)>1);
+  readonly hasDue = computed(()=>this.data()?.totals.some(t=>t.dueMinor));
+  checkoutAmount(){
+    const data=this.data();
+    const total=data?.totals.find(t=>t.currency===data.checkoutCurrency);
+    return total?this.money(total.dueMinor,total.currency):'';
+  }
+  readonly held = computed(()=>this.data()?.lines.some(l=>l.allocation==='CheckoutReserved'));
+  readonly waiting = computed(()=>this.data()?.lines.some(l=>['Waiting','Offered'].includes(l.allocation)));
+  readonly confirmed = computed(()=>this.data()?.lines.every(l=>l.allocation==='Accepted'));
+  readonly remaining = signal<number|null>(null);
+  readonly timeLeft = timeLeft;
+  private refreshTimer?:ReturnType<typeof setTimeout>;
+  private countdown?:ReturnType<typeof setInterval>;
+  private checks = 0;
+  private destroyed = false;
+  private readonly confirm = inject(Confirmation);
   readonly problem = signal(false);
   readonly unavailable = signal(false);
-  readonly outcome = signal('Succeed');
   readonly scenarios = [
-    ['Succeed','Gennemfør betaling','Complete payment'], ['Authorize','Reservér beløbet','Authorize only'],
-    ['Pending','Afvent svar','Keep pending'], ['Fail','Afvis betaling','Fail payment'],
-    ['Expire','Lad tiden udløbe','Expire checkout'], ['Uncertain','Afbryd svar','Interrupt response'],
+    ['Authorize','Reservér beløbet','Authorize only'], ['Pending','Afvent svar','Keep pending'],
+    ['Fail','Afvis betaling','Fail payment'], ['Expire','Lad tiden udløbe','Expire checkout'],
+    ['Uncertain','Afbryd svar','Interrupt response'],
   ];
 
+  ngOnDestroy() { this.stop(); }
+  private stop() {
+    this.destroyed = true;
+    clearTimeout(this.refreshTimer);
+    clearInterval(this.countdown);
+  }
+  private timers(p:Summary) {
+    clearInterval(this.countdown);
+    this.remaining.set(null);
+    if(p.checkout && p.expiresUtc && p.serverUtc){
+      const seconds=(Date.parse(p.expiresUtc)-Date.parse(p.serverUtc))/1000;
+      const start=performance.now();
+      const tick=()=>{
+        const left=Math.max(0,Math.ceil(seconds-(performance.now()-start)/1000));
+        this.remaining.set(left);
+        if(!left){
+          clearInterval(this.countdown);
+          if(!this.busy() && !this.destroyed) void this.send();
+        }
+      };
+      this.countdown=setInterval(tick,1000);
+      tick();
+    }
+    const check = ['ReconciliationRequired','RefundPending'].includes(p.state) ||
+      (!!p.checkout && p.provider!=='simulation' && !p.redirect);
+    if(check && this.checks<3 && !this.slug()){
+      this.refreshTimer=setTimeout(()=>void this.send(),[5000,10000,20000][this.checks++]);
+    }
+  }
+  methodLabel(method:Method|null){
+    return method==='mobilepay'?this.brand.name:method==='card'?this.text('Betalingskort','Debit or credit card'):this.text('Testbetaling','Test payment');
+  }
+  start(m:Choice) {
+    void this.send('Checkout',{provider:m.provider, currency:m.currency,
+      ...(m.provider==='simulation'?{simulationMethod:m.method}:{})});
+  }
+  async refund(checkout:string, entryId?:number, refundMinor?:number) {
+    if(await this.confirm.ask(this.text('Bekræft refundering. Holdets plads ændres ikke.','Confirm refund. The team’s place will stay unchanged.')))
+      await this.send('Refund',{checkout,entryId,refundMinor});
+  }
+  private readonly auth = inject(AuthService);
+  private readonly identity = this.auth.user()?.username;
+  constructor(){
+    effect(()=>{
+      if(!this.access() && this.identity && this.identity!==this.auth.user()?.username){
+        this.stop();
+        this.data.set(null);
+        this.unavailable.set(true);
+      }
+    });
+  }
   ngOnInit() { if (this.expanded()) void this.send(); }
   text(da: string, en: string) { return this.i.language() === 'da' ? da : en; }
-  state(s: Summary) { return states[s.state][this.i.language() === 'da' ? 0 : 1]; }
-  allocation(status: Allocation) { return capacityText[this.i.language()][status]; }
+  state(s: Summary) { return paymentLabel(s.state,this.i.language()); }
   money(feeMinor: number, currency: string) { return price({feeMinor, currency}, this.i.locale()); }
   team(id: number) { return this.data()?.lines.find(l => l.entryId === id)?.name; }
 
@@ -87,15 +152,18 @@ export class PaymentPanel implements OnInit {
       sessionStorage.setItem('ligacup.return.' + p.checkout, JSON.stringify({
         reference: this.reference(), access: this.access(), slug: this.slug(), manual: this.manual(),
       }));
-      this.openingMobilePay.set(p.provider === 'vipps');
+      this.redirecting.set(true);
       location.assign(target.href);
-    } catch { this.openingMobilePay.set(false); this.problem.set(true); }
+    } catch { this.redirecting.set(false); this.problem.set(true); }
   }
 
   async send(action?: string, extra: Record<string, unknown> = {}) {
-    if (this.busy()) return;
+    if (this.busy() || this.destroyed) return;
+    clearTimeout(this.refreshTimer);
+    if(action) this.checks=0;
     this.busy.set(true);
-    this.openingMobilePay.set(action === 'Checkout' && extra['provider'] === 'vipps');
+    this.unavailable.set(false);
+    this.redirecting.set(action === 'Checkout' && extra['provider'] !== 'simulation');
     this.problem.set(false);
     const base = this.slug() ? '/api/admin/payments/' + encodeURIComponent(this.slug()) : '/api/payments';
     const url = environment.apiBaseUrl + base + '/' + encodeURIComponent(this.reference());
@@ -107,12 +175,17 @@ export class PaymentPanel implements OnInit {
       const body = action ? {action, checkout: before?.checkout, revision: before?.revision, ...extra} : {};
       const response = await firstValueFrom(this.http.post<Summary>(url + (action ? '/command' : '/status'), body, {headers}));
       if (!response.testMode) throw new Error();
+      if(this.destroyed) return;
       this.data.set(response);
-      this.openingMobilePay.set(false);
+      this.timers(response);
+      if(this.slug() && (action || before && before.revision!==response.revision)) this.updated.emit();
+      this.redirecting.set(false);
       if (action === 'Checkout' && extra['provider'] === response.provider && response.redirect) this.resume(response);
-      this.outcome.set('Succeed');
+
     } catch (error) {
-      this.openingMobilePay.set(false);
+      if(this.destroyed) return;
+      this.redirecting.set(false);
+      clearInterval(this.countdown);
       this.data.set(null);
       if (error instanceof HttpErrorResponse && error.status === 404) this.unavailable.set(true);
       else this.problem.set(true);

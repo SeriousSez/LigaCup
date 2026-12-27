@@ -2,6 +2,20 @@
 @if(!mode() && error()){<p role="alert" class="notice">{{ error() }} <button class="outlined" (click)="refresh()">{{ c().refresh }}</button></p>}
 @if(changed() && !mode()){<p role="status">{{ c().updated }}</p>}
 @if(board();as b){
+@if(auth.organization()?.role==='Owner'){
+ <details class="confirmation-settings panel">
+   <summary>{{tr('Bekræftelse af tilmeldinger','Registration confirmation')}} · {{b.confirmation.afterPayment?tr('Efter betaling','After payment'):tr('Manuel','Manual')}}</summary>
+   <fieldset [disabled]="busy()">
+     <legend>{{tr('Hvornår skal en plads bekræftes?','When should a place be confirmed?')}}</legend>
+     <label><input type="radio" name="confirmation" [value]="false" [(ngModel)]="afterPayment">
+       <span>{{tr('Manuel bekræftelse','Manual confirmation')}}<small>{{tr('Du gennemgår tilmeldingerne og bekræfter hvert hold, også efter betaling.','Review each team and confirm its place yourself, even after payment.')}}</small></span></label>
+     <label><input type="radio" name="confirmation" [value]="true" [(ngModel)]="afterPayment">
+       <span>{{tr('Automatisk bekræftelse efter betaling','Automatic confirmation after payment')}}<small>{{tr('Når hele gebyret er modtaget, bekræftes holdets gyldige plads. Ventelistehold og gratis hold ændres ikke.','Full payment confirms a valid allocated place. Free teams and teams on the waiting list are unaffected.')}}</small></span></label>
+   </fieldset>
+   <p>{{tr('Gælder fremtidige betalinger. Du skal stadig overføre hold til turneringen.','Applies to future payments. You still transfer teams to the tournament separately.')}}</p>
+   <button class="primary" [disabled]="busy() || afterPayment===b.confirmation.afterPayment" (click)="saveConfirmation()">{{tr('Gem indstilling','Save setting')}}</button>
+ </details>
+}
 @if(vipps();as config){
  <details>
   <summary>MobilePay · {{tr('Testbetaling','Test payments')}} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
@@ -56,12 +70,17 @@
  <div class="bar"><h3>{{ tr('Hold','Teams') }} @if(pageData();as pd){<small>{{ pd.count }}</small>}</h3><button class="text-btn" (click)="refresh()">{{ c().refresh }}</button></div>
  <div class="filters"><label>{{ tr('Søg','Search') }}<input type="search" maxlength="200" [(ngModel)]="search" (ngModelChange)="filter(220)" [placeholder]="tr('Hold, klub, kontakt eller reference','Team, club, contact or reference')"></label>
  <label>{{ categoryLabel() }}<app-select [label]="categoryLabel()" [options]="categoryOptions()" [(ngModel)]="category" (ngModelChange)="filter()"/></label>
- <label>Status<app-select label="Status" [options]="statusOptions()" [(ngModel)]="status" (ngModelChange)="filter()"/></label></div>
+ <label>Status<app-select label="Status" [options]="statusOptions()" [(ngModel)]="status" (ngModelChange)="filter()"/></label>
+ @if(auth.organization()?.role==='Owner'){
+   <label>{{tr('Betaling','Payment')}}<app-select [label]="tr('Betaling','Payment')" [options]="paymentOptions()" [(ngModel)]="payment" (ngModelChange)="filter()"/></label>
+ }</div>
  @if(pageData();as result){
  <div class="mobile-sort"><label>{{ tr('Sortér efter','Sort by') }}<app-select [label]="tr('Sortér efter','Sort by')" [options]="sortOptions()" [ngModel]="sort" (ngModelChange)="selectSort($event)"/></label>
  <button class="outlined" (click)="order(sort)" [attr.aria-label]="tr('Skift sorteringsretning','Reverse sort order')">{{ desc?tr('↓ Faldende','↓ Descending'):tr('↑ Stigende','↑ Ascending') }}</button></div>
  <table [attr.aria-busy]="loading()"><thead><tr>@for(col of sortOptions();track col.value){
- <th [attr.aria-sort]="sort===col.value?(desc?'descending':'ascending'):'none'"><button (click)="order(col.value)">{{ col.label }} {{ sort===col.value?(desc?'↓':'↑'):'' }}</button></th>}<th><span class="sr-only">{{ tr('Handlinger','Actions') }}</span></th></tr></thead>
+ <th [attr.aria-sort]="sort===col.value?(desc?'descending':'ascending'):'none'"><button (click)="order(col.value)">{{ col.label }} {{ sort===col.value?(desc?'↓':'↑'):'' }}</button></th>}
+ @if(result.payments){<th>{{tr('Betaling','Payment')}}</th>}
+ <th><span class="sr-only">{{ tr('Handlinger','Actions') }}</span></th></tr></thead>
  <tbody>@for(row of result.rows;track row.id){<tr><td><button class="team-link" (click)="open(row.id)" [disabled]="busy()">{{ row.name }}</button>
  <small>{{ row.source==='Manual'?tr('Manuel','Manual'):'Online' }} @if(row.playerCount){ · {{ row.playerCount }} {{ tr('spillere','players') }} }</small>
  @if(row.sportingTeamId){<small class="linked">{{ tr('Deltager i turneringen','In tournament') }}</small>}</td>
@@ -69,6 +88,11 @@
  <td data-label="Status"><span class="state" [attr.data-state]="row.allocation">{{ statusLabel(row.allocation) }}</span>
  @if(result.positions[row.id]){ <small>#{{ result.positions[row.id] }}</small>}</td>
  <td [attr.data-label]="tr('Tilmeldingsdato','Registration date')">{{ row.createdUtc|date:'shortDate':undefined:i.locale() }}</td><td [attr.data-label]="tr('Gebyr','Fee')">@if(row.allocation==='Waiting'){<small>{{ c().potential + ': ' }}</small>}<span class="money">{{ row.pricingModel==='Free'?tr('Gratis','Free'):price(row,i.locale()) }}</span></td>
+ @if(result.payments;as payments){
+ <td [attr.data-label]="tr('Betaling','Payment')">@if(payments[row.id];as p){
+   <span class="state" [attr.data-state]="p.state">{{paymentLabel(p.state,i.language())}}</span>
+   @if(p.dueMinor && p.capturedMinor){<small>{{tr('Rest','Due')}} {{price({feeMinor:p.dueMinor,currency:row.currency},i.locale())}}</small>}
+ }</td>}
  <td class="row-action"><button class="text-btn" (click)="open(row.id)" [attr.aria-label]="tr('Detaljer','Details')+' · '+row.name">•••</button></td></tr>}</tbody></table>
  @if(!result.rows.length){<p class="empty">{{ tr('Ingen hold matcher dine filtre.','No teams match these filters.') }}</p>}
  <div class="pager"><button class="outlined" [disabled]="page<=1" (click)="page=page-1;load()">← {{ tr('Forrige','Previous') }}</button>
@@ -85,10 +109,26 @@
  @if(error()){<p class="notice" role="alert">{{ error() }}</p>}
  @if(changed()){<p role="status">{{ c().updated }}</p>}
  @if(panelMode==='detail' && detail();as d){
- @if(auth.organization()?.role==='Owner'){
-   <app-payment-panel [reference]="d.reference" [slug]="workspace.slug()" [manual]="d.source==='Manual'" [expanded]="true"/>
- }
  <div class="bar"><span class="state" [attr.data-state]="d.allocation">{{ statusLabel(d.allocation) }}</span><span>{{ d.source==='Manual'?tr('Manuel','Manual'):'Online' }} · {{ d.reference }}</span></div>
+ @if(auth.organization()?.role==='Owner'){
+   <details class="finance-section">
+     <summary>{{tr('Betaling','Payment')}} @if(pageData()?.payments?.[d.id];as p){ · {{paymentLabel(p.state,i.language())}} }</summary>
+     @if(pageData()?.payments?.[d.id];as p){
+       @if(p.enrolled){
+       <dl>
+        @for(item of [[tr('Oprindeligt gebyr','Original fee'),p.originalMinor],[tr('Aktuelt beløb','Current fee'),p.amountMinor],[tr('Betalt','Paid'),p.capturedMinor],[tr('Restbeløb','Outstanding'),p.dueMinor],[tr('Refunderet','Refunded'),p.refundedMinor]];track $index){
+          <dt>{{item[0]}}</dt><dd>{{price({feeMinor:+item[1],currency:d.currency},i.locale())}}</dd>
+        }
+       </dl>
+       } @else {
+         <p>{{tr('Der er ingen betalingshistorik for denne tilmelding.','There is no payment history for this registration.')}}</p>
+       }
+     }
+     @if(pageData()?.payments?.[d.id]?.enrolled!==false){
+       <app-payment-panel [reference]="d.reference" [slug]="workspace.slug()" [manual]="d.source==='Manual'" [expanded]="true" (updated)="paymentUpdated(d.id)"/>
+     }
+   </details>
+ }
  <dl><dt>{{ s().club }}</dt><dd>{{ d.club }} · {{ countryName(d.country,i.locale()) }} {{ d.clubIdentifier }}</dd><dt>{{ categoryLabel() }}</dt><dd>{{ d.category }}</dd>
  <dt>{{ tr('Oprindeligt gebyr','Historical entry fee') }}</dt><dd>{{ price({feeMinor:d.originalFeeMinor,currency:d.currency},i.locale()) }}</dd>
  @if(d.playerCount){<dt>{{ tr('Antal spillere','Players') }}</dt><dd>{{ d.playerCount }} @if(d.pricingModel==='PerPlayer'){ × {{ price({feeMinor:d.unitPriceMinor!,currency:d.currency},i.locale()) }} = {{ price(d,i.locale()) }} }</dd>}
@@ -96,9 +136,11 @@
  <dt>{{ tr('Tilmeldingsdato','Registration date') }}</dt><dd>{{ d.createdUtc|date:'medium':undefined:i.locale() }}</dd>
  @if(d.position){<dt>{{ c().position }}</dt><dd>#{{ d.position }}</dd>}
  @if(d.allocation==='Offered'){<dt>{{ c().offer }}</dt><dd>{{ d.reservedUtc|date:'short':undefined:i.locale() }} – {{ d.expiresUtc|date:'short':undefined:i.locale() }}</dd>}
+ </dl><details><summary>{{tr('Holdoplysninger og kontakt','Team and contact details')}}</summary><dl>
  <dt>{{ s().adult }}</dt><dd>{{ d.contact.name }}<br>{{ d.contact.email }} · {{ d.contact.phone }}</dd>
  @if(d.teamContact;as adult){<dt>{{ tr('Holdkontakt','Team contact') }}</dt><dd>{{ adult.name }}<br>{{ adult.email }} · {{ adult.phone }}</dd>}
  @if(d.notes){<dt>{{ tr('Bemærkninger','Registration notes') }}</dt><dd>{{ d.notes }}</dd>}</dl>
+ </details>
  @if(d.siblings.length>1){<h3>{{ tr('Hold i tilmeldingen','Teams in this registration') }}</h3>
  <div class="actions">@for(t of d.siblings; track t.id){<button class="text-btn" [disabled]="t.id===d.id || busy()" (click)="open(t.id)">{{ t.name }}</button>}</div>}
  <h3>{{ tr('Administrer hold','Manage team') }}</h3><div class="actions">
@@ -108,23 +150,24 @@
  @if(d.allocation==='Offered' && board()?.offersEnabled){<button class="secondary" (click)="openOffer()">{{ c().test }}</button>}
  @if(d.allocation!=='CheckoutReserved'){<button class="outlined" (click)="beginTransfer()">{{ tr('Flyt til anden række','Transfer category') }}</button>}
  }</div>
- <h3>{{ tr('Sportslig deltagelse','Sporting participation') }}</h3>
+ <details><summary>{{ tr('Sportslig deltagelse','Sporting participation') }}</summary>
  @if(d.sporting;as link){<p><b>{{ link.name }}</b> · {{ link.competition }}</p>
  @if(link.blocked){<p class="notice">{{ issue(link.blocked) }}</p>} @else{<button class="danger" (click)="withdraw()">{{ tr('Træk hold fra turneringen','Withdraw team from tournament') }}</button>}}
  @else if(allocated(d.allocation) && d.offeringId){<button class="secondary" (click)="previewConversion(d.offeringId,d.id)">{{ tr('Overfør til turnering','Transfer to tournament') }}</button>}
  @else{<p>{{ tr('Holdet er ikke overført til turneringen.','This team has not been transferred to the tournament.') }}</p>}
+ </details>
  @if(!terminal(d.allocation) || hasActiveSiblings(d)){
- <section class="end-actions"><h3>{{ tr('Afslut deltagelse','End participation') }}</h3>
+ <details><summary>{{ tr('Afslut deltagelse','End participation') }}</summary><section class="end-actions">
  @if(!terminal(d.allocation)){<h4>{{ tr('Dette hold','This team') }} · {{ d.name }}</h4><div class="actions">
  <button class="danger" (click)="decide('reject')">{{ tr('Afvis hold','Reject team') }}</button>
  <button class="danger" (click)="decide('cancel')">{{ c().cancelTeam }}</button></div>}
  @if(hasActiveSiblings(d)){<h4>{{ tr('Hele tilmeldingen','Entire registration') }} · {{ d.reference }}</h4><div class="actions">
  <button class="danger" (click)="decide('rejectAll')">{{ tr('Afvis hele tilmeldingen','Reject entire registration') }}</button>
- <button class="danger" (click)="decide('cancelAll')">{{ c().cancelAll }}</button></div>}</section>}
- <h3>{{ tr('Historik','History') }}</h3><ol class="history">@for(h of d.history;track $index){
+ <button class="danger" (click)="decide('cancelAll')">{{ c().cancelAll }}</button></div>}</section></details>}
+ <details><summary>{{ tr('Historik','History') }}</summary><ol class="history">@for(h of d.history;track $index){
  <li><b>{{ actionLabel(h.action,h.status) }}</b> · {{ statusLabel(h.status) }}<small>{{ h.atUtc|date:'medium':undefined:i.locale() }}
  @if(h.actorId){ · {{ tr('Arrangør','Organizer') }} #{{ h.actorId }} }</small>
- @if(h.detail){<p>{{ historyDetail(h.action,h.detail) }}</p>}</li>}</ol>
+ @if(h.detail){<p>{{ historyDetail(h.action,h.detail) }}</p>}</li>}</ol></details>
  }
  @if(panelMode==='correct'){<div class="fields">
  <label>{{ tr('Antal spillere','Player count') }}<input type="number" min="1" step="1" [(ngModel)]="form.playerCount"></label>

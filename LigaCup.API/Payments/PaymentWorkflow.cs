@@ -13,7 +13,8 @@ namespace LigaCup.API.Payments;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public record PaymentCommand(string Action, string Revision, string? Checkout = null, string? Currency = null,
-    string? Provider = null, int? EntryId = null, long? RefundMinor = null);
+    string? Provider = null, int? EntryId = null, long? RefundMinor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SimulationMethod = null);
 
 public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, PaymentProviders providers, AuthService auth,
     AccountLaunch accounts)
@@ -21,11 +22,14 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
     private sealed record Dispatch(IPaymentProvider Provider, PaymentAction Action, ProviderRequest Request);
     private static RequestConflictException Conflict() => new("paymentUnavailable");
 
+    internal static string HashAccess(string access) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("checkout/v1/" + access)));
+
     private static string? GuestDigest(HttpContext context)
     {
         var access = context.Request.Headers["X-Checkout-Access"].ToString();
         return access.Length == 64 && access.All(char.IsAsciiHexDigit)
-            ? Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("checkout/v1/" + access))) : null;
+            ? HashAccess(access) : null;
     }
 
     public async Task Enroll(TeamRegistration r, HttpContext h, CancellationToken ct)
@@ -35,6 +39,8 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             GuestDigest = r.Source == RegistrationSource.Online && r.Entries.All(e => e.SubmittedById == null) ? GuestDigest(h) : null };
         PaymentLedger.Synchronize(f, db.Now(), db.ActorId);
         db.Add(f);
+        if (f.GuestDigest != null)
+            db.Add(new CheckoutRecovery { RegistrationId = r.Id, ContactDigest = GuestRecovery.Contact(r) });
         await db.SaveChangesAsync(ct);
     }
 
@@ -57,7 +63,13 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         {
             query = query.Where(f => f.Registration.Source == RegistrationSource.Online);
             if (GuestDigest(h) is string digest)
-                query = query.Where(f => f.GuestDigest == digest && !f.Registration.Entries.Any(e => e.SubmittedById != null));
+            {
+                var now = db.Now();
+                var grants = db.Set<CheckoutRecovery>();
+                query = query.Where(f => f.GuestDigest != null && !f.Registration.Entries.Any(e => e.SubmittedById != null) &&
+                    (f.GuestDigest == digest && !grants.Any(g => g.RegistrationId == f.RegistrationId && g.AccessDigest != null) ||
+                     grants.Any(g => g.RegistrationId == f.RegistrationId && g.AccessDigest == digest && g.AccessExpiresUtc > now)));
+            }
             else
             {
                 if (!accounts.Allows(h) || h.User.Identity?.IsAuthenticated != true ||
@@ -69,6 +81,11 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             }
         }
         var book = await query.SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
+        if (slug == null && book.GuestDigest != null && GuestDigest(h) != book.GuestDigest)
+        {
+            var grant = await db.Set<CheckoutRecovery>().FindAsync([book.RegistrationId], ct);
+            if (grant?.ContactDigest != GuestRecovery.Contact(book.Registration)) throw new KeyNotFoundException();
+        }
         foreach (var a in book.Attempts) providers.Resolve(a, book.Registration.OrganizationId);
         return book;
     }
@@ -178,6 +195,13 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
                     attempt.ConfigurationId != current.Id || attempt.ReviewReason != null)) throw Conflict();
         }
 
+        if (command.SimulationMethod is string method)
+        {
+            if (action != PaymentAction.Checkout || current.Provider != PaymentPolicy.Simulator ||
+                !PaymentSummary.SimulationMethods(attempt.Currency, attempt.AmountMinor).Contains(method)) throw Conflict();
+            attempt.Record(now, "simulation:" + method);
+        }
+
         long amount = attempt.AmountMinor;
         int? obligation = null;
         if (action == PaymentAction.Refund)
@@ -244,6 +268,19 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             var f = await Access(h, reference, slug, ct);
             await Refresh(f, ct);
             var configs = await policy.Active(db, f.Registration.OrganizationId, ct);
+            var publicSlug = await db.PublishedTournaments.Where(t => t.Id == f.Registration.TournamentId).Select(t => t.Slug).SingleOrDefaultAsync(ct);
+            var availability = new Dictionary<int, string>();
+            if (publicSlug != null && f.Registration.Entries.Any(e => e.Allocation == AllocationStatus.Expired))
+            {
+                var listing = await CommercialEndpoints.Listings(db).SingleAsync(l => l.TournamentId == f.Registration.TournamentId, ct);
+                var counts = await CategoryCapacity.Read(db, listing.Offerings.Select(o => o.Id).ToArray(), db.Now(), ct);
+                foreach (var e in f.Registration.Entries.Where(e => e.Allocation == AllocationStatus.Expired))
+                {
+                    if (listing.Offerings.FirstOrDefault(o => o.Id == e.OfferingId) is not { } category) continue;
+                    var (status, wait) = counts.GetValueOrDefault(category.Id).Next(category, listing, db.Now());
+                    availability[e.Id] = wait ? "Waiting" : status.ToString();
+                }
+            }
             await tx.CommitOwnedAsync(ct);
             var unavailable = new HashSet<int>();
             if (f.Obligations.Any(o => f.Due(o) > 0) && !f.Attempts.Any(a => a.OpenRegistrationId != null || a.Unresolved))
@@ -259,7 +296,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
                     };
                     if (!available) unavailable.Add(c.Id);
                 }
-            return Results.Ok(PaymentSummary.View(f, configs, slug != null, result, unavailable));
+            return Results.Ok(PaymentSummary.View(f, configs, slug != null, result, unavailable, db.Now(), publicSlug, availability, accounts.Local && accounts.Enabled));
         }
         catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
     }
@@ -350,6 +387,29 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         { return Results.StatusCode(503); }
     }
 
+    // Called only for a newly posted capture, under the same writer lock. No scan of prior payments.
+    private async Task ConfirmPaidPlaces(RegistrationFinance f, PaymentAttempt paid, DateTime now, CancellationToken ct)
+    {
+        var r = f.Registration;
+        if (paid.ExpiresUtc <= now || f.Attempts.Any(a => a.Unresolved || a.ReviewReason != null) ||
+            !await db.Set<RegistrationConfirmation>().AnyAsync(p => p.TournamentId == r.TournamentId && p.AfterPayment, ct) ||
+            !await db.PublishedTournaments.AnyAsync(t => t.Id == r.TournamentId && t.OrganizationId == r.OrganizationId, ct)) return;
+        var listing = await CommercialEndpoints.Listings(db).SingleAsync(l => l.TournamentId == r.TournamentId, ct);
+        var counts = await CategoryCapacity.Read(db, listing.Offerings.Select(o => o.Id).ToArray(), now, ct);
+        foreach (var o in f.Obligations.Where(o => paid.Allocations.Any(p => p.ObligationId == o.Id)))
+        {
+            var team = r.Entries.Single(e => e.Id == o.RegisteredTeamId);
+            if (!PaymentLedger.Allocated(team) || team.Allocation != AllocationStatus.Submitted || team.SportingTeamId != null ||
+                o.Amount <= 0 || f.Due(o) != 0 || f.Total(o, MovementKind.Capture) - f.Total(o, MovementKind.Refund) != o.Amount)
+                continue;
+            var category = listing.Offerings.SingleOrDefault(c => c.Id == team.OfferingId);
+            // The submission already occupies its place. Do not request one more or take one from the queue.
+            if (category == null || category.Availability(listing, true, now, counts.GetValueOrDefault(category.Id).Used, 0)
+                != RegistrationAvailability.Open || team.CurrentPlayers > category.MaxPlayers(listing)) continue;
+            CategoryCapacity.Transition(team, AllocationStatus.Accepted, now, "confirmedAfterPayment");
+        }
+    }
+
     private static string ReceiptKey(string id) => "webhook/" + PaymentLedger.Digest(id);
 
     public async Task Receive(PaymentNotice notice, CancellationToken ct, bool webhook = false, string? delivery = null)
@@ -372,7 +432,14 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             a.Record(db.Now(), handled ? "webhookAlreadyApplied" : "webhookVerified", receiptKey);
         }
         else if (handled) return;
-        if (!handled) PaymentTransitions.Apply(f, a, op, notice, db.Now());
+        var now = db.Now();
+        var wasPaid = a.Movements.Any(m => m.Kind == MovementKind.Capture);
+        if (!handled) PaymentTransitions.Apply(f, a, op, notice, now);
+        if (!wasPaid && a.State == PaymentState.Paid && a.Movements.Any(m => m.Kind == MovementKind.Capture))
+        {
+            await db.SaveChangesAsync(ct);
+            await ConfirmPaidPlaces(f, a, now, ct);
+        }
         await db.SaveChangesAsync(ct);
         await Refresh(f, ct);
         await tx.CommitOwnedAsync(ct);

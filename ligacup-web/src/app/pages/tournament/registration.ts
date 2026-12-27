@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Listing, dateRange, price, unitPrice } from '../../core/commercial';
@@ -21,15 +21,16 @@ import { classification, Accounts, Account, ManagedTeam, newProfile } from '../.
 import { TeamFields } from '../account/fields';
 import { AccountMailNotice } from '../account/staging-mail';
 import { AdultFields } from './adult-fields';
-import { PaymentPanel } from '../../shared/payment-panel';
+import { guestAccess, rememberGuest } from '../../core/checkout-access';
 
 @Component({
-  imports:[PaymentPanel,RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
+  imports:[RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl:'./registration.html', styleUrl:'./registration.scss'
 })
 export class Registration {
   readonly i = inject(I18nService);
   readonly s = computed(()=>registrationText[this.i.language()]);
+  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   readonly manual = !!this.route.snapshot.data['manualRegistration'];
@@ -311,6 +312,11 @@ export class Registration {
     } catch (e) { await this.handleError(e); }
     finally { this.busy.set(false); }
   }
+  resume(saved:{reference:string; access:string}) {
+    if(!/^LC-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(saved.reference)) return;
+    if(saved.access && !guestAccess(saved.reference)) rememberGuest(saved.reference,saved.access);
+    void this.router.navigate(['/checkout',saved.reference]);
+  }
   async submit() {
     const review = this.review();
     if (!review || this.busy() || this.receipt() || (this.hasWaiting() && !this.acknowledgeWaiting)) return;
@@ -323,11 +329,15 @@ export class Registration {
       }));
       if(this.identity!==this.auth.user()?.username && this.identity)return;
       this.receipt.set(receipt);
-      if(receipt.paymentEnabled && !this.linked()) {
+      if(receipt.paymentEnabled && !this.linked() && this.hasFee(receipt.teams)) {
         try { sessionStorage.setItem(this.resumeKey, JSON.stringify({reference:receipt.reference, access:this.guestAccess})); }
         catch { /* The current receipt remains usable without storage. */ }
       }
       this.go(3);
+      if(receipt.paymentEnabled && this.hasFee(receipt.totals)) {
+        if(!this.linked()) rememberGuest(receipt.reference,this.guestAccess);
+        await this.router.navigate(['/checkout',receipt.reference],{replaceUrl:true});
+      }
     } catch (e) {
       this.ambiguous.set(!(e instanceof HttpErrorResponse) || !e.status || e.status>=500);
       await this.handleError(e);

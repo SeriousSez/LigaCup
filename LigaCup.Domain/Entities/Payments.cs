@@ -9,6 +9,25 @@ public enum PaymentState { Pending, Authorized, Paid, Failed, Cancelled, Expired
 public enum MovementKind { Authorization, Capture, Refund, External, CreditSettlement }
 public enum PaymentAction { Checkout, Pending, Authorize, Capture, Succeed, Fail, Cancel, Expire, Refund, Uncertain }
 
+// Only new settlements consult this setting. Absence means manual review.
+public sealed class RegistrationConfirmation
+{
+    [Key] public int TournamentId { get; set; }
+    public bool AfterPayment { get; set; }
+    public int Version { get; set; }
+}
+
+// Separate from the immutable enrollment. A successful exchange supersedes the original guest key.
+public sealed class CheckoutRecovery
+{
+    [Key] public int RegistrationId { get; set; }
+    [MaxLength(64)] public required string ContactDigest { get; set; }
+    [MaxLength(64)] public string? LinkDigest { get; set; }
+    public DateTime? LinkExpiresUtc { get; set; }
+    [MaxLength(64)] public string? AccessDigest { get; set; }
+    public DateTime? AccessExpiresUtc { get; set; }
+}
+
 // Each change appends a version. An attempt always retains the exact merchant used at initiation.
 public sealed class MerchantConfiguration
 {

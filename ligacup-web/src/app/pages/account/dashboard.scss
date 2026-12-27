@@ -34,3 +34,8 @@ small,article p,.shortcut span{color:var(--text-muted)}
 .note,.problem{position:sticky;top:var(--header-h);z-index:3;margin-bottom:1rem}
 @media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}nav{display:flex;flex-wrap:wrap;gap:.15rem;padding:.5rem}nav button{flex:auto;justify-content:center;gap:.4rem;text-align:center;padding:.5rem;font-size:.92rem}.identity{display:none}}
 @media(max-width:550px){.numbers{gap:.35rem}.numbers button{padding:.5rem;font-size:.78rem;align-content:start}.numbers b{font-size:1.5rem}}
+
+.registration-entry{gap:.5rem;padding:clamp(.85rem,2vw,1.15rem);overflow-wrap:anywhere}
+.registration-entry .payment{padding:.6rem 0;border-block:1px solid var(--surface-line);font-size:.94rem}
+.registration-entry .payment a{display:inline-flex;align-items:center;min-height:44px}
+.registration-entry .outlined{border:none;text-decoration:underline;color:var(--text-muted);font-size:.86rem;padding-inline:.25rem}

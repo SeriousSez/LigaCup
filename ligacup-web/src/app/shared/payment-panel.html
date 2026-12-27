@@ -1,122 +1,206 @@
-@if (openingMobilePay()) { <p role="status">{{ text('Åbner MobilePay…', 'Opening MobilePay…') }}</p> }
-@else if (busy()) { <p role="status">{{ text('Henter betalingsstatus…', 'Checking payment status…') }}</p> }
-@if (data(); as p) {
-  <section class="checkout" [attr.aria-busy]="busy()">
-    <div class="top">
-      <span class="test">{{ p.provider==='vipps' ? 'MobilePay · ' : p.provider==='stripe' ? 'Stripe · ' : '' }}{{ text('Test · Ingen rigtige penge', 'Test mode · No real money') }}</span>
-      <button class="refresh" type="button" (click)="send()" [disabled]="busy()">{{ text('Opdater','Refresh') }}</button>
-    </div>
-    <h3 aria-live="polite">{{ state(p) }}</h3>
-    @if (problem()) { <p role="alert">{{ text('Tillad lagring i fanen, og prøv igen.', 'Allow tab storage and try again.') }}</p> }
-    @if (p.refundFailed) { <p role="alert">{{ text('Refunderingen mislykkedes. Kontakt arrangøren.', 'Refund failed. Contact the organizer.') }}</p> }
-    @if (p.state==='Failed') { <p>{{ text('Prøv igen, hvis pladsen stadig er ledig.', 'Try again if your place is still available.') }}</p> }
-    @if (p.provider==='vipps') {
-      @if (p.detail==='cancelPending') {
-        <p>{{ text('Afventer bekræftelse på annulleringen. Opdater status.', 'Waiting for cancellation confirmation. Refresh the status.') }}</p>
-      } @else if (p.state==='Authorized') {
-        <p>{{ text('Beløbet er reserveret. Vi afventer bekræftelse på, at det er hævet. Opdater status.', 'The amount is reserved. We’re waiting for confirmation of capture. Refresh the status.') }}</p>
-      } @else if (p.state==='Pending') {
-        <p>{{ p.detail==='declined' ? text('Betalingen blev afvist. Fortsæt i testappen eller annuller.', 'Payment declined. Continue in the test app or cancel checkout.')
-          : text('Godkend i MobilePay-testappen. Vend tilbage til denne fane, og opdater status.', 'Approve in the MobilePay test app. Return to this tab and refresh the status.') }}</p>
+@if(data(); as p){
+<section class="checkout" [class.embedded]="!!slug() && !returning()" [attr.aria-busy]="busy()">
+  <div class="top">
+    <span class="test">{{text('Testbetaling · Ingen rigtige penge','Test payment · No real money')}}</span>
+    <button class="refresh" type="button" (click)="send()" [disabled]="busy()">{{text('Opdater','Refresh')}}</button>
+  </div>
+  @if(!slug() || returning()){
+    <h1 tabindex="-1">@if(p.state==='Paid'){<fa-icon [icon]="icons.faCircleCheck" aria-hidden="true"/> {{text('Betaling modtaget','Payment received')}} }
+    @else { {{text('Betaling','Checkout')}} }</h1>
+  }
+  @if(!slug()){
+    <button class="jump" type="button" (click)="order.focus();order.scrollIntoView({block:'start'})">
+      <span>{{p.title}}<small>{{text('Se oversigt','View summary')}} ↓</small></span>
+      @for(t of p.totals;track t.currency){
+        @if(t.dueMinor || t.capturedMinor){<b>{{money(t.dueMinor||t.capturedMinor,t.currency)}}</b>}
       }
-    }
-    @if (p.provider==='stripe' && p.state==='Pending') {
-      @if (cancelled() && returning()===p.checkout) {
-        <p>{{ text('Du forlod Stripe. Annullér betalingen her, eller fortsæt i Stripe.', 'You left Stripe. Cancel checkout here or continue in Stripe.') }}</p>
-      } @else if (p.detail==='authentication') {
-        <p>{{ text('Godkend betalingen hos Stripe.', 'Complete authentication in Stripe.') }}</p>
-      } @else if (p.detail==='declined') {
-        <p>{{ text('Kortet blev afvist. Prøv et andet testkort hos Stripe.', 'Card declined. Try a different test card in Stripe.') }}</p>
-      } @else {
-        <p>{{ text('Vi afventer bekræftelse fra Stripe. Opdater status, før du prøver igen.', 'Waiting for Stripe confirmation. Refresh the status before trying again.') }}</p>
+    </button>
+  }
+  <div class="layout">
+    <div class="main" #main tabindex="-1">
+      <h3 aria-live="polite" [attr.data-state]="p.state">{{state(p)}}</h3>
+      @if(busy()){
+        <p role="status">{{redirecting()?text('Åbner sikker betaling…','Opening secure checkout…'):text('Kontrollerer betalingen…','Checking payment…')}}</p>
       }
-    }
-    @for (l of p.lines; track $index) {
-      <div class="line">
-        <div>
-          <strong>{{ l.name }}</strong> · {{ l.category }}
-          @if (l.amountMinor) {
-            <small>{{ l.quantity }} {{ l.pricingModel==='PerPlayer' ? text('spillere','players') : text('hold','team') }} × {{ money(l.unitPriceMinor,l.currency) }}</small>
-          } @else { <small>{{ allocation(l.allocation) }}</small> }
-          @if (l.creditMinor) { <small>{{ text('Til gode','Credit') }} {{ money(l.creditMinor,l.currency) }}</small> }
+      @if(problem()){<p role="alert">{{text('Betalingssiden kunne ikke åbnes. Kontrollér status, før du fortsætter.','The payment page could not open. Check the status before continuing.')}}</p>}
+      @if(p.refundFailed){<p role="alert">{{text('Refunderingen mislykkedes. Kontakt arrangøren.','Refund failed. Contact the organizer.')}}</p>}
+      @if(p.state==='Paid'){
+        <h2>{{confirmed()?text('Deltagelse bekræftet','Participation confirmed'):text('Din tilmelding','Your registration')}}</h2>
+        @if(hasSubmitted()){
+          <p>{{text('Betalingen er modtaget. Vi afventer arrangørens bekræftelse af deltagelsen.','Payment received. The organizer still needs to confirm participation.')}}</p>
+        } @else if(confirmed()){
+          <p>{{text('Din plads er bekræftet. Du kan følge stævnet og se praktiske oplysninger på stævnesiden.','Your place is confirmed. Visit the tournament page for updates and practical details.')}}</p>
+        } @else {
+          <p>{{text('Se status for hvert hold i oversigten.','Check each team’s participation status in the summary.')}}</p>
+        }
+      }
+      @if(p.state==='Failed' || p.state==='Cancelled'){
+        <p>{{text('Der blev ikke trukket penge ved dette forsøg. Du kan prøve igen for hold med en plads.','This attempt made no charge. You can try again for teams with a place.')}}</p>
+      }
+      @if(p.state==='Expired'){
+        <p>{{heldExpiry()?text('Den midlertidige plads er frigivet. Se mulighederne for hvert hold i oversigten.','The temporary place has been released. Check each team’s options in the summary.'):text('Betalingstiden er udløbet. Din plads er uændret. Du kan prøve igen.','Checkout timed out. Your place is unchanged. You can try again.')}}</p>
+      }
+      @if(p.state==='ReconciliationRequired' || p.state==='RefundPending'){
+        <p class="notice">{{text('Vi kontrollerer betalingen. Betal ikke igen. Opdater status, eller kontakt arrangøren med din reference.','We’re checking this payment. Do not pay again. Refresh the status or contact the organizer with your reference.')}}</p>
+      } @else if(p.checkout && remaining()!==null){
+        <div class="timer"><fa-icon [icon]="icons.faClock" aria-hidden="true"/>
+          {{held()?text('Plads reserveret i','Place held for'):text('Tid tilbage','Time left')}}
+          <strong role="timer">{{timeLeft(remaining()!)}}</strong>
         </div>
-        <b>{{ money(l.amountMinor,l.currency) }}</b>
-      </div>
-    }
-    @for (t of p.totals; track t.currency) {
-      @if (t.capturedMinor) { <div class="line">{{ text('Betalt','Paid') }} <b>{{ money(t.capturedMinor,t.currency) }}</b></div> }
-      @if (t.refundedMinor) { <div class="line">{{ text('Refunderet','Refunded') }} <b>{{ money(t.refundedMinor,t.currency) }}</b></div> }
-      @if (t.dueMinor) {
-        <div class="line total">
-          <strong>{{ text('Til betaling','Amount due') }}</strong><b>{{ money(t.dueMinor,t.currency) }}</b>
-        </div>
-        @if (!t.providers.length) { <p>{{ text('Kontakt arrangøren om betaling.', 'Contact the organizer about payment.') }}</p> }
-        @if (t.mobilePayLimited) { <small>{{ text('MobilePay understøtter kun 0,01–650.000 DKK her.', 'MobilePay is available here for DKK 0.01–650,000 only.') }}</small> }
+        @if(held()){<small>{{text('Når tiden udløber, kan pladsen gå til ventelisten.','When time runs out, the place may go to the waiting list.')}}</small>}
       }
-    }
-    @if (p.state==='ReconciliationRequired') {
-      <p class="notice">{{ text('Betal ikke igen. Opdater status, eller kontakt arrangøren med din reference.', 'Do not pay again. Refresh the status or contact the organizer with your reference.') }}</p>
-    } @else if (p.checkout) {
-      <p>{{ p.provider==='vipps' ? text('Pladsreservation udløber','Place held until') : text('Betalingsfrist','Checkout expires') }} · {{ p.expiresUtc | date:'short':undefined:i.locale() }} · {{ p.checkoutCurrency }}</p>
-    }
-    @if (p.canAct && (!slug() || manual())) {
-      @if (!p.checkout) {
-        @for (t of p.totals; track t.currency) {
-          @if (t.dueMinor) {
-            @for (method of t.providers; track method.provider) {
-              <p>{{ text('Nye pladser er reserveret i','New places are reserved for') }} {{ method.reservationMinutes }} {{ text('minutter fra betalingsstart. Derefter kan de gå til ventelisten.', 'minutes after checkout starts. They may then go to the waiting list.') }}</p>
-              @if (method.provider==='vipps') {
-                <p>{{ text('Godkend i testappen inden for 10 minutter. Hold denne fane åben.', 'Approve in the test app within 10 minutes. Keep this tab open.') }}</p>
+      @if(p.canAct && (!slug() || manual())){
+        @if(!p.checkout){
+          @if(current(); as choice){
+            <fieldset [disabled]="busy()">
+              <legend>{{methods().length>1?text('Vælg betalingsmetode','Choose payment method'):text('Betalingsmetode','Payment method')}}</legend>
+              @for(m of methods();track m.id){
+                <label class="method" [class.active]="choice.id===m.id">
+                  @if(methods().length>1){
+                    <input type="radio" name="payment-method" [value]="m.id" [checked]="choice.id===m.id" (change)="selected.set(m.id)">
+                  }
+                  <span>{{methodLabel(m.method)}}
+                    <small>{{m.provider==='simulation'?text('Simulering','Simulation'):text('Sikker testside','Secure test page')}}
+                      @if(multipleCurrencies()){ · {{money(m.dueMinor,m.currency)}} {{m.currency}} }
+                    </small>
+                  </span>
+                  @if(m.method==='mobilepay'){<img [src]="brand.logo" alt="" width="34" height="34">}
+                  @else{<fa-icon [icon]="icons.faCreditCard" aria-hidden="true"/>}
+                </label>
               }
-              <button type="button" class="primary" [class.mobilepay]="method.provider==='vipps'" [disabled]="busy()" (click)="send('Checkout',{provider:method.provider,currency:t.currency})">
-                {{ method.provider==='vipps' ? text('Betal med MobilePay','Pay with MobilePay') : method.provider==='stripe' ? text('Stripe · Kun testkort','Stripe · Test cards only') : text('Gå til betaling · Simulering','Start checkout · Simulation') }} · {{ money(t.dueMinor,t.currency) }}
-              </button>
+            </fieldset>
+            @if(provisional()){
+              <p class="terms">{{text('Vi reserverer nye pladser i','We hold new places for')}} <b>{{choice.minutes}} {{text('minutter','minutes')}}</b>
+              {{text('fra betalingsstart. Derefter kan de gå til ventelisten.','from the start of payment. After that, they may go to the waiting list.')}}</p>
+            }
+            @if(choice.provider==='vipps'){<p>{{text('Godkend i testappen inden for 10 minutter. Hold denne fane åben.','Approve in the test app within 10 minutes. Keep this tab open.')}}</p>}
+            <button type="button" class="primary pay" [disabled]="busy()" (click)="start(choice)">
+              {{text('Betal nu','Pay now')}} · {{money(choice.dueMinor,choice.currency)}}
+            </button>
+            <small class="security"><fa-icon [icon]="icons.faLock" aria-hidden="true"/>
+              {{choice.provider==='simulation'?text('Du godkender her på siden uden at indtaste betalingsoplysninger.','Approve on this page without entering payment details.'):text('Du føres til en sikker betalingsside. LIGA CUP gemmer ikke betalingsoplysninger.','You’ll continue to a secure payment page. LIGA CUP does not store payment credentials.')}}
+            </small>
+          }
+          @for(t of p.totals;track t.currency){
+            @if(t.dueMinor && !t.providers.length){<p>{{text('Kontakt arrangøren om betaling i','Contact the organizer about payment in')}} {{t.currency}}.</p>}
+          }
+        } @else if(p.provider==='simulation'){
+          <div class="approval">
+            @if(p.method==='mobilepay'){<img [src]="brand.logo" alt="" width="42" height="42">}
+            @else{<fa-icon [icon]="icons.faCreditCard" aria-hidden="true"/>}
+            <h2>{{methodLabel(p.method)}}</h2>
+            <p>{{p.state==='Authorized'?text('Beløbet er reserveret, men endnu ikke betalt.','The amount is reserved and has not been paid yet.'):
+              p.method==='mobilepay'?text('Godkend testbetalingen her. Du skal ikke åbne appen.','Approve the test payment here. There’s no need to open the app.'):
+              text('Bekræft testbetalingen uden at indtaste kortoplysninger.','Confirm this test payment without entering card details.')}}</p>
+            <button type="button" class="primary pay" [disabled]="busy() || remaining()===0" (click)="send(p.state==='Authorized'?'Capture':'Succeed')">
+              {{text('Godkend testbetaling','Approve test payment')}} · {{checkoutAmount()}}
+            </button>
+            <button class="refresh" type="button" [disabled]="busy()" (click)="send('Cancel')">{{text('Annuller betaling','Cancel checkout')}}</button>
+          </div>
+          <details class="testing">
+            <summary>{{text('Avancerede testmuligheder','Advanced testing')}}</summary>
+            @for(s of scenarios;track s[0]){
+              @if(p.state==='Pending' || s[0]==='Expire'){
+                <button class="outlined" type="button" [disabled]="busy()" (click)="send(s[0])">{{text(s[1],s[2])}}</button>
+              }
+            }
+          </details>
+        } @else if(p.provider==='stripe' || p.provider==='vipps'){
+          @if(p.detail==='cancelPending'){<p>{{text('Afventer bekræftelse på annulleringen.','Waiting for cancellation confirmation.')}}</p>}
+          @else if(p.state==='Authorized'){<p>{{text('Beløbet er reserveret. Vi afventer den endelige betaling. Betal ikke igen.','The amount is reserved. We’re waiting for payment. Do not pay again.')}}</p>}
+          @else if(p.state==='Pending'){
+            @if(p.detail==='declined'){<p>{{text('Betalingen blev afvist. Fortsæt eller annuller.','Payment declined. Continue or cancel checkout.')}}</p>}
+            @if(p.provider==='vipps'){<p>{{text('Godkend i '+brand.name+'-testappen. Vend tilbage og opdater status.','Approve in the '+brand.name+' test app. Return and refresh the status.')}}</p>}
+            @else if(cancelled() && returning()===p.checkout){<p>{{text('Du forlod Stripe. Annuller betalingen her, eller fortsæt.','You left Stripe. Cancel checkout here or continue.')}}</p>}
+            @else {<p>{{text('Afventer godkendelse af kortbetalingen.','Waiting for card payment approval.')}}</p>}
+            @if(p.redirect){
+              <button type="button" class="primary pay" [disabled]="busy() || remaining()===0" (click)="resume(p)">{{text('Fortsæt med','Continue with')}} {{methodLabel(p.method)}}</button>
+            } @else {<p>{{text('Betal ikke igen, mens vi kontrollerer betalingen.','Do not pay again while we check the payment.')}}</p>}
+            @if(p.redirect || p.provider==='vipps'){
+              <button type="button" class="outlined" [disabled]="busy()" (click)="send('Cancel')">{{text('Annuller betaling','Cancel checkout')}}</button>
             }
           }
         }
-      } @else if (p.provider==='stripe' || p.provider==='vipps') {
-        @if (p.redirect || (p.provider==='vipps' && p.state==='Pending' && p.detail!=='cancelPending')) {
-          <div class="controls">
-            @if (p.redirect) {
-              <button type="button" class="primary" [class.mobilepay]="p.provider==='vipps'" [disabled]="busy()" (click)="resume(p)">{{ p.provider==='vipps' ? text('Fortsæt i MobilePay · Test','Continue in MobilePay · Test') : text('Fortsæt hos Stripe · Test','Continue in Stripe · Test') }}</button>
-            }
-            <button type="button" class="outlined" [disabled]="busy()" (click)="send('Cancel')">{{ text('Annuller', 'Cancel checkout') }}</button>
-          </div>
-        }
-      } @else {
-        @if (p.state==='Pending') {
-          <label>{{ text('Vælg testforløb','Test outcome') }}
-            <select #scenario [value]="outcome()" (change)="outcome.set(scenario.value)">
-              @for (s of scenarios; track s[0]) { <option [value]="s[0]">{{ text(s[1],s[2]) }}</option> }
-            </select>
-          </label>
-        }
-        <div class="controls">
-          <button type="button" class="primary" [disabled]="busy()" (click)="send(p.state==='Authorized' ? 'Capture' : outcome())">
-            {{ p.state==='Authorized' ? text('Hæv beløb','Capture payment') : text('Simulér betaling','Simulate payment') }}
-          </button>
-          <button type="button" class="outlined" [disabled]="busy()" (click)="send('Cancel')">{{ text('Annuller', 'Cancel checkout') }}</button>
+      }
+      @if(!p.canAct && !p.checkout && hasDue() && p.state!=='ReconciliationRequired' && p.state!=='RefundPending'){
+        <p>{{text('Onlinebetaling er ikke tilgængelig. Kontakt arrangøren.','Online payment is unavailable. Contact the organizer.')}}</p>
+      }
+      @if(p.history.length){
+        <div class="history">
+          @for(item of p.history;track $index){
+            <div class="line"><div><strong>{{item.refund?text('Refunderet','Refunded'):text('Betalt','Paid')}}</strong> · {{methodLabel(item.method)}}
+              <small>{{item.atUtc|date:'medium':undefined:i.locale()}}</small></div>
+              <b>{{money(item.amountMinor,item.currency)}}</b>
+            </div>
+          }
         </div>
       }
-    }
+      @if(!slug()){
+        @if(hasDue() || p.state==='Paid'){
+          <p class="terms">{{text('Ved afbud vurderer arrangøren en eventuel refundering særskilt.','If you cancel, the organizer reviews any refund separately.')}}</p>
+        }
+        <nav>
+          @if(!p.guest){
+            <a routerLink="/account" [queryParams]="{view:'registrations'}">{{text('Se mine tilmeldinger','View my registrations')}}</a>
+          } @else if(p.recoveryEnabled){
+            <a routerLink="/checkout/recover">{{text('Find din tilmelding via mail','Find your registration by email')}}</a>
+          }
+          @if(p.slug){<a [routerLink]="['/',p.slug]">{{text('Se stævne','View tournament')}}</a>}
+          <a routerLink="/">{{text('Tilbage til forsiden','Back to home')}}</a>
+        </nav>
+      }
+    </div>
+    <aside #order tabindex="-1">
+      <h2>{{p.title}}</h2>
+      @if(p.tournamentDateUtc){<p class="date"><fa-icon [icon]="icons.faCalendarDays" aria-hidden="true"/> {{p.tournamentDateUtc|date:'longDate':undefined:i.locale()}}</p>}
+      <p class="reference">{{text('Reference','Reference')}} · <strong>{{reference()}}</strong></p>
+      @if(p.guest){<small>{{p.recoveryEnabled?text('Gem referencen, så du kan finde tilmeldingen igen.','Save this reference to find your registration later.'):text('Gem referencen, og behold denne fane åben.','Save this reference and keep this tab open.')}}</small>}
+      @if(waiting()){<p class="notice">{{text('Du betaler kun for tildelte pladser. Hold på venteliste eller med et åbent tilbud betaler ikke nu.','Only allocated places are payable. Teams waiting or considering an offer are not charged now.')}}</p>}
+      @for(l of p.lines;track $index){
+        <div class="line">
+          <div><strong>{{l.name}}</strong> · {{l.category}}
+            <app-registration-status [state]="l.allocation"/>
+            @if(l.amountMinor){<small>{{l.quantity}} {{l.pricingModel==='PerPlayer'?text('spillere','players'):text('hold','team')}} × {{money(l.unitPriceMinor,l.currency)}}</small>}
+            @if(l.creditMinor){<small>{{text('Til gode','Credit')}} {{money(l.creditMinor,l.currency)}}</small>}
+            @if(l.allocation==='Expired'){<small>{{l.availability==='Waiting'?text('Rækken er fuld. Tilmeld holdet til ventelisten på stævnesiden.','Category full. Join the waiting list on the tournament page.'):l.availability==='Open'?text('Der er plads nu. Tilmeld holdet igen på stævnesiden.','There is space now. Register again on the tournament page.'):text('Pladsen er ikke tilgængelig. Kontakt arrangøren.','Place unavailable. Contact the organizer.')}}</small>}
+          </div>
+          <b>{{money(l.amountMinor,l.currency)}}</b>
+        </div>
+      }
+      @for(t of p.totals;track t.currency){
+        @if(t.capturedMinor){<div class="line total">{{text('Betalt','Paid')}} · {{t.currency}}<b>{{money(t.capturedMinor,t.currency)}}</b></div>}
+        @if(t.refundedMinor){<div class="line">{{text('Refunderet','Refunded')}}<b>{{money(t.refundedMinor,t.currency)}}</b></div>}
+        @if(t.dueMinor){<div class="line total">{{text('Til betaling','Amount due')}} · {{t.currency}}<b>{{money(t.dueMinor,t.currency)}}</b></div>}
+      }
+      @if(!slug() && hasDue()){
+        <button class="jump" type="button" (click)="main.focus();main.scrollIntoView({block:'start'})">↑ {{text('Til betaling','Back to payment')}}</button>
+      }
+    </aside>
+  </div>
     @for (r of p.receipts; track r.checkout) {
       <details>
-        <summary>{{ r.provider==='vipps' ? text('MobilePay · Testrefundering','MobilePay · Test refund') : r.provider==='stripe' ? text('Stripe · Testrefundering','Stripe · Test refund') : text('Simulér refundering','Simulate refund') }} · {{ money(r.refundableMinor,r.currency) }}</summary>
+        <summary>{{ r.provider==='vipps' ? brand.name + text(' · Testrefundering',' · Test refund') : r.provider==='stripe' ? text('Stripe · Testrefundering','Stripe · Test refund') : text('Simulér refundering','Simulate refund') }} · {{ money(r.refundableMinor,r.currency) }}</summary>
         @for (line of r.lines; track line.entryId) {
           @if (line.refundableMinor) {
             <label>{{ team(line.entryId) }} · {{ text('Beløb i øre/cent','Amount in minor units') }} ({{ r.currency }})
               <input #amount type="number" min="1" step="1" [max]="line.refundableMinor" [value]="line.refundableMinor" required>
             </label>
-            <button class="outlined" type="button" [disabled]="busy()" (click)="amount.reportValidity() && send('Refund',{checkout:r.checkout,entryId:line.entryId,refundMinor:amount.valueAsNumber})">{{ text('Refundér hold','Refund team') }}</button>
+            <button class="outlined" type="button" [disabled]="busy()" (click)="amount.reportValidity() && refund(r.checkout,line.entryId,amount.valueAsNumber)">{{ text('Refundér hold','Refund team') }}</button>
           }
         }
-        <button type="button" class="outlined" [disabled]="busy()" (click)="send('Refund',{checkout:r.checkout})">{{ text('Refundér restbeløb','Refund remaining balance') }}</button>
+        <button type="button" class="outlined" [disabled]="busy()" (click)="refund(r.checkout)">{{ text('Refundér restbeløb','Refund remaining balance') }}</button>
       </details>
     }
-  </section>
-} @else if (unavailable()) {
-  <small>{{ text('Ingen onlinebetaling tilgængelig.', 'No online payment available.') }}</small>
+</section>
 } @else {
-  @if (problem()) { <p role="alert">{{ text('Kontrollér status, før du prøver igen.', 'Check the current status before trying again.') }}</p> }
-  <button type="button" class="outlined" [disabled]="busy()" (click)="send()">{{ text('Se betaling','View payment') }} · {{ reference() }}</button>
+  <div class="fallback">
+    @if(busy()){<p role="status">{{text('Henter betalingsstatus…','Checking payment status…')}}</p>}
+    @else if(unavailable()){
+      <p role="alert">{{text('Betalingen kan ikke vises. Kontrollér din adgang, eller kontakt arrangøren.','Payment information unavailable. Check your access or contact the organizer.')}}</p>
+      @if(!slug()){<a routerLink="/checkout/recover">{{text('Find din tilmelding','Find your registration')}}</a>}
+    } @else {
+      @if(problem()){<p role="alert">{{text('Betal ikke igen. Hent den seneste status.','Do not pay again. Check the current status.')}}</p>}
+      <button type="button" class="outlined" (click)="send()">{{text('Se betaling','View payment')}} · {{reference()}}</button>
+    }
+  </div>
 }

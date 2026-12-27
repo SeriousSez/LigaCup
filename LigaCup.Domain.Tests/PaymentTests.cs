@@ -167,6 +167,7 @@ public partial class RegistrationTests
         using var waiting = host.CreateClient();
         await ConfigurePayments(owner);
         await Settings(owner, 1, 3);
+        (await Command(owner, "/confirmation", new { version = 0, afterPayment = true }, Guid.NewGuid())).EnsureSuccessStatusCode();
         var url = ParticipantPay + await GuestPayment(guest, 91);
         var pending = await Pay(guest, url, await Status(guest, url), "Checkout", "Pending");
         var next = ParticipantPay + await GuestPayment(waiting, 91);
@@ -213,6 +214,7 @@ public partial class RegistrationTests
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync(url + "/status", new { })).StatusCode);
         var pending = await Pay(c, url, await Status(c, url), "Checkout", "Pending", "DKK");
         await Pay(c, url, pending, "Succeed", "Paid");
+        Assert.Equal("Paid", (string?)(await c.GetFromJsonAsync<JsonArray>(Account + "/entries"))![0]!["payment"]!["state"]);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsJsonAsync("/api/admin/payments/phase-one-other/" + reference + "/status", new { })).StatusCode);
         await f.InDb(async db =>
         {
@@ -228,6 +230,9 @@ public partial class RegistrationTests
         Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsJsonAsync(OrganizerPay + reference + "/status", new { })).StatusCode);
         owner.DefaultRequestHeaders.Remove("X-Organization-Id");
         owner.DefaultRequestHeaders.Add("X-Organization-Id", "1");
+        Assert.Null((await Management(owner, "/entries/search", new { }))["payments"]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Admin + "/entries/search", new { payment = "Paid" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Command(owner, "/confirmation", new { version = 0, afterPayment = true }, Guid.NewGuid())).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync(Config)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(OrganizerPay + reference + "/status", new { })).StatusCode);
     }

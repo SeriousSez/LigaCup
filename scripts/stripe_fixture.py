@@ -38,7 +38,7 @@ def run(config: str, review):
     base.main(prepare, with_media=False, stripe_test=config)
 
 
-def guest(browser, base, *, multi=False, currency="DKK", method="Stripe · Test cards only"):
+def guest(browser, base, *, multi=False, currency="DKK", method="Debit or credit card"):
     """Register a synthetic guest and stop at the payment button. Caller owns the context."""
     if currency not in ("DKK", "EUR") or (multi and currency != "DKK"):
         raise ValueError("Choose DKK for multi-team registration or DKK/EUR for one team.")
@@ -76,7 +76,9 @@ def guest(browser, base, *, multi=False, currency="DKK", method="Stripe · Test 
         panel = page.locator(".checkout")
         expect(panel).to_contain_text("Awaiting payment", timeout=30000)
         button = panel.locator("button.primary")
-        expect(button).to_contain_text(method)
+        option = panel.locator(".method").filter(has_text=method).first
+        expect(option).to_be_visible()
+        option.click()
         expect(button).to_contain_text("757.25" if multi else "350" if currency == "DKK" else "25")
         return context, page, panel
     except Exception:

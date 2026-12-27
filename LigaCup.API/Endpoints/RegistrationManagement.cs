@@ -1,3 +1,5 @@
+using LigaCup.API.Payments;
+using LigaCup.Domain.Enums;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LigaCup.ApplicationService.Services;
@@ -8,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LigaCup.API.Endpoints;
 
-public record EntrySearch(string? Q = null, int? Category = null, string? Status = null, string Sort = "date", bool Desc = true, int Page = 1, int Size = 25);
+public record EntrySearch(string? Q = null, int? Category = null, string? Status = null, string Sort = "date", bool Desc = true, int Page = 1, int Size = 25, string? Payment = null);
 public record EntryCorrection(string Revision, string Name, string Club, string Country, string? ClubIdentifier,
     RegistrationContact Contact, RegistrationContact? TeamContact, string? Notes, int? PlayerCount = null);
 public record EntryDecision(string Revision, string Action, string? Reason);
@@ -47,9 +49,12 @@ internal static partial class RegistrationManagement
     private static bool Allocated(RegisteredTeam e) => e.Allocation is AllocationStatus.Submitted or AllocationStatus.Accepted;
     private static bool Terminal(RegisteredTeam e) => e.Allocation is AllocationStatus.Cancelled or AllocationStatus.Declined or AllocationStatus.Expired;
 
-    private static async Task<IResult> Search(string slug, EntrySearch search, LigaCupContext db, CancellationToken ct)
+    private static async Task<IResult> Search(string slug, EntrySearch search, HttpContext h, [Microsoft.AspNetCore.Mvc.FromServices] PaymentPolicy policy, LigaCupContext db, CancellationToken ct)
     {
-        var (q, category, status, sort, desc, page, size) = search;
+        var (q, category, status, sort, desc, page, size, payment) = search;
+        var owner = h.Items[typeof(OrganizationRole)] is OrganizationRole.Owner;
+        if (!owner && !string.IsNullOrEmpty(payment)) return Results.Forbid();
+        h.Response.Headers.CacheControl = "private, no-store";
         if (page is < 1 or > 1000000 || size is < 1 or > 100 || q?.Length > 200) throw new RequestValidationException("search", "invalid");
         var tid = await db.Tournaments.Where(t => t.Slug == slug && t.OrganizationId == db.OrganizationScope)
             .Select(t => (int?)t.Id).SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException();
@@ -91,6 +96,14 @@ internal static partial class RegistrationManagement
             if (!Enum.TryParse<AllocationStatus>(status, out var allocation) || !Enum.IsDefined(allocation)) throw new RequestValidationException("status", "invalid");
             rows = rows.Where(e => e.allocation == allocation);
         }
+        Dictionary<int, EntryPayment>? balances = null;
+        if (!string.IsNullOrEmpty(payment))
+        {
+            var filtered = rows.Select(r => r.Id);
+            balances = await EntryPayments.Read(db, policy, entries.Where(e => filtered.Contains(e.Id)), now, ct);
+            var ids = balances.Where(b => b.Value.State == payment).Select(b => b.Key).ToArray();
+            rows = rows.Where(r => ids.Contains(r.Id));
+        }
         var count = await rows.CountAsync(ct);
         var ordered = sort switch
         {
@@ -115,7 +128,14 @@ internal static partial class RegistrationManagement
                 foreach (var (index, entry) in group.Index())
                     if (waiting.Contains(entry.Id)) positions[entry.Id] = index + 1;
         }
-        return Results.Ok(new { count, page, size, rows = items, positions });
+        Dictionary<int, EntryPayment>? payments = null;
+        if (owner)
+        {
+            var pageIds = items.Select(r => r.Id).ToArray();
+            balances ??= await EntryPayments.Read(db, policy, entries.Where(e => pageIds.Contains(e.Id)), now, ct);
+            payments = balances.Where(p => pageIds.Contains(p.Key)).ToDictionary();
+        }
+        return Results.Ok(new { count, page, size, rows = items, positions, payments });
     }
 
     private static async Task<IResult> Detail(string slug, int id, LigaCupContext db, CancellationToken ct)

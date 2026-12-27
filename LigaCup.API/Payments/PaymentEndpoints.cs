@@ -72,6 +72,7 @@ public static class PaymentEndpoints
             => payments.Run(h, reference, slug, command, ct));
         if (launch.PublicEnabled)
         {
+            if (policy.Local && app.Services.GetRequiredService<AccountLaunch>().Local) GuestRecovery.Map(limited);
             var participant = limited.MapGroup("/api/payments/{reference}").RequireRateLimiting("registration");
             participant.MapPost("/status", (string reference, HttpContext h, PaymentWorkflow payments, CancellationToken ct)
                 => payments.Run(h, reference, null, null, ct));
