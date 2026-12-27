@@ -13,6 +13,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Stripe.net" Version="53.3.0" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -25,7 +26,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="LigaCup.Domain.Tests" />
-    <Content Update="ligacup-mail.config" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <Content Update="ligacup-mail.config;ligacup-stripe.config" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <EmbeddedResource Include="../ligacup-web/src/app/core/synthetic-domains.json" LogicalName="LigaCup.SyntheticDomains" />
     <EmbeddedResource Include="../ligacup-web/src/app/core/playing-options.json" LogicalName="LigaCup.PlayingOptions" />
     <EmbeddedResource Include="../ligacup-web/src/app/core/iso-3166-alpha2.json" LogicalName="LigaCup.CountryCodes" />

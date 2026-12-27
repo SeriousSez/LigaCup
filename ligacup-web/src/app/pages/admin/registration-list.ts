@@ -28,25 +28,31 @@ export class RegistrationList implements OnDestroy {
   readonly workspace=inject(AdminSetup);
   readonly auth=inject(AuthService);
   readonly simulation=signal<Simulation|null>(null);
+  readonly stripe=signal<Simulation|null>(null);
   private readonly configUrl=environment.apiBaseUrl+'/api/admin/payments/configuration';
   private async loadSimulation(scope:number){
     this.simulation.set(null);
+    this.stripe.set(null);
     if(this.auth.organization()?.role!=='Owner')return;
     try {
       const config=await firstValueFrom(this.http.get<Simulation>(this.configUrl));
       if(scope===this.scope)this.simulation.set(config);
+      if(scope!==this.scope)return;
+      const stripe=await firstValueFrom(this.http.get<Simulation>(this.configUrl+'/stripe'));
+      if(scope===this.scope)this.stripe.set(stripe);
     } catch { /* No configuration controls outside simulation environments. */ }
   }
-  async toggleSimulation(config:Simulation){
+  async toggleSimulation(config:Simulation, stripe=false){
     const scope=this.scope;
     const org=this.auth.organization();
     if(!org || org.role!=='Owner' || this.busy())return;
-    const action=config.active?this.tr('Slå simulering fra','Disable simulation'):this.tr('Aktivér simulering','Enable simulation');
+    const action=stripe ? (config.active?this.tr('Slå Stripe-test fra','Disable Stripe test'):this.tr('Aktivér Stripe-test','Enable Stripe test'))
+      : config.active?this.tr('Slå simulering fra','Disable simulation'):this.tr('Aktivér simulering','Enable simulation');
     if(!await this.confirm.ask(action+' · '+org.name+'?',false) || scope!==this.scope || org.id!==this.auth.organization()?.id)return;
     this.busy.set(true);
     try {
       const currencies=config.currencies.length?config.currencies:['DKK','EUR','SEK'];
-      await firstValueFrom(this.http.post(this.configUrl,{...config,currencies,active:!config.active}));
+      await firstValueFrom(this.http.post(this.configUrl+(stripe?'/stripe':''),{...config,currencies,active:!config.active}));
     } catch {
       if(scope===this.scope)this.error.set(this.tr('Kontrollér indstillingerne igen.', 'Check the settings again.'));
     } finally {

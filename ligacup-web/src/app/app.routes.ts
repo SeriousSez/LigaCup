@@ -33,6 +33,8 @@ const accountGuard: CanActivateFn = async (route,state) => {
 };
 
 export const routes: Routes = [
+    { path: 'payment/:handle/:outcome', loadComponent: () => import('./shared/payment-return').then(m => m.PaymentReturn) },
+    { path: 'payment', loadComponent: () => import('./shared/payment-return').then(m => m.PaymentReturn) },
     ...['signup','forgot','verify','reset','confirm-email'].map(action=>({
         path: action==='signup'?action:'account/'+action, data:{action}, canActivate:[accountGuard],
         loadComponent:()=>import('./pages/account/access').then(m=>m.Access)

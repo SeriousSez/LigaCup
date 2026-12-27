@@ -18,6 +18,7 @@ const states = {
   Expired: ['Reservation udløbet', 'Reservation expired'],
   Failed: ['Betaling mislykkedes', 'Payment failed'],
   Refunded: ['Refunderet', 'Refunded'],
+  RefundPending: ['Afventer refundering', 'Refund pending'],
   PartiallyRefunded: ['Delvist refunderet', 'Partially refunded'],
   Free: ['Gratis deltagelse', 'Free participation'],
   NothingDue: ['Intet at betale nu', 'Nothing due now'],
@@ -29,11 +30,12 @@ interface Balance {
 }
 interface Summary {
   revision: string; state: keyof typeof states; checkout: string | null; expiresUtc: string | null;
-  simulated: boolean; canAct: boolean; reservationMinutes: number | null; checkoutCurrency: string | null;
+  testMode: boolean; provider: string; canAct: boolean; checkoutCurrency: string | null;
+  detail: string | null; redirect: string | null; refundFailed: boolean;
   lines: (Balance & { name: string; category: string; allocation: Allocation; quantity: number;
     unitPriceMinor: number; pricingModel: string; entryId: number | null; creditMinor: number })[];
-  totals: (Balance & { supported: boolean })[];
-  receipts: { checkout: string; currency: string; refundableMinor: number;
+  totals: (Balance & { providers: {provider: string; reservationMinutes: number}[] })[];
+  receipts: { checkout: string; provider: string; currency: string; refundableMinor: number;
     lines: { entryId: number; refundableMinor: number }[] }[] | null;
 }
 
@@ -47,6 +49,8 @@ export class PaymentPanel implements OnInit {
   readonly manual = input(false);
   readonly access = input('');
   readonly expanded = input(false);
+  readonly returning = input('');
+  readonly cancelled = input(false);
   readonly i = inject(I18nService);
   private readonly http = inject(HttpClient);
   readonly data = signal<Summary | null>(null);
@@ -67,6 +71,20 @@ export class PaymentPanel implements OnInit {
   money(feeMinor: number, currency: string) { return price({feeMinor, currency}, this.i.locale()); }
   team(id: number) { return this.data()?.lines.find(l => l.entryId === id)?.name; }
 
+  resume(p: Summary) {
+    try {
+      if (!p.checkout || !p.redirect || p.provider !== 'stripe' || !p.testMode || !p.canAct) throw new Error();
+      const target = new URL(p.redirect);
+      if (target.origin !== 'https://checkout.stripe.com' || target.username || target.password ||
+          !/^\/c\/pay\/cs_test_[a-zA-Z0-9]+$/.test(target.pathname)) throw new Error();
+      // The Stripe return only carries an opaque handle. Authority stays in this tab.
+      sessionStorage.setItem('ligacup.return.' + p.checkout, JSON.stringify({
+        reference: this.reference(), access: this.access(), slug: this.slug(), manual: this.manual(),
+      }));
+      location.assign(target.href);
+    } catch { this.problem.set(true); }
+  }
+
   async send(action?: string, extra: Record<string, unknown> = {}) {
     if (this.busy()) return;
     this.busy.set(true);
@@ -80,8 +98,9 @@ export class PaymentPanel implements OnInit {
     try {
       const body = action ? {action, checkout: before?.checkout, revision: before?.revision, ...extra} : {};
       const response = await firstValueFrom(this.http.post<Summary>(url + (action ? '/command' : '/status'), body, {headers}));
-      if (!response.simulated) throw new Error();
+      if (!response.testMode) throw new Error();
       this.data.set(response);
+      if (action === 'Checkout' && extra['provider'] === 'stripe' && response.redirect) this.resume(response);
       this.outcome.set('Succeed');
     } catch (error) {
       this.data.set(null);

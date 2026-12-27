@@ -220,6 +220,7 @@ class DisposableTests(unittest.TestCase):
                 (folder/"LigaCup.API.exe").write_bytes(b"old exe")
                 (folder/"new.dll").write_bytes(b"new")
                 (folder/rollout.MAIL_FILE).write_bytes(b"sealed staging fixture")
+                (folder/rollout.STRIPE_FILE).write_bytes(b"sealed sandbox fixture")
         job.prepare(self.tree, self.manifest)
         self.assertTrue((self.web/LOCK).is_file())
         with self.assertRaises(ValueError):
@@ -280,6 +281,7 @@ class DisposableTests(unittest.TestCase):
                 transfer.preflight(self.dirs["web"], self.tree, job.backup, retry)
         self.assertFalse((self.api/"new.dll").exists())
         self.assertFalse((self.api/rollout.MAIL_FILE).exists())
+        self.assertFalse((self.api/rollout.STRIPE_FILE).exists())
         self.assertFalse((self.web/LOCK).exists())
         self.assertTrue(all(c.args[0] == "plan" for c in deploy.db_command.call_args_list))
 

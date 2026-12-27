@@ -5,13 +5,14 @@ namespace LigaCup.API.Payments;
 
 internal static class PaymentSummary
 {
-    internal static string Revision(RegistrationFinance f, MerchantConfiguration? config) => PaymentLedger.Digest(new
+    internal static string Revision(RegistrationFinance f, MerchantConfiguration[] configs) => PaymentLedger.Digest(new
     {
-        configuration = config?.Id, registration = PaymentLedger.Revision(f.Registration),
+        configurations = configs.Select(c => c.Id), registration = PaymentLedger.Revision(f.Registration),
         attempts = f.Attempts.OrderBy(a => a.Id).Select(a => new { a.Id, a.State, a.Unresolved, a.ReviewReason, count = a.Operations.Count })
     });
 
-    internal static object View(RegistrationFinance f, MerchantConfiguration? config, bool owner)
+    internal static object View(RegistrationFinance f, MerchantConfiguration[] configs, bool owner, PaymentNotice? result,
+        int? unavailable)
     {
         var open = f.Attempts.SingleOrDefault(a => a.OpenRegistrationId != null);
         var lines = f.Registration.Entries.OrderBy(e => e.Id).Select(e =>
@@ -27,10 +28,15 @@ internal static class PaymentSummary
                 creditMinor = o == null ? 0 : f.Credit(o)
             };
         }).ToArray();
-        var review = lines.Any(l => l.creditMinor > 0) || f.Attempts.Any(a => a.ReviewReason != null || a.Unresolved)
-            || open != null && open.ConfigurationId != config?.Id;
+        var unresolved = f.Attempts.SingleOrDefault(a => a.Unresolved);
+        var acknowledged = unresolved != null && result?.Resource != null && result.Reference == unresolved.ProviderReference &&
+            unresolved.Operations.Any(o => o.CompletedUtc == null && o.ProviderKey == result.OperationKey);
+        var refundPending = acknowledged && result?.Detail == "refundPending";
+        var review = lines.Any(l => l.creditMinor > 0) || f.Attempts.Any(a => a.ReviewReason != null) ||
+            unresolved != null && (!acknowledged || open == null && !refundPending) ||
+            open != null && !configs.Any(c => open.ConfigurationId == c.Id);
         var latest = f.Attempts.MaxBy(a => a.Id);
-        var state = review ? "ReconciliationRequired" : open != null ? open.State.ToString() :
+        var state = review ? "ReconciliationRequired" : refundPending ? "RefundPending" : open != null ? open.State.ToString() :
             lines.Any(l => l.dueMinor > 0) ? latest?.State is PaymentState.Failed or PaymentState.Cancelled or PaymentState.Expired
                 ? latest.State.ToString() : lines.Any(l => l.capturedMinor > 0) ? "PartiallyPaid" : "Outstanding" :
             lines.Any(l => l.refundedMinor > 0) ? lines.All(l => l.capturedMinor == l.refundedMinor) ? "Refunded" : "PartiallyRefunded" :
@@ -40,18 +46,31 @@ internal static class PaymentSummary
                 ? "Cancelled" : lines.All(l => l.PricingModel == PricingModel.Free) ? "Free" : "NothingDue";
         return new
         {
-            simulated = true, state, revision = Revision(f, config), lines, reservationMinutes = config?.ReservationMinutes,
+            simulated = (open ?? latest)?.Configuration.Mode != MerchantMode.Sandbox, testMode = true,
+            provider = (open ?? latest)?.Configuration.Provider, state, revision = Revision(f, configs), lines,
+            reservationMinutes = configs.FirstOrDefault()?.ReservationMinutes,
+            redirect = !review && acknowledged && open == unresolved && !open!.Operations.Any(o => o.Action == PaymentAction.Cancel)
+                && (!owner || f.Registration.Source == RegistrationSource.Manual)
+                ? result?.Redirect : null,
+            detail = acknowledged ? result?.Detail : null,
+            refundFailed = f.Attempts.SelectMany(a => a.Events).Where(e => e.Outcome is "refundFailed" or "Refunded" or "PartiallyRefunded")
+                .MaxBy(e => e.Id)?.Outcome == "refundFailed",
             checkout = open?.CheckoutToken, checkoutCurrency = open?.Currency, expiresUtc = open?.ExpiresUtc,
-            canAct = config != null && !review && (open == null || open.ConfigurationId == config.Id),
+            canAct = configs.Length > 0 && !review && !refundPending,
             totals = lines.GroupBy(l => l.Currency).Select(g => new
             {
                 currency = g.Key, dueMinor = g.Sum(l => l.dueMinor), amountMinor = g.Sum(l => l.amountMinor),
                 capturedMinor = g.Sum(l => l.capturedMinor), refundedMinor = g.Sum(l => l.refundedMinor),
-                supported = config?.Currencies.Split(',').Contains(g.Key) == true
+                supported = configs.Any(c => c.Id != unavailable && c.Currencies.Split(',').Contains(g.Key)),
+                providers = configs.Where(c => c.Id != unavailable && c.Currencies.Split(',').Contains(g.Key) &&
+                    (c.Provider != PaymentPolicy.StripeName || StripeProvider.SupportsAmount(g.Key, g.Sum(l => l.dueMinor))))
+                    .Select(c => new { c.Provider, c.ReservationMinutes })
             }),
-            receipts = !owner ? null : f.Attempts.Where(a => a.Refundable() > 0).Select(a => new
+            receipts = !owner ? null : f.Attempts.Where(a => a.Refundable() > 0 && unresolved == null &&
+                a.ReviewReason != "refundReversed" && configs.Any(c => c.Merchant == a.Configuration.Merchant &&
+                    c.Currencies.Split(',').Contains(a.Currency))).Select(a => new
             {
-                checkout = a.CheckoutToken, a.Currency, refundableMinor = a.Refundable(),
+                checkout = a.CheckoutToken, a.Configuration.Provider, a.Currency, refundableMinor = a.Refundable(),
                 lines = a.Allocations.Select(p => new
                 {
                     entryId = f.Obligations.Single(o => o.Id == p.ObligationId).RegisteredTeamId,

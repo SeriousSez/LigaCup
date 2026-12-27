@@ -91,6 +91,14 @@ public static class StagingAccess
                 context.Response.StatusCode = StatusCodes.Status204NoContent;
                 return;
             }
+            if (request.Method == "POST" && !request.QueryString.HasValue && !request.PathBase.HasValue &&
+                context.GetEndpoint()?.Metadata.GetMetadata<Payments.PaymentEndpoints.StripeCallback>() is { } callback &&
+                callback.Path == "/api/payments/events/Staging/stripe" && request.Path.Value == callback.Path &&
+                context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestFeature>()?.RawTarget == callback.Path)
+            {
+                await next();
+                return;
+            }
             var session = await context.AuthenticateAsync(Scheme);
             if (!session.Succeeded || session.Principal?.FindFirst("stage-release")?.Value != release)
             {

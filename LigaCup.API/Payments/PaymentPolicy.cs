@@ -3,6 +3,7 @@ using LigaCup.ApplicationService.Payments;
 using LigaCup.ApplicationService.Services;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
+using LigaCup.Infrastructure.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 namespace LigaCup.API.Payments;
@@ -13,6 +14,10 @@ public record SimulationSettings(bool Active, string[] Currencies, int Reservati
 public sealed record PaymentPolicy(PaymentRealm Realm)
 {
     public const string Simulator = "simulation";
+    public const string StripeName = "stripe";
+    internal StripeTestSettings[] Sandboxes { get; private init; } = [];
+    internal string ReturnOrigin { get; private init; } = "";
+    internal string StripeCallback => $"/api/payments/events/{Realm}/stripe";
     public bool CanSimulate => Realm is PaymentRealm.Development or PaymentRealm.Testing or PaymentRealm.Staging;
     public string Callback => $"/api/payments/events/{Realm}/{Simulator}";
 
@@ -20,15 +25,51 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
     {
         if (!Enum.TryParse<PaymentRealm>(host.EnvironmentName, out var realm) || realm.ToString() != host.EnvironmentName ||
             !Enum.IsDefined(realm)) throw new InvalidOperationException("Unknown payment environment.");
-        // No real provider or secret source is installed. Ignore no overlays, including legacy enable flags.
+        var local = realm is PaymentRealm.Development or PaymentRealm.Testing;
         foreach (var (key, value) in settings.AsEnumerable().Where(p => p.Value != null))
         {
             var root = key.Split(':', '_')[0];
+            if (value == "" && key.Equals("Payments", StringComparison.OrdinalIgnoreCase)) continue;
+            if (local && key.Equals("Payments:StripeTest", StringComparison.OrdinalIgnoreCase)) continue;
             if (key.Equals("Payments:Enabled", StringComparison.OrdinalIgnoreCase) && bool.TryParse(value, out var enabled) && !enabled) continue;
             if (new[] { "Payments", "Payment", "Stripe", "Vipps", "VippsMobilePay", "MobilePay" }.Contains(root, StringComparer.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Unsupported payment configuration.");
         }
-        return new(realm);
+        var file = Path.Combine(AppContext.BaseDirectory, StripeTestSettings.FileName);
+        var keys = local ? StripeTestSettings.Parse(settings["Payments:StripeTest"]) :
+            realm == PaymentRealm.Staging && File.Exists(file)
+                ? StripeTestSettings.Open(File.ReadAllBytes(file), settings["Jwt:Key"]!, settings["Release:Id"]!) : [];
+        var origin = local ? settings["Cors:AllowedOrigins:0"] ?? "http://localhost:4200" : StagingAccess.WebOrigin;
+        if (local && keys.Length > 0 && (!Uri.TryCreate(origin, UriKind.Absolute, out var web) ||
+            web.Scheme is not ("http" or "https") || !web.IsLoopback || web.UserInfo != "" ||
+            origin != web.GetLeftPart(UriPartial.Authority)))
+            throw new InvalidOperationException("Sandbox requires a loopback web origin.");
+        if (realm == PaymentRealm.Development && keys.Length > 0 &&
+            (settings["urls"]?.Split(';') is not { Length: > 0 } bindings ||
+             bindings.Any(b => !Uri.TryCreate(b, UriKind.Absolute, out var u) || !u.IsLoopback)))
+            throw new InvalidOperationException("Stripe development requires loopback API bindings.");
+        return new(realm) { Sandboxes = keys, ReturnOrigin = origin };
+    }
+
+    internal StripeTestSettings? Sandbox(int org) => Sandboxes.Where(k => k.Organization == org).MaxBy(k => k.Version);
+
+    internal StripeTestSettings? Keys(MerchantConfiguration c) => Sandboxes.SingleOrDefault(k =>
+        k.Organization == c.OrganizationId && c.Merchant == $"{Realm}/stripe/{k.Organization}/{k.Account}" &&
+        c.CredentialReference == $"{c.Merchant}/{k.Version}/api" && c.SigningKeyReference == $"{c.Merchant}/{k.Version}/webhook");
+
+    internal MerchantConfiguration CreateStripe(int org, int actor, SimulationSettings input, DateTime now)
+    {
+        var key = Sandbox(org) ?? throw new RequestConflictException("paymentUnavailable");
+        var c = Create(org, actor, input, now);
+        c.Provider = StripeName;
+        c.Mode = MerchantMode.Sandbox;
+        c.Merchant = $"{Realm}/stripe/{org}/{key.Account}";
+        c.Methods = "card";
+        c.Callback = StripeCallback;
+        c.ReservationMinutes = 15;
+        c.CredentialReference = $"{c.Merchant}/{key.Version}/api";
+        c.SigningKeyReference = $"{c.Merchant}/{key.Version}/webhook";
+        return c;
     }
 
     public MerchantConfiguration Create(int org, int actor, SimulationSettings input, DateTime now)
@@ -49,13 +90,19 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
 
     public bool Compatible(MerchantConfiguration c, int org)
     {
-        if (!CanSimulate || c.OrganizationId != org || c.Realm != Realm || c.Mode != MerchantMode.Simulation ||
-            c.Provider != Simulator || c.Methods != Simulator || c.Merchant != $"{Realm}/{Simulator}/{org}" ||
-            c.Callback != Callback || c.CredentialReference != null || c.SigningKeyReference != null ||
+        if (!CanSimulate || c.OrganizationId != org || c.Realm != Realm ||
             c.ReservationMinutes is < 1 or > 1440 || c.Onboarding != (c.Active ? MerchantStatus.Approved : MerchantStatus.Suspended))
             return false;
         var codes = c.Currencies.Split(',');
-        return codes.All(x => x is "DKK" or "SEK" or "EUR") && codes.Length == codes.Distinct().Count();
+        if (!codes.All(x => x is "DKK" or "SEK" or "EUR") || codes.Length != codes.Distinct().Count()) return false;
+        return c.Provider switch
+        {
+            Simulator => c.Mode == MerchantMode.Simulation && c.Methods == Simulator && c.Merchant == $"{Realm}/{Simulator}/{org}" &&
+                c.Callback == Callback && c.CredentialReference == null && c.SigningKeyReference == null,
+            StripeName => c.Mode == MerchantMode.Sandbox && c.Methods == "card" && c.Callback == StripeCallback &&
+                c.ReservationMinutes == 15 && Keys(c) != null,
+            _ => false
+        };
     }
 
     public async Task ValidateStore(LigaCupContext db)
@@ -66,9 +113,17 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
             throw new InvalidOperationException("Incompatible payment store.");
     }
 
-    public Task<MerchantConfiguration?> Latest(LigaCupContext db, int org, CancellationToken ct) =>
-        db.Set<MerchantConfiguration>().Where(c => c.OrganizationId == org && c.Realm == Realm && c.Provider == Simulator)
+    public Task<MerchantConfiguration?> Latest(LigaCupContext db, int org, CancellationToken ct, string provider = Simulator) =>
+        db.Set<MerchantConfiguration>().Where(c => c.OrganizationId == org && c.Realm == Realm && c.Provider == provider)
             .OrderByDescending(c => c.Id).FirstOrDefaultAsync(ct);
+
+    internal async Task<MerchantConfiguration[]> Active(LigaCupContext db, int org, CancellationToken ct)
+    {
+        if (!CanSimulate) return [];
+        MerchantConfiguration?[] versions = [await Latest(db, org, ct),
+            Sandbox(org) == null ? null : await Latest(db, org, ct, StripeName)];
+        return versions.OfType<MerchantConfiguration>().Where(c => c.Active && Compatible(c, org)).ToArray();
+    }
 
     public void Guard(MerchantConfiguration c, int org, string currency, string reference)
     {

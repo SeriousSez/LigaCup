@@ -5,6 +5,11 @@ namespace LigaCup.ApplicationService.Payments;
 
 public static class PaymentTransitions
 {
+    // The existing unique, immutable event key binds a provider resource to its operation.
+    // Only the identifier is retained. Hosted URLs and provider payloads are transient.
+    public static string? Resource(this PaymentAttempt a, PaymentOperation op) =>
+        a.Events.SingleOrDefault(e => e.Outcome == "resource:" + op.RequestKey)?.EventKey?["resource/".Length..];
+
     public static bool Allowed(PaymentState from, PaymentAction action) => (from, action) switch
     {
         (PaymentState.Pending, PaymentAction.Pending or PaymentAction.Authorize or PaymentAction.Succeed or
@@ -56,6 +61,13 @@ public static class PaymentTransitions
             notice.AmountMinor != operation.AmountMinor || notice.EventKey is not { Length: > 0 and <= 160 } ||
             notice.TransactionReference is not { Length: > 0 and <= 160 })
             throw new RequestConflictException("paymentMismatch");
+        if (notice.Resource is string resource)
+        {
+            if (resource.Length is 0 or > 150 || a.Resource(operation) is string previous && previous != resource)
+                throw new RequestConflictException("paymentMismatch");
+            if (a.Resource(operation) == null)
+                a.Record(now, "resource:" + operation.RequestKey, "resource/" + resource);
+        }
         // A provider can first acknowledge session creation and later notify the final
         // payment. An old pending/authorization notification cannot rewind a capture.
         var followUp = operation.Action == PaymentAction.Checkout && notice.State switch
@@ -67,6 +79,9 @@ public static class PaymentTransitions
         };
         if (operation.CompletedUtc.HasValue && !followUp)
         {
+            if (operation.Action == PaymentAction.Refund && notice.State == PaymentState.Failed &&
+                a.Movements.Any(m => m.Kind == MovementKind.Refund && m.TransactionReference == notice.TransactionReference))
+                a.ReviewReason = "refundReversed";
             a.Record(now, "alreadyProcessed", notice.EventKey);
             return;
         }
@@ -94,6 +109,11 @@ public static class PaymentTransitions
                 if (open) a.State = PaymentState.Authorized;
                 else a.ReviewReason = "lateAuthorization";
                 break;
+            case PaymentState.Failed when operation.Action == PaymentAction.Refund:
+                // A failed refund leaves the capture and the remaining refundable balance intact.
+                operation.CompletedUtc = now;
+                a.Record(now, "refundFailed", notice.EventKey);
+                return;
             case PaymentState.Cancelled or PaymentState.Expired or PaymentState.Failed:
                 if (open)
                 {
@@ -102,12 +122,25 @@ public static class PaymentTransitions
                     f.Close(a, notice.State, now);
                 }
                 break;
+            case PaymentState.Pending when notice.Resource != null:
+                // Keep the durable operation outstanding through hosted checkout and pending refunds.
+                a.Record(now, notice.Detail ?? "pending", notice.EventKey);
+                return;
             case PaymentState.Pending when operation.Action is PaymentAction.Checkout or PaymentAction.Pending:
                 break;
             default:
                 throw new RequestConflictException("paymentMismatch");
         }
-        operation.CompletedUtc ??= now;
+        if (notice.Resource != null && operation.Action == PaymentAction.Checkout)
+        {
+            if (notice.State != PaymentState.Authorized)
+            {
+                operation.CompletedUtc ??= now;
+                foreach (var cancel in a.Operations.Where(o => o.Action == PaymentAction.Cancel && o.CompletedUtc == null))
+                    cancel.CompletedUtc = now;
+            }
+        }
+        else operation.CompletedUtc ??= now;
         a.Record(now, a.ReviewReason ?? notice.State.ToString(), notice.EventKey);
         PaymentLedger.Synchronize(f, now);
     }

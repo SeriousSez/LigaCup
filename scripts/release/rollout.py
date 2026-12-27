@@ -26,6 +26,7 @@ from registration_fixture_cleanup import mysql_session
 from transport import Directory, Remote, Target
 
 MAIL_FILE = "ligacup-mail.config"
+STRIPE_FILE = "ligacup-stripe.config"
 
 
 @contextmanager
@@ -75,10 +76,11 @@ def policy(plan):
 
 
 class Rollout:
-    def __init__(self, env, mail=None):
+    def __init__(self, env, mail=None, stripe=None):
         installed.guard(env)
         self.env = env
         self.mail = mail or {}
+        self.stripe = stripe
         self.target = Target("Staging")
         self.work = Path(env["RUNNER_TEMP"]) / "ligacup-Staging"
         self.backup = self.work / "restore"
@@ -122,6 +124,15 @@ class Rollout:
                                env={**self.mail, "JWT_KEY": e["JWT_KEY"], "PATH": e["PATH"],
                                     "HOME": e["HOME"]}, check=True, stdout=subprocess.DEVNULL)
             shutil.copyfile(sealed, tree / "api" / MAIL_FILE)
+            stripe_file = self.work / STRIPE_FILE
+            if not self.journal.exists() and self.stripe:
+                subprocess.run(["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"),
+                                "seal-staging-stripe", self.release, str(stripe_file)],
+                               env={"STRIPE_TEST": self.stripe, "JWT_KEY": e["JWT_KEY"],
+                                    "PATH": e["PATH"], "HOME": e["HOME"]},
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if stripe_file.exists():
+                shutil.copyfile(stripe_file, tree / "api" / STRIPE_FILE)
         return manifest
 
     def inspect(self, dirs, manifest, tree, locked=False, offline=False):
@@ -356,7 +367,8 @@ class Rollout:
 
 def execute(action):
     mail = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("Email__") and os.environ[k]}
-    job = Rollout(dict(os.environ), mail)
+    stripe = os.environ.pop("STRIPE_TEST", None)
+    job = Rollout(dict(os.environ), mail, stripe)
     if action == "prepare":
         job.work.mkdir(mode=0o700)
     elif not job.journal.exists() and action == "recover":

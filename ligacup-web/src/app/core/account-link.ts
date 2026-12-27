@@ -21,6 +21,8 @@ export function takeAccountLink(action:string) {
 }
 
 export function stagingLogin() {
+  if (typeof location !== 'undefined' && /^\/payment\/[a-f0-9]{32}\/(return|cancel)$/.test(location.pathname))
+    return '/staging-login.aspx?ReturnUrl=' + encodeURIComponent(location.pathname);
   return '/staging-login.aspx' + (pending
     ? '?ReturnUrl='+encodeURIComponent(pending.path)+'#'+pending.token+(pending.language ? '.'+pending.language : '')
     : '');

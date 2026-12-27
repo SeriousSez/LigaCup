@@ -52,6 +52,23 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_stripe_keys_are_excluded_from_release_and_non_staging_targets(self):
+        from unittest.mock import Mock
+        from rollout import STRIPE_FILE
+        for part in bundle.PARTS:
+            for name in (STRIPE_FILE, STRIPE_FILE.upper(), "assets/" + STRIPE_FILE):
+                with self.assertRaises(bundle.ReleaseError):
+                    bundle.artifact_name(part, name)
+        for stage, part in ((False, "api"), (False, "web"), (True, "web")):
+            with self.assertRaises(bundle.ReleaseError):
+                Directory.check(Mock(staging=stage, part=part), STRIPE_FILE, write=True)
+        Directory.check(Mock(staging=True, part="api"), STRIPE_FILE, write=True)
+        workflow = (bundle.ROOT / ".github/workflows/release.yml").read_text()
+        before, staging = workflow.split("\n  staging:\n")
+        staging, after = staging.split("\n  review:\n")
+        self.assertNotIn("STRIPE_TEST_STAGING", before + after)
+        self.assertEqual(staging.count("secrets.STRIPE_TEST_STAGING"), 1)
+
     def test_mail_is_an_encrypted_staging_api_overlay_only(self):
         from unittest.mock import Mock
         from rollout import MAIL_FILE
@@ -220,6 +237,26 @@ class ProtectionTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("TEST_CANDIDATE"), "Set TEST_CANDIDATE to a built release directory")
 class CandidateTests(unittest.TestCase):
+    def test_stripe_test_seal_rejects_live_and_keeps_keys_out_of_payload(self):
+        from rollout import STRIPE_FILE
+        tree = self.root / "tree"
+        bundle.verify(self.candidate, self.sha, self.manifest["commit"], tree)
+        self.assertFalse(any(tree.rglob(STRIPE_FILE)))
+        output = self.root / STRIPE_FILE
+        command = ["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"), "seal-staging-stripe",
+                   self.manifest["release"], str(output)]
+        for valid in (False, True):
+            key = ("sk_test_" if valid else "sk_live_") + "z" * 24
+            signing = "whsec_" + "w" * 24
+            settings = json.dumps([dict(Organization=1, Version=1, Account="acct_fixture1",
+                                        SecretKey=key, SigningSecret=signing)])
+            run = subprocess.run(command, env=dict(os.environ, JWT_KEY="s" * 48, STRIPE_TEST=settings),
+                                 capture_output=True)
+            self.assertEqual(valid, run.returncode == 0)
+            self.assertEqual(valid, output.exists())
+            for value in (key, signing):
+                self.assertNotIn(value.encode(), run.stdout + run.stderr + (output.read_bytes() if valid else b""))
+
     def test_release_tool_seals_mail_before_transfer(self):
         from rollout import MAIL_FILE
         tree = self.root / "tree"

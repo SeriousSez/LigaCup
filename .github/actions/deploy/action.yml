@@ -1,6 +1,9 @@
 name: Deploy verified LigaCup candidate
 description: Verify, back up, migrate, deploy and smoke-test a single selected environment
 inputs:
+  stripe-test:
+    description: Protected staging Stripe sandbox settings
+    required: false
   mail-password:
     description: Protected staging mailbox credential
     required: false
@@ -36,6 +39,7 @@ runs:
       env:
         Email__Mode: ${{ inputs.target == 'Staging' && 'StagingSmtp' || 'Disabled' }}
         Email__Password: ${{ inputs.mail-password }}
+        STRIPE_TEST: ${{ inputs.stripe-test }}
         TARGET: ${{ inputs.target }}
         MANIFEST_SHA: ${{ inputs.manifest }}
       run: |

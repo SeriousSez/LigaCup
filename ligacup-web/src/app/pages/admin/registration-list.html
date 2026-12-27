@@ -2,6 +2,16 @@
 @if(!mode() && error()){<p role="alert" class="notice">{{ error() }} <button class="outlined" (click)="refresh()">{{ c().refresh }}</button></p>}
 @if(changed() && !mode()){<p role="status">{{ c().updated }}</p>}
 @if(board();as b){
+@if(stripe();as config){
+ <details>
+  <summary>Stripe · {{tr('Testbetaling','Test payments')}} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
+  <p>{{tr('Kun testkort. Gælder hele organisationen. Ingen rigtige penge.',
+    'Test cards only. Applies to the entire organization. No real money.')}}</p>
+  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config,true)">
+   {{config.active?tr('Slå Stripe-test fra','Disable Stripe test'):tr('Aktivér Stripe-test','Enable Stripe test')}}
+  </button>
+ </details>
+}
 @if(simulation();as config){
  <details>
   <summary>{{ tr('Simuleret betaling','Simulated payments') }} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>

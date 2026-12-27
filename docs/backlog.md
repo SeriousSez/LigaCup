@@ -13,6 +13,8 @@
 
 ### Payment milestone acceptance criteria
 
+[LIGA6B1 local review and sandbox instructions](reviews/LIGA6B1-stripe.md) cover the Stripe adapter and simulated HTTP tests. Owner sandbox acceptance and staging delivery evidence remain open.
+
 The [owner guide](staging-participants.md#try-simulated-payments) covers the current foundation. Staging must never move real money. Production payments stay disabled until CVR registration, provider approval for the merchant, validated isolated configuration and explicit activation. Missing or invalid configuration must leave payments disabled.
 
 | Milestone | Required before acceptance |

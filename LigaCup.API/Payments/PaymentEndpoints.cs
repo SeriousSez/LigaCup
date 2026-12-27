@@ -1,5 +1,6 @@
 using LigaCup.API.Endpoints;
 using LigaCup.ApplicationService.Payments;
+using LigaCup.ApplicationService.Security;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +10,7 @@ namespace LigaCup.API.Payments;
 
 public static class PaymentEndpoints
 {
+    internal sealed record StripeCallback(string Path);
     public static void AddPayments(this WebApplicationBuilder builder)
     {
         var policy = PaymentPolicy.Load(builder.Environment, builder.Configuration);
@@ -19,6 +21,13 @@ public static class PaymentEndpoints
         builder.Services.AddDataProtection();
         builder.Services.AddScoped<SimulatedProvider>();
         builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<SimulatedProvider>());
+        if (policy.Sandboxes.Length == 0) return;
+        builder.Services.AddSingleton(_ => new StripeTransport(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        }));
+        builder.Services.AddScoped<StripeProvider>();
+        builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<StripeProvider>());
     }
 
     public static void MapPayments(this WebApplication app)
@@ -60,6 +69,50 @@ public static class PaymentEndpoints
                 => payments.Run(h, reference, null, command, ct));
         }
         app.MapPost(policy.Callback, Webhook).WithMetadata(new RequestSizeLimitAttribute(8192)).RequireRateLimiting("registration");
+        if (policy.Sandboxes.Length == 0) return;
+        app.MapPost(policy.StripeCallback, StripeWebhook).WithMetadata(new RequestSizeLimitAttribute(262144),
+            new StripeCallback(policy.StripeCallback)).ExcludeFromDescription();
+        var stripe = app.MapGroup("/api/admin/payments/configuration/stripe").RequireAuthorization()
+            .WithMetadata(new OrganizationPolicy(Permission.Settings, ReadOnly: true), new RequestSizeLimitAttribute(2048));
+        stripe.MapGet("/", async (LigaCupContext db, CancellationToken ct) =>
+        {
+            var org = db.OrganizationScope!.Value;
+            if (policy.Sandbox(org) == null) return Results.NotFound();
+            var c = await policy.Latest(db, org, ct, PaymentPolicy.StripeName);
+            return Results.Ok(new { version = c?.Id ?? 0, active = c?.Active ?? false,
+                reservationMinutes = 15, currencies = c?.Currencies.Split(',') ?? [] });
+        });
+        stripe.MapPost("/", async (SimulationSettings input, HttpContext h, LigaCupContext db, StripeProvider provider,
+            AuthService auth, CancellationToken ct) =>
+        {
+            if (launch.Staging && h.Request.Headers.Origin != StagingAccess.WebOrigin) return Results.StatusCode(403);
+            var org = db.OrganizationScope!.Value;
+            if (policy.Sandbox(org) is not { } key) return Results.NotFound();
+            if (input.Active && !await provider.Available(key, ct)) return Results.Conflict();
+            await using var tx = await db.BeginWriteAsync(ct);
+            if (!await auth.IsSessionValidAsync(h.User, ct) ||
+                !await AuthorizationPolicies.AuthorizeAsync(h, db, Permission.Settings) || org != db.OrganizationScope)
+                return Results.StatusCode(403);
+            var prior = await policy.Latest(db, org, ct, PaymentPolicy.StripeName);
+            if ((prior?.Id ?? 0) != input.Version) return Results.Conflict();
+            var c = policy.CreateStripe(org, db.ActorId!.Value, input, db.Now());
+            db.Add(c);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitOwnedAsync(ct);
+            return Results.Ok(new { version = c.Id });
+        });
+    }
+
+    private static async Task<IResult> StripeWebhook(HttpRequest request, StripeProvider provider,
+        PaymentWorkflow payments, PaymentPolicy policy, CancellationToken ct)
+    {
+        if (request.Path.Value != policy.StripeCallback || request.QueryString.HasValue ||
+            !request.Headers.ContainsKey("Stripe-Signature")) return Results.BadRequest();
+        var bytes = new byte[262145];
+        var length = await request.Body.ReadAtLeastAsync(bytes, bytes.Length, false, ct);
+        var headers = new Dictionary<string, string> { ["Stripe-Signature"] = request.Headers["Stripe-Signature"].ToString() };
+        var hint = provider.Verify(bytes.AsMemory(0, length), headers, request.Path.Value);
+        return hint == null ? Results.BadRequest() : await payments.HostedWebhook(hint, ct);
     }
 
     private static async Task<IResult> Webhook(HttpRequest request, SimulatedProvider provider, PaymentWorkflow payments,

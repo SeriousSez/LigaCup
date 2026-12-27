@@ -18,6 +18,7 @@ public static class PaymentLedger
             .Include(f => f.Obligations).ThenInclude(o => o.Changes)
             .Include(f => f.Attempts).ThenInclude(a => a.Configuration)
             .Include(f => f.Attempts).ThenInclude(a => a.Operations)
+            .Include(f => f.Attempts).ThenInclude(a => a.Events)
             .Include(f => f.Attempts).ThenInclude(a => a.Allocations)
             .Include(f => f.Attempts).ThenInclude(a => a.Movements);
 
@@ -147,7 +148,7 @@ public static class PaymentLedger
         if (plans.Count == 0) throw new RequestConflictException("nothingDue");
         var a = new PaymentAttempt
         {
-            RegistrationId = f.RegistrationId, OpenRegistrationId = f.RegistrationId, Configuration = config,
+            RegistrationId = f.RegistrationId, OpenRegistrationId = f.RegistrationId, Configuration = config, ConfigurationId = config.Id,
             Revision = Revision(f.Registration), Currency = currency, AmountMinor = plans.Sum(p => p.AmountMinor),
             Allocations = plans, ExpiresUtc = expires, CheckoutToken = Guid.NewGuid().ToString("N"),
             ProviderReference = $"{config.Merchant}/{Guid.NewGuid():N}"

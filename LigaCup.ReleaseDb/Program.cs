@@ -8,6 +8,15 @@ using MySql.Data.MySqlClient;
 
 try
 {
+    if (args is ["seal-staging-stripe", var stripeRelease, var stripePath])
+    {
+        var root = Environment.GetEnvironmentVariable("JWT_KEY")!;
+        var sealedKeys = StripeTestSettings.Seal(Environment.GetEnvironmentVariable("STRIPE_TEST")!, root, stripeRelease);
+        _ = StripeTestSettings.Open(sealedKeys, root, stripeRelease);
+        using var output = new FileStream(stripePath, FileMode.CreateNew, FileAccess.Write);
+        output.Write(sealedKeys);
+        return 0;
+    }
     if (args is ["seal-staging-mail", var release, var sealedPath])
     {
         var mail = new StagingMailSettings

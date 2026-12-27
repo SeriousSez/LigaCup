@@ -2,10 +2,28 @@ using LigaCup.Domain.Entities;
 
 namespace LigaCup.ApplicationService.Payments;
 
+public record CheckoutLine(string Description, long UnitAmount, int Quantity);
 public record ProviderRequest(MerchantConfiguration Configuration, string Reference, string OperationKey,
-    string Currency, long AmountMinor, DateTime ExpiresUtc);
+    string Currency, long AmountMinor, DateTime ExpiresUtc)
+{
+    public PaymentAction Action { get; init; }
+    public DateTime CreatedUtc { get; init; }
+    public string? Resource { get; init; }
+    public string? Capture { get; init; }
+    public string? CheckoutToken { get; init; }
+    public IReadOnlyList<CheckoutLine> Lines { get; init; } = [];
+    public bool CloseSession { get; init; }
+    public bool AllowRetry { get; init; }
+    public string? CancelKey { get; init; }
+    public string? EventResource { get; init; }
+}
 public record PaymentNotice(PaymentRealm Realm, string Provider, string Merchant, string Reference,
-    string OperationKey, string EventKey, string TransactionReference, PaymentState State, long AmountMinor, string Currency);
+    string OperationKey, string EventKey, string TransactionReference, PaymentState State, long AmountMinor, string Currency)
+{
+    public string? Resource { get; init; }
+    public string? Redirect { get; init; }
+    public string? Detail { get; init; }
+}
 
 // Optional capabilities are independent. In particular a hosted checkout need not support separate authorization.
 public interface IPaymentProvider

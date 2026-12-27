@@ -222,7 +222,7 @@ class Directory:
             return
         elif self.staging and self.part == "web" and name in {"ligacup-deployment.config", "ligacup-operation.config"}:
             return
-        elif self.staging and self.part == "api" and name == "ligacup-mail.config":
+        elif self.staging and self.part == "api" and name in ("ligacup-mail.config", "ligacup-stripe.config"):
             return
         elif self.staging and self.part == "api" and name == "App_Data/staging-mail/limits.json":
             require(not write, "SMTP accounting is read-only")

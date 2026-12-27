@@ -1,10 +1,25 @@
+@if (busy()) { <p role="status">{{ text('Henter betalingsstatus…', 'Checking payment status…') }}</p> }
 @if (data(); as p) {
   <section class="checkout" [attr.aria-busy]="busy()">
     <div class="top">
-      <span class="test">{{ text('Simulering · Ingen rigtige penge', 'Simulation · No real money') }}</span>
+      <span class="test">{{ p.provider==='stripe' ? 'Stripe · ' : '' }}{{ text('Test · Ingen rigtige penge', 'Test mode · No real money') }}</span>
       <button class="refresh" type="button" (click)="send()" [disabled]="busy()">{{ text('Opdater','Refresh') }}</button>
     </div>
     <h3 aria-live="polite">{{ state(p) }}</h3>
+    @if (problem()) { <p role="alert">{{ text('Tillad lagring i fanen, og prøv igen.', 'Allow tab storage and try again.') }}</p> }
+    @if (p.refundFailed) { <p role="alert">{{ text('Refunderingen mislykkedes. Kontakt arrangøren.', 'Refund failed. Contact the organizer.') }}</p> }
+    @if (p.state==='Failed') { <p>{{ text('Prøv igen, hvis pladsen stadig er ledig.', 'Try again if your place is still available.') }}</p> }
+    @if (p.provider==='stripe' && p.state==='Pending') {
+      @if (cancelled() && returning()===p.checkout) {
+        <p>{{ text('Du forlod Stripe. Annullér betalingen her, eller fortsæt i Stripe.', 'You left Stripe. Cancel checkout here or continue in Stripe.') }}</p>
+      } @else if (p.detail==='authentication') {
+        <p>{{ text('Godkend betalingen hos Stripe.', 'Complete authentication in Stripe.') }}</p>
+      } @else if (p.detail==='declined') {
+        <p>{{ text('Kortet blev afvist. Prøv et andet testkort hos Stripe.', 'Card declined. Try a different test card in Stripe.') }}</p>
+      } @else {
+        <p>{{ text('Vi afventer bekræftelse fra Stripe. Opdater status, før du prøver igen.', 'Waiting for Stripe confirmation. Refresh the status before trying again.') }}</p>
+      }
+    }
     @for (l of p.lines; track $index) {
       <div class="line">
         <div>
@@ -24,7 +39,7 @@
         <div class="line total">
           <strong>{{ text('Til betaling','Amount due') }}</strong><b>{{ money(t.dueMinor,t.currency) }}</b>
         </div>
-        @if (!t.supported) { <p>{{ text('Kontakt arrangøren om betaling.', 'Contact the organizer about payment.') }}</p> }
+        @if (!t.providers.length) { <p>{{ text('Kontakt arrangøren om betaling.', 'Contact the organizer about payment.') }}</p> }
       }
     }
     @if (p.state==='ReconciliationRequired') {
@@ -35,12 +50,21 @@
     @if (p.canAct && (!slug() || manual())) {
       @if (!p.checkout) {
         @for (t of p.totals; track t.currency) {
-          @if (t.supported && t.dueMinor) {
-            <p>{{ text('Nye pladser er reserveret i','New places are reserved for') }} {{ p.reservationMinutes }} {{ text('minutter fra betalingsstart. Derefter kan de gå til ventelisten.', 'minutes after checkout starts. They may then go to the waiting list.') }}</p>
-            <button type="button" class="primary" [disabled]="busy()" (click)="send('Checkout',{provider:'simulation',currency:t.currency})">
-              {{ text('Gå til betaling','Start checkout') }} · {{ money(t.dueMinor,t.currency) }}
-            </button>
+          @if (t.dueMinor) {
+            @for (method of t.providers; track method.provider) {
+              <p>{{ text('Nye pladser er reserveret i','New places are reserved for') }} {{ method.reservationMinutes }} {{ text('minutter fra betalingsstart. Derefter kan de gå til ventelisten.', 'minutes after checkout starts. They may then go to the waiting list.') }}</p>
+              <button type="button" class="primary" [disabled]="busy()" (click)="send('Checkout',{provider:method.provider,currency:t.currency})">
+                {{ method.provider==='stripe' ? text('Stripe · Kun testkort','Stripe · Test cards only') : text('Gå til betaling · Simulering','Start checkout · Simulation') }} · {{ money(t.dueMinor,t.currency) }}
+              </button>
+            }
           }
+        }
+      } @else if (p.provider==='stripe') {
+        @if (p.redirect) {
+          <div class="controls">
+            <button type="button" class="primary" [disabled]="busy()" (click)="resume(p)">{{ text('Fortsæt hos Stripe · Test','Continue in Stripe · Test') }}</button>
+            <button type="button" class="outlined" [disabled]="busy()" (click)="send('Cancel')">{{ text('Annuller', 'Cancel checkout') }}</button>
+          </div>
         }
       } @else {
         @if (p.state==='Pending') {
@@ -60,7 +84,7 @@
     }
     @for (r of p.receipts; track r.checkout) {
       <details>
-        <summary>{{ text('Simulér refundering','Simulate refund') }} · {{ money(r.refundableMinor,r.currency) }}</summary>
+        <summary>{{ r.provider==='stripe' ? text('Stripe · Testrefundering','Stripe · Test refund') : text('Simulér refundering','Simulate refund') }} · {{ money(r.refundableMinor,r.currency) }}</summary>
         @for (line of r.lines; track line.entryId) {
           @if (line.refundableMinor) {
             <label>{{ team(line.entryId) }} · {{ text('Beløb i øre/cent','Amount in minor units') }} ({{ r.currency }})

@@ -30,8 +30,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
 
     public async Task Enroll(TeamRegistration r, HttpContext h, CancellationToken ct)
     {
-        var config = await policy.Latest(db, r.OrganizationId, ct);
-        if (config?.Active != true || !policy.Compatible(config, r.OrganizationId)) return;
+        if ((await policy.Active(db, r.OrganizationId, ct)).Length == 0) return;
         var f = new RegistrationFinance { Registration = r, RegistrationId = r.Id, Realm = policy.Realm,
             GuestDigest = r.Source == RegistrationSource.Online && r.Entries.All(e => e.SubmittedById == null) ? GuestDigest(h) : null };
         PaymentLedger.Synchronize(f, db.Now(), db.ActorId);
@@ -84,22 +83,53 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         await db.SaveChangesAsync(ct);
     }
 
-    private Dispatch Work(RegistrationFinance f, PaymentAttempt a, PaymentOperation op) =>
-        new(providers.Resolve(a, f.Registration.OrganizationId), op.Action,
-            new(a.Configuration, a.ProviderReference, op.ProviderKey, a.Currency, op.AmountMinor, a.ExpiresUtc));
+    private Dispatch Work(RegistrationFinance f, PaymentAttempt a, PaymentOperation op,
+        MerchantConfiguration? current, string? eventResource = null)
+    {
+        var provider = providers.Resolve(a, f.Registration.OrganizationId);
+        var action = op.Action;
+        var hosted = a.Configuration.Mode == MerchantMode.Sandbox;
+        var cancel = hosted ? a.Operations.SingleOrDefault(o => o.Action == PaymentAction.Cancel) : null;
+        // Expiring a hosted session is a separate idempotent request. Its response,
+        // including a concurrent capture, always settles the original checkout.
+        if (hosted && action == PaymentAction.Cancel) op = a.Operations.Single(o => o.Action == PaymentAction.Checkout);
+        var close = cancel != null || a.OpenRegistrationId == null || current?.Id != a.ConfigurationId;
+        var lines = a.Allocations.OrderBy(p => p.ObligationId).Select((p, index) =>
+        {
+            var o = f.Obligations.Single(o => o.Id == p.ObligationId);
+            var whole = p.AmountMinor == o.Amount && p.AmountMinor % o.UnitPriceMinor == 0;
+            var label = whole ? o.PricingModel == PricingModel.PerPlayer ? "player fee" : "team fee" : "balance";
+            return new CheckoutLine($"LIGA CUP · Team {index + 1} · {label}",
+                whole ? o.UnitPriceMinor : p.AmountMinor, whole ? checked((int)(p.AmountMinor / o.UnitPriceMinor)) : 1);
+        }).ToArray();
+        return new(provider, action, new(a.Configuration, a.ProviderReference, op.ProviderKey, a.Currency, op.AmountMinor, a.ExpiresUtc)
+        {
+            Action = op.Action, CreatedUtc = op.CreatedUtc, Resource = a.Resource(op), EventResource = eventResource,
+            CheckoutToken = a.CheckoutToken, Lines = lines, CloseSession = close, CancelKey = cancel?.ProviderKey,
+            AllowRetry = eventResource == null && current?.Merchant == a.Configuration.Merchant &&
+                (op.Action == PaymentAction.Refund || !close),
+            Capture = hosted && op.Action == PaymentAction.Refund
+                ? a.Movements.First(m => m.Kind == MovementKind.Capture).TransactionReference : null
+        });
+    }
 
-    private async Task<Dispatch?> Prepare(HttpContext h, string reference, string? slug, PaymentCommand? command, CancellationToken ct)
+    private async Task<(Dispatch? Work, MerchantConfiguration? Check)> Prepare(HttpContext h, string reference,
+        string? slug, PaymentCommand? command, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
         await using var tx = await db.BeginWriteAsync(ct);
         var f = await Access(h, reference, slug, ct);
         await Refresh(f, ct);
-        var current = await policy.Latest(db, f.Registration.OrganizationId, ct);
+        var configs = await policy.Active(db, f.Registration.OrganizationId, ct);
         var pending = f.Attempts.SingleOrDefault(a => a.Unresolved);
         if (command == null)
         {
             await tx.CommitOwnedAsync(ct);
-            return pending == null ? null : Work(f, pending, pending.Operations.Single(o => o.CompletedUtc == null));
+            if (pending == null)
+                return (null, f.Obligations.Any(o => f.Due(o) > 0) && !f.Attempts.Any(a => a.OpenRegistrationId != null)
+                    ? configs.SingleOrDefault(c => c.Provider == PaymentPolicy.StripeName) : null);
+            return (Work(f, pending, pending.Operations.First(o => o.CompletedUtc == null),
+                configs.SingleOrDefault(c => c.Provider == pending.Configuration.Provider)), null);
         }
 
         if (!Guid.TryParseExact(h.Request.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty ||
@@ -117,22 +147,29 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         {
             if (replay.Fingerprint != fingerprint) throw Conflict();
             await tx.CommitOwnedAsync(ct);
-            return null;
+            return (null, null);
         }
-        if (pending != null || current?.Active != true || !policy.Compatible(current, f.Registration.OrganizationId)
-            || command.Revision != PaymentSummary.Revision(f, current)) throw Conflict();
+        if (pending != null && !(action == PaymentAction.Cancel && pending.CheckoutToken == command.Checkout &&
+            pending.Configuration.Mode == MerchantMode.Sandbox && pending.Operations.All(o => o.Action == PaymentAction.Checkout)) ||
+            command.Revision != PaymentSummary.Revision(f, configs)) throw Conflict();
 
         var now = db.Now();
         PaymentAttempt attempt;
+        MerchantConfiguration current;
         if (action == PaymentAction.Checkout)
         {
-            if (command.Provider != current.Provider || command.Currency == null || command.Checkout != null) throw Conflict();
+            current = configs.SingleOrDefault(c => c.Provider == command.Provider) ?? throw Conflict();
+            if (command.Currency == null || command.Checkout != null) throw Conflict();
             attempt = PaymentLedger.Reserve(f, current, command.Currency, now);
+            if (current.Provider == PaymentPolicy.StripeName && !StripeProvider.SupportsAmount(attempt.Currency, attempt.AmountMinor))
+                throw Conflict();
         }
         else
         {
             attempt = f.Attempts.SingleOrDefault(a => a.CheckoutToken == command.Checkout) ?? throw Conflict();
+            current = configs.SingleOrDefault(c => c.Provider == attempt.Configuration.Provider) ?? throw Conflict();
             if (command.Provider != null || command.Currency != null || !PaymentTransitions.Allowed(attempt.State, action) ||
+                attempt.ReviewReason == "refundReversed" ||
                 current.Merchant != attempt.Configuration.Merchant || !current.Currencies.Split(',').Contains(attempt.Currency) ||
                 action != PaymentAction.Refund && (attempt.OpenRegistrationId == null || attempt.ExpiresUtc <= now ||
                     attempt.ConfigurationId != current.Id || attempt.ReviewReason != null)) throw Conflict();
@@ -157,22 +194,24 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         };
         attempt.Operations.Add(op);
         attempt.Record(now, "requested:" + action);
-        var work = Work(f, attempt, op);
+        var work = Work(f, attempt, op, current);
         if (!PaymentProviders.Supports(work.Provider, action, amount != attempt.AmountMinor)) throw Conflict();
         await db.SaveChangesAsync(ct);
         await tx.CommitOwnedAsync(ct);
-        return work;
+        return (work, null);
     }
 
     public async Task<IResult> Run(HttpContext h, string reference, string? slug, PaymentCommand? command, CancellationToken ct)
     {
         try
         {
-            var work = await Prepare(h, reference, slug, command, ct);
+            var (work, check) = await Prepare(h, reference, slug, command, ct);
+            var unavailable = check != null && !await h.RequestServices.GetRequiredService<StripeProvider>()
+                .Available(policy.Keys(check)!, ct) ? check.Id : (int?)null;
+            PaymentNotice? result = null;
             if (work != null)
             {
                 db.ChangeTracker.Clear();
-                PaymentNotice? result;
                 try
                 {
                     var r = work.Request;
@@ -198,16 +237,47 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             db.ChangeTracker.Clear();
             await using var tx = await db.BeginWriteAsync(ct);
             var f = await Access(h, reference, slug, ct);
-            var c = await policy.Latest(db, f.Registration.OrganizationId, ct);
-            var available = c?.Active == true && policy.Compatible(c, f.Registration.OrganizationId);
-            var summary = PaymentSummary.View(f, available ? c : null, slug != null);
+            await Refresh(f, ct);
+            var configs = await policy.Active(db, f.Registration.OrganizationId, ct);
+            var summary = PaymentSummary.View(f, configs, slug != null, result, unavailable);
             await tx.CommitOwnedAsync(ct);
             return Results.Ok(summary);
         }
         catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
     }
 
-    public async Task Receive(PaymentNotice notice, CancellationToken ct, bool webhook = false)
+    internal async Task<IResult> HostedWebhook(PaymentNotice hint, CancellationToken ct)
+    {
+        Dispatch work;
+        await using (var tx = await db.BeginWriteAsync(ct))
+        {
+            var f = await PaymentLedger.Books(db).SingleOrDefaultAsync(f => f.Realm == policy.Realm &&
+                f.Attempts.Any(a => a.ProviderReference == hint.Reference), ct);
+            var a = f?.Attempts.SingleOrDefault(a => a.ProviderReference == hint.Reference);
+            var op = a?.Operations.SingleOrDefault(o => o.ProviderKey == hint.OperationKey);
+            if (f == null || a == null || op == null || op.Action is not (PaymentAction.Checkout or PaymentAction.Refund) ||
+                a.Configuration.Merchant != hint.Merchant || a.Configuration.Provider != hint.Provider ||
+                a.Configuration.Mode != MerchantMode.Sandbox || hint.Realm != policy.Realm) return Results.BadRequest();
+            var current = (await policy.Active(db, f.Registration.OrganizationId, ct)).SingleOrDefault(c => c.Provider == hint.Provider);
+            work = Work(f, a, op, current, hint.TransactionReference);
+            if (a.Events.Any(e => e.EventKey == ReceiptKey(hint.EventKey))) return Results.NoContent();
+            await tx.CommitOwnedAsync(ct);
+        }
+        db.ChangeTracker.Clear();
+        try
+        {
+            var result = await work.Provider.Status(work.Request, ct);
+            if (result == null) return Results.StatusCode(503);
+            await Receive(result, ct, webhook: true, delivery: hint.EventKey);
+            return Results.NoContent();
+        }
+        catch (Exception ex) when (ex is TimeoutException or HttpRequestException or TaskCanceledException)
+        { return Results.StatusCode(503); }
+    }
+
+    private static string ReceiptKey(string id) => "webhook/" + PaymentLedger.Digest(id);
+
+    public async Task Receive(PaymentNotice notice, CancellationToken ct, bool webhook = false, string? delivery = null)
     {
         if (!policy.CanSimulate || notice.Realm != policy.Realm) throw Conflict();
         db.ChangeTracker.Clear();
@@ -222,7 +292,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         var handled = await events.AnyAsync(e => e.EventKey == notice.EventKey, ct);
         if (webhook)
         {
-            var receiptKey = "webhook/" + PaymentLedger.Digest(notice.EventKey);
+            var receiptKey = ReceiptKey(delivery ?? notice.EventKey);
             if (await events.AnyAsync(e => e.EventKey == receiptKey, ct)) return;
             a.Record(db.Now(), handled ? "webhookAlreadyApplied" : "webhookVerified", receiptKey);
         }
