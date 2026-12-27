@@ -92,7 +92,8 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         var cancel = hosted ? a.Operations.SingleOrDefault(o => o.Action == PaymentAction.Cancel) : null;
         // Expiring a hosted session is a separate idempotent request. Its response,
         // including a concurrent capture, always settles the original checkout.
-        if (hosted && action == PaymentAction.Cancel) op = a.Operations.Single(o => o.Action == PaymentAction.Checkout);
+        if (hosted && action is PaymentAction.Cancel or PaymentAction.Capture)
+            op = a.Operations.Single(o => o.Action == PaymentAction.Checkout);
         var close = cancel != null || a.OpenRegistrationId == null || current?.Id != a.ConfigurationId;
         var lines = a.Allocations.OrderBy(p => p.ObligationId).Select((p, index) =>
         {
@@ -106,6 +107,9 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         {
             Action = op.Action, CreatedUtc = op.CreatedUtc, Resource = a.Resource(op), EventResource = eventResource,
             CheckoutToken = a.CheckoutToken, Lines = lines, CloseSession = close, CancelKey = cancel?.ProviderKey,
+            CaptureKey = hosted ? a.Operations.SingleOrDefault(o => o.Action == PaymentAction.Capture)?.ProviderKey : null,
+            PaymentAmountMinor = a.AmountMinor,
+            RefundedMinor = a.Movements.Where(m => m.Kind == MovementKind.Refund).Sum(m => m.AmountMinor),
             AllowRetry = eventResource == null && current?.Merchant == a.Configuration.Merchant &&
                 (op.Action == PaymentAction.Refund || !close),
             Capture = hosted && op.Action == PaymentAction.Refund
@@ -113,7 +117,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         });
     }
 
-    private async Task<(Dispatch? Work, MerchantConfiguration? Check)> Prepare(HttpContext h, string reference,
+    private async Task<Dispatch?> Prepare(HttpContext h, string reference,
         string? slug, PaymentCommand? command, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
@@ -125,11 +129,8 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         if (command == null)
         {
             await tx.CommitOwnedAsync(ct);
-            if (pending == null)
-                return (null, f.Obligations.Any(o => f.Due(o) > 0) && !f.Attempts.Any(a => a.OpenRegistrationId != null)
-                    ? configs.SingleOrDefault(c => c.Provider == PaymentPolicy.StripeName) : null);
-            return (Work(f, pending, pending.Operations.First(o => o.CompletedUtc == null),
-                configs.SingleOrDefault(c => c.Provider == pending.Configuration.Provider)), null);
+            return pending == null ? null : Work(f, pending, pending.Operations.First(o => o.CompletedUtc == null),
+                configs.SingleOrDefault(c => c.Provider == pending.Configuration.Provider));
         }
 
         if (!Guid.TryParseExact(h.Request.Headers["Idempotency-Key"].ToString(), "D", out var key) || key == Guid.Empty ||
@@ -147,7 +148,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         {
             if (replay.Fingerprint != fingerprint) throw Conflict();
             await tx.CommitOwnedAsync(ct);
-            return (null, null);
+            return null;
         }
         if (pending != null && !(action == PaymentAction.Cancel && pending.CheckoutToken == command.Checkout &&
             pending.Configuration.Mode == MerchantMode.Sandbox && pending.Operations.All(o => o.Action == PaymentAction.Checkout)) ||
@@ -162,6 +163,8 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             if (command.Currency == null || command.Checkout != null) throw Conflict();
             attempt = PaymentLedger.Reserve(f, current, command.Currency, now);
             if (current.Provider == PaymentPolicy.StripeName && !StripeProvider.SupportsAmount(attempt.Currency, attempt.AmountMinor))
+                throw Conflict();
+            if (current.Provider == PaymentPolicy.VippsName && !VippsProvider.SupportsAmount(attempt.Currency, attempt.AmountMinor))
                 throw Conflict();
         }
         else
@@ -198,16 +201,14 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         if (!PaymentProviders.Supports(work.Provider, action, amount != attempt.AmountMinor)) throw Conflict();
         await db.SaveChangesAsync(ct);
         await tx.CommitOwnedAsync(ct);
-        return (work, null);
+        return work;
     }
 
     public async Task<IResult> Run(HttpContext h, string reference, string? slug, PaymentCommand? command, CancellationToken ct)
     {
         try
         {
-            var (work, check) = await Prepare(h, reference, slug, command, ct);
-            var unavailable = check != null && !await h.RequestServices.GetRequiredService<StripeProvider>()
-                .Available(policy.Keys(check)!, ct) ? check.Id : (int?)null;
+            var work = await Prepare(h, reference, slug, command, ct);
             PaymentNotice? result = null;
             if (work != null)
             {
@@ -232,18 +233,87 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
                 {
                     result = null; // Outstanding intent blocks all financial mutations until authoritative recovery.
                 }
-                if (result != null) await Receive(result, ct);
+                if (result != null)
+                {
+                    await Receive(result, ct);
+                    result = await FollowUp(result, ct);
+                }
             }
             db.ChangeTracker.Clear();
             await using var tx = await db.BeginWriteAsync(ct);
             var f = await Access(h, reference, slug, ct);
             await Refresh(f, ct);
             var configs = await policy.Active(db, f.Registration.OrganizationId, ct);
-            var summary = PaymentSummary.View(f, configs, slug != null, result, unavailable);
             await tx.CommitOwnedAsync(ct);
-            return Results.Ok(summary);
+            var unavailable = new HashSet<int>();
+            if (f.Obligations.Any(o => f.Due(o) > 0) && !f.Attempts.Any(a => a.OpenRegistrationId != null || a.Unresolved))
+                foreach (var c in configs)
+                {
+                    var available = c.Provider switch
+                    {
+                        PaymentPolicy.StripeName => await h.RequestServices.GetRequiredService<StripeProvider>()
+                            .Available(policy.Keys(c)!, ct),
+                        PaymentPolicy.VippsName => await h.RequestServices.GetRequiredService<VippsClient>()
+                            .Available(policy.UnitKeys(c)!, ct),
+                        _ => true
+                    };
+                    if (!available) unavailable.Add(c.Id);
+                }
+            return Results.Ok(PaymentSummary.View(f, configs, slug != null, result, unavailable));
         }
         catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
+    }
+
+    // Re-read under the allocation writer after the authorization commit. Only the
+    // request that creates the child intent dispatches it. All others retrieve.
+    private async Task<PaymentNotice?> FollowUp(PaymentNotice notice, CancellationToken ct)
+    {
+        if (notice.Provider != PaymentPolicy.VippsName ||
+            notice.State is not (PaymentState.Pending or PaymentState.Authorized) || notice.Detail == "refundPending")
+            return notice;
+        Dispatch work;
+        db.ChangeTracker.Clear();
+        await using (var tx = await db.BeginWriteAsync(ct))
+        {
+            var f = await PaymentLedger.Books(db).SingleAsync(f => f.Realm == policy.Realm &&
+                f.Attempts.Any(a => a.ProviderReference == notice.Reference), ct);
+            var a = f.Attempts.Single(a => a.ProviderReference == notice.Reference);
+            await Refresh(f, ct);
+            var org = f.Registration.OrganizationId;
+            var current = (await policy.Active(db, org, ct)).SingleOrDefault(c => c.Provider == notice.Provider);
+            var cancel = a.OpenRegistrationId == null || current?.Id != a.ConfigurationId;
+            if (current?.Merchant != a.Configuration.Merchant ||
+                !a.Operations.Any(o => o.Action == PaymentAction.Checkout && o.CompletedUtc == null) ||
+                a.Operations.Any(o => o.Action == PaymentAction.Cancel) ||
+                a.Operations.Any(o => o.Action == PaymentAction.Capture) &&
+                    !(cancel && (notice.Detail == "captureFailed" || a.Events.Any(e => e.Outcome == "captureFailed"))) ||
+                !cancel && (notice.State != PaymentState.Authorized || a.State != PaymentState.Authorized || a.ReviewReason != null))
+            {
+                await tx.CommitOwnedAsync(ct);
+                return notice;
+            }
+            var action = cancel ? PaymentAction.Cancel : PaymentAction.Capture;
+            var op = new PaymentOperation
+            {
+                RegistrationId = f.RegistrationId, Action = action, CreatedUtc = db.Now(), RequestKey = Guid.NewGuid().ToString("N"),
+                Fingerprint = PaymentLedger.Digest(new { a.ProviderReference, action }), AmountMinor = a.AmountMinor,
+                ProviderKey = $"{current.Merchant}/{Guid.NewGuid():N}"
+            };
+            a.Operations.Add(op);
+            a.Record(op.CreatedUtc, "requested:" + action);
+            work = Work(f, a, op, current);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitOwnedAsync(ct);
+        }
+        try
+        {
+            var result = work.Action == PaymentAction.Capture
+                ? await ((ICapturePayment)work.Provider).Capture(work.Request, ct)
+                : await ((ICancelPayment)work.Provider).Cancel(work.Request, ct);
+            await Receive(result, ct);
+            return result;
+        }
+        catch (TimeoutException) { return null; }
     }
 
     internal async Task<IResult> HostedWebhook(PaymentNotice hint, CancellationToken ct)
@@ -254,8 +324,12 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             var f = await PaymentLedger.Books(db).SingleOrDefaultAsync(f => f.Realm == policy.Realm &&
                 f.Attempts.Any(a => a.ProviderReference == hint.Reference), ct);
             var a = f?.Attempts.SingleOrDefault(a => a.ProviderReference == hint.Reference);
-            var op = a?.Operations.SingleOrDefault(o => o.ProviderKey == hint.OperationKey);
+            var vipps = hint.Provider == PaymentPolicy.VippsName;
+            var op = a?.Operations.SingleOrDefault(o => vipps && hint.OperationKey.Length == 0
+                ? o.Action == PaymentAction.Checkout : o.ProviderKey == hint.OperationKey);
             if (f == null || a == null || op == null || op.Action is not (PaymentAction.Checkout or PaymentAction.Refund) ||
+                vipps && (hint.VerifiedCredentials?.Contains(a.Configuration.CredentialReference!) != true ||
+                    (op.Action == PaymentAction.Refund) != (hint.OperationKey.Length > 0)) ||
                 a.Configuration.Merchant != hint.Merchant || a.Configuration.Provider != hint.Provider ||
                 a.Configuration.Mode != MerchantMode.Sandbox || hint.Realm != policy.Realm) return Results.BadRequest();
             var current = (await policy.Active(db, f.Registration.OrganizationId, ct)).SingleOrDefault(c => c.Provider == hint.Provider);
@@ -269,6 +343,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
             var result = await work.Provider.Status(work.Request, ct);
             if (result == null) return Results.StatusCode(503);
             await Receive(result, ct, webhook: true, delivery: hint.EventKey);
+            await FollowUp(result, ct);
             return Results.NoContent();
         }
         catch (Exception ex) when (ex is TimeoutException or HttpRequestException or TaskCanceledException)

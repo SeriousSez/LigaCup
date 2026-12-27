@@ -138,7 +138,7 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     {
         policy.SetIsOriginAllowed(origin =>
             Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
-            uri.Scheme == Uri.UriSchemeHttp &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps && uri.IsLoopback && allowedOrigins.Contains(origin)) &&
             (uri.Port == 4200 || (uri.IsLoopback && (builder.Configuration.GetValue<bool>("ReviewMedia:SyntheticLocalReview") || builder.Configuration.GetValue<bool>("ReviewMedia:PrivateLocalReview")) && allowedOrigins.Contains(origin))));
     }
     else

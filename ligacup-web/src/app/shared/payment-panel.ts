@@ -34,7 +34,7 @@ interface Summary {
   detail: string | null; redirect: string | null; refundFailed: boolean;
   lines: (Balance & { name: string; category: string; allocation: Allocation; quantity: number;
     unitPriceMinor: number; pricingModel: string; entryId: number | null; creditMinor: number })[];
-  totals: (Balance & { providers: {provider: string; reservationMinutes: number}[] })[];
+  totals: (Balance & { mobilePayLimited?: boolean; providers: {provider: string; reservationMinutes: number}[] })[];
   receipts: { checkout: string; provider: string; currency: string; refundableMinor: number;
     lines: { entryId: number; refundableMinor: number }[] }[] | null;
 }
@@ -55,6 +55,7 @@ export class PaymentPanel implements OnInit {
   private readonly http = inject(HttpClient);
   readonly data = signal<Summary | null>(null);
   readonly busy = signal(false);
+  readonly openingMobilePay = signal(false);
   readonly problem = signal(false);
   readonly unavailable = signal(false);
   readonly outcome = signal('Succeed');
@@ -73,22 +74,28 @@ export class PaymentPanel implements OnInit {
 
   resume(p: Summary) {
     try {
-      if (!p.checkout || !p.redirect || p.provider !== 'stripe' || !p.testMode || !p.canAct) throw new Error();
+      if (!p.checkout || !p.redirect || !p.testMode || !p.canAct || p.state !== 'Pending') throw new Error();
       const target = new URL(p.redirect);
-      if (target.origin !== 'https://checkout.stripe.com' || target.username || target.password ||
+      if (target.username || target.password) throw new Error();
+      if (p.provider === 'vipps') {
+        if (!/^https:\/\/pay-mt\.(mobilepay\.dk|mobilepay\.fi|vipps\.no)(?:[/?][^\s\\#]*)?$/.test(p.redirect) ||
+            target.port || target.hash || /\s/.test(p.redirect)) throw new Error();
+      } else if (p.provider !== 'stripe' || target.origin !== 'https://checkout.stripe.com' ||
           !/^https:\/\/checkout\.stripe\.com(?::443)?\/[cg]\/pay\/cs_test_[a-zA-Z0-9]+(?:[?#]|$)/.test(p.redirect) ||
           !/^\/[cg]\/pay\/cs_test_[a-zA-Z0-9]+$/.test(target.pathname)) throw new Error();
-      // The Stripe return only carries an opaque handle. Authority stays in this tab.
+      // Only an opaque handle travels back. Authority stays in this tab.
       sessionStorage.setItem('ligacup.return.' + p.checkout, JSON.stringify({
         reference: this.reference(), access: this.access(), slug: this.slug(), manual: this.manual(),
       }));
+      this.openingMobilePay.set(p.provider === 'vipps');
       location.assign(target.href);
-    } catch { this.problem.set(true); }
+    } catch { this.openingMobilePay.set(false); this.problem.set(true); }
   }
 
   async send(action?: string, extra: Record<string, unknown> = {}) {
     if (this.busy()) return;
     this.busy.set(true);
+    this.openingMobilePay.set(action === 'Checkout' && extra['provider'] === 'vipps');
     this.problem.set(false);
     const base = this.slug() ? '/api/admin/payments/' + encodeURIComponent(this.slug()) : '/api/payments';
     const url = environment.apiBaseUrl + base + '/' + encodeURIComponent(this.reference());
@@ -101,9 +108,11 @@ export class PaymentPanel implements OnInit {
       const response = await firstValueFrom(this.http.post<Summary>(url + (action ? '/command' : '/status'), body, {headers}));
       if (!response.testMode) throw new Error();
       this.data.set(response);
-      if (action === 'Checkout' && extra['provider'] === 'stripe' && response.redirect) this.resume(response);
+      this.openingMobilePay.set(false);
+      if (action === 'Checkout' && extra['provider'] === response.provider && response.redirect) this.resume(response);
       this.outcome.set('Succeed');
     } catch (error) {
+      this.openingMobilePay.set(false);
       this.data.set(null);
       if (error instanceof HttpErrorResponse && error.status === 404) this.unavailable.set(true);
       else this.problem.set(true);

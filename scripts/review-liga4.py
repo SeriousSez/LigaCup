@@ -8,6 +8,7 @@ import os
 import secrets
 import shutil
 import socket
+import ssl
 import subprocess
 import tempfile
 import threading
@@ -37,13 +38,13 @@ class Spa(SimpleHTTPRequestHandler):
             self.send_header("Content-Length",str(len(body)))
             self.end_headers()
             try: self.wfile.write(body)
-            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError): pass
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, ssl.SSLEOFError): pass
             return
         if not file.is_file():
             self.path = "/index.html"
         try:
             super().do_GET()
-        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, ssl.SSLEOFError):
             pass
 
     def log_message(self, *_):
@@ -282,7 +283,8 @@ def review(pw, password, media):
     browser.close()
 
 
-def main(review_session=review, private_root=None, *, with_media=True, account_review=False, stripe_test=None):
+def main(review_session=review, private_root=None, *, with_media=True, account_review=False, stripe_test=None,
+         vipps_test=None, web_tls=None):
     dist=Path(os.environ.get("LIGACUP_REVIEW_WEB_DIST",OUT/"browser-build/browser"))
     assert (dist/"index.html").exists()
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
@@ -295,6 +297,8 @@ def main(review_session=review, private_root=None, *, with_media=True, account_r
         with socket.socket() as check: check.bind(("127.0.0.1",int(API.rsplit(":",1)[1])))
         web=ThreadingHTTPServer(("127.0.0.1",int(WEB.rsplit(":",1)[1])),functools.partial(Spa,directory=str(dist)))
         cleanup.callback(web.server_close)
+        if web_tls is not None:
+            web.socket = web_tls.wrap_socket(web.socket, server_side=True)
         threading.Thread(target=web.serve_forever,daemon=True).start()
         cleanup.callback(web.shutdown)
         password=secrets.token_hex(20)
@@ -304,10 +308,13 @@ def main(review_session=review, private_root=None, *, with_media=True, account_r
                  ReviewMedia__Root=str(private_root or media or ""),ReviewMedia__SyntheticLocalReview="false" if private_root else "true",
                  ReviewMedia__PrivateLocalReview="true" if private_root else "false",StagingAccess__PasswordHash=hashlib.sha256(password.encode()).hexdigest())
         log_path = (work if private_root else OUT)/"browser-api.log"
-        if stripe_test is not None:
+        if stripe_test is not None or vipps_test is not None:
             # Only the disposable API receives these values. The browser never inherits them.
-            env.update(Payments__StripeTest=stripe_test, Logging__LogLevel__Default="None",
-                       Jwt__Key=secrets.token_hex(32))
+            env.update(Logging__LogLevel__Default="None", Jwt__Key=secrets.token_hex(32))
+            if stripe_test is not None:
+                env["Payments__StripeTest"] = stripe_test
+            elif vipps_test:
+                env["Payments__VippsTest"] = vipps_test
             log_path = Path(os.devnull)
         with log_path.open("w") as log:
             api_dll=Path(os.environ.get("LIGACUP_REVIEW_API_DLL",ROOT/"LigaCup.API/bin/Release/net10.0/LigaCup.API.dll"))
@@ -335,7 +342,7 @@ def main(review_session=review, private_root=None, *, with_media=True, account_r
             try:
                 start_api()
                 with sync_playwright() as pw:
-                    if stripe_test is not None:
+                    if stripe_test is not None or vipps_test is not None:
                         review_session(pw, password, site, start_api)
                     else:
                         review_session(pw,password,site if account_review else media)

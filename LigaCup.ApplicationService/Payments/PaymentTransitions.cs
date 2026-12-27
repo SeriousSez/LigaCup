@@ -115,6 +115,9 @@ public static class PaymentTransitions
                 a.Record(now, "refundFailed", notice.EventKey);
                 return;
             case PaymentState.Cancelled or PaymentState.Expired or PaymentState.Failed:
+                if (notice.State == PaymentState.Cancelled && notice.Detail == "reservationReleased" &&
+                    a.ReviewReason is "lateAuthorization" or "authorizationReview" or "captureFailed")
+                    a.ReviewReason = null;
                 if (open)
                 {
                     if (a.State == PaymentState.Authorized && notice.State == PaymentState.Failed)
@@ -124,6 +127,7 @@ public static class PaymentTransitions
                 break;
             case PaymentState.Pending when notice.Resource != null:
                 // Keep the durable operation outstanding through hosted checkout and pending refunds.
+                if (notice.Detail == "captureFailed") a.ReviewReason = "captureFailed";
                 a.Record(now, notice.Detail ?? "pending", notice.EventKey);
                 return;
             case PaymentState.Pending when operation.Action is PaymentAction.Checkout or PaymentAction.Pending:
@@ -136,8 +140,8 @@ public static class PaymentTransitions
             if (notice.State != PaymentState.Authorized)
             {
                 operation.CompletedUtc ??= now;
-                foreach (var cancel in a.Operations.Where(o => o.Action == PaymentAction.Cancel && o.CompletedUtc == null))
-                    cancel.CompletedUtc = now;
+                foreach (var child in a.Operations.Where(o => o.Action is PaymentAction.Cancel or PaymentAction.Capture && o.CompletedUtc == null))
+                    child.CompletedUtc = now;
             }
         }
         else operation.CompletedUtc ??= now;

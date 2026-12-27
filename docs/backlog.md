@@ -15,6 +15,13 @@
 
 The owner accepted [LIGA6B1 local Stripe sandbox acceptance](reviews/LIGA6B1-stripe.md#sandbox-acceptance). Keep the single sandbox local. Staging regression uses only simulation. Production has no payment provider or fallback.
 
+[LIGA6B2 direct Vipps MobilePay](reviews/LIGA6B2-vipps.md) is a local review candidate. Keep MT credentials and callbacks off staging and GitHub. Hosted sandbox configuration is rejected. Before live activation, complete these additional checks.
+
+- Obtain authorized access to one Danish MT sales unit and test user. Qualify the actual landing page, app approval and cancellation, expiration, capture, line and remaining refunds, restart recovery and journal comparison. Repeat on mobile and desktop for guest, signed-in and manual registration, including app return to another tab.
+- Verify public signed MT webhooks in a separately approved setup. Prove exact target and host forwarding, secret rotation, delayed and duplicate delivery, outage recovery, provider limits and cash reconciliation after a late authorization or capture. Monitor unresolved and mismatched provider adjustments independently of IIS and user activity.
+- Confirm each merchant's market, currency and capture terms. Resolve tournament advance-payment timing, refund eligibility and cancellation with the owner. Review provider agreements, legal and accounting obligations, privacy, retention, access, incident handling, scheduled reconciliation and recovery. Obtain explicit approval before changing any live allowlist.
+- Recheck the [announced 12 January 2027 brand transition](https://developer.vippsmobilepay.com/docs/knowledge-base/brand-change/), approved artwork, actual MT domains and browser restrictions before switching Danish copy or links. Keep MobilePay until the change.
+
 Before any live activation, retain the following [Stripe acceptance requirements](reviews/LIGA6B1-stripe.md#deferred-stripe-acceptance).
 
 - Verify actual public signed event delivery and hosted Checkout return through the staging password gate under separately approved configuration. Test the actual sandbox for signed-in participants, manual organizer registrations and eligible Apple Pay and Google Pay wallets.

@@ -244,6 +244,7 @@ public partial class RegistrationTests
             .Select(e => e.RoutePattern.RawText).ToArray();
         Assert.Contains(policy.Callback, routes);
         Assert.DoesNotContain(routes, path => path!.Contains("stripe", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(routes, path => path!.Contains("vipps", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -264,7 +265,7 @@ public partial class RegistrationTests
         Assert.False(await Available(PaymentRealm.Staging));
         Assert.False(await Available(PaymentRealm.Production));
         api.ChargesEnabled = true;
-        Assert.True(await Available(PaymentRealm.Staging));
+        Assert.False(await Available(PaymentRealm.Staging));
         api.ChargesEnabled = null;
         Assert.False(await Available(PaymentRealm.Testing));
         api.ChargesEnabled = false;

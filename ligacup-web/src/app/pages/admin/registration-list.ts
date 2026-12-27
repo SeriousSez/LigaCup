@@ -29,30 +29,35 @@ export class RegistrationList implements OnDestroy {
   readonly auth=inject(AuthService);
   readonly simulation=signal<Simulation|null>(null);
   readonly stripe=signal<Simulation|null>(null);
+  readonly vipps=signal<Simulation|null>(null);
   private readonly configUrl=environment.apiBaseUrl+'/api/admin/payments/configuration';
   private async loadSimulation(scope:number){
     this.simulation.set(null);
     this.stripe.set(null);
+    this.vipps.set(null);
     if(this.auth.organization()?.role!=='Owner')return;
     try {
       const config=await firstValueFrom(this.http.get<Simulation>(this.configUrl));
       if(scope===this.scope)this.simulation.set(config);
       if(scope!==this.scope)return;
-      const stripe=await firstValueFrom(this.http.get<Simulation>(this.configUrl+'/stripe'));
-      if(scope===this.scope)this.stripe.set(stripe);
+      await Promise.allSettled((['stripe','vipps'] as const).map(async provider=>{
+        const external=await firstValueFrom(this.http.get<Simulation>(this.configUrl+'/'+provider));
+        if(scope===this.scope)this[provider].set(external);
+      }));
     } catch { /* No configuration controls outside simulation environments. */ }
   }
-  async toggleSimulation(config:Simulation, stripe=false){
+  async toggleSimulation(config:Simulation, provider:'stripe'|'vipps'|''=''){
     const scope=this.scope;
     const org=this.auth.organization();
     if(!org || org.role!=='Owner' || this.busy())return;
-    const action=stripe ? (config.active?this.tr('Slå Stripe-test fra','Disable Stripe test'):this.tr('Aktivér Stripe-test','Enable Stripe test'))
+    const action=provider==='vipps'? (config.active?this.tr('Slå MobilePay-test fra','Disable MobilePay test'):this.tr('Aktivér MobilePay-test','Enable MobilePay test'))
+      : provider==='stripe' ? (config.active?this.tr('Slå Stripe-test fra','Disable Stripe test'):this.tr('Aktivér Stripe-test','Enable Stripe test'))
       : config.active?this.tr('Slå simulering fra','Disable simulation'):this.tr('Aktivér simulering','Enable simulation');
     if(!await this.confirm.ask(action+' · '+org.name+'?',false) || scope!==this.scope || org.id!==this.auth.organization()?.id)return;
     this.busy.set(true);
     try {
       const currencies=config.currencies.length?config.currencies:['DKK','EUR','SEK'];
-      await firstValueFrom(this.http.post(this.configUrl+(stripe?'/stripe':''),{...config,currencies,active:!config.active}));
+      await firstValueFrom(this.http.post(this.configUrl+(provider?'/'+provider:''),{...config,currencies,active:!config.active}));
     } catch {
       if(scope===this.scope)this.error.set(this.tr('Kontrollér indstillingerne igen.', 'Check the settings again.'));
     } finally {

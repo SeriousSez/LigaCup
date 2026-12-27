@@ -15,6 +15,10 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
 {
     public const string Simulator = "simulation";
     public const string StripeName = "stripe";
+    public const string VippsName = "vipps";
+    internal bool Local => Realm is PaymentRealm.Development or PaymentRealm.Testing;
+    internal VippsTestSettings[] SalesUnits { get; private init; } = [];
+    internal string VippsCallback => $"/api/payments/events/{Realm}/vipps";
     internal StripeTestSettings[] Sandboxes { get; private init; } = [];
     internal string ReturnOrigin { get; private init; } = "";
     internal string StripeCallback => $"/api/payments/events/{Realm}/stripe";
@@ -31,24 +35,52 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
             var root = key.Split(':', '_')[0];
             if (value == "" && key.Equals("Payments", StringComparison.OrdinalIgnoreCase)) continue;
             if (local && key.Equals("Payments:StripeTest", StringComparison.OrdinalIgnoreCase)) continue;
+            if (local && key.Equals("Payments:VippsTest", StringComparison.OrdinalIgnoreCase)) continue;
             if (key.Equals("Payments:Enabled", StringComparison.OrdinalIgnoreCase) && bool.TryParse(value, out var enabled) && !enabled) continue;
             if (new[] { "Payments", "Payment", "Stripe", "Vipps", "VippsMobilePay", "MobilePay" }.Contains(root, StringComparer.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Unsupported payment configuration.");
         }
         var file = Path.Combine(AppContext.BaseDirectory, StripeTestSettings.FileName);
-        var keys = local ? StripeTestSettings.Parse(settings["Payments:StripeTest"]) :
-            realm == PaymentRealm.Staging && File.Exists(file)
-                ? StripeTestSettings.Open(File.ReadAllBytes(file), settings["Jwt:Key"]!, settings["Release:Id"]!) : [];
+        if (!local && File.Exists(file)) throw new InvalidOperationException("Hosted sandbox disabled.");
+        var keys = local ? StripeTestSettings.Parse(settings["Payments:StripeTest"]) : [];
+        var units = local ? VippsTestSettings.Parse(settings["Payments:VippsTest"]) : [];
+        var external = keys.Length > 0 || units.Length > 0;
         var origin = local ? settings["Cors:AllowedOrigins:0"] ?? "http://localhost:4200" : StagingAccess.WebOrigin;
-        if (local && keys.Length > 0 && (!Uri.TryCreate(origin, UriKind.Absolute, out var web) ||
+        if (external && (!Uri.TryCreate(origin, UriKind.Absolute, out var web) ||
+            units.Length > 0 && web.Scheme != "https" ||
             web.Scheme is not ("http" or "https") || !web.IsLoopback || web.UserInfo != "" ||
             origin != web.GetLeftPart(UriPartial.Authority)))
             throw new InvalidOperationException("Sandbox requires a loopback web origin.");
-        if (realm == PaymentRealm.Development && keys.Length > 0 &&
+        if (realm == PaymentRealm.Development && external &&
             (settings["urls"]?.Split(';') is not { Length: > 0 } bindings ||
              bindings.Any(b => !Uri.TryCreate(b, UriKind.Absolute, out var u) || !u.IsLoopback)))
-            throw new InvalidOperationException("Stripe development requires loopback API bindings.");
-        return new(realm) { Sandboxes = keys, ReturnOrigin = origin };
+            throw new InvalidOperationException("Sandbox development requires loopback API bindings.");
+        return new(realm) { Sandboxes = keys, SalesUnits = units, ReturnOrigin = origin };
+    }
+
+    internal VippsTestSettings? Unit(int org) => Local
+        ? SalesUnits.Where(k => k.Organization == org).MaxBy(k => k.Version) : null;
+
+    internal string Merchant(VippsTestSettings key) => $"{Realm}/vipps/{key.Organization}/{key.Msn}";
+    internal VippsTestSettings? UnitKeys(MerchantConfiguration c) => Local ? SalesUnits.SingleOrDefault(k =>
+        c.OrganizationId == k.Organization && c.Merchant == Merchant(k) &&
+        c.CredentialReference == $"{c.Merchant}/{k.Version}/api" &&
+        c.SigningKeyReference == (k.WebhookSecret == null ? null : $"{c.Merchant}/{k.Version}/webhook")) : null;
+
+    internal MerchantConfiguration CreateVipps(int org, int actor, SimulationSettings input, DateTime now)
+    {
+        var key = Unit(org) ?? throw new RequestConflictException("paymentUnavailable");
+        if (input.Currencies is not ["DKK"] || input.ReservationMinutes != 15)
+            throw new RequestValidationException("configuration", "invalid");
+        var c = Create(org, actor, input, now);
+        c.Provider = VippsName;
+        c.Mode = MerchantMode.Sandbox;
+        c.Merchant = Merchant(key);
+        c.Methods = "WALLET";
+        c.Callback = VippsCallback;
+        c.CredentialReference = $"{c.Merchant}/{key.Version}/api";
+        c.SigningKeyReference = key.WebhookSecret == null ? null : $"{c.Merchant}/{key.Version}/webhook";
+        return c;
     }
 
     internal StripeTestSettings? Sandbox(int org) => Sandboxes.Where(k => k.Organization == org).MaxBy(k => k.Version);
@@ -99,8 +131,10 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
         {
             Simulator => c.Mode == MerchantMode.Simulation && c.Methods == Simulator && c.Merchant == $"{Realm}/{Simulator}/{org}" &&
                 c.Callback == Callback && c.CredentialReference == null && c.SigningKeyReference == null,
-            StripeName => c.Mode == MerchantMode.Sandbox && c.Methods == "card" && c.Callback == StripeCallback &&
+            StripeName => Local && c.Mode == MerchantMode.Sandbox && c.Methods == "card" && c.Callback == StripeCallback &&
                 c.ReservationMinutes == 15 && Keys(c) != null,
+            VippsName => Local && c.Mode == MerchantMode.Sandbox && c.Methods == "WALLET" && c.Callback == VippsCallback &&
+                c.ReservationMinutes == 15 && c.Currencies == "DKK" && UnitKeys(c) != null,
             _ => false
         };
     }
@@ -121,6 +155,7 @@ public sealed record PaymentPolicy(PaymentRealm Realm)
     {
         if (!CanSimulate) return [];
         MerchantConfiguration?[] versions = [await Latest(db, org, ct),
+            Unit(org) == null ? null : await Latest(db, org, ct, VippsName),
             Sandbox(org) == null ? null : await Latest(db, org, ct, StripeName)];
         return versions.OfType<MerchantConfiguration>().Where(c => c.Active && Compatible(c, org)).ToArray();
     }

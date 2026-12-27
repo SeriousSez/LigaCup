@@ -79,6 +79,7 @@ internal sealed class StripeProvider(PaymentPolicy policy, LigaCupContext db, St
 
     internal async Task<bool> Available(StripeTestSettings key, CancellationToken ct)
     {
+        if (!policy.Local) return false;
         try { await Merchant(key, ct, true); return true; }
         catch (Exception e) when (e is StripeException or HttpRequestException or RequestConflictException or
             TaskCanceledException or JsonException or IOException)
@@ -281,7 +282,7 @@ internal sealed class StripeProvider(PaymentPolicy policy, LigaCupContext db, St
     // under the pinned merchant and applies the current state, never the webhook's amount.
     public PaymentNotice? Verify(ReadOnlyMemory<byte> body, IReadOnlyDictionary<string, string> headers, string path)
     {
-        if (!policy.CanSimulate || path != policy.StripeCallback || body.Length is 0 or > 262144 ||
+        if (!policy.Local || path != policy.StripeCallback || body.Length is 0 or > 262144 ||
             !headers.TryGetValue("Stripe-Signature", out var signature) || signature.Length > 2048) return null;
         try
         {

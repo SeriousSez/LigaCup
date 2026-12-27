@@ -6,6 +6,7 @@ A live tournament site for the Liga Cup. The organiser updates scores from a pho
 - Frontend: Angular 21 standalone components with signals
 - Persistence uses SQLite or MySQL 8.4 with independent EF Core migrations.
 - [Shared payments and local checkout review](docs/reviews/LIGA6A-shared-payments.md) covers owner-enabled simulation, recovery and the future merchant activation checklist. Production payments remain disabled.
+- [Direct Vipps MobilePay review](docs/reviews/LIGA6B2-vipps.md) covers local Danish test payments, the secure opt-in rehearsal and external acceptance still required.
 - [Stripe sandbox setup and review](docs/reviews/LIGA6B1-stripe.md) includes one-command local setup and the accepted Stripe-hosted test payments, refunds, signed callbacks and reconciliation. Staging retains the simulator and production payments remain disabled.
 
 ## How it is put together

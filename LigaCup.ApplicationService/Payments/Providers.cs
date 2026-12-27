@@ -15,6 +15,9 @@ public record ProviderRequest(MerchantConfiguration Configuration, string Refere
     public bool CloseSession { get; init; }
     public bool AllowRetry { get; init; }
     public string? CancelKey { get; init; }
+    public string? CaptureKey { get; init; }
+    public long PaymentAmountMinor { get; init; }
+    public long RefundedMinor { get; init; }
     public string? EventResource { get; init; }
 }
 public record PaymentNotice(PaymentRealm Realm, string Provider, string Merchant, string Reference,
@@ -23,6 +26,7 @@ public record PaymentNotice(PaymentRealm Realm, string Provider, string Merchant
     public string? Resource { get; init; }
     public string? Redirect { get; init; }
     public string? Detail { get; init; }
+    public IReadOnlyList<string>? VerifiedCredentials { get; init; }
 }
 
 // Optional capabilities are independent. In particular a hosted checkout need not support separate authorization.

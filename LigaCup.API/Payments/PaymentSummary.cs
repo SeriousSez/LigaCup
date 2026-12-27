@@ -12,7 +12,7 @@ internal static class PaymentSummary
     });
 
     internal static object View(RegistrationFinance f, MerchantConfiguration[] configs, bool owner, PaymentNotice? result,
-        int? unavailable)
+        HashSet<int> unavailable)
     {
         var open = f.Attempts.SingleOrDefault(a => a.OpenRegistrationId != null);
         var lines = f.Registration.Entries.OrderBy(e => e.Id).Select(e =>
@@ -61,8 +61,11 @@ internal static class PaymentSummary
             {
                 currency = g.Key, dueMinor = g.Sum(l => l.dueMinor), amountMinor = g.Sum(l => l.amountMinor),
                 capturedMinor = g.Sum(l => l.capturedMinor), refundedMinor = g.Sum(l => l.refundedMinor),
-                supported = configs.Any(c => c.Id != unavailable && c.Currencies.Split(',').Contains(g.Key)),
-                providers = configs.Where(c => c.Id != unavailable && c.Currencies.Split(',').Contains(g.Key) &&
+                supported = configs.Any(c => !unavailable.Contains(c.Id) && c.Currencies.Split(',').Contains(g.Key)),
+                mobilePayLimited = configs.Any(c => c.Provider == PaymentPolicy.VippsName &&
+                    !VippsProvider.SupportsAmount(g.Key, g.Sum(l => l.dueMinor))),
+                providers = configs.Where(c => !unavailable.Contains(c.Id) && c.Currencies.Split(',').Contains(g.Key) &&
+                    (c.Provider != PaymentPolicy.VippsName || VippsProvider.SupportsAmount(g.Key, g.Sum(l => l.dueMinor))) &&
                     (c.Provider != PaymentPolicy.StripeName || StripeProvider.SupportsAmount(g.Key, g.Sum(l => l.dueMinor))))
                     .Select(c => new { c.Provider, c.ReservationMinutes })
             }),

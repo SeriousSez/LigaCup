@@ -2,12 +2,22 @@
 @if(!mode() && error()){<p role="alert" class="notice">{{ error() }} <button class="outlined" (click)="refresh()">{{ c().refresh }}</button></p>}
 @if(changed() && !mode()){<p role="status">{{ c().updated }}</p>}
 @if(board();as b){
+@if(vipps();as config){
+ <details>
+  <summary>MobilePay · {{tr('Testbetaling','Test payments')}} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
+  <p>{{tr('Kun DKK og testappen. Gælder hele organisationen. Ingen rigtige penge.',
+    'DKK and the test app only. Applies to the entire organization. No real money.')}}</p>
+  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config,'vipps')">
+   {{config.active?tr('Slå MobilePay-test fra','Disable MobilePay test'):tr('Aktivér MobilePay-test','Enable MobilePay test')}}
+  </button>
+ </details>
+}
 @if(stripe();as config){
  <details>
   <summary>Stripe · {{tr('Testbetaling','Test payments')}} · {{ config.active?tr('Aktiv','Enabled'):tr('Slået fra','Disabled') }}</summary>
   <p>{{tr('Kun testkort. Gælder hele organisationen. Ingen rigtige penge.',
     'Test cards only. Applies to the entire organization. No real money.')}}</p>
-  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config,true)">
+  <button type="button" class="outlined" [disabled]="busy()" (click)="toggleSimulation(config,'stripe')">
    {{config.active?tr('Slå Stripe-test fra','Disable Stripe test'):tr('Aktivér Stripe-test','Enable Stripe test')}}
   </button>
  </details>

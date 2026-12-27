@@ -21,6 +21,16 @@ public static class PaymentEndpoints
         builder.Services.AddDataProtection();
         builder.Services.AddScoped<SimulatedProvider>();
         builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<SimulatedProvider>());
+        if (policy.SalesUnits.Length > 0)
+        {
+            if (policy.Realm == PaymentRealm.Development)
+                builder.Services.AddSingleton(sp => new VippsClient(policy, sp.GetRequiredService<TimeProvider>(),
+                    new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false,
+                        PooledConnectionLifetime = TimeSpan.FromMinutes(5) }));
+            // Testing must inject a fixture. There is deliberately no network transport there.
+            builder.Services.AddScoped<VippsProvider>();
+            builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<VippsProvider>());
+        }
         if (policy.Sandboxes.Length == 0) return;
         builder.Services.AddSingleton(_ => new StripeTransport(new SocketsHttpHandler
         {
@@ -69,38 +79,78 @@ public static class PaymentEndpoints
                 => payments.Run(h, reference, null, command, ct));
         }
         app.MapPost(policy.Callback, Webhook).WithMetadata(new RequestSizeLimitAttribute(8192)).RequireRateLimiting("registration");
-        if (policy.Sandboxes.Length == 0) return;
-        app.MapPost(policy.StripeCallback, StripeWebhook).WithMetadata(new RequestSizeLimitAttribute(262144),
-            new StripeCallback(policy.StripeCallback)).ExcludeFromDescription();
-        var stripe = app.MapGroup("/api/admin/payments/configuration/stripe").RequireAuthorization()
+        if (policy.SalesUnits.Length > 0)
+        {
+            MapSandbox(app, policy, PaymentPolicy.VippsName);
+            if (policy.SalesUnits.Any(k => k.WebhookSecret != null))
+                app.MapPost(policy.VippsCallback, VippsWebhook).WithMetadata(new RequestSizeLimitAttribute(16384))
+                    .ExcludeFromDescription();
+        }
+        if (policy.Sandboxes.Length > 0)
+        {
+            app.MapPost(policy.StripeCallback, StripeWebhook).WithMetadata(new RequestSizeLimitAttribute(262144),
+                new StripeCallback(policy.StripeCallback)).ExcludeFromDescription();
+            MapSandbox(app, policy, PaymentPolicy.StripeName);
+        }
+    }
+
+    private static void MapSandbox(WebApplication app, PaymentPolicy policy, string name)
+    {
+        if (!policy.Local) throw new InvalidOperationException("Hosted sandbox disabled.");
+        var vipps = name == PaymentPolicy.VippsName;
+        bool Missing(int org) => vipps ? policy.Unit(org) == null : policy.Sandbox(org) == null;
+        var sandbox = app.MapGroup("/api/admin/payments/configuration/" + name).RequireAuthorization()
             .WithMetadata(new OrganizationPolicy(Permission.Settings, ReadOnly: true), new RequestSizeLimitAttribute(2048));
-        stripe.MapGet("/", async (LigaCupContext db, CancellationToken ct) =>
+        sandbox.MapGet("/", async (LigaCupContext db, CancellationToken ct) =>
         {
             var org = db.OrganizationScope!.Value;
-            if (policy.Sandbox(org) == null) return Results.NotFound();
-            var c = await policy.Latest(db, org, ct, PaymentPolicy.StripeName);
+            if (Missing(org)) return Results.NotFound();
+            var c = await policy.Latest(db, org, ct, name);
             return Results.Ok(new { version = c?.Id ?? 0, active = c?.Active ?? false,
-                reservationMinutes = 15, currencies = c?.Currencies.Split(',') ?? [] });
+                reservationMinutes = 15, currencies = c?.Currencies.Split(',') ?? (vipps ? ["DKK"] : Array.Empty<string>()) });
         });
-        stripe.MapPost("/", async (SimulationSettings input, HttpContext h, LigaCupContext db, StripeProvider provider,
+        sandbox.MapPost("/", async (SimulationSettings input, HttpContext h, LigaCupContext db,
             AuthService auth, CancellationToken ct) =>
         {
-            if (launch.Staging && h.Request.Headers.Origin != StagingAccess.WebOrigin) return Results.StatusCode(403);
             var org = db.OrganizationScope!.Value;
-            if (policy.Sandbox(org) is not { } key) return Results.NotFound();
-            if (input.Active && !await provider.Available(key, ct)) return Results.Conflict();
+            if (Missing(org)) return Results.NotFound();
+            if (input.Active && !(vipps
+                ? await h.RequestServices.GetRequiredService<VippsClient>().Available(policy.Unit(org)!, ct)
+                : await h.RequestServices.GetRequiredService<StripeProvider>().Available(policy.Sandbox(org)!, ct)))
+                return Results.Conflict();
             await using var tx = await db.BeginWriteAsync(ct);
             if (!await auth.IsSessionValidAsync(h.User, ct) ||
                 !await AuthorizationPolicies.AuthorizeAsync(h, db, Permission.Settings) || org != db.OrganizationScope)
                 return Results.StatusCode(403);
-            var prior = await policy.Latest(db, org, ct, PaymentPolicy.StripeName);
+            var prior = await policy.Latest(db, org, ct, name);
             if ((prior?.Id ?? 0) != input.Version) return Results.Conflict();
-            var c = policy.CreateStripe(org, db.ActorId!.Value, input, db.Now());
+            var c = vipps ? policy.CreateVipps(org, db.ActorId!.Value, input, db.Now())
+                : policy.CreateStripe(org, db.ActorId!.Value, input, db.Now());
             db.Add(c);
             await db.SaveChangesAsync(ct);
             await tx.CommitOwnedAsync(ct);
             return Results.Ok(new { version = c.Id });
         });
+    }
+
+    private static async Task<IResult> VippsWebhook(HttpRequest request, VippsProvider provider,
+        PaymentWorkflow payments, PaymentPolicy policy, CancellationToken ct)
+    {
+        var target = request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestFeature>()?.RawTarget;
+        // In-memory TestServer has no wire request line. Kestrel must supply the exact raw target.
+        if (policy.Realm == PaymentRealm.Testing && string.IsNullOrEmpty(target)) target = request.Path.Value;
+        if (!policy.Local || request.Method != "POST" || request.PathBase.HasValue || request.QueryString.HasValue ||
+            request.Path.Value != policy.VippsCallback || target != policy.VippsCallback) return Results.BadRequest();
+        var headers = new Dictionary<string, string>();
+        foreach (var name in new[] { "Authorization", "Host", "x-ms-date", "x-ms-content-sha256" })
+        {
+            if (request.Headers[name] is not { Count: 1 } values) return Results.BadRequest();
+            headers[name] = values.ToString();
+        }
+        var bytes = new byte[16385];
+        var length = await request.Body.ReadAtLeastAsync(bytes, bytes.Length, false, ct);
+        var hint = provider.Verify(bytes.AsMemory(0, length), headers, target);
+        return hint == null ? Results.BadRequest() : await payments.HostedWebhook(hint, ct);
     }
 
     private static async Task<IResult> StripeWebhook(HttpRequest request, StripeProvider provider,
