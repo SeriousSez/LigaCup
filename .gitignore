@@ -11,6 +11,7 @@ node_modules/
 App_Data/
 ligacup-mail.config
 ligacup-stripe.config
+*.dpapi
 *.db
 *.db-shm
 *.db-wal

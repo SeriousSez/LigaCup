@@ -76,7 +76,8 @@ export class PaymentPanel implements OnInit {
       if (!p.checkout || !p.redirect || p.provider !== 'stripe' || !p.testMode || !p.canAct) throw new Error();
       const target = new URL(p.redirect);
       if (target.origin !== 'https://checkout.stripe.com' || target.username || target.password ||
-          !/^\/c\/pay\/cs_test_[a-zA-Z0-9]+$/.test(target.pathname)) throw new Error();
+          !/^https:\/\/checkout\.stripe\.com(?::443)?\/[cg]\/pay\/cs_test_[a-zA-Z0-9]+(?:[?#]|$)/.test(p.redirect) ||
+          !/^\/[cg]\/pay\/cs_test_[a-zA-Z0-9]+$/.test(target.pathname)) throw new Error();
       // The Stripe return only carries an opaque handle. Authority stays in this tab.
       sessionStorage.setItem('ligacup.return.' + p.checkout, JSON.stringify({
         reference: this.reference(), access: this.access(), slug: this.slug(), manual: this.manual(),

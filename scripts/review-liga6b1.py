@@ -31,6 +31,8 @@ def review(pw, password, media):
             calls = []
             reference = "LC-TEST-2233"
             url = base.API + "/api/payments/" + reference
+            checkout = "https://checkout.stripe.com/" + ("g" if en else "c") + "/pay/cs_test_fixture"
+            destination = checkout
 
             def respond(route):
                 nonlocal status
@@ -50,7 +52,7 @@ def review(pw, password, media):
                 data = dict(testMode=True, state=status, revision="fixture", canAct=True, provider="stripe",
                             checkout=handle if status == "Pending" else None, checkoutCurrency="DKK",
                             expiresUtc="2026-12-27T13:15:00Z", receipts=None,
-                            redirect="https://checkout.stripe.com/c/pay/cs_test_fixture" if status == "Pending" else None,
+                            redirect=destination if status == "Pending" else None,
                             lines=[dict(balance, name="Fjord IF Blå", category="U11", pricingModel="PerTeam",
                                         quantity=1, unitPriceMinor=35000, allocation="Submitted", creditMinor=0)],
                             totals=[dict(balance, providers=[dict(provider="stripe", reservationMinutes=15)])])
@@ -60,11 +62,12 @@ def review(pw, password, media):
             page.route(url + "/*", respond)
             # Exercise the navigation and return without ever sending a network request to Stripe.
             def redirect(route):
-                if route.request.url != "https://checkout.stripe.com/c/pay/cs_test_fixture":
+                if route.request.url != checkout:
                     errors.append("unexpected destination")
                     return route.abort()
                 route.fulfill(status=302, headers={"location": local + ("return" if en else "cancel")})
             page.route("https://checkout.stripe.com/**", redirect)
+            page.route("https://checkout.stripe.com.invalid/**", redirect)
             page.goto(local + "return")
             expect(page.locator("section [role=alert]")).to_be_visible()
             assert not calls
@@ -74,7 +77,23 @@ def review(pw, password, media):
             panel = page.locator(".checkout")
             expect(panel.locator("h3")).to_have_text("Awaiting payment" if en else "Afventer betaling")
             page.evaluate("handle=>sessionStorage.removeItem('ligacup.return.'+handle)", handle)
-            panel.locator("button.primary").click()
+
+            # A malformed resume URL must neither navigate nor save a guest capability.
+            for destination in (checkout.replace(".com/", ".com.invalid/"), checkout.replace("/pay/", "/other/"),
+                                checkout.replace(".com/", ".com/other/../")):
+                status = "Pending"
+                with page.expect_response(url + "/status"):
+                    panel.locator(".refresh").click()
+                expect(panel.locator("h3")).to_have_text("Payment pending" if en else "Betaling i gang")
+                panel.locator("button.primary").click()
+                expect(panel.locator("[role=alert]")).to_be_visible()
+                assert page.evaluate("handle=>sessionStorage.getItem('ligacup.return.'+handle)", handle) is None
+            destination = checkout
+            status = "Outstanding"
+            panel.locator(".refresh").click()
+            expect(panel.locator("h3")).to_have_text("Awaiting payment" if en else "Afventer betaling")
+            with page.expect_request(checkout):
+                panel.locator("button.primary").click()
             page.wait_for_url(local + ("return" if en else "cancel"))
             expect(panel.locator("h3")).to_have_text("Payment pending" if en else "Betaling i gang")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
@@ -92,7 +111,7 @@ def review(pw, password, media):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
             page.locator("section").filter(has=panel).last.screenshot(path=base.OUT / (language + "-return.png"))
             ctx.close()
-        print("Verified original-tab guest return, missing access, reload, cancellation and pending-to-paid UI using HTTP fixtures.")
+        print("Verified both hosted paths, unsafe URL rejection, original-tab access, reload, cancellation and paid UI with HTTP fixtures.")
 
 
 if __name__ == "__main__":

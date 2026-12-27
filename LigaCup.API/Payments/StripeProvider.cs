@@ -63,9 +63,17 @@ internal sealed class StripeProvider(PaymentPolicy policy, LigaCupContext db, St
             StripeConfiguration.ApiVersion != Version) throw Mismatch();
         var client = new StripeClient(key.SecretKey, httpClient: transport.Client);
         var account = await client.V1.Accounts.GetSelfAsync(new RequestOptions(), ct);
-        if (account.Id != key.Account || account.Object != "account" || requireCharges && !account.ChargesEnabled) throw Mismatch();
+        if (account.Id != key.Account || account.Object != "account") throw Mismatch();
         var balance = await client.V1.Balance.GetAsync(new RequestOptions(), ct);
         if (!TestMode(balance) || balance.Object != "balance") throw Mismatch();
+        // A new Standard sandbox can accept test cards before business details are submitted.
+        // Keep the staging guard and require explicit flags even for local test Checkout.
+        if (requireCharges && !account.ChargesEnabled &&
+            !(policy.Realm is PaymentRealm.Development or PaymentRealm.Testing && account.Type == "standard" &&
+              account.RawJsonElement is { } raw &&
+              raw.TryGetProperty("charges_enabled", out var charges) && charges.ValueKind == JsonValueKind.False &&
+              raw.TryGetProperty("details_submitted", out var submitted) && submitted.ValueKind == JsonValueKind.False))
+            throw Mismatch();
         return client;
     }
 
@@ -153,7 +161,8 @@ internal sealed class StripeProvider(PaymentPolicy policy, LigaCupContext db, St
         return await client.V1.Checkout.Sessions.CreateAsync(new SessionCreateOptions
         {
             Mode = "payment", UiMode = "hosted_page", AllowedPaymentMethodTypes = ["card"],
-            AdaptivePricing = new() { Enabled = false },
+            IntegrationIdentifier = "hosted_web_0001",
+            ManagedPayments = new() { Enabled = false }, AdaptivePricing = new() { Enabled = false },
             PaymentIntentData = new() { CaptureMethod = "automatic", Metadata = Metadata(r) },
             Metadata = Metadata(r), SuccessUrl = path + "return", CancelUrl = path + "cancel",
             ExpiresAt = Utc(r.CreatedUtc).AddMinutes(35),
@@ -213,9 +222,13 @@ internal sealed class StripeProvider(PaymentPolicy policy, LigaCupContext db, St
         if (s.Status == "complete" && pi?.Status is "canceled" or "requires_payment_method")
             return Notice(r, s.Id, PaymentState.Failed);
         string? url = null;
+        // Check the original path too. Uri normalizes dot segments, escapes and backslashes.
+        var path = s.Url?.Split('?', '#')[0];
         if (s.Status == "open" && !r.CloseSession && r.ExpiresUtc > clock.GetUtcNow().UtcDateTime &&
             Uri.TryCreate(s.Url, UriKind.Absolute, out var u) && u.Scheme == "https" && u.Host == "checkout.stripe.com" &&
-            u.UserInfo == "" && u.IsDefaultPort && u.AbsolutePath == "/c/pay/" + s.Id) url = s.Url;
+            u.UserInfo == "" && u.IsDefaultPort &&
+            (path == "https://checkout.stripe.com" + u.AbsolutePath || path == "https://checkout.stripe.com:443" + u.AbsolutePath) &&
+            (u.AbsolutePath == "/c/pay/" + s.Id || u.AbsolutePath == "/g/pay/" + s.Id)) url = s.Url;
         var detail = pi?.Status == "requires_action" ? "authentication" :
             pi?.Status == "requires_payment_method" && pi.LastPaymentError != null ? "declined" :
             url != null ? "ready" : "confirming";

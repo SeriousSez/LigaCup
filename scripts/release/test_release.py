@@ -64,10 +64,9 @@ class ProtectionTests(unittest.TestCase):
                 Directory.check(Mock(staging=stage, part=part), STRIPE_FILE, write=True)
         Directory.check(Mock(staging=True, part="api"), STRIPE_FILE, write=True)
         workflow = (bundle.ROOT / ".github/workflows/release.yml").read_text()
-        before, staging = workflow.split("\n  staging:\n")
-        staging, after = staging.split("\n  review:\n")
-        self.assertNotIn("STRIPE_TEST_STAGING", before + after)
-        self.assertEqual(staging.count("secrets.STRIPE_TEST_STAGING"), 1)
+        action = (bundle.ROOT / ".github/actions/deploy/action.yml").read_text()
+        for marker in ("STRIPE_TEST", "stripe-test"):
+            self.assertNotIn(marker, workflow + action)
 
     def test_mail_is_an_encrypted_staging_api_overlay_only(self):
         from unittest.mock import Mock

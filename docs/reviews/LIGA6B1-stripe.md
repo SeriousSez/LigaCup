@@ -1,81 +1,34 @@
 # LIGA6B1 · Stripe test Checkout
 
-Local review based on `9a8fd46bf911b8d5ac9f65aa51897054449be00d`. This builds on [shared payments](LIGA6A-shared-payments.md). Production payment routes remain absent. No live onboarding, CVR, live key, bank account, public deployment or DNS change is needed for this review.
+**The owner accepted local Stripe sandbox validation on 27 December 2026.** LIGA6B1 uses the [shared payment architecture](LIGA6A-shared-payments.md). Actual Checkout used the single dedicated LIGA CUP sandbox with synthetic guest registrations. Automated fixtures replace the Stripe transport. LIGA6B1-INT deploys the implementation with simulation only on staging. Production payments remain disabled with no fallback.
 
-**Acceptance is open.** No Stripe sandbox credentials were available. The owner will create the sandboxes. No hosted Stripe page, actual test charge, Stripe refund, external webhook delivery or hosted staging return has been verified. See [the acceptance checklist](#sandbox-acceptance) before approving a rollout.
+## Run locally
 
-## Owner setup
-
-1. Sign in to Stripe or create a Stripe account. In the account picker choose **Sandboxes** and create a separate general sandbox for development and another for staging. Select a blank sandbox with the appropriate country, enable cards and check that test charges are available. Stay in the named sandbox. Leave live activation alone. Use synthetic data only. [Stripe sandboxes](https://docs.stripe.com/sandboxes) · [Manage sandboxes](https://docs.stripe.com/sandboxes/dashboard/manage)
-2. In each sandbox open **Developers → API keys**. Reveal or create a sandbox secret key beginning with `sk_test_`. No publishable key is needed. Identify the sandbox’s own `acct_…` account ID from the selected account or via the local script below. The API reads the key's own account and balance, creates, lists, reads and expires Checkout Sessions including their PaymentIntent, and creates, lists and reads refunds. This milestone accepts only sandbox secret keys. Use a dedicated test account without other workloads. [API key separation](https://docs.stripe.com/keys) · [Account](https://docs.stripe.com/api/accounts/retrieve) · [Balance mode](https://docs.stripe.com/api/balance/balance_retrieve)
-3. Use a **snapshot** event destination for **your account**, API version `2026-12-16.endive`. Exclude Connect and organization event streams. Select only the events below. Checkout events wake up pending and expired sessions. PaymentIntent events cover confirmation and retries. Refund events cover subsequent changes and failures. [Event catalog](https://docs.stripe.com/api/events/types) · [Webhook setup](https://docs.stripe.com/webhooks)
-
-```text
-checkout.session.completed
-checkout.session.expired
-checkout.session.async_payment_succeeded
-checkout.session.async_payment_failed
-payment_intent.succeeded
-payment_intent.payment_failed
-payment_intent.canceled
-refund.created
-refund.updated
-refund.failed
-```
-
-### Development
-
-Use PowerShell 7 from the repository root. Start with the [local account setup](../../README.md). Run the official [Stripe CLI](https://docs.stripe.com/stripe-cli) in a private terminal, sign in to the **development sandbox** and ensure its default API version matches the pin. The CLI has its own signing secret. Keep this listener running. Never use live mode, forward request logs, terminal recordings or screenshots of the secret.
+On Windows x64, use PowerShell 7 from the repository root with .NET 10, Python 3.12, Edge and the project's Node.js toolchain installed. Close any other review using ports 42611 and 52611. Use a private, unrecorded desktop session.
 
 ```powershell
-stripe login --project-name ligacup-dev
-$events = 'checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled,refund.created,refund.updated,refund.failed'
-stripe listen --project-name ligacup-dev --events $events --forward-to http://localhost:5099/api/payments/events/Development/stripe
+pwsh -NoProfile -File scripts/prepare-stripe-sandbox.ps1 -Review
 ```
 
-Use the listener's `whsec_…` value privately. In a separate private, non-transcribed PowerShell session, enter the development values into the masked prompts below. Choose the **organization ID**, not a tournament ID or user ID. Find it in the signed-in organization's selection or the `X-Organization-Id` request header. The first organization in a new local database normally has ID 1. Do not copy a bearer header. The script reads only the merchant ID and mode from the sandbox API. Check the displayed account ID against your selected sandbox before saving.
+1. The [preparation script](../../scripts/prepare-stripe-sandbox.ps1) checks the pinned Stripe CLI archive and executable, installs missing browser test dependencies in ignored artifacts, and builds the API and Angular client. Omit `-Review` for preparation only.
+2. Select **LIGA CUP sandbox** in Stripe. In **Developers → API keys**, use its sandbox secret. Enter it only in the [masked Windows dialog](../../scripts/stripe-sandbox-key.ps1). The app accepts only `sk_test_` keys. No publishable key is needed. Never enter a credential in chat, a command, a tracked file or a recording. Confirm the sandbox account ID in the second dialog before any test writes.
+3. The [acceptance runner](../../scripts/review-stripe-sandbox.py) checks Stripe's own account and balance, including an explicit false `livemode`. It launches a temporary [Stripe CLI listener](https://docs.stripe.com/webhooks#local-listener) scoped to the current account and takes the signing secret from its private output. There is no public webhook endpoint, request logging or external tunnel. The API and browser use loopback and disposable SQLite. Only the CLI and API child processes receive the credentials they need. The runner never changes existing .NET user secrets.
+4. The command creates actual sandbox Checkout Sessions, simulates payment on Stripe's hosted page, and requests refunds through LIGA CUP. It prints only check results. If a run fails, review the sandbox activity for incomplete payments or refunds before repeating it. Stripe retains its sandbox records. The test database is temporary.
+5. The key is encrypted with Windows Data Protection for the current Windows user under `%LOCALAPPDATA%\LigaCup`. The wrapper removes this copy after the run. After an interruption, remove it with `pwsh -NoProfile -File scripts/stripe-sandbox-key.ps1 -Forget`. Other processes running as that Windows user can decrypt it while present. Use [least privilege and key rotation](https://docs.stripe.com/keys-best-practices). A future restricted-key change should verify all required API and CLI permissions before changing the current key allowlist.
 
-```powershell
-function Read-LigaCupStripeSandbox {
-    $org = [int](Read-Host 'LIGA CUP organization ID')
-    $key = Read-Host 'Sandbox API secret' -MaskInput
-    if ($org -lt 1 -or $key -cnotmatch '^sk_test_[A-Za-z0-9_]{16,220}$') { throw 'Expected a sandbox key and organization' }
-    $headers = @{ Authorization = "Bearer $key"; 'Stripe-Version' = '2026-12-16.endive' }
-    $account = (Invoke-RestMethod https://api.stripe.com/v1/account -Headers $headers -MaximumRedirection 0).id
-    $mode = (Invoke-RestMethod https://api.stripe.com/v1/balance -Headers $headers -MaximumRedirection 0).livemode
-    if ($mode -isnot [bool] -or $mode -or $account -cnotmatch '^acct_[a-zA-Z0-9]+$') { throw 'Sandbox check failed' }
-    if ((Read-Host "Confirm $account for organization $org by typing TEST") -cne 'TEST') { throw 'Stopped' }
-    $signing = Read-Host 'Sandbox webhook signing secret' -MaskInput
-    if ($signing -cnotmatch '^whsec_[A-Za-z0-9_]{16,160}$') { throw 'Expected a signing secret' }
-    ConvertTo-Json -Compress -InputObject @(@{ Organization=$org; Version=1; Account=$account; SecretKey=$key; SigningSecret=$signing })
-}
-$private = Read-LigaCupStripeSandbox
-try {
-    @{ 'Payments:StripeTest' = $private } | ConvertTo-Json -Compress | dotnet user-secrets set --project LigaCup.API
-} finally { Remove-Variable private }
-$env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:Accounts__Enabled = 'true'
-dotnet run --project LigaCup.API --no-launch-profile --urls http://localhost:5099
-```
+The listener receives snapshot events at the pinned Stripe API version. The loopback relay holds signed requests briefly in memory to control delivery order. It forwards the original bytes and signature to `/api/payments/events/Development/stripe`. It also tests tampering and duplicates. The application must return 204 and commit the event receipt. An acknowledgment from the relay alone cannot pass the test.
 
-The function returns a secret string. Always assign or pipe its output directly. User secrets are a local development store outside the repo. Protect the Windows profile and do not list its contents in recordings or shared terminals. Avoid putting values into command history, appsettings, commits, tickets or chat. For an existing installation with multiple entries, preserve the array and historical versions using your private secret editor. The example initializes a **new** store.
+## Stripe implementation planner review
 
-Start `npm --prefix ligacup-web start` in another terminal. Use `http://localhost:4200` consistently, including the original tab. Open a tournament's registrations as an organization owner. Expand **Stripe · Test payments**, choose **Enable Stripe test**, and confirm. Simulation remains a separate choice. Only new registrations are enrolled if no provider was previously active. Choose a new synthetic registration with a positive allocated fee. Check **Stripe · Test cards only**. Manual registrations are payable from the owner's registration detail.
+The authenticated [Stripe MCP](https://docs.stripe.com/mcp) planner selected **one-time payment with full-page hosted Checkout** for web registrations. The existing `IPaymentProvider`, server-priced lines, durable operation keys, original-tab authorization, signed lookup hints, authoritative retrieval, per-line allocations and immutable movements fit that flow. The provider sends the planner's integration identifier with each request. Link, extra payment methods and currency conversion were not added. The sandbox payment method list must be card-only and the ledger uses the quoted currency.
 
-### Staging after owner approval
+Actual Stripe responses exposed three differences from the original fixtures.
 
-In the **staging sandbox** open **Workbench → Webhooks → Create event destination**. Select the snapshot events and version above, choose **Webhook endpoint** and enter exactly `https://staging.api.ligacupfodbold.dk/api/payments/events/Staging/stripe`. Reveal that destination's **Signing secret**. It differs from the CLI secret. Delivery will fail until the reviewed API and its overlay have been installed. Do not remove the staging password gate.
+- This new Standard sandbox reported `charges_enabled=false` and `details_submitted=false` but accepted sandbox card payments. Only Development and Testing accept this exact combination, after checking the account and test balance. Staging still requires charges enabled for activation and new Checkout. Production remains disabled.
+- Stripe rejected the card allowlist with the account's Managed Payments default. Each [Checkout request](https://docs.stripe.com/api/checkout/sessions/create) explicitly disables Managed Payments for the registration. Account settings remain unchanged.
+- The observed hosted path was `/g/pay/{testSessionId}`. Angular and the adapter now allow both that path and `/c/pay/{testSessionId}` on the exact HTTPS Checkout origin. The server requires the retrieved Session ID. Other hosts, credentials, non-default ports and unknown paths are rejected.
 
-In GitHub, use **SeriousSez/LigaCup → Settings → Environments → staging → Environment secrets**. Create `STRIPE_TEST_STAGING` as the compact JSON array produced above using the **staging** merchant, staging organization ID and staging signing secret. Alternatively, with the authorized GitHub CLI and the function defined above, run the following in a private terminal. This step changes the protected staging secret only. Do it yourself when ready.
-
-```powershell
-$private = Read-LigaCupStripeSandbox
-try {
-    $private | gh secret set STRIPE_TEST_STAGING --env staging --repo SeriousSez/LigaCup
-} finally { Remove-Variable private }
-```
-
-After owner approval, use the existing protected change-aware staging release. A secret-only change needs a full staging run. Only the API preparation step receives this secret. After candidate verification the release tool validates the array, seals it with a dedicated purpose, AES-GCM and the release ID, and reopens it before transfer. The deployment uses the same sealed `ligacup-stripe.config` bytes across prepare and apply. The private overlay is excluded from Git, publish and candidate archives. The staging API is the only allowed remote target. Existing encrypted recovery, freeze, inventory and rollback procedures still apply. Re-enter the staging password in the same tab if required after Stripe redirects. The gate preserves only an exact payment return path. Verify the limited callback exception, then activate the organization as above.
+One recovery limitation remains. If the provider accepted a write but the ID was lost, metadata search can assist recovery. A miss cannot prove failure. The system blocks further charges on unresolved results. Preserve that behavior and review independent recovery and alerting before any production proposal.
 
 ## Financial and security design
 
@@ -83,7 +36,7 @@ After owner approval, use the existing protected change-aware staging release. A
 | --- | --- | --- |
 | Development | Simulation and explicitly configured sandbox | Loopback API and web origin. CLI forwards development snapshots |
 | Testing | Simulation and explicit SDK transport fixtures. External smoke is opt-in | Testing callback, disposable SQL, no normal CI credentials |
-| Staging | Simulation and only sealed sandbox accounts | Fixed HTTPS origin and API host. Only exact POST to the registered Stripe callback can bypass interactive sign-in |
+| Staging | Owner-enabled simulation only for LIGA6B1-INT. The workflow supplies no Stripe configuration | Fixed HTTPS origin and API host. With no sealed configuration there is no Stripe callback, activation route or payer option. The simulator callback remains gated |
 | Production | No providers or payment routes. Configuration and incompatible financial stores rejected | No checkout, simulation, Stripe callbacks or activation controls |
 
 The host selects the realm. No client, administrator flag or secret overlay can enable a production path. For each organization, the owner activates or suspends append-only `MerchantConfiguration` versions with optimistic version checks. Each sandbox entry has an independent positive `Version` identifying secret material. The highest version for the organization is used on the next configuration activation. An attempt pins the SQL version and its account-specific API and signing references. Keep historical entries available. Missing or incompatible pinned references fail startup. Suspend first, reconcile and review open work, and rotate secrets under controlled maintenance. Never reuse a version for a different account. Add another organization with its own sandbox, signing secret, key and versions. Accounts cannot be shared across organizations. This leaves future onboarding separate from registration and sports.
@@ -93,7 +46,7 @@ The [official Stripe.net 53.3.0 package](https://www.nuget.org/packages/Stripe.n
 * `IPaymentProvider` creates and retrieves a [hosted Session](https://docs.stripe.com/api/checkout/sessions/create). Use `mode=payment`, `ui_mode=hosted_page`, `allowed_payment_method_types[]=card`, adaptive pricing off and automatic capture. No MobilePay, other redirects or subscriptions. Eligible card wallets such as Apple Pay and Google Pay depend on Stripe, the merchant, location, currency, device and browser. Link is not separately enabled or advertised. Verify the actual wallet surface during sandbox acceptance. [Payment methods](https://docs.stripe.com/payments/checkout/payment-methods) · [Link](https://docs.stripe.com/payments/link/checkout-link)
 * `IAuthorizePayment` and `ICapturePayment` are intentionally absent on Stripe. The participant pays at registration. No delayed capture policy has been approved. A returned `requires_capture` records only an authorization and remains unresolved. [Authorization and capture](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method)
 * `ICancelPayment` explicitly [expires an open Session](https://docs.stripe.com/api/checkout/sessions/expire). `IRefundPayment` supports partial, line-specific and remaining refunds. `IVerifyPaymentWebhook` checks a signed lookup hint. `IReconcilePayment` retrieves the authoritative resource before a movement can post.
-* Before external operations, verify the key's own account ID and explicit false balance `livemode`. Activation and new checkout require charges enabled. Check the Session and expanded Intent mode, opaque metadata, resource binding, currency, amounts and method allowlist. Refunds are scoped by the checked sandbox client and captured Intent. No global mutable SDK key. Suspended versions cannot start new money operations. Existing transactions remain readable under the original identity, including recovery of funds already received.
+* Before external operations, verify the key's own account ID and explicit false balance `livemode`. Activation and new checkout require charges enabled except for the local Standard sandbox case above. Check the Session and expanded Intent mode, opaque metadata, resource binding, currency, amounts and method allowlist. Refunds are scoped by the checked sandbox client and captured Intent. No global mutable SDK key. Suspended versions cannot start new money operations. Existing transactions remain readable under the original identity, including recovery of funds already received.
 * Enrollment, allocation, revisions, historical prices, corrections, waiting-list acceptance, manual registrations and credits use the LIGA6A ledger. Group by currency and reserve only allocated outstanding amounts. Send integer unit prices and quantities or one exact remaining balance per line. The adapter limits new checkout to 250 DKK øre, 50 EUR cents or 300 SEK öre **minimum** and 99,999,999 minor units maximum. Merchant settlement constraints may be stricter. [Currencies and settlement minimums](https://docs.stripe.com/currencies) · [Amount limits](https://docs.stripe.com/api/payment_intents/create)
 * Only generic team numbers, fee labels, prices, quantities and random correlation values go in line items and metadata. No roster, child's details, contact, guest secret, PAN, CVC, expiration, banking or authentication fields. Stripe may collect contact and payment information on its own page. Only the payer receives the validated Stripe HTTPS URL. The URL is transient and must stay out of logs, analytics and support captures. Custom Checkout domains are unsupported.
 * Both returns use `/payment/{opaqueHandle}/return` or `/payment/{opaqueHandle}/cancel` on the server-selected origin. The handle confers no authority. The same browser tab supplies the saved registration context, JWT with current team memberships, owner scope for manual entries, or guest header checked against the stored digest. Responses are private and no-store. A return reads status. A participant must explicitly confirm cancellation to close an open Session. Do not trust URL status, duplicate an unresolved charge or interpret a missing tab as a failed payment. Guest recovery after tab loss is deferred.
@@ -161,22 +114,53 @@ IIS recycling and deployment interruptions retain SQL state. Authorized status c
 
 ## Sandbox acceptance
 
-1. With one dedicated development sandbox configured, optionally run the smoke test below. It uses disposable SQLite organization 1, creates a Session, retrieves it and expires it. The CLI listener is for the running development application, separate from this in-process smoke test. Never enable the smoke switch in normal CI.
-2. Use new synthetic tournaments, a guest, an authenticated team manager and a manual entry. Check multi-team fees, per-player fees, EUR and DKK totals, free and waiting-list lines, revision rejection and explicit Stripe selection. Use Stripe's [official test scenarios](https://docs.stripe.com/testing) for successful Visa, generic decline and required 3D Secure. Enter details only on Stripe. Test returning without paying, explicit cancellation, expiry, refresh, original-tab recovery and two competing tabs.
-3. For each case compare the Session and Intent in the sandbox with the authorized status and journal. Verify exact currency, amount, captured amounts and occupancy. Confirm a declined open Session permits a retry without a new charge. Repeat with delayed and duplicate event delivery and a controlled local restart.
-4. Issue two partial line refunds and a remaining refund. Match the Stripe refund IDs, statuses and totals to the original capture and journal. Confirm sporting places remain. Test late receipt after reassignment with no automatic refund.
-5. After approved staging deployment, verify real snapshot delivery in Workbench, replay an event, check unauthenticated controls still fail and verify return through the staging gate. Capture safe cropped evidence before entering test details and after returning. Exclude addresses, credentials, capability headers, Checkout URLs and browser chrome.
+### Verified on 27 December 2026
 
-```powershell
-$env:LIGACUP_STRIPE_ACCEPTANCE = '1'
-try {
-    dotnet test LigaCup.Domain.Tests -c Release --filter 'Integration=StripeSandbox'
-} finally { Remove-Item Env:LIGACUP_STRIPE_ACCEPTANCE }
-```
+The official Stripe plugin was installed with `codex plugin add stripe@openai-curated`. OAuth to `https://mcp.stripe.com` reported a single authorized **LIGA CUP sandbox** with `livemode=false`. The test client required the key's account ID to match that context and independently checked the balance mode. The temporary Windows-encrypted sandbox key was removed after reconciliation. No dashboard settings, staging secrets, public endpoints or production settings changed.
+
+The final combined run used the actual Angular application in Edge, a local Release API, a disposable development database, Stripe.net 53.3.0, Stripe CLI 1.57.0 and signed Stripe snapshots with API version `2026-12-16.endive`. Only [Stripe test cards](https://docs.stripe.com/testing) were entered in Stripe's hosted form.
+
+| Scenario | Verified result |
+| --- | --- |
+| Cancellation | Returned to LIGA CUP from a DKK 350.00 unpaid Checkout. The page stayed pending until explicit cancellation. Stripe expired the Session. No movement posted. |
+| Decline and retry | One DKK 350.00 team and nine players at DKK 45.25 totalled DKK 757.25. A generic decline left that Session open and unpaid. A successful retry captured exactly DKK 757.25 on the same Session. |
+| Webhook before status | The runner held the original tab's status request and restarted the API after capture. The signed completion event recovered the purchase from SQLite and Stripe. The subsequent Intent event, return and reload preserved one capture per line. |
+| Partial and remaining refunds | The organizer refunded DKK 12.34 and DKK 25.00 against distinct lines, then DKK 719.91 remaining. The registration became fully refunded and both places remained occupied. |
+| Status before webhook | Stripe confirmed a successful EUR 25.00 3D Secure challenge. The authorized browser status reconciled the capture before either delivery. Delayed events preserved the balance. A full EUR 25.00 refund succeeded. |
+| Signatures and duplicate delivery | The application rejected 10 modified bodies with HTTP 400, returned 204 on the 10 original requests and returned 204 on their 10 replays. The replays added no movements or receipts. |
+
+The combined run committed **8 journal movements and 10 unique webhook receipts**. These covered one `checkout.session.expired`, one `payment_intent.payment_failed`, two `checkout.session.completed`, two `payment_intent.succeeded` and four `refund.created` events. The [read-only journal check](../../scripts/stripe_journal.py) matched each settled attempt to the provider Session, Intent, refunds and hashed event IDs, including currency, exact integer totals, allocation state and closed operations.
+
+### Reconciliation across all runs
+
+The final read-only Stripe check included individual scenario runs, the combined run and unpaid diagnostic attempts. The combined run is already included in these counts.
+
+| Currency | Successful captures | Captured | Successful refunds | Refunded | Unrefunded |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DKK | 2 | 1,514.50 | 6 | 1,514.50 | 0.00 |
+| EUR | 2 | 50.00 | 2 | 50.00 | 0.00 |
+
+Of the ten local test Sessions, four completed and six expired unpaid. None remained open. The six include diagnostic attempts during redirect and challenge troubleshooting. Stripe retains the sandbox objects. The totals compare captured and refunded principal only.
+
+### Review boundary
+
+This validates guest web Checkout with organizer refunds and CLI-forwarded local webhooks. The simulator still passed in English desktop and Danish mobile layouts, including authorization, capture, direct payment and refunds. Both hosted path variants and malformed redirect rejection passed the separate browser regression. The portable backend run passed 287 tests with 10 skips for MySQL-specific checks and the opt-in load test. Its filter excluded the retired importer and separate external smoke test. All 79 Angular tests passed. The 27 targeted payment tests overlap the portable results.
+
+The Stripe-hosted run did not cover wallet payments, signed-in or manual payer journeys, natural timeout and late reassignment, or a public staging callback. No second sandbox is required. The local acceptance runner uses Stripe's published synthetic card fixtures only. Do not supply real payment details.
+
+## Deferred Stripe acceptance
+
+These are open requirements before live activation. Local signed CLI delivery, HTTP fixtures and hosted simulation provide separate evidence.
+
+- Verify a real public Stripe event destination, authenticated delivery and hosted Checkout return through the staging password gate under a separately approved release. Keep all other routes protected. The present workflow does not read a Stripe secret.
+- Exercise the actual sandbox for authenticated participants and manual organizer registrations. Check eligible Apple Pay and Google Pay availability and completion.
+- Observe natural Stripe Checkout expiration and late payment after capacity reassignment. Qualify the 35-minute provider lifetime against the provisional 15-minute reservation. Preserve late funds for review without reclaiming a place. Prove durable scheduled reconciliation independently of user activity, including after downtime.
+- Provide secure guest checkout recovery beyond the original tab, financial discrepancy resolution and human-readable refund entry in both languages.
+- Complete merchant onboarding, separate live authorization and approval of commercial payment, cancellation and refund policies. See the [roadmap](../backlog.md#payment-milestone-acceptance-criteria) and [production prerequisites](#production-prerequisites).
 
 ## Local evidence
 
-These are actual Edge screenshots of the Angular return page with controlled HTTP fixtures. The browser test intercepts the external navigation and sends nothing to Stripe. Real Stripe-hosted screenshots are pending the owner sandbox.
+These Edge screenshots show the separate Angular return regression using controlled HTTP fixtures. The sandbox runner keeps hosted pages, card fields, signatures, and Checkout URLs out of screenshots and logs.
 
 | English desktop | Danish mobile |
 | --- | --- |
@@ -184,7 +168,9 @@ These are actual Edge screenshots of the Angular return page with controlled HTT
 
 Build a development client with `npm --prefix ligacup-web run build -- --configuration development --output-path ../artifacts/liga6a/web` and the Release API. Run `python scripts/review-liga6a.py` for end-to-end simulation and `python scripts/review-liga6b1.py` for the return fixtures. Both use Playwright, Pillow and Edge on loopback. Backend tests replace only the SDK transport and use the actual API, Stripe.net serialization, raw signatures, SQL transactions and financial journal.
 
-## Automated validation · 27 December 2026
+## Earlier fixture baseline · 27 December 2026
+
+These results predate the sandbox compatibility changes. See [sandbox acceptance](#sandbox-acceptance) for the latest run. MySQL was not rerun for this review.
 
 | Local run | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |

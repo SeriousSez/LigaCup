@@ -8,6 +8,7 @@ using LigaCup.API;
 using LigaCup.API.Payments;
 using LigaCup.ApplicationService.Payments;
 using LigaCup.Domain.Entities;
+using LigaCup.Infrastructure;
 using LigaCup.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -34,8 +35,10 @@ public partial class RegistrationTests
     sealed class StripeFixture : HttpMessageHandler
     {
         public string Account = TestKey.Account;
+        public string AccountType = "standard";
+        public bool? ChargesEnabled = true, DetailsSubmitted;
         public bool Live, LoseSession, LoseRefund, LiveResource, HideSession;
-        public string? Intent;
+        public string? Intent, Redirect;
         public string SessionState = "open", RefundState = "succeeded", Currency = "eur";
         public int Amount = 2500;
         public int Expirations;
@@ -51,7 +54,7 @@ public partial class RegistrationTests
         {
             id = SessionId, @object = "checkout.session", livemode = LiveResource, status = SessionState,
             payment_method_types = new[] { "card" }, mode = "payment", currency = Currency,
-            amount_total = Amount, metadata = SessionMetadata, url = "https://checkout.stripe.com/c/pay/" + SessionId + "#test",
+            amount_total = Amount, metadata = SessionMetadata, url = Redirect ?? "https://checkout.stripe.com/c/pay/" + SessionId + "#test",
             payment_intent = Intent == null ? null : new
             {
                 @object = "payment_intent", id = IntentId, status = Intent, amount = WrongAmount ? 1 : Amount,
@@ -75,7 +78,13 @@ public partial class RegistrationTests
                 ["lc_attempt"] = form["metadata[lc_attempt]"].ToString(), ["lc_operation"] = form["metadata[lc_operation]"].ToString()
             };
             HttpResponseMessage Ok(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
-            if (path == "/v1/account") return Ok(new { id = Account, @object = "account", charges_enabled = true });
+            if (path == "/v1/account")
+            {
+                var account = new JsonObject { ["id"] = Account, ["object"] = "account", ["type"] = AccountType };
+                if (ChargesEnabled is bool charges) account["charges_enabled"] = charges;
+                if (DetailsSubmitted is bool submitted) account["details_submitted"] = submitted;
+                return Ok(account);
+            }
             if (path == "/v1/balance") return Ok(new { @object = "balance", livemode = Live });
             if (path == "/v1/checkout/sessions" && req.Method == HttpMethod.Post)
             {
@@ -216,6 +225,83 @@ public partial class RegistrationTests
     }
 
     [Fact]
+    public async Task StripeAbsentOnStagingLeavesOnlySimulationRegistered()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
+        builder.Services.AddSingleton(new RegistrationLaunch(true, true, true, true));
+        builder.Services.AddScoped(_ => new LigaCupContext(new DbContextOptionsBuilder<LigaCupContext>()
+            .UseSqlite("Data Source=:memory:").Options));
+        builder.AddPayments();
+        await using var app = builder.Build();
+        app.MapPayments();
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var policy = services.GetRequiredService<PaymentPolicy>();
+        Assert.Empty(policy.Sandboxes);
+        Assert.IsType<SimulatedProvider>(Assert.Single(services.GetServices<IPaymentProvider>()));
+        var routes = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources
+            .SelectMany(s => s.Endpoints).OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+            .Select(e => e.RoutePattern.RawText).ToArray();
+        Assert.Contains(policy.Callback, routes);
+        Assert.DoesNotContain(routes, path => path!.Contains("stripe", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task StripeUnactivatedStandardSandboxRequiresExplicitFlagsAndLocalRealm()
+    {
+        using var f = new Phase1ApiFactory();
+        await Seed(f);
+        var api = new StripeFixture { ChargesEnabled = false, DetailsSubmitted = false };
+        using var host = StripeHost(f, api);
+        using var scope = host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var policy = services.GetRequiredService<PaymentPolicy>();
+        Task<bool> Available(PaymentRealm realm) => new StripeProvider(policy with { Realm = realm },
+            services.GetRequiredService<LigaCupContext>(), services.GetRequiredService<StripeTransport>(), TimeProvider.System)
+            .Available(policy.Sandboxes.Single(), default);
+
+        Assert.True(await Available(PaymentRealm.Development));
+        Assert.False(await Available(PaymentRealm.Staging));
+        Assert.False(await Available(PaymentRealm.Production));
+        api.ChargesEnabled = true;
+        Assert.True(await Available(PaymentRealm.Staging));
+        api.ChargesEnabled = null;
+        Assert.False(await Available(PaymentRealm.Testing));
+        api.ChargesEnabled = false;
+        api.DetailsSubmitted = null;
+        Assert.False(await Available(PaymentRealm.Testing));
+        api.DetailsSubmitted = true;
+        Assert.False(await Available(PaymentRealm.Testing));
+        api.DetailsSubmitted = false;
+        api.AccountType = "express";
+        Assert.False(await Available(PaymentRealm.Testing));
+        api.AccountType = "standard";
+        api.Live = true;
+        Assert.False(await Available(PaymentRealm.Testing));
+        api.Live = false;
+        Assert.Empty(api.Creates);
+
+        using var owner = host.CreateClient();
+        using var guest = host.CreateClient();
+        await Activate(owner);
+        var url = ParticipantPay + await GuestPayment(guest, 91);
+        var started = await StartStripe(guest, url);
+        Assert.Equal($"https://checkout.stripe.com/c/pay/{api.SessionId}#test", (string?)started["redirect"]);
+        api.Redirect = $"https://checkout.stripe.com/g/pay/{api.SessionId}#test";
+        Assert.Equal(api.Redirect, (string?)(await Status(guest, url))["redirect"]);
+        foreach (var invalid in new[] { $"https://checkout.stripe.com.invalid/g/pay/{api.SessionId}",
+            $"http://checkout.stripe.com/g/pay/{api.SessionId}", $"https://user@checkout.stripe.com/g/pay/{api.SessionId}",
+            $"https://checkout.stripe.com:8080/g/pay/{api.SessionId}", $"https://checkout.stripe.com/x/pay/{api.SessionId}",
+            $"https://checkout.stripe.com/other/../g/pay/{api.SessionId}", $"https://checkout.stripe.com/%67/pay/{api.SessionId}",
+            $"https://checkout.stripe.com/g/pay/{api.SessionId}/more", "https://checkout.stripe.com/g/pay/cs_test_another" })
+        {
+            api.Redirect = invalid;
+            Assert.Null((await Status(guest, url))["redirect"]);
+        }
+        Assert.Single(api.Creates);
+    }
+
+    [Fact]
     public async Task StripeIsolatedMerchantsFreeAndMixedFeesAndWrongSigner()
     {
         using var f = new Phase1ApiFactory();
@@ -285,6 +371,11 @@ public partial class RegistrationTests
         Assert.Equal("Pending", (string?)started["state"]);
         Assert.StartsWith("https://checkout.stripe.com/c/pay/", (string?)started["redirect"]);
         var form = QueryHelpers.ParseQuery(api.Form);
+        Assert.Equal("payment", form["mode"].ToString());
+        Assert.Equal("hosted_page", form["ui_mode"].ToString());
+        Assert.Equal("hosted_web_0001", form["integration_identifier"].ToString());
+        Assert.Equal("false", form["managed_payments[enabled]"].ToString());
+        Assert.Equal("false", form["adaptive_pricing[enabled]"].ToString());
         Assert.Equal("card", form["allowed_payment_method_types[0]"].ToString());
         Assert.Equal("automatic", form["payment_intent_data[capture_method]"].ToString());
         Assert.Equal("2500", form["line_items[1][price_data][unit_amount]"].ToString());

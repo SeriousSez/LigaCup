@@ -282,7 +282,7 @@ def review(pw, password, media):
     browser.close()
 
 
-def main(review_session=review, private_root=None, *, with_media=True, account_review=False):
+def main(review_session=review, private_root=None, *, with_media=True, account_review=False, stripe_test=None):
     dist=Path(os.environ.get("LIGACUP_REVIEW_WEB_DIST",OUT/"browser-build/browser"))
     assert (dist/"index.html").exists()
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
@@ -303,24 +303,44 @@ def main(review_session=review, private_root=None, *, with_media=True, account_r
                  Bootstrap__OwnerUserId="1",Bootstrap__PlatformAdminUserId="1",Admin__Username="review-owner",Admin__Password=password,
                  ReviewMedia__Root=str(private_root or media or ""),ReviewMedia__SyntheticLocalReview="false" if private_root else "true",
                  ReviewMedia__PrivateLocalReview="true" if private_root else "false",StagingAccess__PasswordHash=hashlib.sha256(password.encode()).hexdigest())
-        with ((work if private_root else OUT)/"browser-api.log").open("w") as log:
+        log_path = (work if private_root else OUT)/"browser-api.log"
+        if stripe_test is not None:
+            # Only the disposable API receives these values. The browser never inherits them.
+            env.update(Payments__StripeTest=stripe_test, Logging__LogLevel__Default="None",
+                       Jwt__Key=secrets.token_hex(32))
+            log_path = Path(os.devnull)
+        with log_path.open("w") as log:
             api_dll=Path(os.environ.get("LIGACUP_REVIEW_API_DLL",ROOT/"LigaCup.API/bin/Release/net10.0/LigaCup.API.dll"))
             if private_root:
                 # The owner can leave the window open while the developer rebuilds the checkout.
                 shutil.copytree(api_dll.parent,work/"runtime")
                 api_dll=work/"runtime"/api_dll.name
-            process=subprocess.Popen(["dotnet",api_dll],cwd=site,env=env,stdout=log,stderr=log)
-            try:
+            process = None
+
+            def stop_api():
+                if process is not None and process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=10)
+
+            def start_api():
+                nonlocal process
+                stop_api()
+                process=subprocess.Popen(["dotnet",api_dll],cwd=site,env=env,stdout=log,stderr=log)
                 for _ in range(120):
                     if process.poll() is not None: raise RuntimeError("Review API stopped")
                     try:
                         if urlopen(API+"/api/health",timeout=1).status==200: break
                     except OSError: time.sleep(.15)
                 else: raise RuntimeError("Review API did not become ready")
-                with sync_playwright() as pw: review_session(pw,password,site if account_review else media)
+            try:
+                start_api()
+                with sync_playwright() as pw:
+                    if stripe_test is not None:
+                        review_session(pw, password, site, start_api)
+                    else:
+                        review_session(pw,password,site if account_review else media)
             finally:
-                process.terminate()
-                process.wait(timeout=10)
+                stop_api()
 
 
 if __name__=="__main__":
