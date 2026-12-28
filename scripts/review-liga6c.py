@@ -35,7 +35,7 @@ secret = re.compile(r'[a-fA-F0-9]{64}')
 def evidence(browser, lang, name, message):
     assert message['Html'] and message['Body'] and message['To'].endswith('@example.test')
     redacted = lambda s: secret.sub('REDACTED', s).replace(base.WEB, 'https://review.example.test')
-    source = redacted(message['Html']).replace('cid:crest@ligacupfodbold.dk',
+    source = redacted(message['Html']).replace('\r\n', '\n').replace('cid:crest@ligacupfodbold.dk',
         '../../../ligacup-web/src/app/assets/liga-cup-logo.png')
     content = redacted(message['Subject']+'\n\n'+message['Body'])
     assert not secret.search(source+content)

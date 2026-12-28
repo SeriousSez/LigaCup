@@ -1,5 +1,7 @@
 # Participant testing on staging
 
+**Local review only** · [LIGA6C gallery and owner exercises](reviews/LIGA6C-transactional-mail.md#owner-review) cover receipts, mail history and preferences. Staging remains on the accepted UnifiedCheckout scope. Keep using the original checkout tab there. No new mail testing, integration or external delivery is authorized by this guide.
+
 Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging password. Access lasts eight hours and the API session is tied to the installed API release. A frontend update keeps that session. After an API release or expired session, open [staging login](https://staging.ligacupfodbold.dk/staging-login.aspx) again and reload any older tabs. Signup, registration, waiting lists and organizer management are available whenever the site is running. No activation workflow, email list or tournament list is required.
 
 ## Try the website
@@ -48,7 +50,7 @@ The staging password alone cannot recover another tester's account. Use a privat
 
 Ordinary browsers request real transactional mail for valid non-synthetic addresses. An acknowledgement does not prove delivery. Wait a minute before resending. The address-change message follows the new address. Real links are never available in private testmail, even if SMTP fails.
 
-Synthetic messages stay encrypted in bounded worker memory. Only the requesting staging session can pick a message up, once, within ten minutes. Reset links expire after ten minutes. Initial verification needs an explicit click. Changing the email address still requires the current password when requesting and confirming the change. Keep credentials, cookies and links out of logs, traces and screenshots. See [account email](account-mail.md) for domains, sending limits and delivery checks.
+The installed account version keeps synthetic messages encrypted in bounded worker memory. The local LIGA6C candidate moves that protection into the database and keeps the same pickup restriction. Only the requesting staging session can pick a message up, once, within ten minutes. Reset links expire after ten minutes. Initial verification needs an explicit click. Changing the email address still requires the current password when requesting and confirming the change. Keep credentials, cookies and links out of logs, traces and screenshots. See [account email](account-mail.md) for domains, sending limits and delivery checks.
 
 ## Release boundary
 

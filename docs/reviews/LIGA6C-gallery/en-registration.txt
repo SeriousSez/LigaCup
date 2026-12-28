@@ -1,0 +1,25 @@
+Registration received · Forårscup i Sundby
+
+TEST PAYMENT – No real money
+Registration received · Forårscup i Sundby
+
+Registration  ·  LC-KAET-TQHN
+Tournament date  ·  3 Mar 2027
+Venue  ·  Parkbanerne
+Club  ·  Fjordby BK
+
+Current team status
+Fjordby BK Blå · U9 · Femmands  ·  Awaiting confirmation
+Entry fee  ·  350.00 DKK
+Fjordby BK Grøn · U10 · Femmands  ·  Waiting list
+Fee if accepted  ·  400.00 DKK
+A place on the waiting list is free and does not guarantee participation.
+Outstanding payment  ·  350.00 DKK
+Teams awaiting confirmation will receive a separate message when their place is confirmed.
+Recover registration
+https://review.example.test/checkout/recover
+Organizer  ·  teams@example.test
+View tournament
+https://review.example.test/review-spring
+
+LIGA CUP

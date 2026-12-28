@@ -44,15 +44,14 @@ The owner accepted [LIGA6B3 and R1](reviews/LIGA6B3-unified-checkout.md) for sta
 
 The existing journal drives checkout, participant summaries and owner filtering. Preserve server-side method eligibility, provider versions, the independent 15-minute hold and the separate sporting transfer. Confirmation stays manual unless the owner explicitly enables automatic confirmation for a tournament. Test cases do not qualify either external provider. Guest recovery is verified only with a disposable local mailbox.
 
-### LIGA6C · durable email delivery
+### LIGA6C · local owner review pending
 
-Start from the integrated unified checkout with MySQL `20261227153946_UnifiedCheckout` and SQLite `20261227153952_UnifiedCheckout`. Reuse the [SMTP account delivery and Danish and English templates](account-mail.md), registration and allocation history, per-tournament automatic confirmation and existing payment, settlement and refund transitions. Derive notifications from committed changes in the authoritative journal. A payment receipt and a participation confirmation convey different facts. A paid team may still need manual approval. Preserve separate registration, offer, payment, participation, refund and receipt messages.
+[Review daily operations, activation gates and the test record](reviews/LIGA6C-transactional-mail.md). The [Danish and English gallery](reviews/LIGA6C-gallery/index.html) covers mail, scoped receipts, print output, notification routes and masked history. The accepted staging database still ends at UnifiedCheckout. No new hosted release has been requested.
 
-Carry the [scoped guest recovery exchange](reviews/LIGA6B3-unified-checkout.md#guest-access-and-liga6c) into a reviewed, protected delivery path. Verify actual mailbox ownership, contact changes, expiry, replay, multi-device recovery, loss of a browser session and restart-safe delivery. Same-browser staging pickup cannot establish mailbox ownership. Keep hosted recovery disabled until qualified. Include authoritative payment and refund notifications and distinguish payment from participation confirmation. Scheduled financial reconciliation also remains a separate launch gate.
-
-The in-memory queue can lose accepted messages on restart. Plan a persistent outbox for email verification, password recovery, registration confirmations, waiting-list offers and future payment receipts. It needs durable scheduling, automatic retries with backoff, delivery attempt history, duplicate-delivery mitigation, restart recovery and operational monitoring of delays and failures.
-
-Review payload protection, access control, logging and retention before implementation, including deletion from backups. Do not persist raw account tokens or sensitive links without an explicitly reviewed protection and retention design. Qualify retries, concurrent workers and recovery from interruptions before enabling delivery.
+1. Approve the message catalogue, wording, receipt terminology, contact authorization, opt-in defaults, budgets, retry policy and retention proposal. Review the encrypted outbox and the protected scheduling design.
+2. Separately authorize the protected staging migration rehearsal, replacement and recovery exercise. Prove gated, independent job execution during IIS idle/recycle and test alert delivery. Keep production, external providers and hosted guest recovery disabled.
+3. Qualify narrowly approved real mailbox delivery, Hotmail placement and independent-device proof exchange before enabling hosted recovery. Revisit provider reconciliation with the approved Stripe and Vipps prerequisites. Obtain accounting and privacy review before commercial activation.
+4. Financial discrepancy resolution and the full organizer refund workspace remain LIGA6D. Contact forms, analytics, custom mail and marketing stay outside this milestone.
 
 ### Team manager invitations
 

@@ -1,4 +1,12 @@
-# Account email · LIGA-MAIL1-R2
+# Account and transactional email
+
+[Local LIGA6C design, owner review and validation](reviews/LIGA6C-transactional-mail.md) · [Danish and English examples](reviews/LIGA6C-gallery/index.html)
+
+The candidate stores delivery intent and encrypted proofs in the application database. The shared staging quota ledger now reserves at each submission, including a retry. The session, proof and recipient checks remain in force. Password and completed address changes generate separate security notices. Staging testmail still requires a single pickup by the initiating session. Operational history excludes account proofs and guest recovery. Keep the existing authenticated sender, TLS and credential runbook below.
+
+## Installed staging baseline · LIGA-MAIL1-R2
+
+The following audit, queue behavior and browser guide describe the installed implementation before LIGA6C. No hosted change accompanied this local review.
 
 ## What changed
 
@@ -65,9 +73,3 @@ Before launch, test both languages and every transactional template at approved 
 Every gated 202 mail request, including an unknown, duplicate or throttled one, receives an independent random `X-LigaCup-Mail-Request` response header. It grants no access. There is no browser endpoint for status lookup. The protected staging file audit can take up to three comma-separated request IDs in `mail_ids` to return only ordered, sanitized outcomes. Use the exact installed API release and reviewed staging revision. An unconfirmed result does not identify a cause. SMTP acceptance alone cannot establish inbox delivery. Never record authorization headers, message bodies, SMTP transcripts or account action links.
 
 Only with mailbox-owner permission, dispatch `mail-headers-staging` for selected requests addressed to the sender mailbox. The [check](../scripts/release/mail_headers.py) uses the staging secret and [IMAP over validated TLS on port 993](https://www.simply.com/en/support/faq/mail/831-setting-up-mail-in-outlook-new/). It searches Inbox and common junk folders read-only by specific Message-ID, sender and recipient. It uses BODY.PEEK for selected headers and checks MIME structure without reading content or links. Other recipients must confirm receipt separately.
-
-## LIGA6C handoff
-
-Write idempotent notification events in the same transaction as the business change, keyed by organization, event/version, recipient and notification type. Cover registration decisions, waiting-list offers and acceptance, payments and receipts, failed payments, refunds, reminders, cancellations and schedule changes. Retain the transport boundary and localized renderer. Resolve approved sender, reply-to, organization preferences, language and versioned template at the appropriate event boundary. Never allow arbitrary client headers or bodies.
-
-Use a durable outbox with leases and a separate worker. Record sanitized attempts, provider correlation, timestamps and final state. Retry only transient outcomes with bounded backoff and jitter, reconcile uncertain acceptance, stop on expiry, and alert on backlog, authentication failures, bounces and sustained rejection. Separate provider acceptance, confirmed delivery and bounce state. Protect sensitive payloads, minimize recipient data, enforce tenant access and retention limits, and redact telemetry. Allow reviewed localized template customization separately. None of those notification workflows is activated here.

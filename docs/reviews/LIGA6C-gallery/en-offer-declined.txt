@@ -1,0 +1,22 @@
+Place declined · Forårscup i Sundby
+
+TEST PAYMENT – No real money
+Place declined · Forårscup i Sundby
+
+Registration  ·  LC-KAET-TQHN
+Tournament date  ·  3 Mar 2027
+Venue  ·  Parkbanerne
+Club  ·  Fjordby BK
+
+Current team status
+Fjordby BK Grøn · U10 · Femmands  ·  Declined
+Entry fee  ·  400.00 DKK
+The place is no longer reserved. Contact the organizer about availability.
+Net paid  ·  0.00 DKK
+Recover registration
+https://review.example.test/checkout/recover
+Organizer  ·  teams@example.test
+View tournament
+https://review.example.test/review-spring
+
+LIGA CUP

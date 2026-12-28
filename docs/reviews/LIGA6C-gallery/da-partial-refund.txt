@@ -1,0 +1,33 @@
+Beløb refunderet · Forårscup i Sundby
+
+TESTBETALING – Ingen rigtige penge
+Beløb refunderet · Forårscup i Sundby
+
+Tilmelding  ·  LC-JC9U-G5JX
+Stævnedato  ·  3. mar. 2027
+Spillested  ·  Parkbanerne
+Klub  ·  Fjordby BK
+Kvittering  ·  RF-000000002
+Oprindelig kvittering  ·  LC-000000001
+Bogført  ·  28. dec. 2026 09:29 (København)
+Betalingsform  ·  Simuleret kort
+Fjordby BK Blå · U9 · Femmands  ·  100,00 DKK
+Refunderet  ·  100,00 DKK
+Netto betalt  ·  250,00 DKK
+Restbeløb ved bogføring  ·  0,00 DKK
+Kvitteringen viser posteringen på betalingstidspunktet. Den er ikke en faktura.
+
+Aktuel holdstatus
+Fjordby BK Blå · U9 · Femmands  ·  Plads bekræftet
+Deltagergebyr  ·  350,00 DKK
+Fjordby BK Grøn · U10 · Femmands  ·  Venteliste
+Gebyr ved accept  ·  400,00 DKK
+Ventelisten giver ingen garanti for en plads. Du betaler ikke for at stå på listen.
+Refunderingen ændrer ikke i sig selv holdets plads.
+Find tilmelding
+https://review.example.test/checkout/recover
+Arrangør  ·  teams@example.test
+Se stævnet
+https://review.example.test/review-spring
+
+LIGA CUP
