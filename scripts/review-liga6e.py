@@ -3,6 +3,7 @@ import html
 import importlib.util
 import json
 import os
+import re
 import secrets
 from pathlib import Path
 from playwright.sync_api import expect
@@ -11,12 +12,15 @@ from notification_tick import tick
 spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('review-liga4.py'))
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
-base.OUT = base.ROOT / 'artifacts/transient/LIGA6E'
+base.OUT = base.ROOT / 'artifacts/transient/LIGA6E-INT'
 base.OUT.mkdir(exist_ok=True, parents=True)
 base.WEB, base.API = 'http://127.0.0.1:42651', 'http://127.0.0.1:52651'
 base.ThreadingHTTPServer.request_queue_size = 64
-gallery = base.ROOT / 'docs/reviews/LIGA6E-gallery'
-gallery.mkdir(exist_ok=True)
+# Preserve the approved local gallery. New visual evidence comes from staging.
+gallery = base.OUT / 'browser-preview'
+capture = os.environ.get('LIGACUP_ENQUIRY_PREVIEW') == '1'
+if capture:
+    gallery.mkdir(exist_ok=True)
 os.environ.update(Accounts__Enabled='true', Registration__Public='true', Email__ExternalDelivery='false',
                   Jwt__Key=secrets.token_hex(32), Notifications__ExternalOnly='true',
                   Notifications__TriggerKey=secrets.token_hex(32))
@@ -36,6 +40,8 @@ def shot(page, name, title, width=1366, full=True):
     size(page, width)
     if full:
         page.evaluate('window.scrollTo({top:0,behavior:"instant"})')
+    if not capture:
+        return
     page.screenshot(path=gallery/(name+'.jpg'), quality=89, full_page=full, animations='disabled')
     images[name] = title
     print(name, width, flush=True)
@@ -60,7 +66,7 @@ def choose(scope, index):
 
 def render(browser, message):
     assert message['To'].endswith('@example.test')
-    source = message['Html'].replace('\r\n', '\n').replace('cid:crest@ligacupfodbold.dk', '../../../ligacup-web/src/app/assets/liga-cup-logo.png')
+    source = message['Html'].replace('\r\n', '\n').replace('cid:crest@ligacupfodbold.dk', (base.ROOT/'ligacup-web/src/app/assets/liga-cup-logo.png').as_uri())
     lang = 'da' if 'lang="da"' in source else 'en'
     role = 'organizer' if message['To'] == 'desk@example.test' else 'visitor'
     assert ('/admin/org/enquiries' in source) == (role == 'organizer')
@@ -68,6 +74,9 @@ def render(browser, message):
         assert 'U11' not in source + message['Body']
     stem = lang + '-' + role
     assert message['Body'].startswith(message['Subject'])
+    assert re.search(r'LCQ-[A-Z2-9]{4}-[A-Z2-9]{4}', message['Subject'])
+    if not capture:
+        return
     for ext, text in [('html', source), ('txt', message['Body'])]:
         (gallery/(stem+'.'+ext)).write_text(text.replace(base.WEB, 'https://review.example.test'), encoding='utf-8')
     p = browser.new_page()
@@ -109,7 +118,7 @@ def run(pw, password, site, restart):
             da = lang == 'da'
             owner = page_at(lang, '/admin/org/contacts', True)
             settings = owner.locator('app-notification-settings')
-            option = settings.get_by_label('Klubhenvendelser' if da else 'Club enquiries', exact=True)
+            option = settings.get_by_label('Henvendelser fra hjemmesiden' if da else 'Website enquiries', exact=True)
             expect(option).to_be_visible()
             if da:
                 expect(option).not_to_be_checked()
@@ -122,7 +131,7 @@ def run(pw, password, site, restart):
             expect(option).to_be_checked()
             for width in widths:
                 size(owner, width)
-            shot(owner, lang+'-recipients', lang.upper()+' · Club enquiry recipients')
+            shot(owner, lang+'-recipients', lang.upper()+' · Website enquiry recipients')
             owner.close()
 
             p = page_at(lang, '/')
@@ -140,8 +149,16 @@ def run(pw, password, site, restart):
             size(p, 1366)
             choose(form.locator('app-select[name=type]'), 1)
             expect(form.locator('#teams')).to_have_count(0)
+            expect(form.locator('#club')).not_to_have_attribute('required', '')
+            assert form.locator('#message').evaluate('e=>e.required')
+            form.locator('button.primary').click()
+            expect(form.locator('#message')).to_have_attribute('aria-invalid', 'true')
+            expect(form.locator('#club')).not_to_have_attribute('aria-invalid', 'true')
             shot(p, lang+'-general', lang.upper()+' · General enquiry')
             choose(form.locator('app-select[name=type]'), 0)
+            assert form.locator('#club').evaluate('e=>e.required')
+            assert not form.locator('#message').evaluate('e=>e.required')
+            expect(form.locator('#message')).not_to_have_attribute('aria-invalid', 'true')
             send = form.locator('button.primary')
             send.click()
             expect(form.locator('[aria-invalid=true]')).to_have_count(3)
@@ -181,6 +198,12 @@ def run(pw, password, site, restart):
                 assert request.value.post_data_json['requestId'] == ids[0]
                 expect(confirmation.locator('code')).to_have_text(ids[1])
             shot(p, lang+'-received', lang.upper()+' · Stored enquiry', 1366 if da else 390)
+            p.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base.WEB)
+            copy = confirmation.get_by_role('button', name='Kopiér reference' if da else 'Copy reference')
+            copy.click()
+            expect(confirmation).to_contain_text('Referencen er kopieret.' if da else 'Reference copied.')
+            assert p.evaluate('navigator.clipboard.readText()') == confirmation.locator('code').inner_text()
+            check(p, 'app-contact')
             p.goto(base.WEB+('/om-liga-cup' if da else '/about'))
             p.locator('app-about .text-link').click()
             expect(p.locator('app-contact form')).to_be_visible()
@@ -231,7 +254,7 @@ def run(pw, password, site, restart):
         form = p.locator('app-contact form')
         form.locator('#teams').fill('45')
         choose(form.locator('app-select[name=type]'), 1)
-        form.locator('#club').fill('Søparken BK')
+        form.locator('#message').fill('Kan man hjælpe som dommer?')
         form.locator('#name').fill('Kim Strand')
         form.locator('#email').fill('kim@example.test')
         with p.expect_request('**/api/contact/enquiries') as submitted:
@@ -240,8 +263,18 @@ def run(pw, password, site, restart):
         reference = p.locator('.confirmation code').inner_text()
         stored = api.get(base.API+'/api/admin/organization/enquiries/'+reference, headers=headers).json()
         assert stored['type'] == 'General' and stored['teams'] is None
+        assert stored.get('club') is None
+        p.close()
+        p = page_at('da', '/admin/org/enquiries', True)
+        row = p.locator('app-enquiry-inbox .entry').filter(has_text=reference)
+        expect(row.locator('strong')).to_have_text('Kim Strand')
+        row.locator('button').click()
+        expect(p.locator('app-enquiry-inbox h1')).to_have_text('Kim Strand')
         p.close()
         assert not errors, errors
+        if not capture:
+            print('Enquiry checks passed without gallery regeneration', flush=True)
+            return
         index()
         p = browser.new_page()
         p.goto((gallery/'index.html').as_uri())

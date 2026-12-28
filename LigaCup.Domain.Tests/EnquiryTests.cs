@@ -21,8 +21,90 @@ public partial class RegistrationTests
     private static JsonObject Ask(string type = "Tournament") => new()
     {
         ["requestId"] = Guid.NewGuid(), ["club"] = "West IF", ["name"] = "Kim",
-        ["email"] = "kim@example.test", ["type"] = type
+        ["email"] = "kim@example.test", ["type"] = type, ["message"] = type == "Tournament" ? null : "A question"
     };
+
+    [Theory]
+    [InlineData("Tournament", "da")]
+    [InlineData("General", "da")]
+    [InlineData("Other", "en")]
+    public async Task EnquiryTopicDeterminesRequiredFieldsAndIdentity(string type, string language)
+    {
+        var capture = new Capture();
+        using var f = new Phase1ApiFactory { AccountCapture = capture };
+        using var c = f.CreateClient();
+        using var owner = f.CreateClient();
+        await Phase1ApiFactory.Login(owner);
+        var id = await EnquiryContact(f, "one@example.test");
+        (await owner.PostAsJsonAsync(MailAdmin + "preferences/0", new { language,
+            routes = new[] { new { contactId = id, enquiries = true } } })).EnsureSuccessStatusCode();
+        var data = Ask(type);
+        var tournament = type == "Tournament";
+        if (!tournament) data.Remove("club");
+        data["language"] = language;
+        foreach (var field in new[] { "name", "email", tournament ? "club" : "message" })
+        {
+            var invalid = data.DeepClone();
+            invalid[field] = "   ";
+            var result = await c.PostAsJsonAsync(Intake, invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            Assert.Contains(field, (await result.Content.ReadFromJsonAsync<JsonObject>())!["fields"]!.AsArray().Select(x => (string?)x));
+        }
+        var response = await c.PostAsJsonAsync(Intake, data);
+        response.EnsureSuccessStatusCode();
+        var reference = (string)(await response.Content.ReadFromJsonAsync<JsonObject>())!["reference"]!;
+        if (!tournament) data["club"] = "  ";
+        Assert.Equal(await response.Content.ReadAsStringAsync(), await (await c.PostAsJsonAsync(Intake, data)).Content.ReadAsStringAsync());
+        var detail = await owner.GetFromJsonAsync<JsonObject>(Inbox + "/" + reference);
+        Assert.Equal(tournament ? "West IF" : null, (string?)detail!["club"]);
+        Assert.Equal(tournament ? null : "A question", (string?)detail["message"]);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Inbox + "/" + RegistrationReference.Create())).StatusCode);
+        foreach (var query in new[] { "KiM", "example.test", reference.ToLowerInvariant() })
+        {
+            var search = await owner.PostAsJsonAsync(Inbox + "/search", new { query, status = "New" });
+            var row = Assert.Single((await search.Content.ReadFromJsonAsync<JsonObject>())!["items"]!.AsArray());
+            Assert.Equal(reference, (string?)row!["reference"]);
+            Assert.Equal("Kim", (string?)row["name"]);
+        }
+        using var scope = f.Services.CreateScope();
+        var worker = scope.ServiceProvider.GetRequiredService<MailWorker>();
+        Assert.True(await worker.One(default));
+        Assert.True(await worker.One(default));
+        Assert.False(await worker.One(default));
+        var note = Assert.Single(capture.Messages, m => m.To == "one@example.test");
+        Assert.Contains((tournament ? "West IF" : "Kim") + " · " + reference, note.Subject);
+        if (tournament) Assert.Contains("Planlægning af fodboldstævne", note.Body);
+        else Assert.All(capture.Messages, m => Assert.DoesNotContain(language == "da" ? "Klub" : "Club", m.Body));
+        var history = (await owner.GetFromJsonAsync<JsonObject>(MailAdmin))!["history"]!.AsArray();
+        Assert.Equal(2, history.Count);
+        Assert.All(history, n => Assert.Equal(reference, (string?)n!["enquiryReference"]));
+        Assert.DoesNotContain("A question", history.ToJsonString());
+    }
+
+    [Fact]
+    public async Task EnquiryReferencesRetryCollisionsAndExhaustionLeavesNoPartialSubmission()
+    {
+        using var f = new Phase1ApiFactory();
+        const string first = "LCQ-AAAA-2222", second = "LCQ-BBBB-3333", third = "LCQ-CCCC-4444";
+        var refs = new Queue<string>(new[] { first, first, second }.Concat(Enumerable.Repeat(first, 8)).Append(third));
+        using var app = f.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<NewEnquiryReference>(() => refs.Dequeue())));
+        using var client = app.CreateClient();
+        async Task<string?> Send(JsonObject p)
+        {
+            var result = await client.PostAsJsonAsync(Intake, p);
+            result.EnsureSuccessStatusCode();
+            return (string?)(await result.Content.ReadFromJsonAsync<JsonObject>())!["reference"];
+        }
+        Assert.Equal(first, await Send(Ask()));
+        var general = Ask("General");
+        Assert.Equal(second, await Send(general));
+        Assert.Equal(second, await Send(general));
+        var other = Ask("Other");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync(Intake, other)).StatusCode);
+        await f.InDb(async db => Assert.Equal(2, await db.Enquiries.CountAsync()));
+        Assert.Equal(third, await Send(other));
+        Assert.Empty(refs);
+    }
 
     [Fact]
     public async Task EnquiryRejectsInvalidOrInjectedFieldsAndLimitsRequests()
@@ -83,7 +165,7 @@ public partial class RegistrationTests
         (await c.PostAsJsonAsync(Intake, input)).EnsureSuccessStatusCode(); // discard response
         var reply = await (await c.PostAsJsonAsync(Intake, input)).Content.ReadFromJsonAsync<JsonObject>();
         var reference = (string)Assert.Single(reply!).Value!;
-        Assert.Matches("^[A-F0-9]{24}$", reference);
+        Assert.Matches("^LCQ-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$", reference);
         input["club"] = "Changed";
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(Intake, input)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(Intake, Ask("General"))).StatusCode);

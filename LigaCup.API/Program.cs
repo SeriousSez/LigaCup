@@ -75,6 +75,7 @@ builder.Services.AddScoped<MailRenderer>();
 builder.Services.AddSingleton<NotificationJobs>();
 builder.Services.AddHostedService<NotificationPump>();
 builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
+builder.Services.AddSingleton<NewEnquiryReference>(RegistrationReference.CreateEnquiry);
 builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

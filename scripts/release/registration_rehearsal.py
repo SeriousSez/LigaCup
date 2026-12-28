@@ -8,7 +8,7 @@ from pathlib import Path
 from bundle import digest, require
 from recovery import run
 
-PREFIX = [
+KNOWN_BEFORE_MAIL = [
     "20261211222458_InitialMySql", "20261212025453_OrganizationFoundation",
     "20261212064836_CommercialFoundation", "20261212184734_OrganizerPlanning",
     "20261212204102_TournamentVenueMap", "20261213003352_IndependentTournamentContacts",
@@ -18,9 +18,10 @@ PREFIX = [
     "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
     "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout",
 ]
+PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail"]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261228074949_TransactionalMail"]
-NEW_TABLES = {
+MIGRATIONS = ["20261228124200_ClubEnquiries"]
+MAIL_TABLES = {
     "Notification": set("Id EventKey Kind TemplateVersion OrganizationId TournamentId RegistrationId EntryId ContactId UserId Receipt Recipient Language ClientTag ProofDigest SealedProof CreatedUtc NextUtc ExpiresUtc State Attempts LastUtc AcceptedUtc Failure Lease LeaseUntilUtc Submitting Retried".split()),
     "DeliveryAttempt": set("Id NotificationId StartedUtc EndedUtc Outcome".split()),
     "PaymentReceipt": set("Reference RegistrationId FirstMovementId Snapshot".split()),
@@ -28,6 +29,16 @@ NEW_TABLES = {
     "JobLease": set("Job Owner UntilUtc FinishedUtc StartedUtc LastTrigger Failures".split()),
     "ReconciliationCheck": set("AttemptId Failures NextUtc".split()),
 }
+ENQUIRY_COLUMNS = {
+    "Reference": "varchar(24)", "OrganizationId": "int", "RequestDigest": "varchar(64)",
+    "ContentDigest": "varchar(64)", "Type": "varchar(12)", "Club": "varchar(120)",
+    "Name": "varchar(120)", "Email": "varchar(200)", "Phone": "varchar(32)", "Area": "varchar(100)",
+    "PreferredDate": "date", "Teams": "int", "Ages": "varchar(160)", "Format": "varchar(8)",
+    "Message": "varchar(3000)", "Language": "varchar(2)", "CreatedUtc": "datetime(6)",
+    "Status": "int", "Version": "int", "UpdatedById": "int", "UpdatedUtc": "datetime(6)",
+}
+NULLABLE = set("Club Phone Area PreferredDate Teams Ages Format Message UpdatedById UpdatedUtc".split())
+NEW_TABLES = {"Enquiries": set(ENQUIRY_COLUMNS)}
 FINANCE_TABLES = {
     "CheckoutRecovery": set("RegistrationId ContactDigest LinkDigest LinkExpiresUtc AccessDigest AccessExpiresUtc".split()),
     "RegistrationConfirmation": set("TournamentId AfterPayment Version".split()),
@@ -68,11 +79,16 @@ def inventory(query, tables):
     return results
 
 
-def business_inventory(query):
+def business_inventory(query, *, polling=False):
     tables = catalog(query)
     # Tester sign-ins issue and revoke sessions and update the sign-in timestamp.
     tables.pop("RefreshTokens")
     tables["Users"].remove("LastLoginUtc")
+    # Only the between-run comparison tolerates the normal IIS pump's heartbeat.
+    # Frozen inventories include every lease field and every sign-in/session value.
+    if polling:
+        for column in ("StartedUtc", "FinishedUtc", "Owner", "UntilUtc"):
+            tables["JobLease"].remove(column)
     rows = inventory(query, tables)
     return {"tables": rows, "digest": hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()}
 
@@ -91,8 +107,18 @@ def check_upgrade(query):
     require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
                   "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Registrations' AND COLUMN_NAME='Language'").strip()
             == b"varchar(2)\tYES\tutf8mb4_0900_bin", "Wrong registration language definition")
-    require(query("SELECT COUNT(*) FROM Registrations WHERE Language IS NOT NULL").strip() == b"0",
-            "Historical registration language was rewritten")
+    columns = query("SELECT COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COALESCE(COLLATION_NAME,'-') "
+                    "FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Enquiries' "
+                    "ORDER BY ORDINAL_POSITION").decode("ascii").splitlines()
+    expected = ["\t".join((name, kind, "YES" if name in NULLABLE else "NO",
+                           "utf8mb4_0900_bin" if kind.startswith("varchar") else "-"))
+                for name, kind in ENQUIRY_COLUMNS.items()]
+    require(columns == expected, "Unexpected enquiry column definitions")
+    require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
+                  "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Notification' AND COLUMN_NAME='EnquiryReference'").strip()
+            == b"varchar(24)\tYES\tutf8mb4_0900_bin", "Wrong notification enquiry reference")
+    require(query("SELECT COUNT(*) FROM Notification WHERE EnquiryReference IS NOT NULL").strip() == b"0",
+            "Historical notifications were linked to enquiries")
     for table in sorted(NEW_TABLES):
         require(query(f"SELECT COUNT(*) FROM `{table}`").strip() == b"0",
                 f"Unexpected historical values in {table}")
@@ -100,6 +126,12 @@ def check_upgrade(query):
 
 # Ordered column lists include composite keys that bind financial records to one enrollment.
 INDEXES = """
+Enquiries PK Reference
+Enquiries UQ OrganizationId,RequestDigest
+Enquiries IX OrganizationId,ContentDigest,CreatedUtc
+Enquiries IX OrganizationId,CreatedUtc
+Enquiries IX OrganizationId,Status,CreatedUtc
+Notification IX EnquiryReference
 Notification PK Id
 Notification UQ EventKey
 Notification IX ExpiresUtc
@@ -150,6 +182,7 @@ SimulatedResult IX ProviderReference
 SimulatedResult PK ProviderKey
 """
 FOREIGN_KEYS = """
+Enquiries OrganizationId Organizations Id
 PaymentReceipt FirstMovementId PaymentMovement Id
 PaymentReceipt RegistrationId Registrations Id
 CheckoutRecovery RegistrationId RegistrationFinance RegistrationId
@@ -180,7 +213,7 @@ PaymentOperation CK_Operation_Amount (AmountMinor between 1 and 42949672940)
 
 
 def check_financial_schema(query):
-    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES | FINANCE_TABLES))
+    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES | MAIL_TABLES | FINANCE_TABLES))
 
     def rows(sql):
         return sorted(line.replace("`", "").replace("\t", " ") for line in query(sql).decode("ascii").splitlines())
@@ -255,16 +288,17 @@ def rehearse(name, base, env, database, folder, executable):
     check_upgrade(query)
     upgraded = catalog(query)
     expected = {name: set(columns) for name, columns in tables.items()}
-    require(not set(expected).intersection(NEW_TABLES), "Unexpected source payment schema")
+    require(not set(expected).intersection(NEW_TABLES), "Unexpected source enquiry schema")
     require(all(expected.get(k) == v for k, v in FINANCE_TABLES.items()), "Unexpected baseline payment schema")
-    require("Language" not in expected["Registrations"], "Unexpected registration language baseline")
-    expected["Registrations"].add("Language")
+    require(all(expected.get(k) == v for k, v in MAIL_TABLES.items()), "Unexpected baseline mail schema")
+    require("Language" in expected["Registrations"], "Missing registration language baseline")
+    expected["Notification"].add("EnquiryReference")
     expected.update(NEW_TABLES)
     require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
     proof = {"network": "none", "from": BASELINE, "prefix": before, "applied": MIGRATIONS,
              "bundleSha256": digest(executable), "preservedTables": preserved,
              "financialSchema": check_financial_schema(query),
-             "upgradedTables": inventory(query, upgraded), "afterMigration": business_inventory(query)}
+             "upgradedTables": inventory(query, upgraded), "afterMigration": business_inventory(query, polling=True)}
     (folder / "registration-rehearsal.json").write_text(json.dumps(proof, indent=2))
     print(f"Registration migration rehearsal preserved {len(preserved)} table inventories.", flush=True)

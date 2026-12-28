@@ -14,20 +14,22 @@
     } @else if (reference()) {
       <section class="confirmation" role="status" tabindex="-1">
         <p>{{ w.received }}</p><strong>{{ w.reference }}</strong> <code>{{ reference() }}</code>
+        <button type="button" class="outlined" (click)="copy()">{{ w.copy }}</button>
+        @if (copyFeedback(); as feedback) { <span>{{ w[feedback] }}</span> }
       </section>
     } @else {
       <form #form novalidate (ngSubmit)="send(form)" [attr.aria-busy]="busy()">
         <fieldset [disabled]="busy()">
           <div class="field">{{ w.type }}
-            <app-select name="type" [label]="w.type" [options]="types()" [(ngModel)]="data.type" (ngModelChange)="clear('type')" />
+            <app-select name="type" [label]="w.type" [options]="types()" [(ngModel)]="data.type" (ngModelChange)="changeTopic()" />
           </div>
           <h2>{{ w.contacts }}</h2>
           <p class="help">{{ w.required }}</p>
           <div class="fields">
             @for (f of contacts; track f.key) {
               <label [class.full]="f.key === 'club'" [for]="f.key">
-                <span>{{ w[f.key] }}@if (f.required) { <span aria-hidden="true"> *</span> }</span>
-                <input [id]="f.key" [name]="f.key" [type]="f.type" [required]="f.required" [maxlength]="f.max"
+                <span>{{ w[f.key] }}@if (required(data.type, f.key)) { <span aria-hidden="true"> *</span> }</span>
+                <input [id]="f.key" [name]="f.key" [type]="f.type" [required]="required(data.type, f.key)" [maxlength]="f.max"
                   [attr.autocomplete]="f.autocomplete" [(ngModel)]="data[f.key]" (ngModelChange)="clear(f.key)"
                   [attr.aria-invalid]="error(f.key) ? 'true' : null" [attr.aria-describedby]="error(f.key) ? 'err-'+f.key : null">
                 @if (error(f.key)) { <span class="error" [id]="'err-'+f.key">{{ error(f.key) }}</span> }
@@ -59,8 +61,9 @@
               </div>
             </div>
           }
-          <label for="message" class="message">{{ w.message }}
-            <textarea name="message" id="message" rows="5" maxlength="3000" [(ngModel)]="data.message" (ngModelChange)="clear('message')"
+          <label for="message" class="message">
+            <span>{{ w.message }}@if (required(data.type, 'message')) { <span aria-hidden="true"> *</span> }</span>
+            <textarea [required]="required(data.type, 'message')" name="message" id="message" rows="5" maxlength="3000" [(ngModel)]="data.message" (ngModelChange)="clear('message')"
               [attr.aria-invalid]="error('message') ? 'true' : null" [attr.aria-describedby]="error('message') ? 'hint message-error' : 'hint'"></textarea>
             <span class="help" id="hint">{{ w.hint }}</span>
             @if (error('message')) { <span id="message-error" class="error">{{ error('message') }}</span> }

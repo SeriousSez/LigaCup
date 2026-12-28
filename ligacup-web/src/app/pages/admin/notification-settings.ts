@@ -10,14 +10,14 @@ interface Contact { id:number; email:string; purpose:string }
 interface Choice { contactId:number; registrations:boolean; payments:boolean; exceptions:boolean; enquiries:boolean }
 interface Preference { tournamentId:number; version:number; inherit:boolean; language:string; routes:Choice[] }
 interface Notice {
- id:string; tournamentId:number; registrationId:number; kind:string; recipient:string; state:string; retry:boolean;
+ id:string; tournamentId:number; registrationId:number; enquiryReference:string|null; kind:string; recipient:string; state:string; retry:boolean;
  attempts:number; createdUtc:string; lastUtc:string|null; retryUtc:string|null; failure:string|null;
 }
 interface Settings {
  tournaments:{id:number;name:string}[]; contacts:Contact[]; preferences:Preference[]; history:Notice[];
 }
 const labels:Record<string,[string,string]>={
- ClubEnquiry:['Klubhenvendelse','Club enquiry'],EnquiryAcknowledgement:['Kvittering for henvendelse','Enquiry acknowledgement'],
+ ClubEnquiry:['Henvendelse fra hjemmesiden','Website enquiry'],EnquiryAcknowledgement:['Kvittering for henvendelse','Enquiry acknowledgement'],
  SyntheticOnly:['Kun testadresse','Synthetic address only'],PolicyBlocked:['Udsendelse deaktiveret','Delivery disabled'],Superseded:['Ikke længere aktuel','No longer current'],
  Registration:['Tilmelding','Registration'], Waiting:['Venteliste','Waiting list'], Offer:['Pladstilbud','Place offer'],
  OfferAccepted:['Plads accepteret','Offer accepted'],OfferDeclined:['Plads afslået','Offer declined'],
@@ -51,12 +51,12 @@ const labels:Record<string,[string,string]>={
       <label class="check"><input type="checkbox" [(ngModel)]="rule.inherit">{{tr('Brug organisationens valg','Use organization defaults')}}</label>
     }
     @if(!rule.inherit){
-      @if(!rule.tournamentId){<p>{{tr('Til klubhenvendelser skal du vælge en bekræftet driftsadresse. Den modtager også generelle spørgsmål fra hjemmesiden.',
-        'Choose a verified operational address for club enquiries. It also receives general enquiries from the website.')}}</p>}
+      @if(!rule.tournamentId){<p>{{tr('Vælg en bekræftet driftsadresse til alle typer henvendelser fra hjemmesiden.',
+        'Choose a verified operational address for all website enquiries.')}}</p>}
       @for(c of d.contacts;track c.id;let pos=$index){
        <div class="contact"><strong>{{c.email}}</strong>
          @if(!rule.tournamentId && c.purpose==='Operational'){
-          <label class="check"><input type="checkbox" [(ngModel)]="rule.routes[pos].enquiries">{{tr('Klubhenvendelser','Club enquiries')}}</label>
+          <label class="check"><input type="checkbox" [(ngModel)]="rule.routes[pos].enquiries">{{tr('Henvendelser fra hjemmesiden','Website enquiries')}}</label>
          }
          @if(c.purpose!=='Payment'){<label class="check"><input type="checkbox" [(ngModel)]="rule.routes[pos].registrations">{{tr('Tilmeldinger og afbud','Registrations and cancellations')}}</label>}
          @if(c.purpose!=='Registration'){
@@ -80,7 +80,7 @@ const labels:Record<string,[string,string]>={
   @for(n of history();track n.id){
     <div class="event">
      <div><strong>{{label(n.kind)}}</strong> · {{n.recipient}}
-       <small>@if(n.registrationId){ {{name(n.tournamentId)}} · #{{n.registrationId}} · }{{n.createdUtc|date:'short':undefined:i.locale()}}</small></div>
+       <small>@if(n.enquiryReference){ {{n.enquiryReference}} · }@if(n.registrationId){ {{name(n.tournamentId)}} · #{{n.registrationId}} · }{{n.createdUtc|date:'short':undefined:i.locale()}}</small></div>
      <div><span [class.warn]="n.failure">{{n.state==='Cancelled'?tr('Annulleret','Cancelled'):label(n.state)}}</span>
       <small>{{tr('Forsøg','Attempts')}} {{n.attempts}} @if(n.lastUtc){ · {{n.lastUtc|date:'short':undefined:i.locale()}} }</small>
       @if(n.failure){<small>{{label(n.failure)}}</small>}

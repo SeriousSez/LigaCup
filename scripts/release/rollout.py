@@ -57,10 +57,10 @@ def drain(api, marker, history):
     # Freeze new requests before app_offline shuts down the old in-memory consumer.
     api.put("release-readonly.flag", marker)
     require(api.read("release-readonly.flag") == marker, "Missing write freeze")
-    if history == rehearsal.PREFIX:
+    if history == rehearsal.KNOWN_BEFORE_MAIL:
         time.sleep(5)
         deploy.wait_for(lambda: not quota(api)[1], attempts=40)
-    elif history == rehearsal.HISTORY:
+    elif history in (rehearsal.PREFIX, rehearsal.HISTORY):
         time.sleep(55)  # Current bounded job plus final bookkeeping.
     require(api.read("release-readonly.flag") == marker, "Write freeze changed")
 

@@ -27,7 +27,7 @@ namespace LigaCup.Infrastructure.Migrations
                     RequestDigest = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
                     ContentDigest = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
                     Type = table.Column<string>(type: "TEXT", maxLength: 12, nullable: false),
-                    Club = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false),
+                    Club = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true),
                     Name = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false),
                     Email = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
                     Phone = table.Column<string>(type: "TEXT", maxLength: 32, nullable: true),

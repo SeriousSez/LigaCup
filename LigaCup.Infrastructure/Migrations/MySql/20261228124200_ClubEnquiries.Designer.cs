@@ -139,7 +139,6 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<string>("Club")
-                        .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)")
                         .UseCollation("utf8mb4_0900_bin");

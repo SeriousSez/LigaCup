@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { draft, enquiries, enquiryTypes, statuses, submission } from '../src/app/core/enquiries';
+import { draft, enquiries, enquiryTypes, statuses, required, submission } from '../src/app/core/enquiries';
 
 test('club enquiries start undecided and do not require tournament details', () => {
   const request = submission(draft(), 'da');
@@ -24,6 +24,19 @@ test('general and other enquiries leave hidden values out of the request without
   }
   data.type = 'Tournament';
   assert.equal(submission(data, 'en').teams, 16);
+});
+
+test('switching topics changes the mandatory fields in both directions', () => {
+  const d = draft();
+  for (const type of [...enquiryTypes, 'Tournament'] as const) {
+    d.type = type;
+    const keys = (Object.keys(d) as (keyof typeof d)[]).filter(key => required(d.type, key));
+    assert.deepEqual(keys, type === 'Tournament' ? ['club','name','email'] : ['name','email','message']);
+  }
+  assert.equal(enquiries.da.Tournament, 'Planlægning af fodboldstævne');
+  assert.equal(enquiries.en.Tournament, 'Tournament organization');
+  assert.equal(enquiries.da.copy, 'Kopiér reference');
+  assert.equal(enquiries.en.copy, 'Copy reference');
 });
 
 test('every inbox state and form string is available in both languages', () => {

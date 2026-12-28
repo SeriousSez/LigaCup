@@ -124,7 +124,6 @@ namespace LigaCup.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Club")
-                        .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 

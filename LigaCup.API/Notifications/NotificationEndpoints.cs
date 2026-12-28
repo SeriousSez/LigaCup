@@ -43,7 +43,7 @@ internal static class NotificationEndpoints
                     routes = JsonSerializer.Deserialize<BoundRoute[]>(p.Routes)!
                         .Where(r => eligible.Any(c => c.Id == r.Choice.ContactId && MailRoutes.Allows(c, r.Choice) &&
                             MailRoutes.Address(c.Email) == r.AddressDigest)).Select(r => r.Choice) }),
-                history = history.Select(n => new { n.Id, n.Kind, n.TournamentId, n.RegistrationId, n.CreatedUtc,
+                history = history.Select(n => new { n.Id, n.Kind, n.TournamentId, n.RegistrationId, n.EnquiryReference, n.CreatedUtc,
                     recipient = Mask(n.Recipient), n.State, n.Attempts, n.LastUtc, n.Failure,
                     retryUtc = n.State == MailState.RetryScheduled ? n.NextUtc : (DateTime?)null, retry = Retryable(n, db.Now()) })
             });

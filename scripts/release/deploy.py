@@ -197,7 +197,7 @@ def smoke(target, manifest, tree, gate, api_only=False):
         require(isinstance(flags, dict) and set(flags) == {"enabled", "staging", "guestRecovery"}
                 and flags["enabled"] is True and flags["staging"] is True and flags["guestRecovery"] is False,
                 "Protected staging participant access unavailable")
-        if manifest["migrations"][-1] == "20261228074949_TransactionalMail":
+        if "20261228074949_TransactionalMail" in manifest["migrations"]:
             path = "/api/notifications/availability"
             require(get(target.api, path)[0] == 403, "Staging notification gate missing")
             code, data, _ = get(target.api, path, gate)

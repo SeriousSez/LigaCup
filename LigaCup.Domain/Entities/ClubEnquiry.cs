@@ -11,7 +11,7 @@ public sealed class ClubEnquiry
     [MaxLength(64)] public required string RequestDigest { get; set; }
     [MaxLength(64)] public required string ContentDigest { get; set; }
     [MaxLength(12)] public required string Type { get; set; }
-    [MaxLength(120)] public required string Club { get; set; }
+    [MaxLength(120)] public string? Club { get; set; }
     [MaxLength(120)] public required string Name { get; set; }
     [MaxLength(200)] public required string Email { get; set; }
     [MaxLength(32)] public string? Phone { get; set; }

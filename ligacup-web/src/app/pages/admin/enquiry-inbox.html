@@ -2,7 +2,7 @@
 @let locale = i.locale();
 @if (detail(); as item) {
   <header class="page-head">
-    <h1 tabindex="-1">{{ item.club }}</h1>
+    <h1 tabindex="-1">{{ item.club ?? item.name }}</h1>
     <button class="outlined" [disabled]="busy()" (click)="list(page)">← {{ w.back }}</button>
   </header>
   <section class="panel">
@@ -50,14 +50,14 @@
     @if (results(); as result) {
       @for (item of result.items; track item.reference) {
         <div class="entry">
-          <div><strong>{{ item.club }}</strong><span>{{ item.name }}</span></div>
+          <div><strong>{{ item.club ?? item.name }}</strong>@if (item.club) { <span>{{ item.name }}</span> }<small>{{ item.reference }}</small></div>
           <div>{{ w[item.type] }}
             <small>{{ item.area }}@if (item.preferredDate) { {{ item.area ? ' · ' : '' }}{{ item.preferredDate | date:'mediumDate':undefined:locale }} }
               @if (item.teams) { {{ item.area || item.preferredDate ? ' · ' : '' }}{{ item.teams }} {{ locale === 'da' ? 'hold' : 'teams' }} }</small>
           </div>
           <div><small>{{ w.arrived }}</small>{{ item.createdUtc | date:'short':undefined:locale }}</div>
           <span class="badge" [class.fresh]="item.status==='New'">{{ w[item.status] }}</span>
-          <button class="outlined" [attr.aria-label]="w.view+' · '+item.club" [disabled]="busy()" (click)="open(item.reference)">{{ w.open }} →</button>
+          <button class="outlined" [attr.aria-label]="w.view+' · '+(item.club ?? item.name)+' · '+item.reference" [disabled]="busy()" (click)="open(item.reference)">{{ w.open }} →</button>
         </div>
       } @empty { <p role="status">{{ w.none }}</p> }
       @if (page || result.more) {

@@ -115,7 +115,7 @@ class ParticipationUpgradeTests(unittest.TestCase):
         from unittest.mock import Mock
         groups = [s.strip().encode("ascii") for s in (INDEXES, FOREIGN_KEYS, CHECKS, "DeliveryAttempt NotificationId Notification Id")]
         self.assertEqual(check_financial_schema(Mock(side_effect=groups)),
-                         dict(indexes=48, restrictForeignKeys=17, enforcedChecks=7))
+                         dict(indexes=54, restrictForeignKeys=18, enforcedChecks=7))
         for i, (old, new) in enumerate([(b"UQ OpenRegistrationId", b"IX OpenRegistrationId"), (b"Id,RegistrationId", b"Id"),
                                         (b"1440", b"1441"), (b"NotificationId", b"Other")]):
             broken = groups.copy()
@@ -123,8 +123,11 @@ class ParticipationUpgradeTests(unittest.TestCase):
             with self.subTest(group=i), self.assertRaises(ValueError):
                 check_financial_schema(Mock(side_effect=broken))
 
-    def test_only_checkout_and_pending_mail_migration_are_accepted(self):
+    def test_only_transactional_mail_and_pending_enquiry_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
+        self.assertEqual(len(PREFIX), 16)
+        self.assertEqual(PREFIX[-1], "20261228074949_TransactionalMail")
+        self.assertEqual(MIGRATIONS, ["20261228124200_ClubEnquiries"])
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
         validate_plan(plan)
         for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS + MIGRATIONS),
@@ -132,18 +135,71 @@ class ParticipationUpgradeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_plan(dict(plan, **override))
 
+    def test_migration_pin_and_drain_match_the_installed_mail_worker(self):
+        from registration_rehearsal import MIGRATIONS, PREFIX, HISTORY
+        from rollout import drain
+        from unittest.mock import Mock, patch
+        workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn(f"""test "$MIGRATION" = '{MIGRATIONS[-1]}'""", workflow)
+        for history in (PREFIX, HISTORY):
+            api = Mock()
+            api.read.return_value = b"freeze"
+            with patch("rollout.time.sleep") as sleep:
+                drain(api, b"freeze", history)
+                sleep.assert_called_once_with(55)
+                api.put.assert_called_once_with("release-readonly.flag", b"freeze")
+
+    def test_website_evidence_is_read_only_scoped_and_rejects_bad_inputs(self):
+        from staging_registration_ops import website_evidence
+        from unittest.mock import Mock, patch
+        refs = ["LCQ-AAAA-" + n * 4 for n in "2345"]
+        release = "a" * 40 + "-123456789-1"
+        query = Mock(side_effect=[b"1", b"0"] * 4)
+        with patch("registration_rehearsal.business_inventory", return_value={"digest": "post"}):
+            self.assertEqual(website_evidence(query, release, refs)["synthetic"], 4)
+        for call in query.call_args_list:
+            self.assertTrue(call.args[0].startswith("SELECT COUNT(*)"))
+        self.assertIn("liga6e-123456789-4@example.test", query.call_args_list[6].args[0])
+        for bad in [refs[:3], [refs[0]] * 4, ["'"] + refs[1:]]:
+            with self.assertRaises(ValueError):
+                website_evidence(query, release, bad)
+        with self.assertRaises(ValueError):
+            website_evidence(Mock(return_value=b"0"), release, refs)
+
+    def test_only_heartbeat_fields_vary_between_pump_runs(self):
+        from registration_rehearsal import business_inventory
+        from unittest.mock import patch
+        for polling in (True, False):
+            tables = {"RefreshTokens": [], "Users": ["LastLoginUtc", "PasswordHash"],
+                      "JobLease": "Job Owner UntilUtc StartedUtc FinishedUtc LastTrigger Failures".split()}
+            with patch("registration_rehearsal.catalog", return_value=tables), \
+                 patch("registration_rehearsal.inventory", return_value={}):
+                business_inventory(None, polling=polling)
+                self.assertEqual(tables["Users"], ["PasswordHash"])
+                self.assertTrue({"Job", "LastTrigger", "Failures"} <= set(tables["JobLease"]))
+                self.assertEqual(len(tables["JobLease"]), 3 if polling else 7)
+
     def test_history_and_every_business_check_must_pass(self):
-        from registration_rehearsal import check_upgrade, HISTORY, NEW_TABLES
+        from registration_rehearsal import check_upgrade, HISTORY, NEW_TABLES, ENQUIRY_COLUMNS, NULLABLE
         def verify(failure=None):
             def query(sql):
                 if "MigrationId" in sql:
                     return "\n".join(HISTORY if failure != "history" else HISTORY[1:]).encode()
+                if "COLUMN_NAME,COLUMN_TYPE" in sql:
+                    nullable = NULLABLE - {"Club"} if failure == "club" else NULLABLE
+                    return "\n".join(f"{n}\t{t}\t{'YES' if n in nullable else 'NO'}\t"
+                                     + ("utf8mb4_0900_bin" if t.startswith("varchar") else "-")
+                                     for n, t in ENQUIRY_COLUMNS.items()).encode()
+                if "Notification" in sql:
+                    if "COUNT" in sql:
+                        return b"1" if failure == "linked" else b"0"
+                    return b"" if failure == "reference" else b"varchar(24)\tYES\tutf8mb4_0900_bin"
                 if "COLUMN_TYPE" in sql:
                     return b"varchar(2)\tYES\tutf8mb4_0900_bin" if failure != "language" else b"varchar(2)\tNO\tutf8mb4_0900_bin"
                 return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", "language", *NEW_TABLES):
+        for name in ("history", "language", "club", "reference", "linked", *NEW_TABLES):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 

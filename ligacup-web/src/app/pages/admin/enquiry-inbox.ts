@@ -9,7 +9,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { SelectField } from '../../shared/select-field';
 
 interface Summary {
-  reference: string; club: string; name: string; type: EnquiryType; status: EnquiryStatus;
+  reference: string; club: string | null; name: string; type: EnquiryType; status: EnquiryStatus;
   createdUtc: string; area: string | null; preferredDate: string | null; teams: number | null;
 }
 interface Detail extends Summary {

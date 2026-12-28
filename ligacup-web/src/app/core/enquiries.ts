@@ -25,6 +25,10 @@ export function draft(): EnquiryDraft {
     preferredDate: null, teams: null, ages: '', format: null, message: '' };
 }
 
+export function required(type: EnquiryType, field: keyof EnquiryDraft) {
+  return field === 'name' || field === 'email' || field === (type === 'Tournament' ? 'club' : 'message');
+}
+
 export function submission(d: EnquiryDraft, language: string) {
   const { preferredDate, teams, ages, format, ...common } = d;
   return { ...common, language, ...(d.type === 'Tournament' ?
@@ -37,17 +41,18 @@ export const enquiries = {
     intro: 'LIGA CUP kan hjælpe jeres klub med planlægningen og afviklingen. Fortæl os lidt om jeres ønsker, så kontakter vi jer om mulighederne.',
     invitation: 'Vil jeres klub afholde et stævne?', action: 'Kontakt os',
     invitationCopy: 'Lad os tale om, hvordan LIGA CUP kan hjælpe med jeres næste fodboldstævne.',
-    type: 'Hvad drejer det sig om?', Tournament: 'Arrangering af fodboldstævne',
+    type: 'Hvad drejer det sig om?', Tournament: 'Planlægning af fodboldstævne',
     General: 'Generelt spørgsmål', Other: 'Andet',
-    contacts: 'Klub og kontaktperson', club: 'Klubnavn', name: 'Kontaktperson', email: 'E-mail',
+    contacts: 'Kontaktoplysninger', club: 'Klubnavn', name: 'Kontaktperson', email: 'E-mail',
     phone: 'Telefonnummer', area: 'By eller område', required: 'Felter med * skal udfyldes.',
     event: 'Jeres stævne', optional: 'Udfyld kun det, I allerede ved.',
     preferredDate: 'Ønsket dato', teams: 'Forventet antal hold', ages: 'Aldersgrupper',
     format: 'Indendørs eller udendørs', Indoor: 'Indendørs', Outdoor: 'Udendørs', undecided: 'Ikke besluttet',
     message: 'Besked', hint: 'Undlad navne på børn og følsomme oplysninger.',
     privacy: 'Vi bruger dine oplysninger til at behandle og besvare din henvendelse.',
-    send: 'Send forespørgsel', sending: 'Sender forespørgsel…', thanks: 'Tak for din henvendelse',
-    received: 'Vi har modtaget din forespørgsel og vender tilbage til dig hurtigst muligt.',
+    send: 'Send henvendelse', sending: 'Sender henvendelse…', thanks: 'Tak for din henvendelse',
+    received: 'Vi har modtaget din henvendelse. Gem referencen, hvis du vil kontakte os om den.',
+    copy: 'Kopiér reference', copied: 'Referencen er kopieret.', copyFailed: 'Markér og kopiér referencen manuelt.',
     reference: 'Reference', invalid: 'Kontrollér de markerede felter.', fix: 'Kontrollér indholdet i feltet.',
     missing: 'Udfyld dette felt.', badEmail: 'Skriv en gyldig e-mailadresse.',
     badPhone: 'Skriv et telefonnummer med cifre og eventuelt landekode.', badTeams: 'Skriv et helt tal fra 1 til 9.999.',
@@ -68,7 +73,7 @@ export const enquiries = {
     invitationCopy: 'Let’s talk about how LIGA CUP can help with your club’s next tournament.',
     type: 'What’s your enquiry about?', Tournament: 'Tournament organization',
     General: 'General enquiry', Other: 'Other',
-    contacts: 'Club and contact details', club: 'Club name', name: 'Contact person', email: 'Email address',
+    contacts: 'Contact details', club: 'Club name', name: 'Contact person', email: 'Email address',
     phone: 'Phone number', area: 'City or area', required: 'Fields marked * are required.',
     event: 'Your tournament', optional: 'Just fill in what you already know.',
     preferredDate: 'Preferred date', teams: 'Estimated number of teams', ages: 'Age groups',
@@ -76,7 +81,8 @@ export const enquiries = {
     message: 'Message', hint: 'Please leave out children’s names and sensitive information.',
     privacy: 'We use your details to review and respond to your enquiry.',
     send: 'Send enquiry', sending: 'Sending enquiry…', thanks: 'Thank you for getting in touch',
-    received: 'We’ve received your enquiry and will be in touch as soon as possible.',
+    received: 'We’ve received your enquiry. Keep the reference in case you need to contact us about it.',
+    copy: 'Copy reference', copied: 'Reference copied.', copyFailed: 'Select and copy the reference manually.',
     reference: 'Reference', invalid: 'Check the highlighted fields.', fix: 'Check the information in this field.',
     missing: 'Fill in this field.', badEmail: 'Enter a valid email address.',
     badPhone: 'Enter a phone number with digits and an optional country code.', badTeams: 'Enter a whole number from 1 to 9,999.',

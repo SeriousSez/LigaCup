@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { draft, enquiries, enquiryTypes, submission } from '../../core/enquiries';
+import { draft, enquiries, enquiryTypes, required, submission } from '../../core/enquiries';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SelectField } from '../../shared/select-field';
 import { GeneralContacts } from './general-contacts';
@@ -28,13 +28,15 @@ export class ContactPage {
     {value: 'Outdoor', label: this.words().Outdoor},
   ]);
   protected readonly contacts = [
-    {key:'club', type:'text', autocomplete:'organization', max:120, required:true},
-    {key:'name', type:'text', autocomplete:'name', max:120, required:true},
-    {key:'email', type:'email', autocomplete:'email', max:200, required:true},
-    {key:'phone', type:'tel', autocomplete:'tel', max:32, required:false},
-    {key:'area', type:'text', autocomplete:'address-level2', max:100, required:false},
+    {key:'club', type:'text', autocomplete:'organization', max:120},
+    {key:'name', type:'text', autocomplete:'name', max:120},
+    {key:'email', type:'email', autocomplete:'email', max:200},
+    {key:'phone', type:'tel', autocomplete:'tel', max:32},
+    {key:'area', type:'text', autocomplete:'address-level2', max:100},
   ] as const;
   protected readonly data = draft();
+  protected readonly required = required;
+  protected readonly copyFeedback = signal<'copied'|'copyFailed'|null>(null);
   protected readonly busy = signal(false);
   protected readonly reference = signal('');
   protected readonly failure = signal<'retry'|'invalid'|'limited'|'duplicate'|null>(null);
@@ -47,8 +49,22 @@ export class ContactPage {
     if (key === 'email') return words.badEmail;
     if (key === 'phone') return words.badPhone;
     if (key === 'teams') return words.badTeams;
-    if ((key === 'club' || key === 'name') && !this.data[key].trim()) return words.missing;
+    if ((key === 'club' || key === 'name' || key === 'message') && !this.data[key].trim()) return words.missing;
     return words.fix;
+  }
+
+  protected changeTopic() {
+    this.errors.update(errors => errors.filter(k => ['name', 'email', 'phone', 'area'].includes(k)));
+    this.failure.set(this.errors().length ? 'invalid' : null);
+  }
+
+  protected async copy() {
+    try {
+      await navigator.clipboard.writeText(this.reference());
+      this.copyFeedback.set('copied');
+    } catch {
+      this.copyFeedback.set('copyFailed');
+    }
   }
 
   protected clear(key: string) {
@@ -63,10 +79,11 @@ export class ContactPage {
   protected async send(form: HTMLFormElement) {
     if (this.busy() || this.reference()) return;
     this.failure.set(null);
-    const bad = Array.from(form.querySelectorAll<HTMLInputElement>('input:invalid')).map(el => el.name);
+    const bad = Array.from(form.querySelectorAll<HTMLInputElement>('input:invalid,textarea:invalid')).map(el => el.name);
     for (const field of this.contacts) {
-      if (field.required && !this.data[field.key].trim()) bad.push(field.key);
+      if (required(this.data.type, field.key) && !this.data[field.key].trim()) bad.push(field.key);
     }
+    if (required(this.data.type, 'message') && !this.data.message.trim()) bad.push('message');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.data.email.trim())) bad.push('email');
     if (bad.length) {
       this.failure.set('invalid');

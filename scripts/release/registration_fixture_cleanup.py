@@ -44,7 +44,7 @@ def ids(values):
 
 def verify_inventory(query, expected):
     require(re.fullmatch("[0-9a-f]{64}", expected), "Missing approved restore fingerprint")
-    info = business_inventory(query)
+    info = business_inventory(query, polling=True)
     changed = info["digest"] != expected
     if changed:
         # Only sanitized table counts and digests can be logged.

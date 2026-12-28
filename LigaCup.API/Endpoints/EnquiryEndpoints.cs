@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LigaCup.ApplicationService.Payments;
@@ -12,12 +11,14 @@ namespace LigaCup.API.Endpoints;
 
 internal sealed record PublicWebsite(int OrganizationId);
 
+internal delegate string NewEnquiryReference();
+
 internal static class EnquiryEndpoints
 {
     private const int MaxBytes = 24 * 1024;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    private sealed record Input(Guid RequestId, string Type, string Club, string Name, string Email,
+    private sealed record Input(Guid RequestId, string Type, string? Club, string Name, string Email,
         string? Phone, string? Area, DateOnly? PreferredDate, int? Teams, string? Ages, string? Format,
         string? Message, string? Language, string? Website);
 
@@ -74,7 +75,7 @@ internal static class EnquiryEndpoints
         if (!string.IsNullOrWhiteSpace(search.Query))
         {
             var term = search.Query.Trim().ToLowerInvariant();
-            rows = rows.Where(e => e.Reference.ToLower().Contains(term) || e.Club.ToLower().Contains(term) ||
+            rows = rows.Where(e => e.Reference.ToLower().Contains(term) || (e.Club != null && e.Club.ToLower().Contains(term)) ||
                 e.Name.ToLower().Contains(term) || e.Email.ToLower().Contains(term));
         }
         var results = await rows.OrderByDescending(e => e.CreatedUtc).ThenBy(e => e.Reference)
@@ -95,13 +96,13 @@ internal static class EnquiryEndpoints
     {
         if (p.RequestId == Guid.Empty || !string.IsNullOrEmpty(p.Website)) yield return "form";
         if (p.Type is not ("Tournament" or "General" or "Other")) yield return "type";
-        if (string.IsNullOrWhiteSpace(p.Club) || Invalid(p.Club, 120)) yield return "club";
+        if ((p.Type == "Tournament" && string.IsNullOrWhiteSpace(p.Club)) || Invalid(p.Club, 120)) yield return "club";
         if (string.IsNullOrWhiteSpace(p.Name) || Invalid(p.Name, 120)) yield return "name";
         if (Invalid(p.Email, 200) || !AccountAddress.Valid(p.Email?.Trim())) yield return "email";
         if (Invalid(p.Phone, 32) || Optional(p.Phone) is { } phone &&
             (phone.Any(c => !char.IsAsciiDigit(c) && !"+() .-".Contains(c)) || !phone.Any(char.IsAsciiDigit))) yield return "phone";
         if (Invalid(p.Area, 100)) yield return "area";
-        if (Invalid(p.Message, 3000, true)) yield return "message";
+        if ((p.Type != "Tournament" && string.IsNullOrWhiteSpace(p.Message)) || Invalid(p.Message, 3000, true)) yield return "message";
         if (p.Type != "Tournament" && (p.PreferredDate != null || p.Teams != null || p.Ages != null || p.Format != null))
             yield return "type";
         if (p.PreferredDate?.Year < 1000) yield return "preferredDate";
@@ -111,7 +112,7 @@ internal static class EnquiryEndpoints
     }
 
     private static async Task<IResult> Submit(HttpContext http, PublicWebsite site, LigaCupContext db,
-        IHostEnvironment host, MailEvents mail, CancellationToken ct)
+        IHostEnvironment host, MailEvents mail, [FromServices] NewEnquiryReference nextReference, CancellationToken ct)
     {
         var request = http.Request;
         if (host.IsStaging() && request.Headers.Origin != StagingAccess.WebOrigin) return Results.StatusCode(403);
@@ -137,7 +138,7 @@ internal static class EnquiryEndpoints
         var key = PaymentLedger.Digest(p.RequestId);
         var digest = PaymentLedger.Digest(new
         {
-            p.Type, club = p.Club.Trim(), name = p.Name.Trim(), email = p.Email.Trim().ToLowerInvariant(),
+            p.Type, club = Optional(p.Club), name = p.Name.Trim(), email = p.Email.Trim().ToLowerInvariant(),
             phone = Optional(p.Phone), area = Optional(p.Area), p.PreferredDate, p.Teams, ages = Optional(p.Ages),
             p.Format, message = Optional(p.Message)
         });
@@ -153,11 +154,21 @@ internal static class EnquiryEndpoints
         var hour = now.AddHours(-1);
         if (await rows.CountAsync(e => e.CreatedUtc > hour, ct) >= 60) return Results.StatusCode(429);
 
+        // The global writer lock serializes allocation across organizations. The PK is the final guard.
+        string? reference = null;
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var candidate = nextReference();
+            if (await db.Enquiries.AnyAsync(e => e.Reference == candidate, ct)) continue;
+            reference = candidate;
+            break;
+        }
+        if (reference == null) return Results.StatusCode(503);
         var enquiry = new ClubEnquiry
         {
-            Reference = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)),
+            Reference = reference,
             OrganizationId = org, RequestDigest = key, ContentDigest = digest,
-            Type = p.Type, Club = p.Club.Trim(), Name = p.Name.Trim(), Email = p.Email.Trim(),
+            Type = p.Type, Club = Optional(p.Club), Name = p.Name.Trim(), Email = p.Email.Trim(),
             Phone = Optional(p.Phone), Area = Optional(p.Area), Message = Optional(p.Message),
             PreferredDate = p.PreferredDate, Teams = p.Teams, Ages = Optional(p.Ages), Format = p.Format,
             Language = p.Language == "en" ? "en" : "da", CreatedUtc = now

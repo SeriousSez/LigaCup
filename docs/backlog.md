@@ -2,9 +2,14 @@
 
 ## Phase 1 and Phase 2 delivery order
 
-**LIGA6C-INT accepted on staging** at `023ede86e320a260080f60b9045f5275e1224604` with 16 MySQL migrations. Business SMTP and hosted guest recovery remain off.
+**Phase 1 · Sales and registration portal.** The original software feature list is implemented. The landing page and upcoming tournament directory show dates, age groups, competition levels and participation prices. Teams can register online. The shared checkout includes Stripe and direct MobilePay integrations. LIGA6E-INT completes the [Contact form and owner inbox](staging-participants.md). Staging acceptance is pending. The [first local gallery](reviews/LIGA6E-gallery/index.html) records the approved design before the final field, reference and terminology changes.
 
-**[LIGA6E](reviews/LIGA6E.md) is ready for local owner review.** Review the [bilingual Contact form and owner inbox](reviews/LIGA6E-gallery/index.html) before authorizing any staging integration. Keep club enquiry mail opt-in. Actual recipients, mailbox control, sending authority, privacy, retention and abuse controls need separate qualification.
+The website stores enquiries independently of delivery. The website organization’s owner selects any recipients explicitly. The proposed review of closed enquiries after 12 months still needs an owner decision. No automatic deletion is enabled.
+
+**Commercial launch remains gated.** Staging uses simulation exclusively. Account SMTP remains separate from disabled business SMTP. Hosted guest recovery and visitor acknowledgements stay off. Production payments and mail stay disabled. No unattended scheduler is provisioned.
+
+- **Owner and brother** supply approved photographs and video, testimonials, CVR registration, merchant onboarding, payment and cancellation policies and final legal business details.
+- **Launch qualification** requires real external provider acceptance, business email delivery and deliverability review, independent unattended scheduling, hosted guest recovery, financial discrepancy resolution, human-readable refund controls, and security, privacy and accounting sign-off. Keep the existing provider and recovery checks below.
 
 After LIGA6E staging acceptance, proceed directly in this order.
 
@@ -13,6 +18,19 @@ After LIGA6E staging acceptance, proceed directly in this order.
 3. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
 
 Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, LIGA5-GUIDES, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
+
+### LIGA8 handoff · Public Match-Day Experience and QR Codes
+
+Start Phase 2 with the spectator at the pitch. A scan should open the right published event on a phone and show where and when to go, current scores and standings without a participant login.
+
+| Reuse | Remaining work |
+| --- | --- |
+| [Public tournament](../ligacup-web/src/app/pages/tournament/tournament.ts), listing and results-only modes, public slugs and private preview | Generate printable QR codes for stable public event URLs. Check scanning, redirects, withdrawn events and private publication boundaries. Never encode a preview, access token or staging credential. |
+| [Fixture generation](../LigaCup.Domain/Scheduling/FixtureGenerator.cs), [scheduling](../LigaCup.Domain/Scheduling/FixtureSchedule.cs), match cards, group tables and knockout bracket | Make current and next matches, schedules, live results, groups and progression quick to find on a small screen. Check ties, delays, changes and incomplete rounds. |
+| [Pitch allocation](../LigaCup.ApplicationService/Services/TournamentPitches.cs), venue, parking, [Google Maps links](../ligacup-web/src/app/core/maps.ts) | Add a pitch overview and filter. Distinguish pitch numbers from venue directions. Handle missing venue data. |
+| [SignalR hub](../LigaCup.API/Hubs/LiveHub.cs), [live client](../ligacup-web/src/app/core/live.service.ts), tournament store and Danish and English translations | Verify real-time spectator updates, catch-up after backgrounding or losing signal, stale state and withdrawal during a live session. Check mobile readability, keyboard access, outdoor use and event load in both languages. |
+
+Reserve quick mobile result entry for authorized referees and helpers for LIGA9. Keep spectator access read-only. No commercial additions or general redesign in LIGA8.
 
 ## LIGA5-ACCOUNTS and R1 · accepted for staging integration
 

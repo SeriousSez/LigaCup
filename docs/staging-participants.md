@@ -1,20 +1,30 @@
 # Participant testing on staging
 
-## LIGA6E · Kun lokal gennemgang / Local review only
+## LIGA6E-INT · Henvendelser fra hjemmesiden / Website enquiries
 
-**Dansk** · LIGA6E er endnu ikke på staging. Brug [galleriet](reviews/LIGA6E-gallery/index.html) eller den lokale testinstallation med opdigtede oplysninger og adresser under `example.test`.
+### Dansk · afprøv kontaktformularen
 
-1. Vælg **Kontakt os** på forsiden uden at logge ind. Lad dato, spillested og antal hold stå åbne. Send først uden klubnavn. Ret fejlen, og indsend med klubnavn, kontaktperson og e-mail. Gem referencen. Den viser, at vi har modtaget henvendelsen. Den giver ingen adgang til private oplysninger.
-2. Åbn **Kontakt** på ny. Vælg **Generelt spørgsmål** eller **Andet**. Kontrollér, at stævnefelterne forsvinder, og at kontaktoplysningerne for et bestemt stævne stadig findes på stævnesiden.
-3. Log ind som ejer, åbn **Henvendelser**, søg på referencen, og åbn posten. Afprøv e-mail- og telefonlink uden at sende eller ringe. Gem **Under behandling**, filtrér listen og vælg derefter **Afsluttet**. Genindlæs og kontrollér status.
-4. Vælg **Mailadresser**. Tilføj en aktiv, bekræftet driftsadresse til lokal test. Under **Interne beskeder → Hele organisationen** skal **Klubhenvendelser** starte uden markering. Vælg den og gem. Indsend en ny test, sammenlign mailhistorik og indbakke, og gentag uden markering. En testmail viser kun den lokale gengivelse.
+1. Åbn [staging](https://staging.ligacupfodbold.dk/) med den sædvanlige adgangskode. Vælg **Kontakt os** på forsiden eller **Kontakt** i menuen. Brug opdigtede oplysninger og en adresse under `example.test`. Du behøver hverken en deltagerkonto eller betalingsoplysninger.
+2. Vælg **Planlægning af fodboldstævne**. Udfyld klubnavn, kontaktperson og e-mail. Alle stævneoplysninger og beskeden er valgfrie. Brug stævnets egen side, hvis dit spørgsmål gælder et bestemt stævne.
+3. Tryk **Send henvendelse** og derefter **Kopiér reference**. Gem referencen til senere kontakt. Hvis svaret bliver afbrudt, så prøv igen i den samme formular uden at ændre indholdet.
+4. Åbn **Kontakt** igen. Vælg **Generelt spørgsmål** eller **Andet**. Lad klubnavnet stå tomt. Udfyld kontaktperson, e-mail og besked. Kontrollér, at stævnefelterne er væk. Send og kopiér den nye reference.
+5. Log ind med din eksisterende ejerkonto og vælg den organisation, der modtager hjemmesidens henvendelser. Åbn **Henvendelser**. Find din test via reference eller navn. Gennemgå beskeden og kontaktoplysningerne. Du kan selv svare via e-mail eller telefon. Undlad at sende eller ringe til testadresser og testnumre.
+6. Skift fra **Ny** til **Under behandling**, tryk **Gem status** og filtrér listen. Afslut din test med **Afsluttet**. Genindlæs og kontrollér status.
+7. Åbn **Mailadresser → Interne beskeder → Hele organisationen**. Ingen modtagere er valgt automatisk. Vælg kun **Henvendelser fra hjemmesiden** for en godkendt, aktiv og bekræftet driftsadresse, og gem. Bevar de øvrige valg. Brug kun en aftalt testadresse til afprøvning. Send en ny test og se efter referencen og den maskerede adresse under **Mailhistorik**. Gendan testvalget bagefter.
 
-**English** · LIGA6E is pending owner review. Use the [gallery](reviews/LIGA6E-gallery/index.html) or the [local setup](reviews/LIGA6E.md) with fictional data and addresses under `example.test`. The exercises below this section still describe the accepted staging site.
+Henvendelsen er gemt, når referencen vises. Det gælder også uden modtagere. Afsendelse af forretningsmail og automatisk kvittering til besøgende er slået fra på staging. En registrering i mailhistorikken er ikke en leveringsbekræftelse. Referencen giver ingen adgang til private oplysninger.
 
-1. Choose **Get in touch** on the homepage while signed out. Leave the tournament details undecided. Try sending without a club name. Correct the error and submit with club, contact name and email. Keep the receipt reference. It grants no access and implies no booking or email delivery.
-2. Reopen **Contact**. Choose **General enquiry** or **Other** and check the tournament fields disappear. Check the tournament directory link and the contacts on the event itself. Repeat on a phone in both languages.
-3. Sign in as owner, open **Enquiries**, search by reference and check the details. Inspect email and telephone links without sending or calling. Save **In progress**, filter the inbox and then mark the enquiry **Closed**. Reload to check persistence.
-4. In **Email addresses** add an active, verified operational test contact. Under **Organizer notifications → Organization default**, confirm **Club enquiries** starts unchecked. Select it, save and submit a fresh enquiry. Compare the local mail history with the inbox and repeat with the box cleared. Keep all other preferences unchanged. No external delivery is authorized.
+### English · try the Contact page
+
+1. Open [staging](https://staging.ligacupfodbold.dk/) with the usual access code. Choose **Get in touch** on the homepage or **Contact** in the menu. Use fictional details and an `example.test` address. You need no participant account or payment credentials.
+2. Choose **Tournament organization**. Enter the club, contact person and email. Tournament details and the message are optional. For questions about an existing tournament, use its own page.
+3. Choose **Send enquiry**, then **Copy reference**. Save the reference for follow-up. If the response is interrupted, retry in the same form without editing the details.
+4. Reopen **Contact**. Choose **General enquiry** or **Other**. Leave the club blank and enter a contact person, email and message. Check the tournament fields disappear. Submit and copy the new reference.
+5. Sign in with your existing owner account and select the organization that receives website enquiries. Open **Enquiries**, find the test by reference or name and inspect the message and contact details. You can reply manually by email or phone. Avoid sending or calling the test contacts.
+6. Change **New** to **In progress**, choose **Save status** and filter the list. Mark your own test **Closed**, save and reload to check the status.
+7. Open **Email addresses → Organizer notifications → Organization default**. Recipients start empty. Select **Website enquiries** only for an authorized, active, verified operational address. Preserve other choices and save. For testing, use only an agreed test address. Send another test and look for the reference and masked recipient in **Notification history**. Restore the test setting afterwards.
+
+A reference confirms storage even without recipients. It gives no private access. Business SMTP and automatic visitor acknowledgements remain disabled on staging. A history entry does not confirm delivery.
 
 **LIGA6C owner exercises** · Use your own isolated test tournament and synthetic data. The [local gallery](reviews/LIGA6C-gallery/index.html) previews messages. Staging business email and guest recovery remain off pending real mailbox qualification. Account mail has a separate route. Keep the original guest tab open.
 

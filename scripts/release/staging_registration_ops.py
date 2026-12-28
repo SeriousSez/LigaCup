@@ -14,7 +14,7 @@ import recovery
 from bundle import RELEASE, digest, require
 from deploy import db_command, get
 from installed import RECEIPT, LOCK, decode
-from registration_rehearsal import BASELINE, DATABASE, HISTORY, MIGRATIONS, rehearse, validate_plan
+from registration_rehearsal import BASELINE, DATABASE, HISTORY, MIGRATIONS, PREFIX, rehearse, validate_plan
 from transport import Directory, Remote, Target
 
 
@@ -124,7 +124,7 @@ def file_inventory(target, env, release, source=False):
         require(not web.kind(LOCK), "File verification requires no staging maintenance files")
         doc = decode(web.read(RECEIPT), env) if web.kind(RECEIPT) else None
         if doc:
-            require(doc["components"]["api"]["release"] == release and doc["history"] == HISTORY,
+            require(doc["components"]["api"]["release"] == release and doc["history"] == (PREFIX if source else HISTORY),
                     "Wrong API or database baseline")
         for part in ("api", "web"):
             site = Directory(remote, target, part)
@@ -168,6 +168,27 @@ def file_inventory(target, env, release, source=False):
         remote.close()
 
 
+def website_evidence(query, release, references):
+    """Read-only post-test evidence. Never return contact data or change the approved baseline."""
+    from registration_rehearsal import business_inventory
+    block = "[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}"
+    require(RELEASE.fullmatch(release) and isinstance(references, list) and len(references) == 4 and
+            all(isinstance(r, str) and re.fullmatch(f"LCQ-{block}-{block}", r) for r in references) and
+            len(set(references)) == 4, "Expected four distinct synthetic enquiries")
+    run = release.split("-")[1]
+    for i, (reference, topic) in enumerate(zip(references, ["Tournament", "Tournament", "General", "Other"]), 1):
+        fields = ("Club IS NOT NULL" if i <= 2 else
+                  "Club IS NULL AND Message IS NOT NULL AND PreferredDate IS NULL AND Teams IS NULL "
+                  "AND Ages IS NULL AND Format IS NULL")
+        count = query(f"SELECT COUNT(*) FROM Enquiries WHERE Reference='{reference}' AND OrganizationId=1 "
+                      f"AND Email='liga6e-{run}-{i}@example.test' AND Type='{topic}' AND {fields} "
+                      "AND Status=0 AND Version=0")
+        require(count.strip() == b"1", "Unexpected synthetic enquiry state")
+        require(query(f"SELECT COUNT(*) FROM Notification WHERE EnquiryReference='{reference}'").strip() == b"0",
+                "Unexpected notification without a website subscription")
+    return {"synthetic": len(references), "inventory": business_inventory(query, polling=True)}
+
+
 def database_checks(target, env, release, work, cleanup_requested):
     from registration_fixture_cleanup import cleanup, mysql_session, verify_inventory
     verify_ready(target, env, release, MIGRATIONS[-1])
@@ -188,6 +209,8 @@ def database_checks(target, env, release, work, cleanup_requested):
                         "Fixture cleanup requires a closed registration window")
                 return cleanup(query, release, ledger, protected, expected)
             query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
+            if env["REGISTRATION_OPERATION"] == "enquiries":
+                return website_evidence(query, release, json.loads(env["FIXTURE_LEDGER"]))
             return verify_inventory(query, expected)
 
 
@@ -200,7 +223,7 @@ def main():
         proof = preflight(target, env, release, work)
     elif op in ("files", "source-owner"):
         proof = file_inventory(target, env, release, op == "source-owner")
-    elif op in ("compare", "cleanup"):
+    elif op in ("compare", "enquiries", "cleanup"):
         proof = database_checks(target, env, release, work, op == "cleanup")
     else:
         raise ValueError("Invalid maintenance operation")

@@ -49,9 +49,9 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
             if (n.Kind == MailKind.EnquiryAcknowledgement)
             {
                 if (!accounts.Local || e.Email != n.Recipient || !AccountAddress.Synthetic(n.Recipient)) return null;
-                card.Note(T("Vi har modtaget jeres forespørgsel. Arrangøren gennemgår den og kontakter jer om mulighederne.",
-                    "We’ve received your enquiry. The organizer will review it and contact you to discuss the options."));
-                card.Row(T("Klub", "Club"), e.Club);
+                card.Note(T("Vi har modtaget din henvendelse. Du kan bruge referencen, når du kontakter os.",
+                    "We’ve received your enquiry. Please use the reference when contacting us."));
+                if (e.Club != null) card.Row(T("Klub", "Club"), e.Club);
                 card.Link(T("Kontakt LIGA CUP", "Contact LIGA CUP"), origin + T("/kontakt", "/contact"));
                 return card.Build(T("Tak for din henvendelse til LIGA CUP", "Thank you for contacting LIGA CUP"), e.Reference);
             }
@@ -59,7 +59,7 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
             if (!recipients.Any(x => x.Contact.Id == n.ContactId && x.Contact.Email == n.Recipient)) return null;
             card.Row(T("Emne", "Subject"), e.Type switch
             {
-                "Tournament" => T("Arrangering af fodboldstævne", "Tournament organization"),
+                "Tournament" => T("Planlægning af fodboldstævne", "Tournament organization"),
                 "General" => T("Generelt spørgsmål", "General enquiry"),
                 _ => T("Andet", "Other")
             });
@@ -73,11 +73,11 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
             if (e.Format != null) card.Row(T("Spillested", "Setting"), e.Format == "Indoor" ? T("Indendørs", "Indoor") : T("Udendørs", "Outdoor"));
             if (e.Message != null)
             {
-                card.Section(T("Besked fra klubben", "Message from the club"));
+                card.Section(T("Besked", "Message"));
                 card.Quoted(e.Message);
             }
             card.Link(T("Åbn henvendelser", "Open enquiries"), origin + "/admin/org/enquiries");
-            return card.Build(T("Ny henvendelse fra ", "New enquiry from ") + e.Club, e.Reference);
+            return card.Build(T("Ny henvendelse fra ", "New enquiry from ") + (e.Club ?? e.Name), e.Reference);
         }
         if (n.UserId != null)
         {
