@@ -69,29 +69,24 @@ public class AccountMailTests
     [Fact]
     public void NormalGatedRequestsRequireTheCorrectActionAndNoOperatorSignature()
     {
-        var folder = Directory.CreateTempSubdirectory();
-        try
-        {
-            var http = new DefaultHttpContext();
-            http.Request.Method = "POST";
-            http.Request.Path = "/api/account/signup";
-            http.Request.Headers.Origin = StagingAccess.WebOrigin;
-            var policy = new StagingMailPolicy(Settings, new StagingMailLimits(folder.FullName, Root, TimeProvider.System));
-            Submission Check(string address = Source, AccountPurpose purpose = AccountPurpose.Verify) =>
-                policy.Reserve(http, address, address, purpose, 3, Guid.NewGuid().ToString("N"));
-            Assert.Equal(Submission.PolicyBlocked, Check());
-            http.Items[StagingAccess.SessionClaim] = "session";
-            Assert.Equal(Submission.PolicyBlocked, Check("x@test.invalid"));
-            Assert.Equal(Submission.PolicyBlocked, Check(Source, AccountPurpose.Reset));
-            Assert.Equal(Submission.Queued, Check());
-            Assert.Equal(Submission.Queued, Check(Change));
-            http.Request.Path = "/api/account/email";
-            Assert.Equal(Submission.PolicyBlocked, Check(Change, AccountPurpose.ChangeEmail));
-            http.Request.Path = "/api/account/resend";
-            http.Request.Headers.Origin = "https://other.invalid";
-            Assert.Equal(Submission.PolicyBlocked, Check());
-        }
-        finally { folder.Delete(true); }
+        var http = new DefaultHttpContext();
+        http.Request.Method = "POST";
+        http.Request.Path = "/api/account/signup";
+        http.Request.Headers.Origin = StagingAccess.WebOrigin;
+        bool Check(string address = Source, AccountPurpose purpose = AccountPurpose.Verify) =>
+            StagingMailPolicy.AllowsProof(http, address, address, purpose, 3);
+        Assert.False(Check());
+        http.Items[StagingAccess.SessionClaim] = "session";
+        Assert.False(Check("x@test.invalid"));
+        Assert.False(Check(Source, AccountPurpose.Reset));
+        Assert.False(StagingMailPolicy.AllowsProof(http, Source, Change, AccountPurpose.Verify, 3));
+        Assert.True(Check());
+        Assert.True(Check(Change));
+        http.Request.Path = "/api/account/email";
+        Assert.False(Check(Change, AccountPurpose.ChangeEmail));
+        http.Request.Path = "/api/account/resend";
+        http.Request.Headers.Origin = "https://other.invalid";
+        Assert.False(Check());
     }
 
     [Theory]
@@ -133,7 +128,8 @@ public class AccountMailTests
             Assert.Contains(expected, mail.TextBody);
             Assert.Contains(purpose == AccountPurpose.Reset ? "10 " : "24 ", mail.TextBody);
             Assert.Equal(2, mail.HtmlBody.Split("href=\"" + expected + "\"").Length - 1);
-            Assert.DoesNotContain("<img", mail.HtmlBody);
+            Assert.Contains("cid:crest@ligacupfodbold.dk", mail.HtmlBody);
+            Assert.DoesNotContain("onerror", mail.HtmlBody);
             Assert.DoesNotContain("onerror", mail.TextBody);
             Assert.DoesNotContain(Sensitive, mail.ToString());
             Assert.DoesNotContain(token, message.ToString());
@@ -161,9 +157,11 @@ public class AccountMailTests
             (new SmtpCommandException(SmtpErrorCode.RecipientNotAccepted, (SmtpStatusCode)550, Sensitive), Submission.RecipientRejected),
             (new Exception(Sensitive), Submission.Failed) })
             Assert.Equal(result, await smtp.Attempt(_ => Task.FromException(ex), TimeSpan.FromSeconds(1), default));
+        Assert.Equal(Submission.Uncertain, await smtp.Attempt(_ => Task.FromException(new IOException(Sensitive)),
+            TimeSpan.FromSeconds(1), default, () => true));
         Assert.Equal(Submission.Timeout, await smtp.Attempt(ct => Task.Delay(-1, ct), TimeSpan.FromMilliseconds(20), default));
         Assert.Equal(Submission.Accepted, await smtp.Attempt(_ => Task.CompletedTask, TimeSpan.FromSeconds(1), default));
-        Assert.Equal(7, sink.Lines.Count);
+        Assert.Equal(8, sink.Lines.Count);
         Assert.All(sink.Lines, line => Assert.DoesNotContain(Sensitive, line));
     }
 }

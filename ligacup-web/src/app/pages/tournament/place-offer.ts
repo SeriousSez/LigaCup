@@ -1,3 +1,4 @@
+import { takeOffer } from '../../core/checkout-access';
 import { RegistrationStatus } from '../../shared/registration-status';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -50,12 +51,14 @@ export class PlaceOffer {
   readonly busy = signal(false);
   readonly message = signal<'invalid'|'expired'|'blocked'|'failed'|null>(null);
   private readonly http = inject(HttpClient);
-  credential = '';
+  credential = takeOffer();
   constructor(){
     const info = inject(Router).currentNavigation()?.extras.info as {credential?:string}|undefined;
     if (info?.credential) {
       this.credential = info.credential;
       delete info.credential;
+    }
+    if(this.credential){
       void this.decide('inspect');
     }
   }

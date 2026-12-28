@@ -65,9 +65,14 @@ builder.AddPayments();
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton(StagingMailPolicy.Load(builder.Environment, accounts, builder.Configuration, releaseId));
 builder.Services.AddSingleton<IAccountSmtp, AccountSmtp>();
-builder.Services.AddSingleton<AccountDelivery>();
-builder.Services.AddSingleton<IAccountMail>(sp => sp.GetRequiredService<AccountDelivery>());
-builder.Services.AddHostedService(sp => sp.GetRequiredService<AccountDelivery>());
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<MailProofs>();
+builder.Services.AddScoped<MailEvents>();
+builder.Services.AddScoped<Microsoft.EntityFrameworkCore.Diagnostics.ISaveChangesInterceptor>(sp => sp.GetRequiredService<MailEvents>());
+builder.Services.AddScoped<MailWorker>();
+builder.Services.AddScoped<MailRenderer>();
+builder.Services.AddSingleton<NotificationJobs>();
+builder.Services.AddHostedService<NotificationPump>();
 builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
 builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -207,6 +212,8 @@ if (string.IsNullOrEmpty(app.Environment.WebRootPath))
 }
 app.Use(async (http, next) => {
     if (http.Request.Path.StartsWithSegments("/api/payments") || http.Request.Path.StartsWithSegments("/api/admin/payments")
+        || http.Request.Path.StartsWithSegments("/api/admin/organization/notifications")
+        || http.Request.Path.StartsWithSegments("/api/admin/platform/notifications")
         || http.Request.Path.StartsWithSegments("/api/account") || http.Request.Path.StartsWithSegments("/api/auth")
         || http.Request.Path.StartsWithSegments("/api/place-offers") || http.Request.Path.StartsWithSegments("/uploads") || http.Request.Path.StartsWithSegments("/api/listings")
         || http.Request.Path.StartsWithSegments("/api/contact") || http.Request.Path.StartsWithSegments("/api/tournaments"))
@@ -237,6 +244,7 @@ if (hosted != null)
 app.MapAuthEndpoints();
 if (app.Environment.IsStaging()) app.MapStagingClientCheck();
 app.MapAccounts();
+app.MapNotifications();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();
 app.MapRegistrationEndpoints();

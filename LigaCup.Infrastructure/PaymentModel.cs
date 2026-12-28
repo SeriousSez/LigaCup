@@ -16,7 +16,7 @@ internal static class PaymentModel
                 e.Properties.Where(p => p.IsModified).All(p => p.Metadata.Name is nameof(PaymentAttempt.State)
                     or nameof(PaymentAttempt.ReviewReason) or nameof(PaymentAttempt.OpenRegistrationId))) continue;
             if (e.Entity is MerchantConfiguration or RegistrationFinance or PaymentObligation or ObligationChange or
-                PaymentAttempt or PaymentAllocation or PaymentOperation or PaymentMovement or PaymentEvent or SimulatedResult)
+                PaymentAttempt or PaymentAllocation or PaymentOperation or PaymentMovement or PaymentEvent or PaymentReceipt or SimulatedResult)
                 throw new InvalidOperationException("Financial history cannot be changed.");
         }
     }

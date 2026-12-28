@@ -1,6 +1,9 @@
+using LigaCup.API.Endpoints;
+using LigaCup.Infrastructure;
+using LigaCup.ApplicationService.Payments;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure.Configuration;
@@ -27,14 +30,12 @@ internal static class StagingParticipants
     }
 }
 
-/// <summary>One-time test mail scoped to the requesting tester session. Never forwarded to SMTP or disk.</summary>
+/// <summary>One-time test mail scoped to the requesting tester session. Protected by the outbox and never forwarded to SMTP.</summary>
 public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvider clock) : IDisposable
 {
-    private readonly IDataProtector messages = protection.CreateProtector("LigaCup.Staging.Mail.v1");
     private readonly ITimeLimitedDataProtector browsers = protection.CreateProtector("LigaCup.Staging.Recovery.v1")
         .ToTimeLimitedDataProtector();
     private readonly MemoryCache pending = new(new MemoryCacheOptions { SizeLimit = 200 });
-    private readonly object sync = new();
 
     // A shared tester password alone must never suffice to reset a different tester's account.
     // Bind this browser only after password authentication or proof consumption. Password/email changes
@@ -62,16 +63,11 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
         catch (Exception ex) when (ex is CryptographicException or FormatException) { return false; }
     }
 
-    private static object Key(string session, string address, AccountPurpose purpose) =>
-        (session, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address.Trim().ToLowerInvariant()))), purpose);
-
     // Only the original signup session or the signed-in account may generate a fresh verification.
     public bool CanResend(HttpContext http, User user) =>
         http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == user.Id.ToString() ||
         http.Items[StagingAccess.SessionClaim] is string session && pending.TryGetValue(("verify", session, user.Id), out _);
 
-    private sealed record Envelope(DateTimeOffset Until, byte[] Data);
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     internal void RememberSignup(HttpContext http, AccountPurpose purpose, int userId)
     {
         if (http.Items[StagingAccess.SessionClaim] is not string session) return;
@@ -80,32 +76,28 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
                 new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(8) });
     }
 
-    internal void Capture(HttpContext http, AccountMessage message, AccountPurpose purpose)
-    {
-        if (!AccountAddress.Synthetic(message.To) || http.Items[StagingAccess.SessionClaim] is not string session) return;
-        var entry = new Envelope(clock.GetUtcNow() + Lifetime,
-            messages.Protect(JsonSerializer.SerializeToUtf8Bytes(message with { Html = null })));
-        lock (sync) pending.Set(Key(session, message.To, purpose), entry,
-            new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = Lifetime });
-    }
-
     public record Pickup(string Address, AccountPurpose Purpose);
-    public IResult Take(HttpContext http, Pickup request)
+    public async Task<IResult> Take(HttpContext http, Pickup request, LigaCupContext db, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "private, no-store";
         if (http.Request.Headers.Origin != StagingAccess.WebOrigin ||
-            http.Items[StagingAccess.SessionClaim] is not string session || !AccountAddress.Synthetic(request.Address))
+            http.Items[StagingAccess.SessionClaim] is not string session || !AccountAddress.Synthetic(request.Address) ||
+            request.Purpose is not (AccountPurpose.Verify or AccountPurpose.Reset or AccountPurpose.ChangeEmail))
             return Results.NotFound();
-        var key = Key(session, request.Address, request.Purpose);
-        lock (sync)
-        {
-            if (!pending.TryGetValue<Envelope>(key, out var item) || item == null) return Results.NotFound();
-            pending.Remove(key);
-            if (item.Until <= clock.GetUtcNow()) return Results.NotFound();
-            var mail = JsonSerializer.Deserialize<AccountMessage>(messages.Unprotect(item.Data))!;
-            return Results.Ok(new { mail.To, mail.Subject, mail.Body, mail.Action,
-                submission = nameof(Submission.Capture) });
-        }
+        var address = request.Address.Trim().ToLowerInvariant();
+        var kind = Enum.Parse<MailKind>(request.Purpose.ToString());
+        await using var tx = await db.BeginWriteAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var n = await db.Set<Notification>().Where(n => n.Kind == kind && n.Recipient == address &&
+            n.State == MailState.Scheduled && n.ExpiresUtc > now).OrderByDescending(n => n.CreatedUtc).FirstOrDefaultAsync(ct);
+        if (n == null || n.ClientTag != PaymentLedger.Digest(new { session, n.Id })) return Results.NotFound();
+        var mail = await http.RequestServices.GetRequiredService<MailRenderer>().Render(n, ct);
+        if (mail == null) return Results.NotFound();
+        n.State = MailState.Captured;
+        n.SealedProof = null;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitOwnedAsync(ct);
+        return Results.Ok(new { mail.To, mail.Subject, mail.Body, mail.Action, submission = nameof(Submission.Capture) });
     }
 
     public void Dispose() => pending.Dispose();

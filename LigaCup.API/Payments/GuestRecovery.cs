@@ -22,7 +22,7 @@ internal static class GuestRecovery
     private static string Token() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     internal static string Contact(TeamRegistration r) =>
         PaymentLedger.Digest(new { purpose = "checkout/contact/v1", r.Id, email = r.Email.Trim().ToLowerInvariant() });
-    private static string Link(RegistrationFinance f, string token) =>
+    internal static string Link(RegistrationFinance f, string token) =>
         PaymentLedger.Digest(new { purpose = "checkout/recovery/v1", f.Realm, f.RegistrationId, token });
 
     private static IQueryable<RegistrationFinance> Guest(LigaCupContext db, PaymentPolicy policy, string? reference) =>
@@ -40,7 +40,7 @@ internal static class GuestRecovery
     }
 
     private static async Task<IResult> Issue(Request input, HttpContext h, LigaCupContext db,
-        PaymentPolicy policy, AccountLaunch accounts, IAccountMail mail, CancellationToken ct)
+        PaymentPolicy policy, AccountLaunch accounts, MailEvents mail, CancellationToken ct)
     {
         if (!policy.Local || !accounts.Local || !accounts.Allows(h)) return Results.NotFound();
         h.Response.Headers.CacheControl = "private, no-store";
@@ -65,15 +65,10 @@ internal static class GuestRecovery
         var token = Token();
         grant.LinkExpiresUtc = now.AddMinutes(15);
         grant.LinkDigest = Link(f, token);
+        var n = await mail.Guest(db, r, grant, token, input.Language, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitOwnedAsync(ct);
-
-        var url = $"{accounts.Origin}/checkout/recover#{r.Reference}.{token}";
-        var english = input.Language == "en";
-        mail.Enqueue(new AccountMessage(r.Email, english ? "View your LIGA CUP registration" : "Se din tilmelding til LIGA CUP",
-            (english ? "Open your payment summary within 15 minutes. This link works once. Ignore this email if you did not request it."
-                     : "Åbn din betalingsoversigt inden for 15 minutter. Linket virker én gang. Se bort fra mailen, hvis du ikke har bedt om den.")
-            + "\n\n" + url, url, null));
+        await MailWorker.TestCapture(h, n);
         return Results.Accepted();
     }
 
@@ -92,6 +87,8 @@ internal static class GuestRecovery
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(grant.LinkDigest), Convert.FromHexString(Link(f, input.Token))))
             return Results.BadRequest();
         var access = Token();
+        await MailEvents.CancelProofs(db, db.Set<Notification>().Where(n => n.Kind == MailKind.GuestRecovery &&
+            n.RegistrationId == f.RegistrationId), ct);
         grant.LinkDigest = null;
         grant.AccessDigest = PaymentWorkflow.HashAccess(access);
         grant.AccessExpiresUtc = now.AddMinutes(60);

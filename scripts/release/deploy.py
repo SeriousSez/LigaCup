@@ -197,6 +197,14 @@ def smoke(target, manifest, tree, gate, api_only=False):
         require(isinstance(flags, dict) and set(flags) == {"enabled", "staging", "guestRecovery"}
                 and flags["enabled"] is True and flags["staging"] is True and flags["guestRecovery"] is False,
                 "Protected staging participant access unavailable")
+        if manifest["migrations"][-1] == "20261228074949_TransactionalMail":
+            path = "/api/notifications/availability"
+            require(get(target.api, path)[0] == 403, "Staging notification gate missing")
+            code, data, _ = get(target.api, path, gate)
+            status = json.loads(data) if code == 200 else {}
+            require(isinstance(status, dict) and set(status) == {"version", "guestRecovery"}
+                    and type(status["version"]) is int and status["version"] == 1
+                    and status["guestRecovery"] is False, "Unexpected notification contract")
     if api_only:
         return
     if stage:

@@ -36,8 +36,8 @@ export class Registration {
   private readonly http = inject(HttpClient);
   readonly manual = !!this.route.snapshot.data['manualRegistration'];
   readonly manualNotice = computed(()=>this.i.language()==='da'
-    ? 'Manuel tilmelding sender ingen mail og registrerer ingen betaling.'
-    : 'Manual registration sends no email and records no payment.');
+    ? 'Kontaktpersonen får en kvittering for tilmeldingen. Der registreres ingen betaling.'
+    : 'The contact receives a registration summary. No payment is recorded.');
   readonly categoryLabel=computed(()=>this.manual?(this.i.language()==='da'?'Række':'Category'):this.s().category);
   readonly slug = this.route.snapshot.paramMap.get('slug') ?? this.route.parent!.snapshot.paramMap.get('slug')!;
   private readonly url = environment.apiBaseUrl + '/api/listings/' + encodeURIComponent(this.slug);
@@ -328,7 +328,7 @@ export class Registration {
       notes:this.notes, teams:this.teams, acknowledgeWaiting:this.acknowledgeWaiting, reviewToken:review.reviewToken};
     try {
       const receipt = await firstValueFrom(this.http.post<Receipt>(this.submitUrl,body,{
-        headers:{'Idempotency-Key':this.operation, ...(!this.manual && !this.linked() ? {'X-Checkout-Access':this.guestAccess} : {})}
+        headers:{'X-LigaCup-Language':this.i.language(),'Idempotency-Key':this.operation, ...(!this.manual && !this.linked() ? {'X-Checkout-Access':this.guestAccess} : {})}
       }));
       if(this.identity!==this.auth.user()?.username && this.identity)return;
       this.receipt.set(receipt);

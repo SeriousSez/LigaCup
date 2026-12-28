@@ -349,6 +349,16 @@ public partial class RegistrationTests
         (await c.PostAsJsonAsync(Account + "/password", body)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(Account)).StatusCode);
         await Phase1ApiFactory.Login(c, address, Secret);
+        await f.InDb(async db =>
+        {
+            var alerts = await db.Set<Notification>().Where(n => n.Kind == MailKind.PasswordChanged ||
+                n.Kind == MailKind.AddressChanged || n.Kind == MailKind.PreviousAddress).ToListAsync();
+            Assert.Equal(4, alerts.Count);
+            Assert.Equal(2, alerts.Count(n => n.Kind == MailKind.PasswordChanged));
+            Assert.Equal(Coach, alerts.Single(n => n.Kind == MailKind.PreviousAddress).Recipient);
+            Assert.Equal(address, alerts.Single(n => n.Kind == MailKind.AddressChanged).Recipient);
+            Assert.All(alerts, n => Assert.Null(n.SealedProof));
+        });
     }
 
     [Fact]

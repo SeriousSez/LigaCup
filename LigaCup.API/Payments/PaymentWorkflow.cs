@@ -16,8 +16,8 @@ public record PaymentCommand(string Action, string Revision, string? Checkout = 
     string? Provider = null, int? EntryId = null, long? RefundMinor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SimulationMethod = null);
 
-public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, PaymentProviders providers, AuthService auth,
-    AccountLaunch accounts)
+internal sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, PaymentProviders providers, AuthService auth,
+    AccountLaunch accounts, MailEvents eventsWriter)
 {
     private sealed record Dispatch(IPaymentProvider Provider, PaymentAction Action, ProviderRequest Request);
     private static RequestConflictException Conflict() => new("paymentUnavailable");
@@ -281,6 +281,7 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
                     availability[e.Id] = wait ? "Waiting" : status.ToString();
                 }
             }
+            var documents = await ReceiptData.ForRegistration(db, f.RegistrationId, ct);
             await tx.CommitOwnedAsync(ct);
             var unavailable = new HashSet<int>();
             if (f.Obligations.Any(o => f.Due(o) > 0) && !f.Attempts.Any(a => a.OpenRegistrationId != null || a.Unresolved))
@@ -296,9 +297,43 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
                     };
                     if (!available) unavailable.Add(c.Id);
                 }
-            return Results.Ok(PaymentSummary.View(f, configs, slug != null, result, unavailable, db.Now(), publicSlug, availability, accounts.Local && accounts.Enabled));
+            return Results.Ok(PaymentSummary.View(f, configs, slug != null, result, unavailable, db.Now(), publicSlug, availability, accounts.Local && accounts.Enabled, documents));
         }
         catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
+    }
+
+    // A scheduled lookup selects one persisted attempt, never a caller-supplied merchant or amount.
+    internal async Task<bool> Reconcile(int id, CancellationToken ct)
+    {
+        Dispatch? work = null;
+        db.ChangeTracker.Clear();
+        await using (var tx = await db.BeginWriteAsync(ct))
+        {
+            var f = await PaymentLedger.Books(db).SingleOrDefaultAsync(f => f.Realm == policy.Realm &&
+                f.Attempts.Any(a => a.Id == id) &&
+                db.Organizations.Any(o => o.Id == f.Registration.OrganizationId && o.IsActive) &&
+                db.Tournaments.Any(t => t.Id == f.Registration.TournamentId && t.OrganizationId == f.Registration.OrganizationId), ct);
+            if (f == null) return false;
+            var a = f.Attempts.Single(a => a.Id == id);
+            var org = f.Registration.OrganizationId;
+            providers.Resolve(a, org);
+            await Refresh(f, ct);
+            var op = a.Operations.Where(o => o.CompletedUtc == null).MinBy(o => o.Id);
+            if (op != null)
+            {
+                var current = (await policy.Active(db, org, ct)).SingleOrDefault(c => c.Provider == a.Configuration.Provider);
+                work = Work(f, a, op, current);
+            }
+            await tx.CommitOwnedAsync(ct);
+        }
+        if (work == null) return true;
+        db.ChangeTracker.Clear();
+        var result = work.Provider is IReconcilePayment p
+            ? await p.Reconcile(work.Request, ct) : await work.Provider.Status(work.Request, ct);
+        if (result == null) return false;
+        await Receive(result, ct);
+        await FollowUp(result, ct);
+        return !await db.Set<PaymentOperation>().AnyAsync(o => o.AttemptId == id && o.CompletedUtc == null, ct);
     }
 
     // Re-read under the allocation writer after the authorization commit. Only the
@@ -433,6 +468,8 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         }
         else if (handled) return;
         var now = db.Now();
+        var previous = a.Movements.Select(m => m.Id).ToArray();
+        var priorReview = a.ReviewReason;
         var wasPaid = a.Movements.Any(m => m.Kind == MovementKind.Capture);
         if (!handled) PaymentTransitions.Apply(f, a, op, notice, now);
         if (!wasPaid && a.State == PaymentState.Paid && a.Movements.Any(m => m.Kind == MovementKind.Capture))
@@ -442,6 +479,10 @@ public sealed class PaymentWorkflow(LigaCupContext db, PaymentPolicy policy, Pay
         }
         await db.SaveChangesAsync(ct);
         await Refresh(f, ct);
+        await ReceiptData.Record(db, f, a, previous, eventsWriter, ct);
+        if (priorReview == null && a.ReviewReason != null)
+            await eventsWriter.Registration(db, f.Registration, MailKind.Review, $"review/{a.Id}/{a.Events.Max(e => e.Id)}", ct);
+        await db.SaveChangesAsync(ct);
         await tx.CommitOwnedAsync(ct);
     }
 }

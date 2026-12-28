@@ -46,6 +46,9 @@ public static class RegistrationEndpoints
         options.AddPolicy("sign-in", http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        options.AddPolicy("jobs", http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         options.AddPolicy("guest-recovery", http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 12, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
@@ -224,6 +227,7 @@ public static class RegistrationEndpoints
         {
             TournamentId = listing.TournamentId, OrganizationId = listing.Tournament.OrganizationId,
             Source = db.ActorId.HasValue ? RegistrationSource.Manual : RegistrationSource.Online,
+            Language = context.Request.Headers["X-LigaCup-Language"] == "en" ? "en" : "da",
             Reference = reference, OperationHash = operation, RequestHash = hash,
             Club = Text(input.Club, "club", 120)!, Country = country,
             ClubIdentifier = Text(input.ClubIdentifier, "clubIdentifier", 80, false), Notes = Text(input.Notes, "notes", 1000, false),
@@ -263,6 +267,8 @@ public static class RegistrationEndpoints
         db.Registrations.Add(registration);
         await db.SaveChangesAsync(ct);
         await context.RequestServices.GetRequiredService<Payments.PaymentWorkflow>().Enroll(registration, context, ct);
+        await context.RequestServices.GetRequiredService<MailEvents>().Registration(db, registration, MailKind.Registration, "created", ct);
+        await db.SaveChangesAsync(ct);
         await tx.CommitOwnedAsync(ct);
         return Results.Ok(await Receipt(registration, db, ct));
     }

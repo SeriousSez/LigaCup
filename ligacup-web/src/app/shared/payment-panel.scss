@@ -81,3 +81,18 @@ details input{min-width:0;width:100%}
   .terms{font-size:.88rem}
   .total b{font-size:1.24rem}
 }
+
+.receipt-link{background:none;border:0;text-decoration:underline;color:var(--forest);padding:.5rem 0;text-align:left;display:block}
+.payment-receipt{color:#103e32;border:none;border-radius:1rem;width:min(34rem,94vw);padding:0;max-height:90dvh;overflow-wrap:anywhere;line-height:1.45}
+.payment-receipt::backdrop{background:#052920ad}
+.payment-receipt header{display:flex;align-items:center;gap:.8rem;background:#073e32;color:white;padding:.85rem 1.25rem;font-weight:800;letter-spacing:.07em}
+.payment-receipt header button{margin-left:auto;background:none;color:white;border:1px solid #fff8}
+.payment-receipt .test-banner{background:#ffedbb;font-size:.9rem;font-weight:700;padding:.75rem 1.25rem}
+.payment-receipt article{padding:clamp(1rem,4vw,1.8rem)}
+.payment-receipt h2{margin:.5rem 0 1.25rem;font-size:clamp(1.3rem,5vw,1.75rem)}
+.payment-receipt p{font-size:.92rem;margin:.5rem 0 1rem}
+.payment-receipt small{display:block;color:#426156;margin:.25rem 0}
+.payment-receipt .primary{margin-top:1.4rem}
+.receipt-row{padding:.75rem .4rem;display:flex;justify-content:space-between;align-items:center;gap:.8rem;border-top:1px solid #dae7e2;break-inside:avoid}
+.receipt-row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.receipt-row.total{background:#e5f8cb;font-size:1.1rem}

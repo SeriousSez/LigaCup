@@ -38,7 +38,8 @@ class PlanTests(unittest.TestCase):
                         "LigaCup.API/LigaCup.API.csproj", "LigaCup.ReleaseDb/Program.cs"],
             "coordinated": [planner.CORE+n for n in ("playing-options.json", "iso-3166-alpha2.json", "accounts.ts",
                            "models.ts", "registration.ts", "live.service.ts", "auth.service.ts")] +
-                           ["LigaCup.API/Endpoints/Discovery.cs", "LigaCup.ApplicationService/Contracts/Contracts.cs",
+                           ["LigaCup.API/Notifications/NotificationEndpoints.cs", "ligacup-web/src/app/assets/liga-cup-logo.png",
+                            "LigaCup.API/Endpoints/Discovery.cs", "LigaCup.ApplicationService/Contracts/Contracts.cs",
                             "LigaCup.ApplicationService/Services/ParticipationPricing.cs", "LigaCup.API/StagingAccess.cs",
                             "ligacup-web/src/environments/environment.production.ts"],
             "full": [".github/workflows/release.yml", "scripts/release/deploy.py", "unknown/build.config"],

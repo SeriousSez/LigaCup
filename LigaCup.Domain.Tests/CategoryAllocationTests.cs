@@ -103,6 +103,13 @@ public partial class RegistrationTests
             Assert.All(entries,e=>Assert.Null(e.OfferKeyHash));
             Assert.Equal(AllocationStatus.Declined,entries[3].Allocation);
             Assert.Equal(2500,entries[1].FeeMinor);
+            var mail = await db.Set<Notification>().ToListAsync();
+            Assert.Single(mail, n => n.Kind == MailKind.Registration);
+            Assert.DoesNotContain(mail, n => n.Kind is MailKind.Waiting or MailKind.Confirmed);
+            Assert.Equal(2, mail.Count(n => n.Kind == MailKind.Offer && n.State == MailState.Cancelled && n.SealedProof == null));
+            Assert.Single(mail, n => n.Kind == MailKind.OfferAccepted);
+            Assert.Single(mail, n => n.Kind == MailKind.OfferDeclined);
+            Assert.Equal(3, mail.Count(n => n.Kind == MailKind.Cancelled));
         });
     }
 
@@ -142,6 +149,7 @@ public partial class RegistrationTests
         await Task.WhenAll(Board(guest),Board(guest));
         await f.InDb(async db=>{
             Assert.Equal(AllocationStatus.Expired,(await db.RegisteredTeams.FindAsync(first))!.Allocation);
+            Assert.Single(await db.Set<Notification>().Where(n => n.EntryId == first && n.Kind == MailKind.OfferExpired).ToListAsync());
             var next = await db.RegisteredTeams.Include(e=>e.History).SingleAsync(e=>e.Id==second);
             Assert.Equal(AllocationStatus.Offered,next.Allocation);
             Assert.Single(next.History,h=>h.Status==AllocationStatus.Offered);

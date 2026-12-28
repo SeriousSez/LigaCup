@@ -30,7 +30,7 @@ def submission_results(site, requests):
     require(len(data) <= 65536, "Mail accounting size exceeded")
     entries = json.loads(data)
     allowed = {"Accepted", "Queued", "Busy", "AuthenticationFailed", "ConnectionFailed", "Timeout",
-               "TemporaryRejection", "RecipientRejected", "PermanentRejection", "Failed"}
+               "TemporaryRejection", "RecipientRejected", "PermanentRejection", "Failed", "Uncertain"}
     require(isinstance(entries, list) and len(entries) <= 60, "Invalid mail accounting")
     results = {item["Id"]: item["Result"] for item in entries if item["Result"] in allowed}
     return [results.get(i, "Unconfirmed") for i in requests.split(",")]

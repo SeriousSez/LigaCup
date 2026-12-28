@@ -26,7 +26,6 @@ public record PasswordChange(string Password, string NewPassword, string Confirm
 
 public static class AccountEndpoints
 {
-    private record Delivery(AccountMessage Message, AccountPurpose Purpose, int UserId, string? CurrentAddress);
     internal static int AccountId(this HttpContext http) => int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     internal static User Account(this HttpContext http) => (User)http.Items[typeof(User)]!;
     internal static DateTime Now(this LigaCupContext db) => db.CapacityClock.GetUtcNow().UtcDateTime;
@@ -67,14 +66,13 @@ public static class AccountEndpoints
                 await db.SaveChangesAsync(ct);
                 await tx.CommitOwnedAsync(ct);
                 // Always issue the same opaque correlation header, including unknown and throttled requests.
-                var requestId = Guid.NewGuid().ToString("N");
+                var mail = http.Items[typeof(Notification)] as Notification;
                 if (capture != null && result is IStatusCodeHttpResult { StatusCode: 202 })
-                    http.Response.Headers["X-LigaCup-Mail-Request"] = requestId;
-                if (http.Items[typeof(Delivery)] is Delivery mail)
+                    http.Response.Headers["X-LigaCup-Mail-Request"] = mail?.Id ?? Guid.NewGuid().ToString("N");
+                if (mail != null)
                 {
-                    if (capture != null) http.RequestServices.GetRequiredService<AccountDelivery>()
-                        .Stage(http, mail.Message, mail.CurrentAddress, mail.Purpose, mail.UserId, capture, requestId);
-                    else http.RequestServices.GetRequiredService<IAccountMail>().Enqueue(mail.Message);
+                    capture?.RememberSignup(http, Enum.Parse<AccountPurpose>(mail.Kind.ToString()), mail.UserId!.Value);
+                    await MailWorker.TestCapture(http, mail);
                 }
                 if (capture != null && http.Items[typeof(StagingCapture)] is User verified)
                     capture.Remember(http, verified);
@@ -215,11 +213,11 @@ public static class AccountEndpoints
         await previous.Where(t => t.ExpiresUtc <= now && t.IssuedUtc <= now.AddHours(-1)).ExecuteDeleteAsync();
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var minutes = purpose == AccountPurpose.Reset ? settings.ResetMinutes : 1440;
-        db.AccountTokens.Add(new AccountToken { UserId = user.Id, Address = address, Digest = Digest(purpose, token),
-            IssuedUtc = now, ExpiresUtc = now.AddMinutes(minutes), Purpose = purpose });
-        var message = AccountTemplate.Render(settings, address, purpose, language, token, minutes,
-            settings.Staging && AccountAddress.External(address) ? null : user.FirstName);
-        h.Items[typeof(Delivery)] = new Delivery(message, purpose, user.Id, user.Email);
+        var grant = new AccountToken { UserId = user.Id, Address = address, Digest = Digest(purpose, token),
+            IssuedUtc = now, ExpiresUtc = now.AddMinutes(minutes), Purpose = purpose };
+        db.AccountTokens.Add(grant);
+        h.Items[typeof(Notification)] = await h.RequestServices.GetRequiredService<MailEvents>()
+            .Account(db, grant, token, language, user.Email, h, h.RequestAborted);
     }
 
     private static async Task<AccountToken> Proof(string token, AccountPurpose purpose, HttpContext h, LigaCupContext db)
@@ -312,6 +310,7 @@ public static class AccountEndpoints
 
     private static async Task Revoke(int id, LigaCupContext db, string? rotating = null)
     {
+        await MailEvents.CancelProofs(db, db.Set<Notification>().Where(n => n.UserId == id), CancellationToken.None);
         await db.AccountTokens.Where(t => t.UserId == id).ExecuteDeleteAsync();
         var now = db.Now();
         await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedUtc == null && (rotating == null || t.TokenHash != rotating))

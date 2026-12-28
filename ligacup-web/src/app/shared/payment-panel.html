@@ -174,7 +174,12 @@
         <div class="history">
           @for(item of p.history;track $index){
             <div class="line"><div><strong>{{item.refund?text('Refunderet','Refunded'):text('Betalt','Paid')}}</strong> · {{methodLabel(item.method)}}
-              <small>{{item.atUtc|date:'medium':undefined:i.locale()}}</small></div>
+              <small>{{item.atUtc|date:'medium':undefined:i.locale()}}</small>
+              @if(item.document;as doc){
+                <button class="receipt-link" (click)="receipt.set(doc);paper.showModal()">
+                  {{text('Vis kvittering','View receipt')}} · {{doc.reference}}
+                </button>
+              }</div>
               <b>{{money(item.amountMinor,item.currency)}}</b>
             </div>
           }
@@ -229,3 +234,33 @@
     }
   </div>
 }
+
+<dialog #paper class="payment-receipt" aria-labelledby="receipt-title" (close)="receipt.set(null)">
+  @if(receipt();as d){
+    <header><img src="/assets/liga-cup-logo.png" alt="" width="44"> LIGA CUP
+      <button (click)="paper.close()">{{text('Luk','Close')}}</button>
+    </header>
+    <div class="test-banner">{{text('TESTBETALING – Ingen rigtige penge','TEST PAYMENT – No real money')}}</div>
+    <article>
+      <small>{{d.reference}} · {{d.currency}} · {{d.atUtc|date:'medium':undefined:i.locale()}}</small>
+      <h2 id="receipt-title">{{d.refund?text('Kvittering for refundering','Refund receipt'):text('Betalingskvittering','Payment receipt')}}</h2>
+      <h3>{{d.title}}</h3>
+      <p>{{text('Tilmelding','Registration')}} · {{d.registration}}</p>
+      @if(d.original){<p>{{text('Oprindelig kvittering','Original receipt')}} · {{d.original}}</p>}
+      <p>{{d.simulation ? text('Simulering','Simulation') : 'Sandbox'}} · {{methodLabel(d.method)}}</p>
+      @for(l of d.lines;track $index){
+        <div class="receipt-row"><div><strong>{{l.name}}</strong> · {{l.category}}
+          <small>{{text('Gebyr','Fee')}} · {{money(l.feeMinor,d.currency)}}</small>
+          <app-registration-status [state]="l.status"/></div><b>{{money(l.appliedMinor,d.currency)}}</b>
+        </div>
+      }
+      <div class="receipt-row total"><strong>{{d.refund?text('Refunderet','Refunded'):text('Betalt','Paid')}}</strong><b>{{money(d.amountMinor,d.currency)}}</b></div>
+      <div class="receipt-row">{{text('Netto betalt','Net paid')}}<b>{{money(d.netMinor,d.currency)}}</b></div>
+      <div class="receipt-row">{{text('Restbeløb','Outstanding')}}<b>{{money(d.dueMinor,d.currency)}}</b></div>
+      <p>{{text('Beløb og holdstatus gælder på bogføringstidspunktet. Kvitteringen er ikke en faktura.',
+        'Amounts and team status reflect the time of posting. This receipt is not an invoice.')}}</p>
+      @for(c of d.contacts;track c){<small>{{text('Arrangør','Organizer')}} · {{c}}</small>}
+      <button class="primary" (click)="printReceipt()">{{text('Udskriv eller gem som PDF','Print or save as PDF')}}</button>
+    </article>
+  }
+</dialog>

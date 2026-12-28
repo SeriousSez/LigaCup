@@ -155,7 +155,7 @@ internal static class CapacityEndpoints
         await CategoryCapacity.Reconcile(db, l, now, ct);
     }
 
-    private static string Digest(string key) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("liga-place-offer-v1/" + key)));
+    internal static string Digest(string key) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("liga-place-offer-v1/" + key)));
 
     private static async Task<IResult> Access(string slug, int teamId, LigaCupContext db, CancellationToken ct)
     {

@@ -284,7 +284,7 @@ def review(pw, password, media):
 
 
 def main(review_session=review, private_root=None, *, with_media=True, account_review=False, stripe_test=None,
-         vipps_test=None, web_tls=None):
+         vipps_test=None, web_tls=None, restart_review=False):
     dist=Path(os.environ.get("LIGACUP_REVIEW_WEB_DIST",OUT/"browser-build/browser"))
     assert (dist/"index.html").exists()
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
@@ -342,7 +342,7 @@ def main(review_session=review, private_root=None, *, with_media=True, account_r
             try:
                 start_api()
                 with sync_playwright() as pw:
-                    if stripe_test is not None or vipps_test is not None:
+                    if stripe_test is not None or vipps_test is not None or restart_review:
                         review_session(pw, password, site, start_api)
                     else:
                         review_session(pw,password,site if account_review else media)

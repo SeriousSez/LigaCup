@@ -12,11 +12,11 @@ public static class ServiceCollectionExtensions
         if (DatabaseConfiguration.GetProvider(configuration) == DatabaseProvider.MySql)
         {
             var connectionString = DatabaseConfiguration.GetMySqlConnectionString(configuration);
-            services.AddDbContext<LigaCupContext, MySqlLigaCupContext>(options => options.UseMySQL(connectionString));
+            services.AddDbContext<LigaCupContext, MySqlLigaCupContext>((sp, options) => options.UseMySQL(connectionString).AddInterceptors(sp.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.ISaveChangesInterceptor>()));
         }
         else
         {
-            services.AddDbContext<LigaCupContext>(options => options.UseSqlite(DatabaseConfiguration.GetSqliteConnectionString(configuration)));
+            services.AddDbContext<LigaCupContext>((sp, options) => options.UseSqlite(DatabaseConfiguration.GetSqliteConnectionString(configuration)).AddInterceptors(sp.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.ISaveChangesInterceptor>()));
         }
         return services;
     }

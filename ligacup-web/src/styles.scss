@@ -516,3 +516,12 @@ body:has(app-payment-panel .checkout) app-admin-guide .guide-hint { display:none
 @media (max-width: 760px) {
     body:has(app-payment-panel .checkout) app-admin-guide .guide-help { display:none; }
 }
+
+@media print {
+  body:has(.payment-receipt[open]) {
+    :not(:has(.payment-receipt[open]), .payment-receipt[open], .payment-receipt[open] *) {display:none!important}
+    *,& {overflow:visible!important;max-height:none!important;height:auto!important;position:static!important}
+    .payment-receipt[open]{margin:0 auto;width:100%;display:block;print-color-adjust:exact}
+    .payment-receipt[open]::backdrop,.payment-receipt button{display:none!important}
+  }
+}

@@ -58,18 +58,23 @@ class ProtectionTests(unittest.TestCase):
         manifest = dict(release="test", migrations=rehearsal.HISTORY)
         ready = dict(environment="Staging", release="test", migration=rehearsal.HISTORY[-1])
 
-        def check(body, code=200):
+        def check(body, code=200, notifications=None):
             def http(host, path, gate=None):
                 if not gate:
                     return 403, b"", {}
                 if path == "/api/ready":
                     return 200, json.dumps(ready).encode(), {"X-Robots-Tag": "noindex"}
+                if path == "/api/notifications/availability":
+                    return 200, json.dumps(notifications or dict(version=1, guestRecovery=False)).encode(), {}
                 self.assertEqual(path, "/api/account/availability")
                 return code, json.dumps(body).encode(), {}
             with patch.object(deploy, "get", side_effect=http):
                 deploy.smoke(target, manifest, None, "test", api_only=True)
 
         check(flags)
+        for invalid in [dict(version=True, guestRecovery=False), dict(version=1), dict(version=1, guestRecovery=True)]:
+            with self.assertRaises(bundle.ReleaseError):
+                check(flags, notifications=invalid)
         for invalid in (dict(enabled=True, staging=True), dict(flags, enabled=False), dict(flags, staging=False),
                         dict(flags, guestRecovery=True), dict(flags, guestRecovery=0), dict(flags, extra=True)):
             with self.subTest(invalid=invalid), self.assertRaises(bundle.ReleaseError):
@@ -402,6 +407,8 @@ class CandidateTests(unittest.TestCase):
                         self.assertTrue((api / "release-readonly.flag").exists())
                         return 200, json.dumps(dict(environment=target.env, migration=env["APPROVED_MIGRATION"],
                                                     release=(api / "release-id.txt").read_text())).encode(), headers
+                    if path == "/api/notifications/availability" and target.env == "Staging":
+                        return 200, b'{"version":1,"guestRecovery":false}', headers
                     if path == "/api/account/availability" and target.env == "Staging":
                         return 200, b'{"enabled":true,"staging":true,"guestRecovery":false}', headers
                     self.assertEqual(path, "/api/tournaments")

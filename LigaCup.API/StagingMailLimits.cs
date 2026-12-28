@@ -5,29 +5,35 @@ using System.Text.Json;
 namespace LigaCup.API;
 
 // Shared by the IIS processes for this staging site, including overlapping recycles.
-// Reserve before enqueue. Crashes, timeouts and rejected submissions still consume capacity.
+// Reserve before each submission. Crashes, timeouts and rejected submissions still consume capacity.
 internal sealed class StagingMailLimits(string directory, string root, TimeProvider clock)
 {
     private readonly byte[] key = HMACSHA256.HashData(Encoding.UTF8.GetBytes(root), "LigaCup/Staging/mail-limits/v1"u8);
     private readonly object sync = new();
-    private sealed record Attempt(DateTimeOffset At, string User, string Recipient, string Client, string Id, string Result);
+    private sealed record Attempt(DateTimeOffset At, string User, string Recipient, string Client, string Id, string Result, string? Organization = null);
     private string Tag(string scope, string value) =>
         Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(scope + "/" + value)));
 
-    public bool Reserve(string id, int userId, string address, string client)
+    public bool Reserve(string id, int userId, string address, string client) =>
+        ReserveTagged(id, userId, address, Client(client), null);
+
+    internal string Client(string client) => Tag("ip", client);
+    internal bool ReserveTagged(string id, int? userId, string address, string? tag, int? org)
     {
         var now = clock.GetUtcNow();
-        var user = Tag("user", userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var user = Tag("user", userId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? id);
+        var organization = org.HasValue ? Tag("org", org.ToString()!) : null;
         var recipient = Tag("recipient", address.Trim().ToLowerInvariant());
-        var ip = Tag("ip", client);
+        var ip = tag ?? Client("unknown");
         return Update(entries =>
         {
             entries.RemoveAll(e => e.At <= now.AddDays(-1));
             var recent = entries.Where(e => e.At > now.AddHours(-1)).ToList();
-            if (entries.Count >= 60 || recent.Count >= 24 || recent.Count(e => e.Client == ip) >= 12 ||
+            if (organization != null && recent.Count(e => e.Organization == organization) >= 16 ||
+                entries.Count >= 60 || recent.Count >= 24 || recent.Count(e => e.Client == ip) >= 12 ||
                 recent.Count(e => e.User == user) >= 8 || recent.Count(e => e.Recipient == recipient) >= 5)
                 return false;
-            entries.Add(new(now, user, recipient, ip, id, nameof(Submission.Queued)));
+            entries.Add(new(now, user, recipient, ip, id, nameof(Submission.Queued), organization));
             return true;
         });
     }

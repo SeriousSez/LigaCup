@@ -19,7 +19,13 @@ internal sealed class AccountSmtp(ILogger<AccountSmtp> logger) : IAccountSmtp
         if (settings.ReplyTo != null) mail.ReplyTo.Add(new MailboxAddress(settings.DisplayName, settings.ReplyTo));
         mail.To.Add(new MailboxAddress("", message.To));
         mail.Subject = message.Subject;
-        mail.Body = new BodyBuilder { TextBody = message.Body, HtmlBody = message.Html }.ToMessageBody();
+        var body = new BodyBuilder { TextBody = message.Body, HtmlBody = message.Html };
+        if (message.Html?.Contains("cid:crest@ligacupfodbold.dk") == true)
+        {
+            using var image = typeof(AccountSmtp).Assembly.GetManifestResourceStream("LigaCup.Crest")!;
+            body.LinkedResources.Add("liga-cup.png", image).ContentId = "crest@ligacupfodbold.dk";
+        }
+        mail.Body = body.ToMessageBody();
         return mail;
     }
 
@@ -28,6 +34,7 @@ internal sealed class AccountSmtp(ILogger<AccountSmtp> logger) : IAccountSmtp
         settings.Validate();
         if (settings.Mode != "StagingSmtp" || !AccountAddress.External(message.To))
             return Task.FromResult(Submission.PolicyBlocked);
+        var submitting = false;
         return Attempt(async ct =>
         {
             using var mail = Compose(settings, message);
@@ -36,12 +43,13 @@ internal sealed class AccountSmtp(ILogger<AccountSmtp> logger) : IAccountSmtp
             await client.ConnectAsync(settings.Host, settings.Port, SecureSocketOptions.StartTls, ct);
             await client.AuthenticateAsync(settings.User, settings.Password!, ct);
             if (!client.IsSecure || !client.IsAuthenticated) throw new AuthenticationException();
+            submitting = true;
             await client.SendAsync(mail, ct);
             // DATA is final. Dispose closes the connection without racing a slow QUIT against the deadline.
-        }, TimeSpan.FromSeconds(settings.TimeoutSeconds), stopping);
+        }, TimeSpan.FromSeconds(settings.TimeoutSeconds), stopping, () => submitting);
     }
 
-    internal async Task<Submission> Attempt(Func<CancellationToken, Task> send, TimeSpan timeout, CancellationToken stopping)
+    internal async Task<Submission> Attempt(Func<CancellationToken, Task> send, TimeSpan timeout, CancellationToken stopping, Func<bool>? submitting = null)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         limit.CancelAfter(timeout);
@@ -55,6 +63,7 @@ internal sealed class AccountSmtp(ILogger<AccountSmtp> logger) : IAccountSmtp
         {
             result = ex switch
             {
+                _ when submitting?.Invoke() == true && ex is not SmtpCommandException => Submission.Uncertain,
                 _ when limit.IsCancellationRequested => Submission.Timeout,
                 TimeoutException or OperationCanceledException => Submission.Timeout,
                 AuthenticationException or MailKit.ServiceNotAuthenticatedException => Submission.AuthenticationFailed,

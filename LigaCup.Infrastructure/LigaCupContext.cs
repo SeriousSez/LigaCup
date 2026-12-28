@@ -77,6 +77,21 @@ public class LigaCupContext : DbContext
     {
         CommercialModel.Configure(modelBuilder);
         PaymentModel.Configure(modelBuilder);
+        var mail = modelBuilder.Entity<Notification>();
+        mail.HasIndex(n => n.EventKey).IsUnique();
+        mail.HasIndex(n => new { n.State, n.NextUtc });
+        mail.HasIndex(n => new { n.OrganizationId, n.CreatedUtc });
+        mail.HasIndex(n => new { n.UserId, n.Kind });
+        mail.HasIndex(n => n.ExpiresUtc);
+        modelBuilder.Entity<DeliveryAttempt>().HasOne<Notification>().WithMany()
+            .HasForeignKey(a => a.NotificationId).OnDelete(DeleteBehavior.Cascade);
+        var receipt = modelBuilder.Entity<PaymentReceipt>();
+        receipt.HasIndex(r => r.FirstMovementId).IsUnique();
+        receipt.HasOne<PaymentMovement>().WithMany().HasForeignKey(r => r.FirstMovementId).OnDelete(DeleteBehavior.Restrict);
+        receipt.HasOne<TeamRegistration>().WithMany().HasForeignKey(r => r.RegistrationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<MailPreference>().HasKey(p => new { p.OrganizationId, p.TournamentId });
+        modelBuilder.Entity<JobLease>();
+        modelBuilder.Entity<ReconciliationCheck>().Property(c => c.AttemptId).ValueGeneratedNever();
         modelBuilder.Entity<AccountToken>().HasIndex(t => new { t.UserId, t.Purpose, t.IssuedUtc });
         modelBuilder.Entity<ManagedTeam>().HasIndex(t => t.CreationKey).IsUnique();
         var membership = modelBuilder.Entity<TeamMembership>();

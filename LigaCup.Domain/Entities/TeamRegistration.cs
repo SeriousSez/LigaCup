@@ -35,6 +35,7 @@ public sealed class TeamRegistration
     [MaxLength(1000)] public string? Notes { get; set; }
     // Immutable public event information and organizer contact addresses shown at submission.
     public required string EventSnapshot { get; set; }
+    [MaxLength(2)] public string? Language { get; set; }
     public RegistrationSource Source { get; set; }
     public RegistrationStatus Status { get; set; } = RegistrationStatus.Submitted;
     public DateTime CreatedUtc { get; set; }

@@ -19,7 +19,7 @@ internal static class PaymentSummary
             _ => false
         };
 
-    private static string? Method(PaymentAttempt? a) => a?.Configuration.Provider switch
+    internal static string? Method(PaymentAttempt? a) => a?.Configuration.Provider switch
     {
         PaymentPolicy.StripeName => "card",
         PaymentPolicy.VippsName => "mobilepay",
@@ -34,7 +34,7 @@ internal static class PaymentSummary
     });
 
     internal static object View(RegistrationFinance f, MerchantConfiguration[] configs, bool owner, PaymentNotice? result,
-        HashSet<int> unavailable, DateTime serverUtc, string? slug, Dictionary<int, string> availability, bool recoveryEnabled)
+        HashSet<int> unavailable, DateTime serverUtc, string? slug, Dictionary<int, string> availability, bool recoveryEnabled, Dictionary<int, ReceiptData> documents)
     {
         var open = f.Attempts.SingleOrDefault(a => a.OpenRegistrationId != null);
         var lines = f.Registration.Entries.OrderBy(e => e.Id).Select(e =>
@@ -76,7 +76,7 @@ internal static class PaymentSummary
             guest = f.GuestDigest != null, method = Method(open ?? latest),
             history = f.Attempts.SelectMany(a => a.Movements.Where(m => m.Kind is MovementKind.Capture or MovementKind.Refund)
                 .GroupBy(m => new { m.TransactionReference, m.Kind, m.AtUtc })
-                .Select(g => new { g.Key.AtUtc, refund = g.Key.Kind == MovementKind.Refund, a.Currency,
+                .Select(g => new { g.Key.AtUtc, document = documents.GetValueOrDefault(g.Min(m => m.Id)), refund = g.Key.Kind == MovementKind.Refund, a.Currency,
                     amountMinor = g.Sum(m => m.AmountMinor), method = Method(a), simulation = a.Configuration.Mode == MerchantMode.Simulation }))
                 .OrderByDescending(m => m.AtUtc),
             simulated = (open ?? latest)?.Configuration.Mode != MerchantMode.Sandbox, testMode = true,

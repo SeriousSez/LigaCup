@@ -17,11 +17,18 @@ import { Accounts } from '../core/accounts';
 import { ConditionalFee } from './conditional-fee';
 import { Confirmation } from './confirmation';
 
+interface ReceiptDocument {
+  reference:string; registration:string; title:string; atUtc:string; refund:boolean; simulation:boolean;
+  method:Method|null; currency:string; amountMinor:number; netMinor:number; dueMinor:number; original:string|null;
+  additional:boolean; contacts:string[];
+  lines:{name:string;category:string;status:Allocation;feeMinor:number;appliedMinor:number}[];
+}
+
 interface Summary {
   revision: string; state: PaymentState; checkout: string | null; expiresUtc: string | null;
   title:string; tournamentDateUtc:string|null; slug:string|null; guest:boolean; recoveryEnabled:boolean;
   method:Method|null; serverUtc:string;
-  history:{atUtc:string;refund:boolean;method:Method|null;currency:string;amountMinor:number;simulation:boolean}[];
+  history:{document:ReceiptDocument|null;atUtc:string;refund:boolean;method:Method|null;currency:string;amountMinor:number;simulation:boolean}[];
   testMode: boolean; provider: string; canAct: boolean; checkoutCurrency: string | null;
   detail: string | null; redirect: string | null; refundFailed: boolean;
   lines: (Balance & { name: string; category: string; availability:string|null; allocation: Allocation; quantity: number;
@@ -47,6 +54,8 @@ export class PaymentPanel implements OnInit, OnDestroy {
   readonly cancelled = input(false);
   readonly i = inject(I18nService);
   private readonly http = inject(HttpClient);
+  readonly receipt=signal<ReceiptDocument|null>(null);
+  printReceipt(){window.print();}
   readonly data = signal<Summary | null>(null);
   readonly busy = signal(false);
   readonly updated = output<void>();

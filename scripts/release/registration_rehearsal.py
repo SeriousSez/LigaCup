@@ -16,15 +16,21 @@ PREFIX = [
     "20261213034310_OrganizerRegistrationManagement",
     "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions",
     "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
-    "20261223152020_SharedPayments",
+    "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout",
 ]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261227153946_UnifiedCheckout"]
+MIGRATIONS = ["20261228074949_TransactionalMail"]
 NEW_TABLES = {
-    "CheckoutRecovery": set("RegistrationId ContactDigest LinkDigest LinkExpiresUtc AccessDigest AccessExpiresUtc".split()),
-    "RegistrationConfirmation": set("TournamentId AfterPayment Version".split()),
+    "Notification": set("Id EventKey Kind TemplateVersion OrganizationId TournamentId RegistrationId EntryId ContactId UserId Receipt Recipient Language ClientTag ProofDigest SealedProof CreatedUtc NextUtc ExpiresUtc State Attempts LastUtc AcceptedUtc Failure Lease LeaseUntilUtc Submitting Retried".split()),
+    "DeliveryAttempt": set("Id NotificationId StartedUtc EndedUtc Outcome".split()),
+    "PaymentReceipt": set("Reference RegistrationId FirstMovementId Snapshot".split()),
+    "MailPreference": set("OrganizationId TournamentId Version Inherit Language Routes".split()),
+    "JobLease": set("Job Owner UntilUtc FinishedUtc StartedUtc LastTrigger Failures".split()),
+    "ReconciliationCheck": set("AttemptId Failures NextUtc".split()),
 }
 FINANCE_TABLES = {
+    "CheckoutRecovery": set("RegistrationId ContactDigest LinkDigest LinkExpiresUtc AccessDigest AccessExpiresUtc".split()),
+    "RegistrationConfirmation": set("TournamentId AfterPayment Version".split()),
     "MerchantConfiguration": set("Id OrganizationId Realm Mode Onboarding Active Provider Merchant Methods Currencies CredentialReference SigningKeyReference Callback ReservationMinutes ActorId AtUtc".split()),
     "RegistrationFinance": set("RegistrationId Realm GuestDigest".split()),
     "SimulatedResult": set("ProviderKey ProviderReference Merchant Realm State AmountMinor Currency AtUtc".split()),
@@ -82,6 +88,8 @@ def validate_plan(plan):
 
 def check_upgrade(query):
     require(migration_history(query) == HISTORY, "Unexpected upgraded migration history")
+    require(query("SELECT COUNT(*) FROM Registrations WHERE Language IS NOT NULL").strip() == b"0",
+            "Historical registration language was rewritten")
     for table in sorted(NEW_TABLES):
         require(query(f"SELECT COUNT(*) FROM `{table}`").strip() == b"0",
                 f"Unexpected historical values in {table}")
@@ -89,6 +97,20 @@ def check_upgrade(query):
 
 # Ordered column lists include composite keys that bind financial records to one enrollment.
 INDEXES = """
+Notification PK Id
+Notification UQ EventKey
+Notification IX ExpiresUtc
+Notification IX OrganizationId,CreatedUtc
+Notification IX UserId,Kind
+Notification IX State,NextUtc
+DeliveryAttempt PK Id
+DeliveryAttempt IX NotificationId
+PaymentReceipt PK Reference
+PaymentReceipt UQ FirstMovementId
+PaymentReceipt IX RegistrationId
+JobLease PK Job
+MailPreference PK OrganizationId,TournamentId
+ReconciliationCheck PK AttemptId
 CheckoutRecovery PK RegistrationId
 MerchantConfiguration IX OrganizationId,Realm,Provider,Id
 MerchantConfiguration PK Id
@@ -125,6 +147,8 @@ SimulatedResult IX ProviderReference
 SimulatedResult PK ProviderKey
 """
 FOREIGN_KEYS = """
+PaymentReceipt FirstMovementId PaymentMovement Id
+PaymentReceipt RegistrationId Registrations Id
 CheckoutRecovery RegistrationId RegistrationFinance RegistrationId
 MerchantConfiguration OrganizationId Organizations Id
 ObligationChange ObligationId PaymentObligation Id
@@ -177,6 +201,13 @@ def check_financial_schema(query):
         FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c
         USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME)
         WHERE t.TABLE_SCHEMA=DATABASE() AND t.TABLE_NAME IN ({names}) AND t.ENFORCED='YES'""")
+    cascade = rows("""
+        SELECT k.TABLE_NAME,k.COLUMN_NAME,k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME
+        FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r
+        USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME,TABLE_NAME)
+        WHERE k.TABLE_SCHEMA=DATABASE() AND k.REFERENCED_TABLE_SCHEMA=DATABASE()
+          AND k.TABLE_NAME='DeliveryAttempt' AND r.DELETE_RULE='CASCADE'""")
+    require(cascade == ["DeliveryAttempt NotificationId Notification Id"], "Missing attempt cleanup constraint")
     require(indexes == sorted(INDEXES.strip().splitlines()), "Unexpected payment indexes")
     require(links == sorted(FOREIGN_KEYS.strip().splitlines()), "Unexpected payment foreign keys or delete rules")
     require(checks == sorted(CHECKS.strip().splitlines()), "Unexpected payment check constraints")
@@ -223,6 +254,8 @@ def rehearse(name, base, env, database, folder, executable):
     expected = {name: set(columns) for name, columns in tables.items()}
     require(not set(expected).intersection(NEW_TABLES), "Unexpected source payment schema")
     require(all(expected.get(k) == v for k, v in FINANCE_TABLES.items()), "Unexpected baseline payment schema")
+    require("Language" not in expected["Registrations"], "Unexpected registration language baseline")
+    expected["Registrations"].add("Language")
     expected.update(NEW_TABLES)
     require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")

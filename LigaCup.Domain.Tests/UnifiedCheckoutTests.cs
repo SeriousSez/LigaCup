@@ -88,6 +88,8 @@ public partial class RegistrationTests
         var paid = await Status(other, url);
         Assert.Equal("Accepted", (string?)paid["lines"]![2]!["allocation"]);
         Assert.Equal(2, paid["history"]!.AsArray().Count);
+        Assert.Equal(new[] { "DKK", "EUR" }, paid["history"]!.AsArray()
+            .Select(h => (string)h!["document"]!["currency"]!).Order());
         var filtered = await Management(owner, "/entries/search", new { q = "Test IF", category = 91, status = "Accepted", payment = "Paid", size = 1 });
         Assert.Equal(1, (int)filtered["count"]!);
         var id = Id(filtered["rows"]![0]);
@@ -98,6 +100,9 @@ public partial class RegistrationTests
         await f.InDb(async db =>
         {
             Assert.Equal(2, await db.Set<AllocationChange>().CountAsync(h => h.Action == "confirmedAfterPayment"));
+            Assert.Equal(2, await db.Set<Notification>().CountAsync(n => n.Kind == MailKind.Confirmed));
+            Assert.Equal(3, await db.Set<Notification>().CountAsync(n => n.Kind == MailKind.Payment));
+            Assert.Equal(3, await db.Set<PaymentReceipt>().CountAsync());
             Assert.False(await db.RegisteredTeams.AnyAsync(e => e.SportingTeamId != null));
         });
     }
