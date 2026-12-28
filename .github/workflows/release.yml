@@ -15,6 +15,10 @@ on:
         description: Rebuild both staging components after verifying installed state
         type: boolean
         default: false
+      external_jobs_only:
+        description: Disable the in-process pump on a supervised staging API deployment
+        type: boolean
+        default: false
       registration_operation:
         description: Protected staging registration operation
         type: choice
@@ -262,6 +266,7 @@ jobs:
           PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
           APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
           FORCE_FULL: ${{ inputs.force_full || inputs.target == 'promote' }}
+          EXTERNAL_JOBS_ONLY: ${{ inputs.external_jobs_only && 'true' || 'false' }}
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
@@ -319,11 +324,15 @@ jobs:
           artifact: ${{ needs.candidate.outputs.artifact }}
           manifest: ${{ needs.candidate.outputs.manifest }}
           mail-password: ${{ needs.plan.outputs.mode != 'frontend' && secrets.SMTP_PASSWORD_STAGING || '' }}
+          proof-key: ${{ needs.plan.outputs.mode != 'frontend' && secrets.MAIL_PROOF_KEY_STAGING || '' }}
+          previous-proof-key: ${{ needs.plan.outputs.mode != 'frontend' && secrets.MAIL_PREVIOUS_KEY_STAGING || '' }}
+          trigger-key: ${{ needs.plan.outputs.mode != 'frontend' && secrets.NOTIFICATION_TRIGGER_KEY_STAGING || '' }}
         env:
           STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
           PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
           APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
           FORCE_FULL: ${{ inputs.force_full || inputs.target == 'promote' }}
+          EXTERNAL_JOBS_ONLY: ${{ inputs.external_jobs_only && 'true' || 'false' }}
           PLAN_SHA: ${{ needs.plan.outputs.digest }}
           DEPLOY_MODE: ${{ needs.plan.outputs.mode }}
           MIGRATE: ${{ needs.plan.outputs.migrate }}
@@ -349,6 +358,12 @@ jobs:
           REGISTRATION_DATA_DIGEST: ${{ vars.STAGING_REGISTRATION_DATA_DIGEST }}
           INITIALIZE_STAGING_MARKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'staging' && inputs.initialize_staging_markers }}
           INITIAL_STAGING_FILES: ${{ vars.INITIAL_STAGING_FILES }}
+      - name: Flag incomplete staging releases for the owner
+        if: failure() || cancelled()
+        run: |
+          echo "::error title=Staging release interrupted::Writes may still be frozen. Check the last phase, operation lock and API markers. Use protected recovery."
+          echo "## Staging needs operator review" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the verified receipt and maintenance state before retrying. Never remove the markers manually." >> "$GITHUB_STEP_SUMMARY"
       - name: Bind successful staging evidence to the candidate
         id: verified
         env:

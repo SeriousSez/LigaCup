@@ -17,6 +17,7 @@ internal sealed class NotificationJobs(IServiceScopeFactory factory, IHostEnviro
         var time = request.Headers["X-Job-Time"].ToString();
         var signature = request.Headers["X-Job-Signature"].ToString();
         if (key is not { Length: >= 32 } || job is not ("mail" or "finance") || request.QueryString.HasValue ||
+            request.Method != "POST" || request.PathBase.HasValue ||
             request.ContentLength is not 0 || request.Headers.ContainsKey("Transfer-Encoding") ||
             request.Path.Value != "/api/internal/jobs/" + job || time.Length != 10 || !time.All(char.IsAsciiDigit) ||
             !long.TryParse(time, out stamp) || Math.Abs(now.ToUnixTimeSeconds() - stamp) > 60 ||
@@ -139,11 +140,11 @@ internal sealed class NotificationJobs(IServiceScopeFactory factory, IHostEnviro
     }
 }
 
-internal sealed class NotificationPump(NotificationJobs jobs, IHostEnvironment host, IConfiguration settings,
+internal sealed class NotificationPump(NotificationJobs jobs, IHostEnvironment host, IConfiguration settings, StagingMailPolicy policy,
     ILogger<NotificationPump> log) : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        host.IsProduction() || host.IsEnvironment("Testing") || settings.GetValue<bool>("Notifications:ExternalOnly")
+        host.IsProduction() || host.IsEnvironment("Testing") || policy.Settings.ExternalOnly || settings.GetValue<bool>("Notifications:ExternalOnly")
             ? Task.CompletedTask : Task.WhenAll(Loop("mail", host.IsDevelopment() ? 1 : 10, stoppingToken),
                 Loop("finance", 60, stoppingToken));
 

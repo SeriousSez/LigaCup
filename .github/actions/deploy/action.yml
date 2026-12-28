@@ -4,6 +4,15 @@ inputs:
   mail-password:
     description: Protected staging mailbox credential
     required: false
+  proof-key:
+    description: Protected staging proof encryption root
+    required: false
+  previous-proof-key:
+    description: Retiring staging proof encryption root during rotation
+    required: false
+  trigger-key:
+    description: Independent staging job credential
+    required: false
   target:
     description: Hosted environment
     required: true
@@ -36,6 +45,9 @@ runs:
       env:
         Email__Mode: ${{ inputs.target == 'Staging' && 'StagingSmtp' || 'Disabled' }}
         Email__Password: ${{ inputs.mail-password }}
+        MailKeys__Current: ${{ inputs.proof-key }}
+        MailKeys__Previous: ${{ inputs.previous-proof-key }}
+        Notifications__TriggerKey: ${{ inputs.trigger-key }}
         TARGET: ${{ inputs.target }}
         MANIFEST_SHA: ${{ inputs.manifest }}
       run: |

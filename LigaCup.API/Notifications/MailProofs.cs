@@ -10,10 +10,10 @@ internal sealed class MailProofs
     private readonly string realm;
     private readonly byte[][] keys;
 
-    public MailProofs(IWebHostEnvironment host, IConfiguration settings)
+    public MailProofs(IWebHostEnvironment host, IConfiguration settings, StagingMailPolicy policy)
     {
         realm = host.EnvironmentName;
-        var current = settings["MailKeys:Current"];
+        var current = policy.Settings.ProofKey ?? settings["MailKeys:Current"];
         if (current == null && host.IsDevelopment())
         {
             var dir = Directory.CreateDirectory(Path.Combine(host.ContentRootPath, "App_Data"));
@@ -31,7 +31,7 @@ internal sealed class MailProofs
         // Hosted startup already requires the persistent protected environment signing secret.
         current ??= settings["Jwt:Key"];
         if (current is not { Length: >= 32 }) throw new InvalidOperationException("Missing persistent mail key.");
-        keys = new[] { current, settings["MailKeys:Previous"] }.Where(k => k != null)
+        keys = new[] { current, policy.Settings.PreviousProofKey ?? settings["MailKeys:Previous"] }.Where(k => k != null)
             .Select(k => k!.Length < 32 ? throw new InvalidOperationException("Invalid mail key.") :
                 HMACSHA256.HashData(Encoding.UTF8.GetBytes(k), Encoding.UTF8.GetBytes($"LigaCup/{realm}/mail/proof/v1"))).ToArray();
     }

@@ -22,9 +22,15 @@ try
         var mail = new StagingMailSettings
         {
             Mode = Environment.GetEnvironmentVariable("Email__Mode") ?? "",
-            Password = Environment.GetEnvironmentVariable("Email__Password")
+            Password = Environment.GetEnvironmentVariable("Email__Password"),
+            ProofKey = Environment.GetEnvironmentVariable("MailKeys__Current"),
+            PreviousProofKey = Environment.GetEnvironmentVariable("MailKeys__Previous"),
+            TriggerKey = Environment.GetEnvironmentVariable("Notifications__TriggerKey"),
+            ExternalOnly = Environment.GetEnvironmentVariable("Notifications__ExternalOnly") == "true"
         };
         var key = Environment.GetEnvironmentVariable("JWT_KEY")!;
+        if (mail.ProofKey == null || mail.TriggerKey == null || mail.ProofKey == key || mail.TriggerKey == key)
+            throw new InvalidOperationException("Separate staging notification keys required.");
         var sealedMail = mail.Seal(key, release);
         _ = StagingMailSettings.Open(sealedMail, key, release);
         using var output = new FileStream(sealedPath, FileMode.CreateNew, FileAccess.Write);

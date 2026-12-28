@@ -20,9 +20,18 @@ public sealed class StagingMailSettings
     public string DisplayName { get; init; } = "LIGA CUP";
     public string? ReplyTo { get; init; }
     public string? Password { get; init; }
+    public string? ProofKey { get; init; }
+    public string? PreviousProofKey { get; init; }
+    public string? TriggerKey { get; init; }
+    public bool ExternalOnly { get; init; }
 
     public void Validate()
     {
+        if (ProofKey is { Length: < 32 } || PreviousProofKey is { Length: < 32 } ||
+            TriggerKey is { Length: < 32 } || (PreviousProofKey != null && ProofKey == null) ||
+            (ExternalOnly && TriggerKey == null) ||
+            (TriggerKey != null && (TriggerKey == ProofKey || TriggerKey == PreviousProofKey)))
+            throw new InvalidOperationException("Invalid staging notification keys.");
         if (Mode == "Capture" && Password == null) return;
         if (Mode != "StagingSmtp" || Host != "websmtp.simply.com" || Port != 587 || Tls != "StartTls" ||
             TimeoutSeconds is < 3 or > 30 || Sender != Mailbox || User != Sender || DisplayName != "LIGA CUP" ||

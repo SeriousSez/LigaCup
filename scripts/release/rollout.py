@@ -27,6 +27,42 @@ from transport import Directory, Remote, Target
 
 MAIL_FILE = "ligacup-mail.config"
 STRIPE_FILE = "ligacup-stripe.config"
+LEDGER = "App_Data/staging-mail/limits.json"
+SENTINEL = "App_Data/staging-mail/limits.lock"
+
+
+def quota(api, backup=None):
+    # Never publish these files. The sentinel distinguishes a fresh store from ledger loss.
+    state = {}
+    for path in (SENTINEL, LEDGER):
+        if api.kind(path):
+            data = api.read(path)
+            require(len(data) <= 65536, "Oversize staging quota file")
+            state[path] = data
+    require(state.get(SENTINEL, b"") in (b"", b"\x01") and
+            (not state.get(SENTINEL) or LEDGER in state), "Missing or invalid staging quota state")
+    rows = json.loads(state.get(LEDGER, b"[]"))
+    require(isinstance(rows, list) and len(rows) <= 60 and
+            all(isinstance(row, dict) and isinstance(row.get("Result"), str) for row in rows),
+            "Invalid staging quota ledger")
+    if backup is not None:
+        for path, data in state.items():
+            saved = backup / "runtime" / path
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_bytes(data)
+    return {path: sha(data) for path, data in state.items()}, any(row["Result"] == "Queued" for row in rows)
+
+
+def drain(api, marker, history):
+    # Freeze new requests before app_offline shuts down the old in-memory consumer.
+    api.put("release-readonly.flag", marker)
+    require(api.read("release-readonly.flag") == marker, "Missing write freeze")
+    if history == rehearsal.PREFIX:
+        time.sleep(5)
+        deploy.wait_for(lambda: not quota(api)[1], attempts=40)
+    elif history == rehearsal.HISTORY:
+        time.sleep(55)  # Current bounded job plus final bookkeeping.
+    require(api.read("release-readonly.flag") == marker, "Write freeze changed")
 
 
 @contextmanager
@@ -41,6 +77,18 @@ def connections(env, target):
 def frozen(api, value):
     for name in ("app_offline.htm", "release-readonly.flag"):
         require(api.read(name) == value, "Lost API maintenance marker")
+
+
+def verify_job_freeze(target, gate):
+    client = deploy.browser(target.api, gate)
+    for job in ("mail", "finance"):
+        request = urllib.request.Request("https://" + target.api + "/api/internal/jobs/" + job, data=b"")
+        try:
+            response = client.open(request, timeout=15)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            require(response.status == 503, "Job endpoint missed the write freeze")
 
 
 def stop(api, target, value):
@@ -121,7 +169,8 @@ class Rollout:
                         "Missing staging delivery mode")
                 subprocess.run(["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"),
                                 "seal-staging-mail", self.release, str(sealed)],
-                               env={**self.mail, "JWT_KEY": e["JWT_KEY"], "PATH": e["PATH"],
+                               env={**self.mail, "Notifications__ExternalOnly": e.get("EXTERNAL_JOBS_ONLY", "false"),
+                                    "JWT_KEY": e["JWT_KEY"], "PATH": e["PATH"],
                                     "HOME": e["HOME"]}, check=True, stdout=subprocess.DEVNULL)
             shutil.copyfile(sealed, tree / "api" / MAIL_FILE)
             stripe_file = self.work / STRIPE_FILE
@@ -162,6 +211,8 @@ class Rollout:
                 require(executable.is_file(), "Missing migration bundle")
                 callback = partial(rehearsal.rehearse, executable=executable)
             receipt["media"] = media(dirs["api"], backup / "api")
+            receipt["quota"], queued = quota(dirs["api"], backup)
+            require(not (db["pending"] and queued), "Legacy submission still queued")
             receipt["verifiedDump"] = recovery.snapshot(cnf, self.target.database, backup, db["charset"],
                                                         db["collation"], on_restore=callback)
             if callback:
@@ -207,6 +258,10 @@ class Rollout:
                            previous=plan["history"], pending=plan["pending"], baseline=plan,
                            manifest=env["MANIFEST_SHA"], mode=plan["mode"])
             if self.api:
+                self.state["freezeStarted"] = time.time()
+                self.save("preparing recovery")
+                print("::notice title=Staging maintenance::Freezing writes. Verify completion and check the operation lock if interrupted.", flush=True)
+                drain(dirs["api"], self.marker, plan["history"])
                 stop(dirs["api"], target, self.marker)
                 self.snapshot(dirs, manifest, tree, receipt)
         deploy.seal(self.backup, self.work, receipt, env)
@@ -282,6 +337,8 @@ class Rollout:
                     dirs["api"].remove_marker("app_offline.htm", self.marker)
                     deploy.browser.cache_clear()
                     deploy.smoke(target, dict(manifest, verifyContract=True), tree, e["STAGING_GATE_KEY"], api_only=True)
+                    if manifest["migrations"] == rehearsal.HISTORY:
+                        verify_job_freeze(target, e["STAGING_GATE_KEY"])
             with self.timer("verification"):
                 self.verify_pair(tree if "web" in self.selected else self.backup, components, manifest["migrations"])
                 if plan.get("worker"):
@@ -293,13 +350,17 @@ class Rollout:
                 require(db["applied"] == manifest["migrations"] and not db["pending"] and db["database"] == target.database,
                         "Final database history mismatch")
                 if self.api:
-                    if not plan["pending"]:
+                    if plan["pending"]:
+                        rehearsal.verify_live(cnf, receipt["registrationRehearsal"], upgraded=True)
+                    else:
                         require(businesses(cnf) == receipt["business"], "Frozen business data changed")
+                    require(quota(dirs["api"])[0] == receipt["quota"], "Quota ledger changed during freeze")
                     require(media(dirs["api"], tree.parent / "post") == receipt["media"], "Media changed during freeze")
                 for p in PARTS:
                     require(sha(dirs[p].read(RECORD)) == components[p]["inventory"], "Final inventory changed")
                 require(dirs["web"].read(LOCK) == self.lock, "Operation lock lost")
             doc = dict(receipt, candidate=e["GITHUB_SHA"], components=components, history=db["applied"],
+                       externalJobsOnly=plan["externalJobsOnly"],
                        contract=manifest["contract"], retained=retained, smoke="passed", seconds=self.state["seconds"],
                        verifiedAt=datetime.now(timezone.utc).isoformat(), backupArtifact=e["RECOVERY_ARTIFACT_ID"])
             # Bound history to a single predecessor. No cookies, connection strings or file contents.
@@ -366,7 +427,8 @@ class Rollout:
 
 
 def execute(action):
-    mail = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("Email__") and os.environ[k]}
+    mail = {k: os.environ.pop(k) for k in list(os.environ)
+            if k.startswith(("Email__", "MailKeys__", "Notifications__")) and os.environ[k]}
     stripe = os.environ.pop("STRIPE_TEST", None)
     job = Rollout(dict(os.environ), mail, stripe)
     if action == "prepare":

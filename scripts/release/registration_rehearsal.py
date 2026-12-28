@@ -88,6 +88,9 @@ def validate_plan(plan):
 
 def check_upgrade(query):
     require(migration_history(query) == HISTORY, "Unexpected upgraded migration history")
+    require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
+                  "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Registrations' AND COLUMN_NAME='Language'").strip()
+            == b"varchar(2)\tYES\tutf8mb4_0900_bin", "Wrong registration language definition")
     require(query("SELECT COUNT(*) FROM Registrations WHERE Language IS NOT NULL").strip() == b"0",
             "Historical registration language was rewritten")
     for table in sorted(NEW_TABLES):

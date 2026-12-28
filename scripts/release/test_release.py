@@ -122,6 +122,9 @@ class ProtectionTests(unittest.TestCase):
             self.assertNotIn(old, workflow)
         self.assertNotIn("SMTP_PASSWORD_STAGING", before + rest + after)
         self.assertEqual(staging.count("secrets.SMTP_PASSWORD_STAGING"), 1)
+        for name in ("MAIL_PROOF_KEY_STAGING", "MAIL_PREVIOUS_KEY_STAGING", "NOTIFICATION_TRIGGER_KEY_STAGING"):
+            self.assertNotIn(name, before + rest + after)
+            self.assertEqual(staging.count("secrets." + name), 1)
 
     def test_browser_runtime_and_local_maps_configuration_are_excluded_from_candidates(self):
         for part in bundle.PARTS:
@@ -294,12 +297,15 @@ class CandidateTests(unittest.TestCase):
         output = self.root / MAIL_FILE
         command = ["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"), "seal-staging-mail",
                    self.manifest["release"], str(output)]
-        env = dict(os.environ, JWT_KEY="s" * 48, Email__Mode="StagingSmtp", Email__Password="fixture-only-do-not-log")
-        for valid in (False, True):
-            run = subprocess.run(command, env=env if valid else dict(env, Email__Password=""), capture_output=True)
+        env = dict(os.environ, JWT_KEY="s" * 48, Email__Mode="StagingSmtp", Email__Password="fixture-only-do-not-log",
+                   MailKeys__Current="p"*64, Notifications__TriggerKey="t"*64, Notifications__ExternalOnly="true")
+        for override in (dict(Email__Password=""), dict(MailKeys__Current=""), dict(Notifications__TriggerKey="p"*64), {}):
+            valid = not override
+            run = subprocess.run(command, env=dict(env, **override), capture_output=True)
             self.assertEqual(valid, run.returncode == 0)
             self.assertEqual(valid, output.exists())
-            self.assertNotIn(env["Email__Password"].encode(), run.stdout + run.stderr + (output.read_bytes() if valid else b""))
+            for name in ("Email__Password", "MailKeys__Current", "Notifications__TriggerKey"):
+                self.assertNotIn(env[name].encode(), run.stdout + run.stderr + (output.read_bytes() if valid else b""))
 
     def setUp(self):
         self.candidate = Path(os.environ["TEST_CANDIDATE"]).resolve()

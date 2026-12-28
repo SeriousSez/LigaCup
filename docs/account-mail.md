@@ -4,9 +4,19 @@
 
 The candidate stores delivery intent and encrypted proofs in the application database. The shared staging quota ledger now reserves at each submission, including a retry. The session, proof and recipient checks remain in force. Password and completed address changes generate separate security notices. Staging testmail still requires a single pickup by the initiating session. Operational history excludes account proofs and guest recovery. Keep the existing authenticated sender, TLS and credential runbook below.
 
-## Installed staging baseline · LIGA-MAIL1-R2
+## LIGA6C staging cutover
 
-The following audit, queue behavior and browser guide describe the installed implementation before LIGA6C. No hosted change accompanied this local review.
+Ordinary account mail continues through the existing authenticated sender. The guarded staging release seals separate environment secrets `MAIL_PROOF_KEY_STAGING` and `NOTIFICATION_TRIGGER_KEY_STAGING` alongside the SMTP settings. They supply the equivalents of `MailKeys__Current` and `Notifications__TriggerKey` without changing the installed IIS policy. Generate independent random 32-byte values in protected custody. Preserve the signing root, the mail keys and encrypted recovery artifacts separately. The trigger operator needs only the gate and trigger credentials. Keep all keys out of workflow inputs, reports, URLs and command arguments. The public application package has none of them.
+
+The staging API release requires both dedicated keys. Local or legacy configuration can use the purpose-derived signing-root fallback. For rotation retain the old proof key in `MAIL_PREVIOUS_KEY_STAGING` and set a fresh current key, then reseal in a protected API release. Verify a queued proof after replacement and retain previous custody through proof expiry and the backup horizon. Never rotate the signing root as a shortcut. See the [compromise and rotation procedure](reviews/LIGA6C-transactional-mail.md#proof-custody-and-recovery).
+
+Database intent replaces the old memory queue. A reserved synthetic account proof stays encrypted until its single session-bound pickup or expiry. Synthetic business destinations have no pickup. Keep business SMTP, hosted guest recovery and automatic history deletion off. A contact marked verified by an owner still needs separate evidence of mailbox control for private mail. No historical messages or receipts are created on upgrade. Preserve the ledger and its initialized marker across releases. Each actual submission attempt, including a retry, consumes budget. The additional organization limit is 16 per hour. See [attempts, retries and uncertainty](reviews/LIGA6C-transactional-mail.md#delivery-and-interruptions).
+
+For guest acceptance, obtain approval for an actual controlled mailbox first. Use an isolated guest entry, start simulation and close its tab. Request access with the original contact and reference, open the real link in a second gated profile and close it without confirming. Reopen, confirm once, verify the scope, invalidate old access and replay, and safely resume without a duplicate. Repeat negative, expiry, contact-change and concurrent checks before considering ordinary enablement. No operator bypass or account session is part of recovery.
+
+## Historical baseline · LIGA-MAIL1-R2
+
+The following audit, queue behavior and browser guide describe the implementation before LIGA6C. The cutover notes above supersede the memory queue, reservation timing and key configuration below.
 
 ## What changed
 

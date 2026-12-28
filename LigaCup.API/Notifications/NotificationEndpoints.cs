@@ -19,7 +19,8 @@ internal static class NotificationEndpoints
         app.MapPost("/api/internal/jobs/{job}", async (string job, HttpContext h, NotificationJobs jobs, TimeProvider time, CancellationToken ct) =>
         {
             h.Response.Headers.CacheControl = "private, no-store";
-            if (!NotificationJobs.Signed(h.Request, job, time.GetUtcNow(), app.Configuration["Notifications:TriggerKey"], out var stamp))
+            var key = app.Services.GetRequiredService<StagingMailPolicy>().Settings.TriggerKey ?? app.Configuration["Notifications:TriggerKey"];
+            if (!NotificationJobs.Signed(h.Request, job, time.GetUtcNow(), key, out var stamp))
                 return Results.StatusCode(403);
             return await jobs.Run(job, stamp, ct) ? Results.NoContent() : Results.Conflict();
         }).WithMetadata(new RequestSizeLimitAttribute(0)).RequireRateLimiting("jobs").ExcludeFromDescription();

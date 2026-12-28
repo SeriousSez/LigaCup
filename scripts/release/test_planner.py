@@ -90,12 +90,35 @@ class PlanTests(unittest.TestCase):
             (front/"api.ts").write_text("fetch('/api/new')")
             self.assertEqual(mode(commit()), "coordinated")
 
+    def test_crest_first_embedded_on_upgrade(self):
+        project = "LigaCup.API/LigaCup.API.csproj"
+        def git(*args, **kwargs):
+            cmd = args[0]
+            if cmd[1] == "rev-parse":
+                return cmd[-1][:40].encode()
+            if cmd[1] == "ls-tree":
+                return ("100644 blob same\t" + planner.CREST + "\0").encode()
+            self.assertEqual(cmd[1], "show")
+            return (planner.CREST if cmd[-1] == NEW + ":" + project else "").encode()
+        self.addCleanup(planner.inputs.cache_clear)
+        planner.inputs.cache_clear()
+        with patch("planner.subprocess.check_output", side_effect=git), patch("planner.subprocess.run") as grep:
+            grep.return_value.returncode = 0
+            grep.return_value.stdout = b""
+            self.assertEqual(planner.fingerprint(planner.inputs(OLD)), CONTRACT)
+            self.assertEqual(planner.calculate(NEW, pair(), [])["mode"], "coordinated")
+            bad = pair()
+            bad["api"]["contract"] = planner.fingerprint(planner.inputs(NEW))
+            with self.assertRaisesRegex(ValueError, "Unverified installed contract"):
+                planner.calculate(NEW, bad, [])
+
     @patch("planner.inputs", return_value={})
     def test_pending_override_invalid_identity_and_rollback(self, _):
         prior = pair()
         self.assertEqual(planner.calculate(NEW, prior, ["X"])["mode"], "backend")
         self.assertEqual(planner.calculate(NEW, prior, [], force=True)["mode"], "full")
         self.assertEqual(planner.calculate(NEW, prior, [], maps_changed=True)["mode"], "frontend")
+        self.assertEqual(planner.calculate(NEW, prior, [], pump_changed=True)["mode"], "backend")
         self.assertFalse(planner.compatible({}, ""))
         for bad in ({}, dict(api=prior["api"]), dict(prior, api=dict(release="invalid", contract=CONTRACT)),
                     dict(prior, web=dict(release=RELEASE, contract="a"*64))):
@@ -255,6 +278,23 @@ class DisposableTests(unittest.TestCase):
         rollout.recovery.snapshot.assert_called_once()
         self.assertEqual({k:v for k,v in prior.items() if k != RECEIPT},
                          {k:v for k,v in deploy.files(self.web).items() if k != RECEIPT})
+
+    def test_quota_saved_only_in_encrypted_recovery_and_drift_stops_cutover(self):
+        lock, ledger = self.api/rollout.SENTINEL, self.api/rollout.LEDGER
+        lock.parent.mkdir(parents=True)
+        lock.write_bytes(b"\x01")
+        with self.assertRaises(ValueError):
+            rollout.quota(self.dirs["api"])
+        ledger.write_bytes(b'[{"Result":"Queued"}]')
+        self.assertTrue(rollout.quota(self.dirs["api"])[1])
+        ledger.write_bytes(b'[{"Result":"Accepted"}]')
+        job = self.prepare("backend")
+        self.assertEqual((job.backup/"runtime"/rollout.LEDGER).read_bytes(), ledger.read_bytes())
+        self.assertFalse((job.backup/"api"/rollout.LEDGER).exists())
+        ledger.write_bytes(b"[]")
+        with patch.object(job, "verify_pair"), self.assertRaisesRegex(ValueError, "Quota ledger changed"):
+            job.apply(self.tree, self.manifest)
+        self.assertTrue((self.api/"release-readonly.flag").exists())
 
     def rollback(self, mode):
         prior = {p:deploy.files(path) for p,path in [("web",self.web),("api",self.api)]}

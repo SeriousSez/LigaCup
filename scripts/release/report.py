@@ -1,6 +1,7 @@
 """Print non-secret evidence even if apply or automatic recovery failed."""
 import json
 import os
+import time
 from pathlib import Path
 
 
@@ -28,6 +29,12 @@ def main():
                   "- Compatibility, readiness, file checks and gated browser probes passed.", sep="\n", file=out)
         else:
             print("Release not certified. Last phase · " + doc["phase"], file=out)
+            print("::error title=Staging requires review::Release not certified. Verify write freeze and operation lock before further action.")
+        if "freezeStarted" in state:
+            elapsed = int(time.time() - state["freezeStarted"])
+            print(f"- Time since maintenance started at report time · {elapsed} s", file=out)
+            if elapsed >= 600:
+                print("::warning title=Prolonged staging maintenance::Over ten minutes since freeze began. Check the release receipt and availability.")
         for key, seconds in (doc.get("seconds") or {}).items():
             print(f"- {key} · {seconds:.2f} s", file=out)
 

@@ -105,9 +105,12 @@ def read_state(dirs, env, target, db, lock=None, offline=False):
                 require(json.loads(data) == dict(environment="Staging", release=item["release"], migration=db["applied"][-1])
                         and (transition or headers.get("X-LigaCup-Contract") == item["contract"]), "Wrong live staging API")
                 worker = headers.get("X-LigaCup-Worker")
+    external_only = env.get("EXTERNAL_JOBS_ONLY") == "true"
     plan = planner.calculate(env["GITHUB_SHA"], components, db["pending"],
                              transition or env.get("FORCE_FULL") == "true",
-                             config.get("mapsBrowserKey", "") != env.get("MAPS_BROWSER_KEY", ""))
+                             config.get("mapsBrowserKey", "") != env.get("MAPS_BROWSER_KEY", ""),
+                             doc.get("externalJobsOnly", False) != external_only)
+    plan["externalJobsOnly"] = external_only
     plan.update(previous=components, history=db["applied"], receipt=sha(raw) if raw else None,
                 retained=doc.get("retained", {}))
     if plan["mode"] == "frontend" and worker:

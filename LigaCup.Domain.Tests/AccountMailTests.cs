@@ -42,6 +42,31 @@ public class AccountMailTests
     }
 
     [Fact]
+    public void StagingKeysSurviveSealedReleaseReplacementAndRejectOtherRootsAndEnvironments()
+    {
+        var mail = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var trigger = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var n = new Notification { EventKey = "event", Recipient = "fixture@example.test", Language = "da" };
+        using var config = new ConfigurationManager { ["Jwt:Key"] = Root };
+        MailProofs Worker(string release, string proof, string realm = "Staging")
+        {
+            var settings = new StagingMailSettings { ProofKey = proof, TriggerKey = trigger, ExternalOnly = true };
+            var bytes = settings.Seal(Root, release);
+            var loaded = StagingMailSettings.Open(bytes, Root, release);
+            Assert.True(loaded.TriggerKey == trigger && loaded.ExternalOnly);
+            var env = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = realm }).Environment;
+            return new MailProofs(env, config, new StagingMailPolicy(loaded, null));
+        }
+        Worker("first", mail).Protect(n, token);
+        Assert.True(token == Worker("replacement", mail).Open(n));
+        Assert.ThrowsAny<CryptographicException>(() => Worker("replacement", Root).Open(n));
+        Assert.ThrowsAny<CryptographicException>(() => Worker("replacement", mail, "Testing").Open(n));
+        Assert.Throws<InvalidOperationException>(() => Worker("replacement", trigger));
+        Assert.Throws<InvalidOperationException>(new StagingMailSettings { ExternalOnly = true }.Validate);
+    }
+
+    [Fact]
     public void MissingSecretsInvalidDestinationsAndUnsafeOverridesFailClosed()
     {
         new StagingMailSettings().Validate();

@@ -12,8 +12,9 @@ BOTH = frozenset(PARTS)
 MODES = {"full": PARTS, "coordinated": PARTS, "frontend": ("web",), "backend": ("api",), "none": ()}
 WEB = "ligacup-web/"
 CORE = WEB + "src/app/core/"
+CREST = WEB + "src/app/assets/liga-cup-logo.png"
 SHARED = (
-    "LigaCup.API/Notifications/", WEB + "src/app/assets/liga-cup-logo.png",
+    "LigaCup.API/Notifications/", CREST,
     "LigaCup.API/Payments/", "LigaCup.ApplicationService/Payments/",
     "LigaCup.ApplicationService/Contracts/", "LigaCup.ApplicationService/Mapping/",
     "LigaCup.ApplicationService/Services/ParticipationPricing.", "LigaCup.ApplicationService/Services/RequestValidation.",
@@ -74,6 +75,10 @@ def inputs(commit):
         if entry:
             value, path = entry.split("\t", 1)
             kind = classify(path, path in direct)
+            # Reproduce the installed fingerprint using that revision's resource
+            # bindings. Before TransactionalMail the crest belonged only to Angular.
+            if path == CREST and CREST.encode() not in git("show", commit + ":LigaCup.API/LigaCup.API.csproj"):
+                kind = "web"
             if kind != "ignore":
                 tree[path] = (kind, value)
     return tree
@@ -88,7 +93,7 @@ def compatible(components, contract):
                 all(x.get("contract") == contract for x in components.values()))
 
 
-def calculate(candidate, installed, pending, force=False, maps_changed=False):
+def calculate(candidate, installed, pending, force=False, maps_changed=False, pump_changed=False):
     current = inputs(candidate)
     contract = fingerprint(current)
     require(set(installed) == BOTH, "Missing component")
@@ -111,6 +116,8 @@ def calculate(candidate, installed, pending, force=False, maps_changed=False):
         reasons["api"].append("pending reviewed migration")
     if maps_changed:
         reasons["web"].append("browser configuration changed")
+    if pump_changed:
+        reasons["api"].append("notification polling configuration changed")
     if force:
         for part in PARTS:
             reasons[part].append("protected full deployment")

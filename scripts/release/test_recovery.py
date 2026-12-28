@@ -138,10 +138,12 @@ class ParticipationUpgradeTests(unittest.TestCase):
             def query(sql):
                 if "MigrationId" in sql:
                     return "\n".join(HISTORY if failure != "history" else HISTORY[1:]).encode()
+                if "COLUMN_TYPE" in sql:
+                    return b"varchar(2)\tYES\tutf8mb4_0900_bin" if failure != "language" else b"varchar(2)\tNO\tutf8mb4_0900_bin"
                 return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", *NEW_TABLES):
+        for name in ("history", "language", *NEW_TABLES):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 

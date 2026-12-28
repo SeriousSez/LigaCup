@@ -1,5 +1,15 @@
 # Product backlog
 
+## Phase 1 and Phase 2 delivery order
+
+1. **LIGA6C-INT** · Integrate the accepted mail system, rehearse and protect the populated upgrade, verify receipts, delivery boundaries, independent jobs and recovery. Stop for owner acceptance.
+2. **LIGA6E** · Contact form for interested clubs. This is the last entirely missing original Phase 1 feature. A club should be able to ask LIGA CUP to organize a tournament for it. Reuse the public Contact page, authorized organization contacts, the configured authenticated sender, bilingual templates, durable outbox, send limits and masked notification history. Keep organization enquiries separate from tournament contacts. Confirm the intake recipient and mailbox control before enabling delivery. No form is implemented in LIGA6C-INT.
+3. **LIGA8** · Public match-day experience with QR codes, pitch overview and live results.
+4. **LIGA9** · Mobile result entry for referees and helpers.
+5. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
+
+Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, LIGA5-GUIDES, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
+
 ## LIGA5-ACCOUNTS and R1 · accepted for staging integration
 
 - Public website signup includes a team creation step. The backend must enforce creation of at least one team for this workflow. Initial team creation requires no individual children's personal information.
@@ -34,7 +44,7 @@ The [owner guide](staging-participants.md#try-simulated-payments) covers the cur
 | --- | --- |
 | LIGA6B1 Stripe and LIGA6B2 direct Vipps MobilePay, each independently | In a separately approved test setup, scope non-interactive webhook access to the exact official provider callback. Keep the entire staging gate intact for this integration. Authenticate the provider-specific payload, merchant, realm and mode. Reject live events and mismatched references. Demonstrate duplicate and out-of-order delivery, restart-safe reconciliation of uncertain operations and zero real funds. |
 | LIGA6B3 unified checkout and LIGA6C notifications | Recover guest checkout securely by email beyond the original tab. Possession of a registration reference alone must reveal no financial information. Prove time-limited, scoped recovery and safe retries. Deliver durable transactional payment notifications and receipts. Schedule reconciliation independently of participant or organizer status requests and verify restart recovery. |
-| LIGA6D financial administration | Accept human-readable refund amounts formatted for Danish and English. Convert exactly to integer minor units internally. Organizers must never have to enter minor units. Verify explicit confirmation, authorization, refundable balance and audit history. Provide a reconciliation and resolution workspace and apply owner-approved refund and adjustment policies. |
+| Mandatory payment launch controls | Accept human-readable refund amounts formatted for Danish and English. Convert exactly to integer minor units internally. Verify explicit confirmation, authorization, refundable balance and audit history. Reconcile and resolve discrepancies and apply owner-approved refund and adjustment policies. The advanced LIGA6D workspace is deferred. |
 
 The configurable **15-minute checkout hold** is provisional. It is separate from any registration payment deadline. The owner still needs to approve both durations, refund eligibility, cancellation and withdrawal rules, external payment recording and who may make manual financial adjustments.
 
@@ -44,14 +54,14 @@ The owner accepted [LIGA6B3 and R1](reviews/LIGA6B3-unified-checkout.md) for sta
 
 The existing journal drives checkout, participant summaries and owner filtering. Preserve server-side method eligibility, provider versions, the independent 15-minute hold and the separate sporting transfer. Confirmation stays manual unless the owner explicitly enables automatic confirmation for a tournament. Test cases do not qualify either external provider. Guest recovery is verified only with a disposable local mailbox.
 
-### LIGA6C · local owner review pending
+### LIGA6C-INT · local implementation accepted
 
-[Review daily operations, activation gates and the test record](reviews/LIGA6C-transactional-mail.md). The [Danish and English gallery](reviews/LIGA6C-gallery/index.html) covers mail, scoped receipts, print output, notification routes and masked history. The accepted staging database still ends at UnifiedCheckout. No new hosted release has been requested.
+[Daily operations and launch gates](reviews/LIGA6C-transactional-mail.md) · [Local bilingual examples](reviews/LIGA6C-gallery/index.html) · [Staging exercises](staging-participants.md)
 
-1. Approve the message catalogue, wording, receipt terminology, contact authorization, opt-in defaults, budgets, retry policy and retention proposal. Review the encrypted outbox and the protected scheduling design.
-2. Separately authorize the protected staging migration rehearsal, replacement and recovery exercise. Prove gated, independent job execution during IIS idle/recycle and test alert delivery. Keep production, external providers and hosted guest recovery disabled.
-3. Qualify narrowly approved real mailbox delivery, Hotmail placement and independent-device proof exchange before enabling hosted recovery. Revisit provider reconciliation with the approved Stripe and Vipps prerequisites. Obtain accounting and privacy review before commercial activation.
-4. Financial discrepancy resolution and the full organizer refund workspace remain LIGA6D. Contact forms, analytics, custom mail and marketing stay outside this milestone.
+1. Keep organizer subscriptions opt-in. Five automatic submissions, one eligible manual retry, 48 hours of general relevance and shorter proof lifetimes apply. Keep Danish fallback, Copenhagen mail dates and informational receipts. No automatic history deletion. Review 90 days separately and preserve the journal and receipts.
+2. Qualify an independent timer through IIS inactivity and replacement. Test missed-run and prolonged-freeze alerts, key rotation, restore compatibility and incident ownership. Signed manual calls alone cannot establish unattended service.
+3. Qualify actual approved mailboxes, native clients, physical devices and independent-browser guest recovery. Keep business SMTP and guest recovery disabled until qualified and explicitly enabled. Staging uses simulation exclusively. Production email and payments remain disabled.
+4. Require privacy and processor agreements, legal business identity, CVR and VAT information, accounting and receipt review, merchant approval, payment deadlines, reservation duration, cancellation and refund policies, and explicit production approval.
 
 ### Team manager invitations
 

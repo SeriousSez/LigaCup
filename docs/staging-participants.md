@@ -1,6 +1,13 @@
 # Participant testing on staging
 
-**Local review only** · [LIGA6C gallery and owner exercises](reviews/LIGA6C-transactional-mail.md#owner-review) cover receipts, mail history and preferences. Staging remains on the accepted UnifiedCheckout scope. Keep using the original checkout tab there. No new mail testing, integration or external delivery is authorized by this guide.
+**LIGA6C owner exercises** · Use your own isolated test tournament and synthetic data. The [local gallery](reviews/LIGA6C-gallery/index.html) previews messages. Staging business email and guest recovery remain off pending real mailbox qualification. Account mail has a separate route. Keep the original guest tab open.
+
+## Dansk · konto og tilmelding
+
+1. Åbn [staging](https://staging.ligacupfodbold.dk/) med den sædvanlige adgangskode. Vælg **Log ind → Opret konto**. Brug en unik adresse under `example.test` til denne test, opret et hold og vælg en ny adgangskode. Brug kun opdigtede oplysninger.
+2. Vælg **Åbn testmail** i samme browser og tryk **Bekræft e-mail**. Selve åbningen af linket bekræfter ikke kontoen. Log ind første gang i den browser, hvor du bekræftede adressen. Ved almindelig brug med egen rigtig adresse skal du tjekke indbakke og uønsket mail. Vent mindst et minut, før du beder om en ny mail.
+3. Find dit teststævne i oversigten. Vælg hold og række, udfyld kontaktoplysningerne og kontrollér pris og plads. Brug **Send tilmelding** uden onlinebetaling eller følg betalingsguiden nedenfor.
+4. Afprøv ventelisten i en række med én plads og venteliste slået til. Besæt pladsen, tilmeld et andet hold med samtykke til venteliste og frigiv pladsen. Tjek tilbud og frist under **Mine tilmeldinger**. Acceptér eller afslå én gang. Tjek den nye status hos arrangøren.
 
 Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging password. Access lasts eight hours and the API session is tied to the installed API release. A frontend update keeps that session. After an API release or expired session, open [staging login](https://staging.ligacupfodbold.dk/staging-login.aspx) again and reload any older tabs. Signup, registration, waiting lists and organizer management are available whenever the site is running. No activation workflow, email list or tournament list is required.
 
@@ -38,6 +45,22 @@ On mobile, open **Show order summary** to inspect the teams, reference and fees.
 
 The default hold is 15 minutes. Try **Cancel checkout** and retry. Under **Advanced testing**, try failure or **Authorize only**. Use **Approve test payment** to capture an authorization. After **Interrupt response**, check status before trying again. Owners can simulate refunds in team details. A partial refund of 1,000 minor units is DKK 10.00. Refunds leave confirmation unchanged.
 
+### Dansk · kvitteringer og mailhistorik
+
+1. Vælg den gennemførte testbetaling under **Mine tilmeldinger**. Åbn **Kvittering** i betalingshistorikken. Tjek reference, hold, valuta, beløb, restbeløb og status på betalingstidspunktet. Vælg udskrivning og derefter printer eller **Gem som PDF**. Kvitteringen er til orientering og er ikke en momsfaktura.
+2. Som ejer åbner du holdets betalingsdetaljer under **Holdtilmeldinger**. Prøv først en mindre testrefundering og derefter resten. Testfeltet bruger øre for DKK, så 1000 svarer til 10,00 kr. Åbn hver ny kvittering som deltager og sammenlign den oprindelige kvittering efter begge refunderinger. Den og pladsbekræftelsen skal være uændrede.
+3. Gå til **Mailadresser → Interne beskeder**. Ingen modtagere er valgt fra starten. Tilføj aktive testkontakter til drift, tilmelding eller betaling. Markeringen som bekræftet er ejerens oplysning. Den beviser ikke adgang til en rigtig postkasse. Brug ingen rigtige adresser til disse forsøg.
+4. Vælg sprog og modtagere for tilmeldinger, betalinger og afvigelser. Tryk **Gem beskeder**. Vælg ét stævne, fjern **Brug organisationens valg** og gem uden modtagere for at slå interne beskeder fra dér. Slå arven til igen og gem. Offentlige kontaktadresser ændres ikke.
+5. Vælg **Opdater** i **Mailhistorik**. Sammenlign hændelser, maskerede adresser og status. **SyntheticOnly** betyder, at der ikke er sendt en rigtig mail. Tilmeldinger, betalinger og pladser kontrolleres i selve tilmeldingen. Gæsteadgang via mail og udsendelse af tilmeldings- og betalingsmails er slået fra.
+
+### English · receipts and notification history
+
+1. Open a completed test payment in **My registrations**. Select **Receipt** in payment history. Check the reference, team, currency, amount, balance and posting-time participation status. Print to a printer or choose **Save as PDF** in the browser. This informational receipt is not a VAT invoice.
+2. As owner open the payment details under **Team registrations**. Simulate a partial refund and then refund the balance. As participant open each refund receipt and reopen the first receipt after each refund. The original snapshot and the confirmed place should remain unchanged.
+3. Open **Email addresses → Organizer notifications**. Subscriptions start empty. Add active operational, registration or payment test contacts using only reserved addresses. Marking a contact verified records your assertion. Verify real mailbox control separately before using a private financial recipient.
+4. Select language and recipients for registrations, payments and discrepancies. Choose **Save notifications**. Select a tournament, clear **Use organization defaults** and save with no recipients to mute internal notices there. Select the checkbox again and save to restore inheritance. Public contact information is separate.
+5. Select **Refresh** in **Notification history**. Check masked recipients, references, times, status and attempts. **SyntheticOnly** means no external submission. Check registration, payment and participation in the registration itself. For a waiting-list offer, fill a one-place category, queue another team with consent, release the place and check **My registrations**. Review the expiry and accept or decline once.
+
 ## Finding a tournament
 
 In **Mine hold / My teams**, choose **Find stævner til dette hold / Find tournaments for this team**. You can also pick any active team in the [directory](https://staging.ligacupfodbold.dk/staevner/oversigt). Change any filter or clear all to return to the full list. These preferences never determine who may register.
@@ -50,7 +73,7 @@ The staging password alone cannot recover another tester's account. Use a privat
 
 Ordinary browsers request real transactional mail for valid non-synthetic addresses. An acknowledgement does not prove delivery. Wait a minute before resending. The address-change message follows the new address. Real links are never available in private testmail, even if SMTP fails.
 
-The installed account version keeps synthetic messages encrypted in bounded worker memory. The local LIGA6C candidate moves that protection into the database and keeps the same pickup restriction. Only the requesting staging session can pick a message up, once, within ten minutes. Reset links expire after ten minutes. Initial verification needs an explicit click. Changing the email address still requires the current password when requesting and confirming the change. Keep credentials, cookies and links out of logs, traces and screenshots. See [account email](account-mail.md) for domains, sending limits and delivery checks.
+LIGA6C encrypts queued proofs in the database. Only the requesting staging session can pick a synthetic message up, once, within ten minutes. Reset links expire after ten minutes. Initial verification needs an explicit click. Changing the email address still requires the current password when requesting and confirming the change. Keep credentials, cookies and links out of logs, traces and screenshots. See [account email](account-mail.md) for domains, sending limits and delivery checks.
 
 ## Release boundary
 
