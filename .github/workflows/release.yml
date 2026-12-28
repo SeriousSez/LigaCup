@@ -18,7 +18,7 @@ on:
       registration_operation:
         description: Protected staging registration operation
         type: choice
-        options: [preflight, compare, cleanup, files, source-owner]
+        options: [preflight, compare, cleanup, files, source-owner, verify-frozen]
         default: preflight
       installed_release:
         description: Exact installed release for staging upgrade or registration maintenance
@@ -152,6 +152,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Require the approved staging commit and migration
         env:
@@ -215,6 +216,43 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
         run: python scripts/release/staging_registration_ops.py
+      - name: Fetch the exact tested candidate from the interrupted run
+        if: inputs.registration_operation == 'verify-frozen'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52166757994'
+          artifact-ids: '17999172151'
+          path: candidate
+          merge-multiple: true
+      - name: Fetch its encrypted recovery point and failure record
+        if: inputs.registration_operation == 'verify-frozen'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52166757994'
+          artifact-ids: '18000160185,17999602929'
+          path: incident
+          merge-multiple: true
+      - name: Verify the original frozen pair and reconcile only its signed receipt
+        if: inputs.registration_operation == 'verify-frozen'
+        env:
+          INSTALLED_RELEASE: ${{ inputs.installed_release }}
+          VERIFIED_RECOVERY: ${{ vars.STAGING_VERIFIED_RECOVERY }}
+          REGISTRATION_DATA_DIGEST: ${{ vars.STAGING_REGISTRATION_DATA_DIGEST }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
+          PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
+          MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_STAGING_API_KEY || secrets.GOOGLE_MAPS_API_KEY }}
+          JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+        run: python scripts/release/verify_frozen.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: registration-${{ inputs.registration_operation }}-${{ github.run_id }}-${{ github.run_attempt }}

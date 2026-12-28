@@ -193,7 +193,9 @@ def smoke(target, manifest, tree, gate, api_only=False):
         availability = "/api/account/availability"
         require(get(target.api, availability)[0] == 403, "Staging account gate missing")
         code, data, _ = get(target.api, availability, gate)
-        require(code == 200 and json.loads(data) == {"enabled": True, "staging": True},
+        flags = json.loads(data) if code == 200 else {}
+        require(isinstance(flags, dict) and set(flags) == {"enabled", "staging", "guestRecovery"}
+                and flags["enabled"] is True and flags["staging"] is True and flags["guestRecovery"] is False,
                 "Protected staging participant access unavailable")
     if api_only:
         return

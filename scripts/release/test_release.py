@@ -52,6 +52,31 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_staging_smoke_requires_participants_and_disabled_guest_recovery(self):
+        target = Target("Staging")
+        flags = dict(enabled=True, staging=True, guestRecovery=False)
+        manifest = dict(release="test", migrations=rehearsal.HISTORY)
+        ready = dict(environment="Staging", release="test", migration=rehearsal.HISTORY[-1])
+
+        def check(body, code=200):
+            def http(host, path, gate=None):
+                if not gate:
+                    return 403, b"", {}
+                if path == "/api/ready":
+                    return 200, json.dumps(ready).encode(), {"X-Robots-Tag": "noindex"}
+                self.assertEqual(path, "/api/account/availability")
+                return code, json.dumps(body).encode(), {}
+            with patch.object(deploy, "get", side_effect=http):
+                deploy.smoke(target, manifest, None, "test", api_only=True)
+
+        check(flags)
+        for invalid in (dict(enabled=True, staging=True), dict(flags, enabled=False), dict(flags, staging=False),
+                        dict(flags, guestRecovery=True), dict(flags, guestRecovery=0), dict(flags, extra=True)):
+            with self.subTest(invalid=invalid), self.assertRaises(bundle.ReleaseError):
+                check(invalid)
+        with self.assertRaises(bundle.ReleaseError):
+            check(flags, 403)
+
     def test_stripe_keys_are_excluded_from_release_and_non_staging_targets(self):
         from unittest.mock import Mock
         from rollout import STRIPE_FILE
@@ -378,7 +403,7 @@ class CandidateTests(unittest.TestCase):
                         return 200, json.dumps(dict(environment=target.env, migration=env["APPROVED_MIGRATION"],
                                                     release=(api / "release-id.txt").read_text())).encode(), headers
                     if path == "/api/account/availability" and target.env == "Staging":
-                        return 200, b'{"enabled":true,"staging":true}', headers
+                        return 200, b'{"enabled":true,"staging":true,"guestRecovery":false}', headers
                     self.assertEqual(path, "/api/tournaments")
                     return 200, b"[]", headers
                 return 200, (web / (path.lstrip("/") or "index.html")).read_bytes(), headers
