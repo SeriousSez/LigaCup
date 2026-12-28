@@ -58,6 +58,7 @@ public class LigaCupContext : DbContext
     public DbSet<RegisteredTeam> RegisteredTeams => Set<RegisteredTeam>();
     public DbSet<CommercialListing> Listings => Set<CommercialListing>();
     public DbSet<OrganizationContact> Contacts => Set<OrganizationContact>();
+    public DbSet<ClubEnquiry> Enquiries => Set<ClubEnquiry>();
     public IQueryable<Tournament> PublishedTournaments => Tournaments.Where(t => Listings.Any(l => l.TournamentId == t.Id && l.Publication == PublicationState.Published) && Organizations.Any(o => o.Id == t.OrganizationId && o.IsActive));
 
     public DbSet<Tournament> Tournaments => Set<Tournament>();
@@ -77,7 +78,14 @@ public class LigaCupContext : DbContext
     {
         CommercialModel.Configure(modelBuilder);
         PaymentModel.Configure(modelBuilder);
+        var enquiry = modelBuilder.Entity<ClubEnquiry>();
+        enquiry.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        enquiry.HasIndex(e => new { e.OrganizationId, e.RequestDigest }).IsUnique();
+        enquiry.HasIndex(e => new { e.OrganizationId, e.ContentDigest, e.CreatedUtc });
+        enquiry.HasIndex(e => new { e.OrganizationId, e.Status, e.CreatedUtc });
+        enquiry.HasIndex(e => new { e.OrganizationId, e.CreatedUtc });
         var mail = modelBuilder.Entity<Notification>();
+        mail.HasIndex(n => n.EnquiryReference);
         mail.HasIndex(n => n.EventKey).IsUnique();
         mail.HasIndex(n => new { n.State, n.NextUtc });
         mail.HasIndex(n => new { n.OrganizationId, n.CreatedUtc });

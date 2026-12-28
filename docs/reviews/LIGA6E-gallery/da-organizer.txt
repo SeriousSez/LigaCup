@@ -1,0 +1,19 @@
+Ny henvendelse fra Engløkken IF · E7D2EF409694ED24BE7ED955
+
+Emne  ·  Arrangering af fodboldstævne
+Kontaktperson  ·  Lou Holm
+E-mail  ·  da@example.test
+Telefon  ·  +45 12 34 56 78
+By eller område  ·  Sundby
+Ønsket dato  ·  2027-05-22
+Antal hold  ·  24
+Aldersgrupper  ·  U11, U12
+Spillested  ·  Udendørs
+
+Besked fra klubben
+> Vi vil gerne samle lokale klubber til en dag med korte kampe.
+> Kan vi bruge to baner?
+Åbn henvendelser
+https://review.example.test/admin/org/enquiries
+
+LIGA CUP

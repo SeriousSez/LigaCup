@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 interface Contact { id:number; email:string; purpose:string }
-interface Choice { contactId:number; registrations:boolean; payments:boolean; exceptions:boolean }
+interface Choice { contactId:number; registrations:boolean; payments:boolean; exceptions:boolean; enquiries:boolean }
 interface Preference { tournamentId:number; version:number; inherit:boolean; language:string; routes:Choice[] }
 interface Notice {
  id:string; tournamentId:number; registrationId:number; kind:string; recipient:string; state:string; retry:boolean;
@@ -17,6 +17,8 @@ interface Settings {
  tournaments:{id:number;name:string}[]; contacts:Contact[]; preferences:Preference[]; history:Notice[];
 }
 const labels:Record<string,[string,string]>={
+ ClubEnquiry:['Klubhenvendelse','Club enquiry'],EnquiryAcknowledgement:['Kvittering for henvendelse','Enquiry acknowledgement'],
+ SyntheticOnly:['Kun testadresse','Synthetic address only'],PolicyBlocked:['Udsendelse deaktiveret','Delivery disabled'],Superseded:['Ikke længere aktuel','No longer current'],
  Registration:['Tilmelding','Registration'], Waiting:['Venteliste','Waiting list'], Offer:['Pladstilbud','Place offer'],
  OfferAccepted:['Plads accepteret','Offer accepted'],OfferDeclined:['Plads afslået','Offer declined'],
  OfferExpired:['Tilbud udløbet','Offer expired'],Confirmed:['Plads bekræftet','Participation confirmed'],
@@ -49,8 +51,13 @@ const labels:Record<string,[string,string]>={
       <label class="check"><input type="checkbox" [(ngModel)]="rule.inherit">{{tr('Brug organisationens valg','Use organization defaults')}}</label>
     }
     @if(!rule.inherit){
+      @if(!rule.tournamentId){<p>{{tr('Til klubhenvendelser skal du vælge en bekræftet driftsadresse. Den modtager også generelle spørgsmål fra hjemmesiden.',
+        'Choose a verified operational address for club enquiries. It also receives general enquiries from the website.')}}</p>}
       @for(c of d.contacts;track c.id;let pos=$index){
        <div class="contact"><strong>{{c.email}}</strong>
+         @if(!rule.tournamentId && c.purpose==='Operational'){
+          <label class="check"><input type="checkbox" [(ngModel)]="rule.routes[pos].enquiries">{{tr('Klubhenvendelser','Club enquiries')}}</label>
+         }
          @if(c.purpose!=='Payment'){<label class="check"><input type="checkbox" [(ngModel)]="rule.routes[pos].registrations">{{tr('Tilmeldinger og afbud','Registrations and cancellations')}}</label>}
          @if(c.purpose!=='Registration'){
           <label class="check"><input type="checkbox" [(ngModel)]="rule.routes[pos].payments">{{tr('Betaling og refundering','Payments and refunds')}}</label>
@@ -73,10 +80,10 @@ const labels:Record<string,[string,string]>={
   @for(n of history();track n.id){
     <div class="event">
      <div><strong>{{label(n.kind)}}</strong> · {{n.recipient}}
-       <small>{{name(n.tournamentId)}} · #{{n.registrationId}} · {{n.createdUtc|date:'short':undefined:i.locale()}}</small></div>
+       <small>@if(n.registrationId){ {{name(n.tournamentId)}} · #{{n.registrationId}} · }{{n.createdUtc|date:'short':undefined:i.locale()}}</small></div>
      <div><span [class.warn]="n.failure">{{n.state==='Cancelled'?tr('Annulleret','Cancelled'):label(n.state)}}</span>
       <small>{{tr('Forsøg','Attempts')}} {{n.attempts}} @if(n.lastUtc){ · {{n.lastUtc|date:'short':undefined:i.locale()}} }</small>
-      @if(n.failure){<small>{{n.failure}}</small>}
+      @if(n.failure){<small>{{label(n.failure)}}</small>}
       @if(n.retryUtc){<small>{{tr('Næste forsøg','Next attempt')}} {{n.retryUtc|date:'short':undefined:i.locale()}}</small>}
       @if(n.retry){<button class="outlined" [disabled]="dirty() || busy()" (click)="retry(n.id)">{{tr('Prøv igen','Retry')}}</button>}
      </div>
@@ -88,7 +95,7 @@ const labels:Record<string,[string,string]>={
  .scope,.bar,.contact,.check{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
  .bar{justify-content:space-between}.scope label{flex:1 1 11rem;min-width:0}
  select{width:100%;padding:.75rem;border-radius:.5rem;border:1px solid var(--surface-line);color:inherit;background:white}
- .check{gap:.5rem;font-weight:500;flex-wrap:nowrap}.check input{width:1.15rem;height:1.15rem;accent-color:var(--forest)}
+ .check{gap:.5rem;font-weight:500;flex-wrap:nowrap;min-height:var(--tap)}.check input{width:1.15rem;height:1.15rem;accent-color:var(--forest)}
  .event,.contact{padding:1rem 0;border-top:1px solid var(--surface-line)}
  .event{display:grid;grid-template-columns:1.45fr 1fr;gap:1rem}.contact strong{width:100%}
  small{display:block;color:#506659;margin:.3rem 0}.event span{display:inline-block;background:#e4f4e3;color:#174733;font-size:.86rem;font-weight:700;border-radius:.4rem;padding:.3rem .6rem}
@@ -116,7 +123,7 @@ export class NotificationSettings{
    this.saved.set(false);
    const p=d.preferences.find(x=>x.tournamentId===id);
    this.rule={tournamentId:id,version:p?.version??0,inherit:p?.inherit??id!==0,language:p?.language??'da',
-     routes:d.contacts.map(c=>({...p?.routes.find(r=>r.contactId===c.id)??{contactId:c.id,registrations:false,payments:false,exceptions:false}}))};
+     routes:d.contacts.map(c=>({...p?.routes.find(r=>r.contactId===c.id)??{contactId:c.id,registrations:false,payments:false,exceptions:false,enquiries:false}}))};
    this.baseline=JSON.stringify(this.rule);
  }
  async load(path='',body:unknown={}){
@@ -127,6 +134,6 @@ export class NotificationSettings{
      this.reset(this.rule.tournamentId);this.saved.set(!!path);
    }catch{this.error.set(true);}finally{this.busy.set(false);}
  }
- save(){void this.load('/preferences/'+this.rule.tournamentId,{...this.rule,routes:this.rule.routes.filter(r=>r.registrations||r.payments||r.exceptions)});}
+ save(){void this.load('/preferences/'+this.rule.tournamentId,{...this.rule,routes:this.rule.routes.filter(r=>r.registrations||r.payments||r.exceptions||r.enquiries)});}
  retry(id:string){void this.load('/'+id+'/retry');}
 }

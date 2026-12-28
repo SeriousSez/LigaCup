@@ -60,7 +60,7 @@ internal static class NotificationEndpoints
             foreach (var r in input.Routes)
             {
                 var contact = await MailRoutes.Eligible(db, org).SingleOrDefaultAsync(c => c.Id == r.ContactId, ct);
-                if (contact == null || !MailRoutes.Allows(contact, r) || !AccountAddress.Valid(contact.Email))
+                if (contact == null || r.Enquiries && tournament != 0 || !MailRoutes.Allows(contact, r) || !AccountAddress.Valid(contact.Email))
                     return Results.BadRequest();
                 routes.Add(new(r, MailRoutes.Address(contact.Email)));
             }

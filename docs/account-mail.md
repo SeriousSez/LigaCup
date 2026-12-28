@@ -78,6 +78,10 @@ The owner received a LIGA CUP verification in Hotmail’s Junk folder. Message a
 
 Before launch, test both languages and every transactional template at approved external mailboxes. With permission, compare inbox and junk placement with the recipient’s Authentication-Results, alignment, selector and available filtering verdicts. Exclude action URLs, bodies, identifiers, credentials and personal information from evidence. Investigate with the provider if filtering persists. Keep production disabled pending review. R2 makes no DNS or provider changes.
 
+## LIGA6E · local enquiry review
+
+The [club enquiry workflow](reviews/LIGA6E.md) records the enquiry independently of mail. The organization owner can select **Club enquiries** on a verified operational address under the organization default. Neither public visibility nor tournament settings opt anyone in. Organizer notices use the existing transactional worker with an additional external delivery block. A visitor acknowledgement is only eligible for reserved synthetic addresses in local capture. Neither route uses the visitor as sender or Reply-To. The account proof, pickup, SMTP and signed job policies remain unchanged.
+
 ## Operational evidence
 
 Every gated 202 mail request, including an unknown, duplicate or throttled one, receives an independent random `X-LigaCup-Mail-Request` response header. It grants no access. There is no browser endpoint for status lookup. The protected staging file audit can take up to three comma-separated request IDs in `mail_ids` to return only ordered, sanitized outcomes. Use the exact installed API release and reviewed staging revision. An unconfirmed result does not identify a cause. SMTP acceptance alone cannot establish inbox delivery. Never record authorization headers, message bodies, SMTP transcripts or account action links.

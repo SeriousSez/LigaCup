@@ -63,6 +63,7 @@ var registrationLaunch = RegistrationLaunch.From(builder.Environment, builder.Co
 builder.Services.AddSingleton(registrationLaunch);
 builder.AddPayments();
 builder.Services.AddRegistrationLimits();
+builder.Services.AddSingleton(new PublicWebsite(builder.Configuration.GetValue("Website:OrganizationId", 1)));
 builder.Services.AddSingleton(StagingMailPolicy.Load(builder.Environment, accounts, builder.Configuration, releaseId));
 builder.Services.AddSingleton<IAccountSmtp, AccountSmtp>();
 builder.Services.AddHttpContextAccessor();
@@ -247,6 +248,7 @@ app.MapAccounts();
 app.MapNotifications();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();
+app.MapEnquiries();
 app.MapRegistrationEndpoints();
 app.MapPayments();
 app.MapOrganizerEndpoints();

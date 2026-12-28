@@ -1,0 +1,73 @@
+@let w = words();
+@let locale = i.locale();
+@if (detail(); as item) {
+  <header class="page-head">
+    <h1 tabindex="-1">{{ item.club }}</h1>
+    <button class="outlined" [disabled]="busy()" (click)="list(page)">← {{ w.back }}</button>
+  </header>
+  <section class="panel">
+    <p class="meta">{{ w[item.type] }} · {{ w.arrived }} {{ item.createdUtc | date:'medium':undefined:locale }}</p>
+    <div class="tools">
+      <div class="field">{{ w.status }}
+        <app-select [label]="w.status" [options]="options()" [(ngModel)]="status" [disabled]="busy()" (ngModelChange)="saved.set(false)" />
+      </div>
+      <button class="primary" [disabled]="busy() || status === item.status" (click)="save(item)">{{ w.save }}</button>
+      @if (saved()) { <span role="status">{{ w.saved }}</span> }
+      @if (item.updatedUtc) { <small>{{ w.updated }} {{ item.updatedUtc | date:'short':undefined:locale }}</small> }
+    </div>
+    @if (error()) { <p role="alert">{{ w.stale }} <button class="outlined" (click)="open(item.reference)">{{ i.t().editing.reload }}</button></p> }
+    <h2>{{ w.contacts }}</h2>
+    <dl>
+      <div><dt>{{ w.name }}</dt><dd>{{ item.name }}</dd></div>
+      <div><dt>{{ w.email }}</dt><dd><a [href]="email(item.email)">{{ item.email }}</a></dd></div>
+      @if (item.phone) { <div><dt>{{ w.phone }}</dt><dd><a [href]="'tel:'+item.phone">{{ item.phone }}</a></dd></div> }
+      @if (item.area) { <div><dt>{{ w.area }}</dt><dd>{{ item.area }}</dd></div> }
+      <div><dt>{{ w.language }}</dt><dd>{{ item.language === 'en' ? 'English' : 'Dansk' }}</dd></div>
+      <div><dt>{{ w.reference }}</dt><dd>{{ item.reference }}</dd></div>
+    </dl>
+    @if (item.type === 'Tournament') {
+      <h2>{{ w.event }}</h2>
+      <dl>
+        <div><dt>{{ w.preferredDate }}</dt><dd>{{ (item.preferredDate | date:'mediumDate':undefined:locale) || w.undecided }}</dd></div>
+        <div><dt>{{ w.teams }}</dt><dd>{{ item.teams ?? w.undecided }}</dd></div>
+        <div><dt>{{ w.ages }}</dt><dd>{{ item.ages || w.undecided }}</dd></div>
+        <div><dt>{{ w.format }}</dt><dd>{{ item.format ? w[item.format] : w.undecided }}</dd></div>
+      </dl>
+    }
+    @if (item.message) { <h2>{{ w.message }}</h2><p class="message" [attr.lang]="item.language">{{ item.message }}</p> }
+  </section>
+} @else {
+  <header class="page-head"><h1 tabindex="-1">{{ w.inbox }}</h1></header>
+  <section class="panel">
+    <form class="tools" (ngSubmit)="list()">
+      <label>{{ w.search }}<input type="search" name="query" maxlength="200" [(ngModel)]="query" [disabled]="busy()"></label>
+      <div class="field">{{ w.status }}
+        <app-select name="status" [label]="w.status" [options]="filters()" [ngModel]="filter" [disabled]="busy()" (ngModelChange)="filter=$event; list()" />
+      </div>
+      <button type="submit" class="primary" [disabled]="busy()">{{ w.find }}</button>
+    </form>
+    @if (error()) { <p role="alert">{{ w.failed }} <button class="outlined" (click)="list()">{{ i.t().brand.retry }}</button></p> }
+    @if (results(); as result) {
+      @for (item of result.items; track item.reference) {
+        <div class="entry">
+          <div><strong>{{ item.club }}</strong><span>{{ item.name }}</span></div>
+          <div>{{ w[item.type] }}
+            <small>{{ item.area }}@if (item.preferredDate) { {{ item.area ? ' · ' : '' }}{{ item.preferredDate | date:'mediumDate':undefined:locale }} }
+              @if (item.teams) { {{ item.area || item.preferredDate ? ' · ' : '' }}{{ item.teams }} {{ locale === 'da' ? 'hold' : 'teams' }} }</small>
+          </div>
+          <div><small>{{ w.arrived }}</small>{{ item.createdUtc | date:'short':undefined:locale }}</div>
+          <span class="badge" [class.fresh]="item.status==='New'">{{ w[item.status] }}</span>
+          <button class="outlined" [attr.aria-label]="w.view+' · '+item.club" [disabled]="busy()" (click)="open(item.reference)">{{ w.open }} →</button>
+        </div>
+      } @empty { <p role="status">{{ w.none }}</p> }
+      @if (page || result.more) {
+        <div class="tools">
+          <button class="outlined" [disabled]="!page || busy()" (click)="list(page-1)">{{ w.previous }}</button>
+          <span>{{ w.page }} {{ page+1 }}</span>
+          <button class="outlined" [disabled]="!result.more || busy()" (click)="list(page+1)">{{ w.next }}</button>
+        </div>
+      }
+    }
+  </section>
+}
+@if (busy()) { <p role="status">{{ i.t().common.loading }}</p> }

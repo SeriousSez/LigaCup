@@ -43,6 +43,9 @@ public static class RegistrationEndpoints
     public static void AddRegistrationLimits(this IServiceCollection services) => services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy("enquiries", http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 8, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
         options.AddPolicy("sign-in", http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 40, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));

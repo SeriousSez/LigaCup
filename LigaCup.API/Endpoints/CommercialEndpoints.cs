@@ -211,8 +211,8 @@ public static class CommercialEndpoints
                 await db.PublishedTournaments.Where(t => t.OrganizationId == l.Tournament.OrganizationId).ToDictionaryAsync(t => t.Id, t => t.Slug, ct), await db.Teams.CountAsync(t => t.TournamentId == l.TournamentId, ct), launch.PublicEnabled,
                 await CategoryCapacity.Read(db, l.Offerings.Select(o => o.Id).ToArray(), now, ct), now));
         });
-        app.MapGet("/api/contact", async (LigaCupContext db, CancellationToken ct) => Results.Ok(
-            (await ConfirmedContacts(db).Where(c => c.OrganizationId == 1 && c.IsPublic).ToListAsync(ct))
+        app.MapGet("/api/contact", async (LigaCupContext db, PublicWebsite site, CancellationToken ct) => Results.Ok(
+            (await ConfirmedContacts(db).Where(c => c.OrganizationId == site.OrganizationId && c.IsPublic).ToListAsync(ct))
                 .DistinctBy(c => c.Email, StringComparer.OrdinalIgnoreCase).Select(PublicContact)));
 
         var admin = app.MapGroup("/api/admin/commercial").RequireAuthorization().WithMetadata(new OrganizationPolicy(Permission.Edit, true));

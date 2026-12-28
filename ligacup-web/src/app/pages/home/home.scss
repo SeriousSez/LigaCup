@@ -27,7 +27,7 @@ h1 em { display: block; color: var(--forest); font-weight: inherit; }
 .experience { border-left: 1px solid var(--surface-line); padding-left: clamp(1.5rem,4vw,3rem); }
 dl { margin-bottom: 0; } dl div { border-top: 1px solid var(--surface-line); padding: .65rem 0; }
 dt { font-weight: 750; } dd { margin: 0; color: var(--text-muted); font-size: .9rem; }
-.contact { border-block: 1px solid var(--surface-line); padding-block: 1.25rem; } .contact p { margin: 0; }
+.contact { border-block: 1px solid var(--surface-line); padding-block: 1.25rem; } .contact p { margin: .65rem 0 1rem; }
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; }
   .copy { padding: 1.6rem 1.15rem; }

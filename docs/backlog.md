@@ -2,11 +2,15 @@
 
 ## Phase 1 and Phase 2 delivery order
 
-1. **LIGA6C-INT** · Integrate the accepted mail system, rehearse and protect the populated upgrade, verify receipts, delivery boundaries, independent jobs and recovery. Stop for owner acceptance.
-2. **LIGA6E** · Contact form for interested clubs. This is the last entirely missing original Phase 1 feature. A club should be able to ask LIGA CUP to organize a tournament for it. Reuse the public Contact page, authorized organization contacts, the configured authenticated sender, bilingual templates, durable outbox, send limits and masked notification history. Keep organization enquiries separate from tournament contacts. Confirm the intake recipient and mailbox control before enabling delivery. No form is implemented in LIGA6C-INT.
-3. **LIGA8** · Public match-day experience with QR codes, pitch overview and live results.
-4. **LIGA9** · Mobile result entry for referees and helpers.
-5. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
+**LIGA6C-INT accepted on staging** at `023ede86e320a260080f60b9045f5275e1224604` with 16 MySQL migrations. Business SMTP and hosted guest recovery remain off.
+
+**[LIGA6E](reviews/LIGA6E.md) is ready for local owner review.** Review the [bilingual Contact form and owner inbox](reviews/LIGA6E-gallery/index.html) before authorizing any staging integration. Keep club enquiry mail opt-in. Actual recipients, mailbox control, sending authority, privacy, retention and abuse controls need separate qualification.
+
+After LIGA6E staging acceptance, proceed directly in this order.
+
+1. **LIGA8** · Public match-day experience with QR codes, pitch overview and live results.
+2. **LIGA9** · Mobile result entry for referees and helpers.
+3. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
 
 Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, LIGA5-GUIDES, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
 
@@ -54,7 +58,7 @@ The owner accepted [LIGA6B3 and R1](reviews/LIGA6B3-unified-checkout.md) for sta
 
 The existing journal drives checkout, participant summaries and owner filtering. Preserve server-side method eligibility, provider versions, the independent 15-minute hold and the separate sporting transfer. Confirmation stays manual unless the owner explicitly enables automatic confirmation for a tournament. Test cases do not qualify either external provider. Guest recovery is verified only with a disposable local mailbox.
 
-### LIGA6C-INT · local implementation accepted
+### LIGA6C-INT · accepted on staging
 
 [Daily operations and launch gates](reviews/LIGA6C-transactional-mail.md) · [Local bilingual examples](reviews/LIGA6C-gallery/index.html) · [Staging exercises](staging-participants.md)
 

@@ -1,3 +1,6 @@
+import { faInbox } from '@fortawesome/free-solid-svg-icons';
+import { enquiries } from '../../core/enquiries';
+import { environment } from '../../../environments/environment';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { ActionMenu } from '../../shared/action-menu';
 import { LanguageButton } from '../../shared/language-button';
@@ -74,7 +77,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
           }
           @if(auth.canEdit()){<a routerLink="/admin/org/venues" routerLinkActive="current"><fa-icon [icon]="icons.org" />{{ i18n.language()==='da'?'Spillesteder':'Venues' }}</a>}
           @if (auth.canManageMembers()) { <a routerLink="/admin/org/members" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members" />{{ t().organization.members }}</a> }
-          @if (auth.organization()?.role === 'Owner') { <a routerLink="/admin/org/contacts" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().commercial.contactOrg }}</a><a routerLink="/admin/org/settings" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.settings" />{{ t().organization.settings }}</a> }
+          @if (auth.organization()?.role === 'Owner') {
+            @if (enquiriesEnabled) {
+              <a routerLink="/admin/org/enquiries" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.inbox" />{{ enquiries[i18n.language()].inbox }}</a>
+            }
+            <a routerLink="/admin/org/contacts" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.org" />{{ t().commercial.contactOrg }}</a><a routerLink="/admin/org/settings" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.settings" />{{ t().organization.settings }}</a> }
         </nav>
         @if (auth.isAdmin()) {
           <nav class="work-nav platform-nav" [attr.aria-label]="t().workspace.platform"><small>{{ t().workspace.platform }}</small>
@@ -108,7 +115,9 @@ export class WorkspaceShell {
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly orgOptions = computed(() => this.auth.organizations().map(org => ({value:org.id, label:org.name})));
-  protected readonly icons = { expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield, account: faCircleUser };
+  protected readonly enquiries = enquiries;
+  protected readonly enquiriesEnabled = environment.enquiriesEnabled;
+  protected readonly icons = { inbox:faInbox, expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield, account: faCircleUser };
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
   private readonly account = viewChild<ActionMenu>('account');
   constructor() {

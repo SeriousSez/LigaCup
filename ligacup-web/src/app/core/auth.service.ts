@@ -238,7 +238,7 @@ function restore(): AuthResponse | null {
     }
 }
 
-const AUTH_FREE_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/account/availability'];
+const AUTH_FREE_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/account/availability', '/api/contact/enquiries'];
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
     const auth = inject(AuthService);

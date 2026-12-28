@@ -1,4 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { enquiries } from '../../core/enquiries';
+import { environment } from '../../../environments/environment';
+import { Component, computed, inject } from '@angular/core';
 import { editorialPaths } from '../../core/editorial-pages';
 import { approvedMedia, EditorialMedia } from './editorial-media';
 import { GeneralContacts } from './general-contacts';
@@ -39,8 +41,9 @@ import { TournamentList } from './tournament-list';
       </div>
     </section>
     <section id="contact" class="contact">
-      <div><h2>{{ t().commercial.contactHeading }}</h2><p>{{ t().editorial.homeContact }}</p>
-        <a class="detail-link" [routerLink]="paths[i18n.language()].contact">{{ t().editorial.contactUs }} <span aria-hidden="true">→</span></a>
+      <div><h2>{{ enabled ? club().invitation : t().commercial.contactHeading }}</h2>
+        <p>{{ enabled ? club().invitationCopy : t().editorial.homeContact }}</p>
+        <a [class]="enabled ? 'action primary' : 'detail-link'" [routerLink]="paths[i18n.language()].contact">{{ enabled ? club().action : t().editorial.contactUs }} <span aria-hidden="true">→</span></a>
       </div>
       <app-general-contacts />
     </section>
@@ -49,8 +52,10 @@ import { TournamentList } from './tournament-list';
 })
 export class Home {
   protected readonly media = approvedMedia;
+  protected readonly enabled = environment.enquiriesEnabled;
   protected readonly paths = editorialPaths;
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
+  protected readonly club = computed(() => enquiries[this.i18n.language()]);
   protected finishLines() { return this.i18n.language() === 'da' ? this.t().brand.sloganFinish.split(' ') : [this.t().brand.sloganFinish]; }
 }

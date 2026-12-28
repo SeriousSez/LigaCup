@@ -1,0 +1,83 @@
+@let w = words();
+@let info = t().editorial;
+<article class="contact-sheet">
+  <header>
+    @if (enabled) {
+      <p class="eyebrow">{{ t().brand.contact }}</p>
+      <h1>{{ reference() ? w.thanks : data.type === 'Tournament' ? w.title : w[data.type] }}</h1>
+      @if (!reference() && data.type === 'Tournament') { <p class="lead">{{ w.intro }}</p> }
+    } @else { <h1>{{ t().brand.contact }}</h1> }
+  </header>
+  <div class="columns">
+    @if (!enabled) {
+      <section><h2>{{ info.collaborations }}</h2><p>{{ info.collaborationsCopy }}</p></section>
+    } @else if (reference()) {
+      <section class="confirmation" role="status" tabindex="-1">
+        <p>{{ w.received }}</p><strong>{{ w.reference }}</strong> <code>{{ reference() }}</code>
+      </section>
+    } @else {
+      <form #form novalidate (ngSubmit)="send(form)" [attr.aria-busy]="busy()">
+        <fieldset [disabled]="busy()">
+          <div class="field">{{ w.type }}
+            <app-select name="type" [label]="w.type" [options]="types()" [(ngModel)]="data.type" (ngModelChange)="clear('type')" />
+          </div>
+          <h2>{{ w.contacts }}</h2>
+          <p class="help">{{ w.required }}</p>
+          <div class="fields">
+            @for (f of contacts; track f.key) {
+              <label [class.full]="f.key === 'club'" [for]="f.key">
+                <span>{{ w[f.key] }}@if (f.required) { <span aria-hidden="true"> *</span> }</span>
+                <input [id]="f.key" [name]="f.key" [type]="f.type" [required]="f.required" [maxlength]="f.max"
+                  [attr.autocomplete]="f.autocomplete" [(ngModel)]="data[f.key]" (ngModelChange)="clear(f.key)"
+                  [attr.aria-invalid]="error(f.key) ? 'true' : null" [attr.aria-describedby]="error(f.key) ? 'err-'+f.key : null">
+                @if (error(f.key)) { <span class="error" [id]="'err-'+f.key">{{ error(f.key) }}</span> }
+              </label>
+            }
+          </div>
+          @if (data.type === 'Tournament') {
+            <h2>{{ w.event }}</h2><p class="help">{{ w.optional }}</p>
+            <div class="fields">
+              <label for="preferredDate">{{ w.preferredDate }}
+                <input type="date" id="preferredDate" name="preferredDate" [(ngModel)]="data.preferredDate"
+                  (ngModelChange)="clear('preferredDate')" [attr.aria-invalid]="error('preferredDate') ? 'true' : null"
+                  [attr.aria-describedby]="error('preferredDate') ? 'date-error' : null">
+                @if (error('preferredDate')) { <span id="date-error" class="error">{{ error('preferredDate') }}</span> }
+              </label>
+              <label for="teams">{{ w.teams }}
+                <input type="number" inputmode="numeric" id="teams" name="teams" min="1" max="9999" step="1"
+                  [(ngModel)]="data.teams" (ngModelChange)="clear('teams')" [attr.aria-invalid]="error('teams') ? 'true' : null"
+                  [attr.aria-describedby]="error('teams') ? 'teams-error' : null">
+                @if (error('teams')) { <span id="teams-error" class="error">{{ error('teams') }}</span> }
+              </label>
+              <label for="ages">{{ w.ages }}
+                <input id="ages" name="ages" maxlength="160" [(ngModel)]="data.ages" (ngModelChange)="clear('ages')"
+                  [attr.aria-invalid]="error('ages') ? 'true' : null" [attr.aria-describedby]="error('ages') ? 'ages-error' : null">
+                @if (error('ages')) { <span id="ages-error" class="error">{{ error('ages') }}</span> }
+              </label>
+              <div class="field">{{ w.format }}
+                <app-select name="format" [label]="w.format" [options]="formats()" [(ngModel)]="data.format" />
+              </div>
+            </div>
+          }
+          <label for="message" class="message">{{ w.message }}
+            <textarea name="message" id="message" rows="5" maxlength="3000" [(ngModel)]="data.message" (ngModelChange)="clear('message')"
+              [attr.aria-invalid]="error('message') ? 'true' : null" [attr.aria-describedby]="error('message') ? 'hint message-error' : 'hint'"></textarea>
+            <span class="help" id="hint">{{ w.hint }}</span>
+            @if (error('message')) { <span id="message-error" class="error">{{ error('message') }}</span> }
+          </label>
+          <div aria-hidden="true" class="trap"><input name="website" aria-label="Website" tabindex="-1" autocomplete="off" [(ngModel)]="data.website"></div>
+          <p class="privacy">{{ w.privacy }}</p>
+          @if (failure(); as reason) { <p class="error" role="alert" tabindex="-1">{{ w[reason] }}</p> }
+          <button class="primary" type="submit" [disabled]="busy()">{{ busy() ? w.sending : w.send }} <span aria-hidden="true">→</span></button>
+        </fieldset>
+        <span class="sr-only" role="status">{{ busy() ? w.sending : '' }}</span>
+      </form>
+    }
+    <aside>
+      <section class="mail"><h2>{{ info.generalEmail }}</h2><p>{{ info.contactIntro }}</p><app-general-contacts /></section>
+      <section><h2>{{ info.participation }}</h2><p>{{ info.participationCopy }}</p>
+        <a class="action outlined" routerLink="/staevner/oversigt">{{ t().brand.directory }} <span aria-hidden="true">→</span></a>
+      </section>
+    </aside>
+  </div>
+</article>

@@ -1,4 +1,5 @@
 import { inject } from '@angular/core';
+import { environment } from '../../../environments/environment';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { adminGuard, administratorGuard, tournamentAdminGuard } from '../../core/admin.guard';
@@ -35,6 +36,7 @@ export const workspaceRoutes: Routes = [{
     { path: 'org/venues', canActivate:[membership(a=>a.canEdit())], canDeactivate:[unsavedChangesGuard], loadComponent:()=>import('./venues').then(m=>m.Venues) },
     { path: 'org/members', canDeactivate: [unsavedChangesGuard], canActivate: [membership(a => a.canManageMembers())], loadComponent: () => import('./organization-panel').then(m => m.MembersPage) },
     { path:'org/preview/:slug', redirectTo:'/preview/:slug', pathMatch:'full' },
+    { path: 'org/enquiries', canActivate: [membership(a => environment.enquiriesEnabled && a.organization()?.role === 'Owner')], loadComponent: () => import('./enquiry-inbox').then(m => m.EnquiryInbox) },
     { path: 'org/contacts', canActivate: [membership(a => a.organization()?.role === 'Owner')], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./contact-emails').then(m => m.ContactEmails) },
     { path: 'org/settings', canActivate: [membership(a => a.organization()?.role === 'Owner')], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./organization-settings').then(m => m.OrganizationSettings) },
     { path: 'platform/organizations', canDeactivate: [unsavedChangesGuard], data: title('organizations'), canActivate: [administratorGuard], loadComponent: () => import('./platform-organizations').then(m => m.PlatformOrganizations) },

@@ -41,6 +41,44 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
                 accounts.Staging && AccountAddress.External(n.Recipient) ? null : grant.User.FirstName);
         }
         var card = new MailCard(n);
+        if (n.Kind is MailKind.ClubEnquiry or MailKind.EnquiryAcknowledgement)
+        {
+            var e = await db.Enquiries.AsNoTracking().SingleOrDefaultAsync(e => e.Reference == n.EnquiryReference &&
+                e.OrganizationId == n.OrganizationId && db.Organizations.Any(o => o.Id == e.OrganizationId && o.IsActive), ct);
+            if (e == null) return null;
+            if (n.Kind == MailKind.EnquiryAcknowledgement)
+            {
+                if (!accounts.Local || e.Email != n.Recipient || !AccountAddress.Synthetic(n.Recipient)) return null;
+                card.Note(T("Vi har modtaget jeres forespørgsel. Arrangøren gennemgår den og kontakter jer om mulighederne.",
+                    "We’ve received your enquiry. The organizer will review it and contact you to discuss the options."));
+                card.Row(T("Klub", "Club"), e.Club);
+                card.Link(T("Kontakt LIGA CUP", "Contact LIGA CUP"), origin + T("/kontakt", "/contact"));
+                return card.Build(T("Tak for din henvendelse til LIGA CUP", "Thank you for contacting LIGA CUP"), e.Reference);
+            }
+            var recipients = await MailRoutes.Resolve(db, e.OrganizationId, 0, n.Kind, ct);
+            if (!recipients.Any(x => x.Contact.Id == n.ContactId && x.Contact.Email == n.Recipient)) return null;
+            card.Row(T("Emne", "Subject"), e.Type switch
+            {
+                "Tournament" => T("Arrangering af fodboldstævne", "Tournament organization"),
+                "General" => T("Generelt spørgsmål", "General enquiry"),
+                _ => T("Andet", "Other")
+            });
+            card.Row(T("Kontaktperson", "Contact person"), e.Name);
+            card.Row(T("E-mail", "Email address"), e.Email);
+            if (e.Phone != null) card.Row(T("Telefon", "Phone"), e.Phone);
+            if (e.Area != null) card.Row(T("By eller område", "City or area"), e.Area);
+            if (e.PreferredDate is { } date) card.Row(T("Ønsket dato", "Preferred date"), date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (e.Teams != null) card.Row(T("Antal hold", "Teams"), e.Teams.Value.ToString(CultureInfo.InvariantCulture));
+            if (e.Ages != null) card.Row(T("Aldersgrupper", "Age groups"), e.Ages);
+            if (e.Format != null) card.Row(T("Spillested", "Setting"), e.Format == "Indoor" ? T("Indendørs", "Indoor") : T("Udendørs", "Outdoor"));
+            if (e.Message != null)
+            {
+                card.Section(T("Besked fra klubben", "Message from the club"));
+                card.Quoted(e.Message);
+            }
+            card.Link(T("Åbn henvendelser", "Open enquiries"), origin + "/admin/org/enquiries");
+            return card.Build(T("Ny henvendelse fra ", "New enquiry from ") + e.Club, e.Reference);
+        }
         if (n.UserId != null)
         {
             if (!accounts.Enabled || !await db.Users.AnyAsync(u => u.Id == n.UserId &&
@@ -232,6 +270,14 @@ internal sealed class MailCard(Notification n)
     {
         text.Add(sentence);
         html.Add($"<p style='margin:16px 0;line-height:1.55'>{E(sentence)}</p>");
+    }
+
+    public void Quoted(string message)
+    {
+        var lines = message.ReplaceLineEndings("\n").Split('\n');
+        text.Add(string.Join("\n", lines.Select(line => "> " + MailRenderer.Clean(line))));
+        html.Add("<blockquote style='margin:12px 0;border-left:3px solid #85b54a;padding-left:12px'>" +
+            string.Join("<br>", lines.Select(E)) + "</blockquote>");
     }
 
     public void Section(string title)

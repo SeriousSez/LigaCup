@@ -18,6 +18,10 @@ public sealed class MySqlLigaCupContext(DbContextOptions<MySqlLigaCupContext> op
                 table.Property(property.Name).HasColumnType("datetime(6)");
         }
 
+        // Connector/NET reads DATE as DateTime. Preserve the submitted calendar day without timezone conversion.
+        model.Entity<ClubEnquiry>().Property(e => e.PreferredDate)
+            .HasConversion(d => d!.Value.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d))
+            .HasColumnType("date");
         model.Entity<Tournament>().Property(t => t.Rules).HasColumnType("longtext");
         model.Entity<Tournament>().Property(t => t.Parking).HasColumnType("longtext");
         model.Entity<CommandReceipt>().Property(r => r.Id).HasMaxLength(112);

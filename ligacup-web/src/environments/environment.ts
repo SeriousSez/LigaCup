@@ -5,6 +5,7 @@ export const environment = {
         const value=await response.json();return typeof value.mapsBrowserKey==='string'?value.mapsBrowserKey:'';
     },
     production: false,
+    enquiriesEnabled: true,
     load: async () => {},
     apiBaseUrl: `http://${window.location.hostname}:5099`,
 };

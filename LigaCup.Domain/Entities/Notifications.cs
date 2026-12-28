@@ -11,7 +11,7 @@ public enum MailKind
 {
     Verify, Reset, ChangeEmail, PasswordChanged, AddressChanged, PreviousAddress, GuestRecovery,
     Registration, Confirmed, Waiting, Offer, OfferAccepted, OfferExpired, OfferDeclined,
-    Cancelled, Rejected, CheckoutExpired, Payment, Refund, Review
+    Cancelled, Rejected, CheckoutExpired, Payment, Refund, Review, ClubEnquiry, EnquiryAcknowledgement
 }
 
 public sealed class Notification
@@ -27,6 +27,7 @@ public sealed class Notification
     public int? ContactId { get; set; }
     public int? UserId { get; set; }
     [MaxLength(32)] public string? Receipt { get; set; }
+    [MaxLength(24)] public string? EnquiryReference { get; set; }
     [MaxLength(200)] public required string Recipient { get; set; }
     [MaxLength(2)] public required string Language { get; set; }
     [MaxLength(64)] public string? ClientTag { get; set; }

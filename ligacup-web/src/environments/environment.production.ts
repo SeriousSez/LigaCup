@@ -18,6 +18,7 @@ export const environment = {
     browserKey:'',
     async mapsKey(){return this.browserKey;},
     production: true,
+    get enquiriesEnabled() { return this.apiBaseUrl === apiOrigins['https://staging.ligacupfodbold.dk']; },
     apiBaseUrl: '',
     async load() {
         const response = await fetch('/runtime-config.json', { cache: 'no-store', redirect: 'error' });

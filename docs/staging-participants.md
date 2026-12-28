@@ -1,5 +1,21 @@
 # Participant testing on staging
 
+## LIGA6E · Kun lokal gennemgang / Local review only
+
+**Dansk** · LIGA6E er endnu ikke på staging. Brug [galleriet](reviews/LIGA6E-gallery/index.html) eller den lokale testinstallation med opdigtede oplysninger og adresser under `example.test`.
+
+1. Vælg **Kontakt os** på forsiden uden at logge ind. Lad dato, spillested og antal hold stå åbne. Send først uden klubnavn. Ret fejlen, og indsend med klubnavn, kontaktperson og e-mail. Gem referencen. Den viser, at vi har modtaget henvendelsen. Den giver ingen adgang til private oplysninger.
+2. Åbn **Kontakt** på ny. Vælg **Generelt spørgsmål** eller **Andet**. Kontrollér, at stævnefelterne forsvinder, og at kontaktoplysningerne for et bestemt stævne stadig findes på stævnesiden.
+3. Log ind som ejer, åbn **Henvendelser**, søg på referencen, og åbn posten. Afprøv e-mail- og telefonlink uden at sende eller ringe. Gem **Under behandling**, filtrér listen og vælg derefter **Afsluttet**. Genindlæs og kontrollér status.
+4. Vælg **Mailadresser**. Tilføj en aktiv, bekræftet driftsadresse til lokal test. Under **Interne beskeder → Hele organisationen** skal **Klubhenvendelser** starte uden markering. Vælg den og gem. Indsend en ny test, sammenlign mailhistorik og indbakke, og gentag uden markering. En testmail viser kun den lokale gengivelse.
+
+**English** · LIGA6E is pending owner review. Use the [gallery](reviews/LIGA6E-gallery/index.html) or the [local setup](reviews/LIGA6E.md) with fictional data and addresses under `example.test`. The exercises below this section still describe the accepted staging site.
+
+1. Choose **Get in touch** on the homepage while signed out. Leave the tournament details undecided. Try sending without a club name. Correct the error and submit with club, contact name and email. Keep the receipt reference. It grants no access and implies no booking or email delivery.
+2. Reopen **Contact**. Choose **General enquiry** or **Other** and check the tournament fields disappear. Check the tournament directory link and the contacts on the event itself. Repeat on a phone in both languages.
+3. Sign in as owner, open **Enquiries**, search by reference and check the details. Inspect email and telephone links without sending or calling. Save **In progress**, filter the inbox and then mark the enquiry **Closed**. Reload to check persistence.
+4. In **Email addresses** add an active, verified operational test contact. Under **Organizer notifications → Organization default**, confirm **Club enquiries** starts unchecked. Select it, save and submit a fresh enquiry. Compare the local mail history with the inbox and repeat with the box cleared. Keep all other preferences unchanged. No external delivery is authorized.
+
 **LIGA6C owner exercises** · Use your own isolated test tournament and synthetic data. The [local gallery](reviews/LIGA6C-gallery/index.html) previews messages. Staging business email and guest recovery remain off pending real mailbox qualification. Account mail has a separate route. Keep the original guest tab open.
 
 ## Dansk · konto og tilmelding

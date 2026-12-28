@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace LigaCup.API;
 
-internal sealed record RouteChoice(int ContactId, bool Registrations, bool Payments, bool Exceptions);
+internal sealed record RouteChoice(int ContactId, bool Registrations, bool Payments, bool Exceptions, bool Enquiries = false);
 internal sealed record BoundRoute(RouteChoice Choice, string AddressDigest);
 
 internal static class MailRoutes
@@ -22,6 +22,7 @@ internal static class MailRoutes
             (c.Purpose == ContactPurpose.Operational || c.Purpose == ContactPurpose.Payment || c.Purpose == ContactPurpose.Registration));
 
     internal static bool Allows(OrganizationContact c, RouteChoice r) =>
+        (!r.Enquiries || c.Purpose == ContactPurpose.Operational) &&
         (!r.Registrations || c.Purpose != ContactPurpose.Payment) &&
         (!(r.Payments || r.Exceptions) || c.Purpose != ContactPurpose.Registration);
 
@@ -29,7 +30,8 @@ internal static class MailRoutes
         LigaCupContext db, int org, int tournament, MailKind kind, CancellationToken ct)
     {
         if (kind is not (MailKind.Registration or MailKind.Cancelled or MailKind.OfferAccepted or
-            MailKind.Payment or MailKind.Refund or MailKind.Review)) return [];
+            MailKind.Payment or MailKind.Refund or MailKind.Review or MailKind.ClubEnquiry)) return [];
+        if (kind == MailKind.ClubEnquiry && tournament != 0) return [];
         var rule = await db.Set<MailPreference>().AsNoTracking().Where(p => p.OrganizationId == org && !p.Inherit &&
             (p.TournamentId == tournament || p.TournamentId == 0)).OrderByDescending(p => p.TournamentId).FirstOrDefaultAsync(ct);
         if (rule == null) return [];
@@ -37,6 +39,7 @@ internal static class MailRoutes
         {
             MailKind.Refund or MailKind.Payment => r.Choice.Payments,
             MailKind.Review => r.Choice.Exceptions,
+            MailKind.ClubEnquiry => r.Choice.Enquiries,
             _ => r.Choice.Registrations
         }).ToArray();
         if (routes.Length == 0) return [];
@@ -64,6 +67,22 @@ internal sealed class MailEvents(IHttpContextAccessor accessor, AccountLaunch ac
         };
         db.Add(n);
         return n;
+    }
+
+    internal async Task Enquiry(LigaCupContext db, ClubEnquiry enquiry, CancellationToken ct)
+    {
+        void Add(MailKind kind, string to, string language, int? contact)
+        {
+            var n = Create(db, kind, to, language, $"{enquiry.Reference}/{contact}");
+            n.OrganizationId = enquiry.OrganizationId;
+            n.EnquiryReference = enquiry.Reference;
+            n.ContactId = contact;
+        }
+        foreach (var (c, language) in await MailRoutes.Resolve(db, enquiry.OrganizationId, 0, MailKind.ClubEnquiry, ct))
+            Add(MailKind.ClubEnquiry, c.Email, language, c.Id);
+        // No visitor subscription or external sends. Only reserved addresses can exercise the local template.
+        if (accounts.Local && AccountAddress.Synthetic(enquiry.Email))
+            Add(MailKind.EnquiryAcknowledgement, enquiry.Email, enquiry.Language, null);
     }
 
     internal static async Task CancelProofs(LigaCupContext db, IQueryable<Notification> query, CancellationToken ct)

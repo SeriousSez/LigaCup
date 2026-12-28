@@ -1,0 +1,19 @@
+New enquiry from Meadow Vale FC · 6F667798B56EECDB0A10A23C
+
+Subject  ·  Tournament organization
+Contact person  ·  Robin Marsh
+Email address  ·  en@example.test
+Phone  ·  +45 12 34 56 78
+City or area  ·  Sundby
+Preferred date  ·  2027-05-22
+Teams  ·  24
+Age groups  ·  U11, U12
+Setting  ·  Outdoor
+
+Message from the club
+> We’d like to invite local clubs for a day of short matches.
+> Could we use two pitches?
+Open enquiries
+https://review.example.test/admin/org/enquiries
+
+LIGA CUP

@@ -1,26 +1,98 @@
-import { Component, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { draft, enquiries, enquiryTypes, submission } from '../../core/enquiries';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SelectField } from '../../shared/select-field';
 import { GeneralContacts } from './general-contacts';
 
 @Component({
   selector: 'app-contact',
-  imports: [RouterLink, GeneralContacts],
-  template: `
-    @let words = t().editorial;
-    <article class="contact-sheet">
-      <header><h1>{{ t().brand.contact }}</h1><p class="lead">{{ words.contactIntro }}</p></header>
-      <section class="mail"><h2>{{ words.generalEmail }}</h2><app-general-contacts /></section>
-      <div class="contact-topics">
-        <section><h2>{{ words.participation }}</h2><p>{{ words.participationCopy }}</p>
-          <a class="action outlined" routerLink="/staevner/oversigt">{{ t().brand.directory }} <span aria-hidden="true">→</span></a>
-        </section>
-        <section><h2>{{ words.collaborations }}</h2><p>{{ words.collaborationsCopy }}</p></section>
-      </div>
-    </article>
-  `,
-  styleUrl: './editorial.scss',
+  imports: [FormsModule, RouterLink, GeneralContacts, SelectField],
+  templateUrl: './contact.html',
+  styleUrl: './contact.scss',
 })
 export class ContactPage {
-  protected readonly t = inject(I18nService).t;
+  private readonly http = inject(HttpClient);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  protected readonly i = inject(I18nService);
+  protected readonly t = this.i.t;
+  protected readonly enabled = environment.enquiriesEnabled;
+  protected readonly words = computed(() => enquiries[this.i.language()]);
+  protected readonly types = computed(() => enquiryTypes.map(value => ({value, label: this.words()[value]})));
+  protected readonly formats = computed(() => [
+    {value: null, label: this.words().undecided}, {value: 'Indoor', label: this.words().Indoor},
+    {value: 'Outdoor', label: this.words().Outdoor},
+  ]);
+  protected readonly contacts = [
+    {key:'club', type:'text', autocomplete:'organization', max:120, required:true},
+    {key:'name', type:'text', autocomplete:'name', max:120, required:true},
+    {key:'email', type:'email', autocomplete:'email', max:200, required:true},
+    {key:'phone', type:'tel', autocomplete:'tel', max:32, required:false},
+    {key:'area', type:'text', autocomplete:'address-level2', max:100, required:false},
+  ] as const;
+  protected readonly data = draft();
+  protected readonly busy = signal(false);
+  protected readonly reference = signal('');
+  protected readonly failure = signal<'retry'|'invalid'|'limited'|'duplicate'|null>(null);
+  protected readonly errors = signal<string[]>([]);
+  private pending?: {body: string; id: string};
+
+  protected error(key: string) {
+    if (!this.errors().includes(key)) return '';
+    const words = this.words();
+    if (key === 'email') return words.badEmail;
+    if (key === 'phone') return words.badPhone;
+    if (key === 'teams') return words.badTeams;
+    if ((key === 'club' || key === 'name') && !this.data[key].trim()) return words.missing;
+    return words.fix;
+  }
+
+  protected clear(key: string) {
+    this.errors.update(errors => errors.filter(k => k !== key));
+    this.failure.set(null);
+  }
+
+  private focus(selector: string) {
+    requestAnimationFrame(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
+  }
+
+  protected async send(form: HTMLFormElement) {
+    if (this.busy() || this.reference()) return;
+    this.failure.set(null);
+    const bad = Array.from(form.querySelectorAll<HTMLInputElement>('input:invalid')).map(el => el.name);
+    for (const field of this.contacts) {
+      if (field.required && !this.data[field.key].trim()) bad.push(field.key);
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.data.email.trim())) bad.push('email');
+    if (bad.length) {
+      this.failure.set('invalid');
+      this.errors.set(bad);
+      this.focus('[aria-invalid=true]');
+      return;
+    }
+    this.errors.set([]);
+    const payload = submission(this.data, this.i.language());
+    const body = JSON.stringify(payload);
+    if (this.pending?.body !== body) this.pending = {body, id: crypto.randomUUID()};
+    this.busy.set(true);
+    try {
+      const result = await firstValueFrom(this.http.post<{reference: string}>(
+        environment.apiBaseUrl + '/api/contact/enquiries', {...payload, requestId: this.pending.id}));
+      if (!result?.reference) throw new Error();
+      this.reference.set(result.reference);
+      this.pending = undefined;
+      this.focus('.confirmation');
+    } catch (e) {
+      const response = e instanceof HttpErrorResponse ? e : null;
+      const fields: string[] = response?.error?.fields || [];
+      this.errors.set(fields);
+      this.failure.set(response?.status === 429 ? 'limited' : response?.status === 409 ? 'duplicate' :
+        fields.length ? 'invalid' : 'retry');
+      this.focus(fields.length ? '[aria-invalid=true]' : '[role=alert]');
+    } finally { this.busy.set(false); }
+  }
 }
