@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIGA CUP · THEME1</title>
+<style>
+*{box-sizing:border-box}
+html[lang=da] span[lang=en],html[lang=en] span[lang=da]{display:none}
+body{margin:0;color:#102b20;background:#e6efe5;font:1rem/1.5 system-ui,sans-serif}
+header{background:radial-gradient(ellipse at 95% 45%,#285d36,transparent 58%) #102b20;color:#f5f7ef}
+header>div,main,footer{max-width:96rem;margin:auto;padding:clamp(1rem,3.8vw,3.5rem)}
+.top,nav,.switch{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.top{justify-content:space-between}
+strong{font:italic 900 1.65rem/.95 Arial,sans-serif;letter-spacing:-.06em}i{color:#c6fa57}
+h1,h2,h3{line-height:1.08;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:clamp(2rem,4.7vw,4.8rem);margin:.65em 0 .25em}
+header p{max-width:67ch;color:#dbe8df;margin:0 0 1.3rem}
+a{color:inherit;text-underline-offset:.2em}
+button,nav a{font:inherit;font-weight:650;font-size:.93rem;display:inline-flex;align-items:center;min-height:44px;background:white;color:#102b20;border:1px solid #45715a;border-radius:.45rem;padding:.5rem .85rem;cursor:pointer;text-decoration:none}
+header button,nav a{background:transparent;color:inherit;border-color:#94af9d}
+button[aria-pressed=true]{color:white;background:#102b20}
+header button[aria-pressed=true],nav a:hover{color:#102b20;background:#c6fa57}
+:focus-visible{outline:3px solid #135fa0;outline-offset:3px}
+header :focus-visible{outline-color:white}
+section{margin-bottom:3.2rem;scroll-margin-top:1rem}
+h2{font-size:clamp(1.7rem,3vw,2.65rem);margin:0 0 1rem}
+h3{font-size:1.4rem;margin:0}
+article{border-bottom:1px solid #b0c5b5;padding-block:1.7rem}
+article p{margin:.5rem 0 1rem;color:#475c50}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem;align-items:start}
+.phones{grid-template-columns:repeat(3,minmax(0,1fr));max-width:78rem}
+figure{margin:0;min-width:0}
+figure a{display:block;border:1px solid #b5caba;border-radius:.55rem;overflow:hidden;background:white;box-shadow:0 3px 12px #102b2011;text-decoration:none}
+figure a:hover{border-color:#185638}
+.label{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.93rem;flex-wrap:wrap;padding:.65rem .85rem;font-weight:700}
+small{font-size:.8rem;color:#475c50;font-weight:500;white-space:nowrap}
+img{display:block;width:100%;height:auto}
+.crop img{aspect-ratio:1366/74;object-fit:cover;object-position:top;height:auto}
+.phone{max-width:25rem;width:100%;justify-self:center}
+main[data-show=before] .after,main[data-show=after] .before{display:none}
+main:not([data-show=both]) .pair,.crop,.wide{grid-template-columns:1fr}
+.wide{grid-column:1/-1}
+footer{padding-top:0}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.label{padding:.6rem}article{padding-block:1.25rem}}
+</style>
+</head>
+<body id="top">
+<header><div><div class="top"><strong>LIGA <i>CUP</i></strong><div class="switch">
+<button lang="da" data-lang="da" aria-pressed="true">Dansk</button>
+<button lang="en" data-lang="en" aria-pressed="false">English</button></div></div>
+<h1><span lang="da">LIGA CUP i skovgrøn og lime</span><span lang="en">LIGA CUP in forest green and lime</span></h1>
+<p><span lang="da">THEME1 · Lokal visuel gennemgang. Åbn et billede for at se det i fuld størrelse. Alle hold, brugere og betalinger er testdata.</span><span lang="en">THEME1 · Local visual review. Open any image at full size. Teams, accounts and payments are fictional.</span></p><nav>
+<a href="#compare"><span lang="da">Før og efter</span><span lang="en">Before and after</span></a>
+<a href="#mobile"><span lang="da">På mobilen</span><span lang="en">On mobile</span></a>
+<a href="#public"><span lang="da">Fra forside til betaling</span><span lang="en">From discovery to checkout</span></a>
+<a href="#matches"><span lang="da">På kampdagen</span><span lang="en">On match day</span></a>
+<a href="#staff"><span lang="da">Konto og administration</span><span lang="en">Account and administration</span></a>
+<a href="#guides"><span lang="da">Guidede ture</span><span lang="en">Guided tours</span></a>
+<a href="#recovery"><span lang="da">Når siden ikke kan åbnes</span><span lang="en">When the page cannot open</span></a>
+</nav></div></header>
+<main data-show="both"><section id="compare"><h2><span lang="da">Før og efter</span><span lang="en">Before and after</span></h2><div class="switch"><button data-mode="both" aria-pressed="true"><span lang="da">Begge</span><span lang="en">Both</span></button><button data-mode="before" aria-pressed="false"><span lang="da">Før</span><span lang="en">Before</span></button><button data-mode="after" aria-pressed="false"><span lang="da">Efter</span><span lang="en">After</span></button></div>
+<article id="home"><h3><span lang="da">Forside</span><span lang="en">Homepage</span></h3><p><span lang="da">Se farveskiftet fra topmenuen til stævnerne.</span><span lang="en">Follow the change in colour from the navigation to tournament discovery.</span></p>
+<div class="grid pair">
+<figure class="before"><a href="before-home.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>1366 × 768 ↗</small></span><img src="before-home.jpg" width="1366" height="768" alt="Forside / Homepage"></a></figure>
+<figure class="after"><a href="home.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="home.jpg" width="1366" height="768" alt="Forside / Homepage"></a></figure>
+</div></article>
+<article id="header"><h3><span lang="da">Topmenu</span><span lang="en">Public header</span></h3><p><span lang="da">Det samme udsnit af de to forsider.</span><span lang="en">The same area of each homepage.</span></p>
+<div class="grid pair crop">
+<figure class="before"><a href="before-home.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>1366 × 768 ↗</small></span><img src="before-home.jpg" width="1366" height="768" alt="Topmenu / Public header"></a></figure>
+<figure class="after"><a href="home.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="home.jpg" width="1366" height="768" alt="Topmenu / Public header"></a></figure>
+</div></article>
+<article id="directory"><h3><span lang="da">Stævneoversigt</span><span lang="en">Tournament directory</span></h3><p><span lang="da">Se søgning, valgt periode og banegrafik.</span><span lang="en">Compare search, the selected period and the pitch artwork.</span></p>
+<div class="grid pair">
+<figure class="before"><a href="before-directory.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>1366 × 768 ↗</small></span><img src="before-directory.jpg" width="1366" height="768" alt="Stævneoversigt / Tournament directory"></a></figure>
+<figure class="after"><a href="directory.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="directory.jpg" width="1366" height="768" alt="Stævneoversigt / Tournament directory"></a></figure>
+</div></article>
+<article id="event"><h3><span lang="da">Stævneside</span><span lang="en">Tournament details</span></h3><p><span lang="da">Dato og adresse står i toppen. Rækker og priser står på lyse kort.</span><span lang="en">The date and venue sit above light category and price cards.</span></p>
+<div class="grid pair">
+<figure class="before"><a href="before-event.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>1366 × 768 ↗</small></span><img src="before-event.jpg" width="1366" height="768" alt="Stævneside / Tournament details"></a></figure>
+<figure class="after"><a href="event.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="event.jpg" width="1366" height="768" alt="Stævneside / Tournament details"></a></figure>
+</div></article>
+<article id="spectator"><h3><span lang="da">Tilskuerens overblik</span><span lang="en">Spectator overview</span></h3><p><span lang="da">Følg en kamp fra QR-linket på mobilen.</span><span lang="en">Follow the mobile view from a QR link.</span></p>
+<div class="grid pair">
+<figure class="before phone"><a href="before-spectator.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>390 × 920 ↗</small></span><img src="before-spectator.jpg" width="390" height="920" alt="Tilskuerens overblik / Spectator overview"></a></figure>
+<figure class="after phone"><a href="spectator.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>390 × 920 ↗</small></span><img src="spectator.jpg" width="390" height="920" alt="Tilskuerens overblik / Spectator overview"></a></figure>
+</div></article>
+<article id="participant"><h3><span lang="da">Min konto</span><span lang="en">Participant dashboard</span></h3><p><span lang="da">Se den valgte fane og de to hold.</span><span lang="en">Check the active tab and the two managed teams.</span></p>
+<div class="grid pair">
+<figure class="before"><a href="before-participant.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>1366 × 768 ↗</small></span><img src="before-participant.jpg" width="1366" height="768" alt="Min konto / Participant dashboard"></a></figure>
+<figure class="after"><a href="participant.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="participant.jpg" width="1366" height="768" alt="Min konto / Participant dashboard"></a></figure>
+</div></article>
+<article id="admin"><h3><span lang="da">Administration</span><span lang="en">Administration</span></h3><p><span lang="da">Sammenlign navigation, nøgletal og arbejdsflade.</span><span lang="en">Compare navigation, totals and the working area.</span></p>
+<div class="grid pair">
+<figure class="before"><a href="before-admin.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · ACCESS1</span><small>1366 × 768 ↗</small></span><img src="before-admin.jpg" width="1366" height="768" alt="Administration / Administration"></a></figure>
+<figure class="after"><a href="admin.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="admin.jpg" width="1366" height="768" alt="Administration / Administration"></a></figure>
+</div></article>
+<article id="maintenance-da"><h3><span lang="da">Planlagt opdatering</span><span lang="en">Planned maintenance</span></h3><p><span lang="da">Samme besked og mulighed for at prøve igen.</span><span lang="en">The same explanation and retry action.</span></p>
+<div class="grid pair">
+<figure class="before"><a href="../POLISH1-gallery/maintenance-da.jpg"><span class="label"><span><span lang="da">Før</span><span lang="en">Before</span> · POLISH1</span><small>1366 × 768 ↗</small></span><img src="../POLISH1-gallery/maintenance-da.jpg" width="1366" height="768" alt="Planlagt opdatering / Planned maintenance"></a></figure>
+<figure class="after"><a href="maintenance-da.jpg"><span class="label"><span><span lang="da">Efter</span><span lang="en">After</span> · THEME1</span><small>1366 × 768 ↗</small></span><img src="maintenance-da.jpg" width="1366" height="768" alt="Planlagt opdatering / Planned maintenance"></a></figure>
+</div></article>
+</section>
+<section id="mobile"><h2><span lang="da">På mobilen</span><span lang="en">On mobile</span></h2><div class="grid phones">
+<figure class="phone"><a href="home-mobile.jpg"><span class="label"><span><span lang="da">Forside på 320 px</span><span lang="en">Homepage at 320 px</span></span><small>320 × 568 ↗</small></span><img src="home-mobile.jpg" width="320" height="568" alt="Forside på 320 px / Homepage at 320 px"></a></figure>
+<figure class="phone"><a href="home-en-mobile.jpg"><span class="label"><span><span lang="da">Engelsk forside</span><span lang="en">English homepage</span></span><small>390 × 844 ↗</small></span><img src="home-en-mobile.jpg" width="390" height="844" alt="Engelsk forside / English homepage"></a></figure>
+<figure class="phone"><a href="event-mobile.jpg"><span class="label"><span><span lang="da">Rækker og gebyrer</span><span lang="en">Categories and fees</span></span><small>390 × 844 ↗</small></span><img src="event-mobile.jpg" width="390" height="844" alt="Rækker og gebyrer / Categories and fees"></a></figure>
+</div></section>
+<section id="public"><h2><span lang="da">Fra forside til betaling</span><span lang="en">From discovery to checkout</span></h2><div class="grid">
+<figure class=""><a href="home-en.jpg"><span class="label"><span><span lang="da">Engelsk forside</span><span lang="en">English homepage</span></span><small>1366 × 768 ↗</small></span><img src="home-en.jpg" width="1366" height="768" alt="Engelsk forside / English homepage"></a></figure>
+<figure class=""><a href="registration.jpg"><span class="label"><span><span lang="da">Holdtilmelding</span><span lang="en">Registration</span></span><small>1366 × 768 ↗</small></span><img src="registration.jpg" width="1366" height="768" alt="Holdtilmelding / Registration"></a></figure>
+<figure class="wide"><a href="checkout.jpg"><span class="label"><span><span lang="da">Simuleret betaling</span><span lang="en">Simulated checkout</span></span><small>1366 × 960 ↗</small></span><img src="checkout.jpg" width="1366" height="960" alt="Simuleret betaling / Simulated checkout"></a></figure>
+</div></section>
+<section id="matches"><h2><span lang="da">På kampdagen</span><span lang="en">On match day</span></h2><div class="grid phones">
+<figure class="phone"><a href="match.jpg"><span class="label"><span><span lang="da">Kamp og forbindelse</span><span lang="en">Score and connection</span></span><small>360 × 920 ↗</small></span><img src="match.jpg" width="360" height="920" alt="Kamp og forbindelse / Score and connection"></a></figure>
+<figure class="phone"><a href="standings.jpg"><span class="label"><span><span lang="da">Puljestillinger</span><span lang="en">Group standings</span></span><small>390 × 920 ↗</small></span><img src="standings.jpg" width="390" height="920" alt="Puljestillinger / Group standings"></a></figure>
+<figure class="phone"><a href="helper.jpg"><span class="label"><span><span lang="da">Hjælperens kampstyring</span><span lang="en">Helper controller</span></span><small>390 × 844 ↗</small></span><img src="helper.jpg" width="390" height="844" alt="Hjælperens kampstyring / Helper controller"></a></figure>
+<figure class="wide"><a href="bracket.jpg"><span class="label"><span><span lang="da">Slutspil</span><span lang="en">Knockout bracket</span></span><small>1366 × 1090 ↗</small></span><img src="bracket.jpg" width="1366" height="1090" alt="Slutspil / Knockout bracket"></a></figure>
+</div></section>
+<section id="staff"><h2><span lang="da">Konto og administration</span><span lang="en">Account and administration</span></h2><div class="grid">
+<figure class=""><a href="participant-menu.jpg"><span class="label"><span><span lang="da">Deltagerens menu</span><span lang="en">Participant menu</span></span><small>1366 × 768 ↗</small></span><img src="participant-menu.jpg" width="1366" height="768" alt="Deltagerens menu / Participant menu"></a></figure>
+<figure class=""><a href="account.jpg"><span class="label"><span><span lang="da">Administratorens menu</span><span lang="en">Administration menu</span></span><small>1366 × 768 ↗</small></span><img src="account.jpg" width="1366" height="768" alt="Administratorens menu / Administration menu"></a></figure>
+<figure class=""><a href="users.jpg"><span class="label"><span><span lang="da">Brugere</span><span lang="en">Website users</span></span><small>1366 × 768 ↗</small></span><img src="users.jpg" width="1366" height="768" alt="Brugere / Website users"></a></figure>
+<figure class=""><a href="detail-en.jpg"><span class="label"><span><span lang="da">Brugerens hold og tilmeldinger</span><span lang="en">User teams and entries</span></span><small>1366 × 768 ↗</small></span><img src="detail-en.jpg" width="1366" height="768" alt="Brugerens hold og tilmeldinger / User teams and entries"></a></figure>
+<figure class=""><a href="staff.jpg"><span class="label"><span><span lang="da">Medarbejdere og adgang</span><span lang="en">Staff and access</span></span><small>1366 × 768 ↗</small></span><img src="staff.jpg" width="1366" height="768" alt="Medarbejdere og adgang / Staff and access"></a></figure>
+<figure class=""><a href="tournament-admin.jpg"><span class="label"><span><span lang="da">Stævneadministration</span><span lang="en">Tournament administration</span></span><small>1366 × 768 ↗</small></span><img src="tournament-admin.jpg" width="1366" height="768" alt="Stævneadministration / Tournament administration"></a></figure>
+</div></section>
+<section id="guides"><h2><span lang="da">Guidede ture</span><span lang="en">Guided tours</span></h2><div class="grid">
+<figure class=""><a href="guide-match.jpg"><span class="label"><span><span lang="da">Mørk måltavle</span><span lang="en">Dark scoreboard</span></span><small>1366 × 768 ↗</small></span><img src="guide-match.jpg" width="1366" height="768" alt="Mørk måltavle / Dark scoreboard"></a></figure>
+<figure class=""><a href="guide-registrations.jpg"><span class="label"><span><span lang="da">Lyst tilmeldingsoverblik</span><span lang="en">Light registration summary</span></span><small>1366 × 768 ↗</small></span><img src="guide-registrations.jpg" width="1366" height="768" alt="Lyst tilmeldingsoverblik / Light registration summary"></a></figure>
+</div></section>
+<section id="recovery"><h2><span lang="da">Når siden ikke kan åbnes</span><span lang="en">When the page cannot open</span></h2><div class="grid">
+<figure class=""><a href="maintenance-en.jpg"><span class="label"><span><span lang="da">Planlagt opdatering på engelsk</span><span lang="en">Planned maintenance in English</span></span><small>1366 × 768 ↗</small></span><img src="maintenance-en.jpg" width="1366" height="768" alt="Planlagt opdatering på engelsk / Planned maintenance in English"></a></figure>
+<figure class=""><a href="startup.jpg"><span class="label"><span><span lang="da">Uventet opstartsfejl</span><span lang="en">Unexpected startup failure</span></span><small>1366 × 768 ↗</small></span><img src="startup.jpg" width="1366" height="768" alt="Uventet opstartsfejl / Unexpected startup failure"></a></figure>
+</div></section>
+</main><footer><a href="#top"><span lang="da">Til toppen</span><span lang="en">Back to top</span></a> · THEME1 · e48cc07</footer>
+<script>
+for (const [attribute,change] of [
+  ['data-lang', value => document.documentElement.lang=value],
+  ['data-mode', value => document.querySelector('main').dataset.show=value]
+]) {
+  const buttons=document.querySelectorAll('button['+attribute+']')
+  for (const button of buttons) button.addEventListener('click',()=>{
+    change(button.getAttribute(attribute))
+    for (const option of buttons) option.setAttribute('aria-pressed',String(option===button))
+  })
+}
+</script>
+</body></html>

@@ -1,0 +1,1857 @@
+{
+  "milestone": "THEME1",
+  "owner": "LigaCup project owner",
+  "state": "pending",
+  "accepted_on": null,
+  "previous_revision": "dd0c6ef46c1c66c8d229727b22511344d36855b8",
+  "revision": "e48cc07557e17376cdc085675ccdecb089159466",
+  "baseline_bytes": 18228200633,
+  "summary": "docs/reviews/THEME1.md",
+  "gallery": "docs/reviews/THEME1-gallery/index.html",
+  "outputs": [
+    {
+      "path": "artifacts/transient/THEME1/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement development web build",
+      "dependencies": [
+        "Owner and brother review, browser or package reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement optimized web build",
+      "dependencies": [
+        "Owner and brother review, browser or package reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement local validation evidence for browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/log/angular.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement local validation evidence for log/angular.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/log/before.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement local validation evidence for log/before.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/log/development.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement local validation evidence for log/development.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/log/planner.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement local validation evidence for log/planner.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/log/production.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement local validation evidence for log/production.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/log/public.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial heading observations before final reflow verification",
+      "dependencies": [
+        "Responsive regression investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/THEME1/ops/public.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial layout measurement isolated local tooling for public",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction development web build",
+      "dependencies": [
+        "Owner and brother review, browser or package reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction optimized web build",
+      "dependencies": [
+        "Owner and brother review, browser or package reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/access/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for access/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/before/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for before/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/cases.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for cases.json",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/entry-points/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for entry-points/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/entry-points/entry-points.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for entry-points/entry-points.json",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/access1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/access1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/angular.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/angular.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/development.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/development.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/guide-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/guide-all.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/guide-entry-points.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/guide-entry-points.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/guide-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/guide-queue.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/guide-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/guide-sequence.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/measure.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/measure.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/mysql.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/mysql.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/package.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/participant-before.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/participant-before.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/polish1-recovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/polish1-recovery.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/polish1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/polish1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/portable.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/portable.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/production.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/production.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/public.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/public.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5-accounts.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5-discovery.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5-r2b.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5-verification.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5a.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction diagnostic for suite-5a",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5b.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5c-r1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-5c.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-6a.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-6b1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-6b2.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-6b3.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-6c.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-6e.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-8-before.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-8-before.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for log/suite-8.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/log/suite-9.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction diagnostic for suite-9",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/current-manifest.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local package provenance",
+      "dependencies": [
+        "Prior component receipt, verified migration list and local package checks"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/current-plan.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local package provenance",
+      "dependencies": [
+        "Prior component receipt, verified migration list and local package checks"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/final-release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for ops/final-release.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/focused.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for focused",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/measure.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for measure",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/mysql.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for mysql",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/package.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for package",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/public.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for public",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/regress.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for regress",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/reroute.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for reroute",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/ops/settle.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction isolated local tooling for settle",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/final/recovery/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "f0b6409 before the LIGA9 correction local validation evidence for recovery/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate development web build",
+      "dependencies": [
+        "Owner and brother review, browser or package reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate optimized web build",
+      "dependencies": [
+        "Owner and brother review, browser or package reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/access/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for access/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/cases.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for cases.json",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/entry-points/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for entry-points/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/entry-points/entry-points.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for entry-points/entry-points.json",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/access1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/access1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/angular.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/angular.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/contrast.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/contrast.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/development.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/development.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/discovery-retest.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/discovery-retest.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/gallery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/gallery.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/guide-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/guide-all.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/guide-entry-points.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/guide-entry-points.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/guide-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/guide-queue.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/guide-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/guide-sequence.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/helper-retest.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/helper-retest.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/measure.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/measure.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/native-5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/native-5a.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/package.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/performance.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/performance.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/pixels.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate diagnostic for pixels",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/polish1-recovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/polish1-recovery.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/polish1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/polish1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/production.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/production.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/public.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/public.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/sticky-retest.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate diagnostic for sticky-retest",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-5-accounts.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5-discovery.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate diagnostic for suite-5-discovery",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-5-r2b.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-5-verification.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5a.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate diagnostic for suite-5a",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-5b.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-5c-r1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-5c.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-6a.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-6b1.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-6b2.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-6b3.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-6c.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-6e.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for log/suite-8.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/log/suite-9.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate diagnostic for suite-9",
+      "dependencies": [
+        "Recheck rendering, interaction timing and controller restrictions"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/check_gallery.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for check_gallery",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/current-manifest.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local package provenance",
+      "dependencies": [
+        "Prior component receipt, verified migration list and local package checks"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/current-plan.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local package provenance",
+      "dependencies": [
+        "Prior component receipt, verified migration list and local package checks"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/diagnosed.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for diagnosed",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/diagnostics.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for diagnostics",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/final-release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for ops/final-release.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/focused.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for focused",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/gallery.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for gallery",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/measure.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for measure",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/native.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for native",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/package.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for package",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/performance.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for performance",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/pixels.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for pixels",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/pixeltest.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for pixeltest",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/public.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for public",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/regress.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for regress",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/retention.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for retention",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/roadmap.patch",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for roadmap",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/roadmap.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for roadmap",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/ops/settle.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate isolated local tooling for settle",
+      "dependencies": [
+        "Reproduction and unrelated-change preservation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/performance/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for performance/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/recovery/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for recovery/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/THEME1/verified/theme/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "e48cc07 corrected candidate local validation evidence for theme/browser-api.log",
+      "dependencies": [
+        "Local fixture, owner review and combined integration comparison"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    }
+  ]
+}

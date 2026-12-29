@@ -1,14 +1,18 @@
 # Product backlog
 
-## ACCESS1 · Local owner review
+## THEME1 · Local visual review
+
+The owner accepted POLISH1 and ACCESS1 locally. [Compare the application before and after THEME1](reviews/THEME1-gallery/index.html) and review the [palette, checks and limitations](reviews/THEME1.md). The owner and brother still need to accept the visual changes. Staging continues to run the earlier release according to the last installation record.
+
+### POLISH1 + ACCESS1 + THEME1-INT · Combined Protected Staging Integration
+
+After visual acceptance, seek explicit authorization for the exact revision and maintenance window. Follow the [combined handoff](reviews/THEME1.md#combined-staging-handoff). Run the full MySQL application suite, authorization and privacy checks and fresh authorized audits on that release. Recalculate the plan from the actual installed pair. Preserve business data, uploads, migration history and recovery evidence. Qualify the gated ASPX response, QR recovery, permissions, theme and guide resizing on the host. Keep production qualification separate.
+
+## ACCESS1 · Accepted locally, awaiting integration
 
 LIGA CUP will launch with its own football tournaments. Visitors can discover events and follow live results. Participants manage teams, register, pay and use waiting lists. Internal staff, referees and helpers receive explicit access. The [website user directory](reviews/ACCESS1.md) supports registration and payment enquiries. Use the [Danish and English review](staging-participants.md#access1) and [local gallery](reviews/ACCESS1-gallery/index.html). Existing launch gates below still apply.
 
 Defer external organizer self-service, club organizer plans, B2B subscription billing, white-label tournament sites, club-specific CMS and multi-merchant self-service indefinitely. Keep the underlying organization, commercial and payment architecture. Financial dashboards, profitability and analytics may later help the owner operate LIGA CUP. They remain outside ACCESS1.
-
-**THEME1 · Brand Identity and Colour Refinement** comes next after owner review. Sample the actual [production coming-soon page](https://ligacupfodbold.dk/) at that time. Carry forest green and lime into darker headers, heroes, the account menu and maintenance and recovery pages. Try subtle sage backgrounds. Retain readable tables, forms and the compact mobile controller. No theme changes are included here.
-
-After THEME1 acceptance, seek explicit authorization for a combined POLISH1, ACCESS1 and THEME1 protected staging integration. The planner, actual installed pair, protected compatibility checks, event clearance and recovery evidence determine whether it can proceed. Keep production separate.
 
 ## POLISH1 · Accepted locally, awaiting integration
 
