@@ -229,7 +229,7 @@ class Directory:
             require(not write, "SMTP accounting is read-only")
         elif self.part == "web" and name == "runtime-config.json":
             return
-        elif self.staging and self.part == "web" and name == "staging-login.aspx":
+        elif self.staging and self.part == "web" and name in ("staging-login.aspx", "ligacup-maintenance.aspx"):
             return
         elif self.part == "api" and (name == "wwwroot/uploads" or name.startswith("wwwroot/uploads/")):
             require(not write, "Uploaded media is read-only")

@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="ligacup-release" content="__LIGACUP_WEB_RELEASE__">
   <title>LIGA CUP</title>
   <base href="/">
@@ -20,9 +21,263 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="LIGA CUP">
   <link rel="icon" type="image/png" href="assets/liga-cup-logo.png">
+  <style id="recovery-style">
+    #recovery[hidden],body:has(#recovery:not([hidden])) app-root { display:none!important }
+    body:has(#recovery:not([hidden])) { margin:0; background:#f5f6f2 }
+    #recovery {
+      box-sizing:border-box; color:#123326; background:#f5f6f2; font:1rem/1.5 "Segoe UI",Arial,sans-serif;
+      min-height:100vh; min-height:100svh; text-align:center; display:grid; justify-items:center;
+      grid-template-rows:auto 1fr auto; align-items:center; padding:clamp(16px,5vh,64px) 18px 16px;
+    }
+    #recovery * { box-sizing:border-box }
+    #recovery .lc-brand { display:flex; align-items:center; gap:10px; font:italic 900 1.8rem/.95 Arial,sans-serif; letter-spacing:-.08em }
+    #recovery .lc-brand i { color:#286044 }
+    #recovery .lc-body { width:min(100%,42rem); padding:28px 0 }
+    #recovery svg { display:block; margin:0 auto 24px; width:clamp(150px,27vh,244px); max-width:76% }
+    #recovery .lc-state { font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.12em; color:#286044 }
+    #recovery h1 { font:800 clamp(1.82rem,4vw,3rem)/1.07 "Segoe UI",Arial,sans-serif; letter-spacing:-.045em;
+      color:#123326; margin:12px auto 16px; text-wrap:balance; max-width:22ch }
+    #recovery p { color:#47584f; margin:0 auto; max-width:45ch; font-size:clamp(1rem,1.4vw,1.12rem); text-wrap:pretty }
+    #recovery button { color:#123326; font:700 .95rem/1.2 "Segoe UI",Arial,sans-serif; min-height:44px;
+      border:0; cursor:pointer; padding:0 12px; background:none; border-radius:8px; transition:none }
+    #recovery button:focus-visible { outline:3px solid #1660a5; outline-offset:3px }
+    #recovery button:hover { text-decoration:underline }
+    #recovery #retry { min-height:50px; min-width:11.5rem; padding:0 1.5rem; margin:28px 0 12px; background:#c6fa57; font-size:1.04rem }
+    #recovery #retry:hover { background:#b9ef43; text-decoration:none }
+    #recovery #retry:disabled { cursor:wait; background:#dfebcd }
+    #recovery .lc-note { font-size:.88rem; max-width:none }
+    #recovery [aria-pressed=true] { background:#e2eadf }
+    #recovery .lc-languages { display:flex; gap:4px; justify-content:center }
+    #recovery .lc-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    @media(max-height:700px) {
+      #recovery { padding:12px 16px 8px }
+      #recovery .lc-body { padding:12px 0 }
+      #recovery .lc-brand { font-size:1.42rem }
+      #recovery .lc-brand img { width:38px; height:38px }
+      #recovery svg { width:clamp(88px,20vh,146px); margin-bottom:12px }
+      #recovery h1 { margin:8px auto 10px; font-size:1.75rem }
+      #recovery p { line-height:1.35 }
+      #recovery #retry { margin:16px 0 9px; min-height:46px }
+    }
+    @media(max-height:440px) { #recovery svg { display:none } }
+  </style>
 </head>
 
 <body>
+  <div id="recovery" hidden>
+    <div class="lc-brand"><img alt="" width="50" height="50" src="assets/liga-cup-logo.png"><span>LIGA <i>CUP</i></span></div>
+    <main class="lc-body">
+      <svg viewBox="0 0 240 120" aria-hidden="true" fill="none">
+        <rect x="1" y="1" width="238" height="118" rx="14" fill="#e4ecdf"/>
+        <path d="M37 1v118M78 1v118M162 1v118M203 1v118" stroke="#dce8d7" stroke-width="20"/>
+        <g stroke="#73957a" stroke-width="1.6">
+          <rect x="12" y="11" width="216" height="98" rx="3"/>
+          <path d="M120 11v98M12 30h32v60H12m0-45h14v30H12m32-28a16 16 0 0 1 0 26M228 30h-32v60h32m0-45h-14v30h14m-32-28a16 16 0 0 0 0 26"/>
+        </g>
+        <circle cx="120" cy="60" r="37" fill="#f5f6f2"/>
+        <circle cx="120" cy="60" r="31" fill="#c6fa57"/>
+        <path d="M105 56a16 16 0 0 1 28-6l2 3m0-10v10h-10m10 11a16 16 0 0 1-28 6l-2-3m0 10V67h10" stroke="#123326" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="lc-state"></div>
+      <h1></h1>
+      <p class="lc-detail"></p>
+      <button type="button" id="retry"></button>
+      <p class="lc-note"></p>
+      <span class="lc-live" role="status" aria-atomic="true"></span>
+    </main>
+    <div class="lc-languages" role="group">
+      <button type="button" lang="da">Dansk</button>
+      <button type="button" lang="en">English</button>
+    </div>
+  </div>
+  <script>
+  // Standalone startup guard. The release builder embeds the crest and reuses this
+  // document for the protected holding page, without the application bundles.
+  (() => {
+    const screen = document.getElementById('recovery');
+    const find = selector => screen.querySelector(selector);
+    const retry = find('#retry');
+    const original = location.href; // memory only, including any subsequently stripped fragment
+    const stage = location.origin === 'https://staging.ligacupfodbold.dk';
+    const hosted = stage || location.origin === 'https://ligacupfodbold.dk';
+    const api = stage ? 'https://staging.api.ligacupfodbold.dk' : 'https://api.ligacupfodbold.dk';
+    const release = /^[a-f0-9]{40}-[0-9]+-[0-9]+$/;
+    const key = 'ligacup.startup.reload';
+    let language = 'da', reason, busy = false, done = false, timer, checks = 0;
+    try { if (localStorage.getItem('ligacup.language') === 'en') language = 'en'; } catch {}
+    const tr = (da, en) => language === 'da' ? da : en;
+    function render() {
+      const planned = reason === 'planned';
+      const status = planned ? tr('Opdatering i gang', 'Update in progress')
+        : tr('Midlertidigt utilgængelig', 'Temporarily unavailable');
+      const heading = planned ? tr('Vi gør LIGA CUP endnu bedre', "We're making LIGA CUP even better")
+        : tr('Vi kan ikke åbne LIGA CUP lige nu', "We can't open LIGA CUP right now");
+      const detail = planned ? tr('Vi opdaterer platformen med forbedringer og nye funktioner. Vi er snart tilbage på banen!',
+          "We're updating the platform with improvements and new features. We'll be back on the pitch soon!")
+        : reason === 'offline' ? tr('Du er offline. Tjek din internetforbindelse.', 'You’re offline. Check your internet connection.')
+        : reason === 'api' ? tr('Vi kan ikke hente data lige nu. Prøv igen om et øjeblik.', 'We can’t load your data right now. Please try again in a moment.')
+        : tr('Der er opstået et midlertidigt problem. Prøv igen om et øjeblik.', 'A temporary problem has occurred. Please try again in a moment.');
+      document.documentElement.lang = language;
+      document.title = status + ' | LIGA CUP';
+      find('.lc-state').textContent = status;
+      find('h1').textContent = heading;
+      find('.lc-detail').textContent = detail;
+      retry.disabled = busy;
+      retry.textContent = busy ? tr('Tjekker forbindelsen…', 'Checking connection…') : tr('Prøv igen', 'Try again');
+      find('.lc-note').textContent = canRetry() ? tr('Siden forsøger automatisk at genoprette forbindelsen.', 'This page will automatically try to reconnect.')
+        : tr('Brug knappen for at prøve igen.', 'Use the button to try again.');
+      find('.lc-languages').setAttribute('aria-label', tr('Sprog','Language'));
+      screen.querySelectorAll('button[lang]').forEach(button => button.setAttribute('aria-pressed', String(button.lang === language)));
+    }
+    function canRetry() {
+      try { return checks < 24 && !sessionStorage.getItem(key); } catch { return false; }
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (canRetry() && !document.hidden && navigator.onLine && !busy)
+        timer = setTimeout(() => check(false), [15000,30000,60000][Math.min(2,checks)]);
+    }
+    function show(cause) {
+      if (done) return;
+      clearTimeout(watchdog);
+      const next = navigator.onLine ? cause : 'offline';
+      const changed = reason !== next;
+      reason = next;
+      if (changed && reason !== 'planned') console.error('LIGA CUP startup:', reason);
+      if (screen.hidden) {
+        const robots = document.createElement('meta');
+        robots.name = 'robots';
+        robots.content = 'noindex,nofollow';
+        document.head.append(robots);
+        screen.hidden = false;
+      }
+      screen.dataset.state = reason;
+      render();
+      if (changed) find('.lc-live').textContent = find('.lc-state').textContent + '. ' + find('h1').textContent;
+      schedule();
+    }
+    function login() {
+      // Only a fixed same-origin gate receives the destination. Never put proofs in the query.
+      location.replace('/staging-login.aspx#resume=' + encodeURIComponent(original.slice(location.origin.length)));
+      throw 'gate';
+    }
+    async function read(path, options = {}) {
+      const response = await fetch(path, { cache:'no-store', credentials:'include', redirect:'manual',
+        referrerPolicy:'no-referrer', signal:AbortSignal.timeout(10000), ...options });
+      if (stage && (response.status === 403 || response.type === 'opaqueredirect')) login();
+      return response;
+    }
+    async function maintenance() {
+      if (!stage) return false;
+      const response = await read('/ligacup-maintenance.aspx', {method:'HEAD'});
+      if (response.status === 503 && response.headers.get('X-LigaCup-Maintenance') === 'planned') return true;
+      // With no temporary file, the unchanged Angular rewrite serves index.html.
+      if (response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('text/html')) throw 'network';
+      return false;
+    }
+    async function ready(config, web, contract) {
+      if (!release.test(web) || config?.release !== web || config.apiBaseUrl !== api ||
+          Object.keys(config).some(k => !['release','apiBaseUrl','mapsBrowserKey'].includes(k)) ||
+          ('mapsBrowserKey' in config && typeof config.mapsBrowserKey !== 'string')) throw 'configuration';
+      if (!/^[0-9a-f]{64}$/.test(contract)) throw 'incompatible';
+      const response = await read(api + '/api/ready', {headers:{'X-LigaCup-Contract':contract}})
+        .catch(error => { throw error === 'gate' ? error : 'api'; });
+      if (response.status === 412) throw 'incompatible';
+      if (response.status !== 200) throw 'api';
+      const data = await response.json().catch(() => null);
+      if (!release.test(data?.release) || data.environment !== (stage ? 'Staging' : 'Production') ||
+          !/^\d{14}_[A-Za-z0-9_]+$/.test(data.migration)) throw 'api';
+    }
+    async function verify() {
+      if (!navigator.onLine) throw 'offline';
+      if (await maintenance()) throw 'planned';
+      const page = await read('/index.html');
+      if (!page.ok) throw 'assets';
+      const template = document.createElement('template');
+      template.innerHTML = await page.text();
+      const entry = template.content;
+      const scripts = [...entry.querySelectorAll('script[src]')].map(script => script.getAttribute('src'));
+      if (!scripts.some(name => /^main(?:-[a-z0-9]+)?\.js$/i.test(name))) throw 'assets';
+      if (hosted) {
+        const config = await read('/runtime-config.json');
+        if (!config.ok) throw 'configuration';
+        const meta = name => entry.querySelector('meta[name="'+name+'"]')?.content;
+        await ready(await config.json().catch(() => null), meta('ligacup-release'), meta('ligacup-contract'));
+      }
+      for (const name of scripts) {
+        if (!/^[a-z0-9-]+\.js$/i.test(name)) throw 'assets';
+        const file = await read('/' + name);
+        if (!file.ok || !/javascript/i.test(file.headers.get('Content-Type')) || !(await file.blob()).size) throw 'assets';
+      }
+      if (await maintenance()) throw 'planned';
+    }
+    async function check(manual) {
+      if (done || !reason || busy || (!manual && (!canRetry() || document.hidden))) return;
+      clearTimeout(timer);
+      busy = true;
+      if (!manual) checks++;
+      render();
+      if (manual) find('.lc-live').textContent = retry.textContent;
+      try {
+        await verify();
+        if (!manual && document.hidden) return;
+        try { sessionStorage.setItem(key, '1'); } catch { if (!manual) return; }
+        // Reload only this GET document. No URL from a response or query is executed.
+        if (location.pathname === '/ligacup-maintenance.aspx') location.replace('/');
+        else {
+          history.replaceState(history.state,'',original);
+          location.reload();
+        }
+      } catch (error) {
+        show(typeof error === 'string' ? error : 'network');
+        if (manual) find('.lc-live').textContent = find('.lc-detail').textContent;
+      } finally {
+        busy = false;
+        render();
+        schedule();
+      }
+    }
+    retry.onclick = () => check(true);
+    screen.querySelectorAll('button[lang]').forEach(button => button.onclick = () => {
+      language = button.lang;
+      try { localStorage.setItem('ligacup.language',language); } catch {}
+      render();
+    });
+    function visible() { if (document.hidden) clearTimeout(timer); else check(false); }
+    function offline() { if (reason) show('offline'); }
+    function asset(event) {
+      if (reason !== 'planned' && (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement && event.target.rel === 'stylesheet'))
+        show('assets');
+    }
+    addEventListener('error', asset, true);
+    addEventListener('online', visible);
+    addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', visible);
+    const watchdog = setTimeout(() => show('startup'), 30000);
+    const allowed = maintenance().then(planned => {
+      if (planned) show('planned');
+      return !planned && !reason;
+    }).catch(() => { show('network'); return false; });
+    window.ligaStartup = {
+      allowed, ready,
+      failed: cause => { if (!reason) show(cause); },
+      active: () => !reason,
+      started() {
+        done = true;
+        clearTimeout(watchdog);
+        clearTimeout(timer);
+        removeEventListener('error', asset, true);
+        removeEventListener('online', visible);
+        removeEventListener('offline', offline);
+        document.removeEventListener('visibilitychange', visible);
+        try { sessionStorage.removeItem(key); } catch {}
+        screen.remove();
+        document.getElementById('recovery-style').remove();
+        delete window.ligaStartup;
+      }
+    };
+  })();
+  </script>
   <app-root></app-root>
 </body>
 

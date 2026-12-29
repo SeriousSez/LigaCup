@@ -2,7 +2,7 @@ import { faInbox } from '@fortawesome/free-solid-svg-icons';
 import { enquiries } from '../../core/enquiries';
 import { environment } from '../../../environments/environment';
 import { WorkspaceEvent } from '../../core/admin.guard';
-import { ActionMenu } from '../../shared/action-menu';
+import { AccountMenu } from '../../shared/account-menu';
 import { GuideButton } from '../../shared/guide-button';
 import { LanguageButton } from '../../shared/language-button';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
@@ -15,13 +15,12 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faChevronDown, faArrowUpRightFromSquare, faCircleInfo, faLayerGroup, faLocationDot, faClipboardList, faAddressBook, faSliders, faTableCells, faStopwatch, faEye, faGlobe, faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faCircleUser, faXmark } from '@fortawesome/free-solid-svg-icons';
-import { Account, Accounts, displayName } from '../../core/accounts';
+import { faChevronDown, faArrowUpRightFromSquare, faCircleInfo, faLayerGroup, faLocationDot, faClipboardList, faAddressBook, faSliders, faTableCells, faStopwatch, faEye, faGlobe, faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
-  selector: 'app-workspace-shell', imports: [GuideButton, DatePipe,ActionMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
+  selector: 'app-workspace-shell', imports: [GuideButton, DatePipe, AccountMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
   encapsulation: ViewEncapsulation.None, styleUrl: './workspace.scss',
   template: `
     <div class="workspace-layout">
@@ -31,12 +30,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
         <span class="work-label">{{ t().workspace.workspace }}</span>
         <button appGuide></button>
         <button appLanguage class="language"></button>
-        <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ name() }}</span>
-          <div class="stack"><strong>{{ name() }}</strong>
-            @if(accounts.availability()!=='disabled'){<a routerLink="/account">{{accounts.da()?'Min konto':'My account'}}</a>}
-            @if(auth.matchDay()){<a routerLink="/match-day/matches">{{tr('Mine kampe','My matches')}}</a>}
-            <a routerLink="/">{{ t().workspace.publicSite }}</a><button type="button" (click)="logout()">{{ t().nav.signOut }}</button></div>
-        </app-action-menu>
+        <app-account-menu [admin]="true" />
       </header>
       <aside class="work-side"><ng-container *ngTemplateOutlet="navigation" /></aside>
       <dialog #drawer id="work-menu" (close)="drawerOpen.set(false)" [attr.aria-label]="t().brand.menu" (click)="$event.target === drawer && drawer.close()">
@@ -103,34 +97,22 @@ import { I18nService } from '../../core/i18n/i18n.service';
     </div>`,
 })
 export class WorkspaceShell {
-  readonly accounts=inject(Accounts);
   readonly context=inject(WorkspaceEvent);
   protected readonly confirmation = inject(Confirmation);
   protected readonly drawerOpen = signal(false);
   protected readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
-  private readonly profile = signal<Account|null>(null);
-  protected readonly name = computed(() => {
-    const username = this.auth.user()?.username ?? '';
-    const account = this.profile();
-    return displayName(account?.username === username ? account : null, username, this.t().workspace.account);
-  });
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
   protected readonly orgOptions = computed(() => this.auth.organizations().map(org => ({value:org.id, label:org.name})));
   protected readonly enquiries = enquiries;
   protected readonly enquiriesEnabled = environment.enquiriesEnabled;
-  protected readonly icons = { inbox:faInbox, expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield, account: faCircleUser };
+  protected readonly icons = { inbox:faInbox, expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield };
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
-  private readonly account = viewChild<ActionMenu>('account');
   constructor() {
-    void this.accounts.ready.then(async () => {
-      if (this.accounts.enabled()) this.profile.set(await this.accounts.get<Account>(''));
-    }).catch(() => { /* Keep the fallback label when the profile is unavailable. */ });
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       if (this.drawer()?.nativeElement.open) { this.drawer()!.nativeElement.close(); document.getElementById('content')?.focus(); }
       this.foldedHere.set(null);
-      this.account()?.close();
     });
   }
   @HostListener('window:resize')
@@ -201,8 +183,5 @@ export class WorkspaceShell {
     if (this.router.url !== '/admin' && !await this.router.navigateByUrl('/admin')) return;
     this.auth.selectOrganization(id);
     select.writeValue(this.auth.organization()?.id ?? null);
-  }
-  protected async logout(): Promise<void> {
-    if (await this.router.navigateByUrl('/')) await this.auth.logout();
   }
 }

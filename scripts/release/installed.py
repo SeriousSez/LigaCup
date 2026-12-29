@@ -59,7 +59,7 @@ def guard(env):
         require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch", "Manual staging override required")
 
 
-def read_state(dirs, env, target, db, lock=None, offline=False):
+def read_state(dirs, env, target, db, lock=None, offline=False, bridge=None):
     worker = None
     require(target.env == "Staging" and db["database"] == target.database and db["existing"] and
             not db.get("bootstrapOwnerId") and not db.get("bootstrapPlatformId"), "Unverified staging baseline")
@@ -67,6 +67,7 @@ def read_state(dirs, env, target, db, lock=None, offline=False):
     require(api.entry(api.root, "appsettings.Staging.json") is None, "Close staging maintenance")
     require((web.read(LOCK) if web.kind(LOCK) else None) == lock, "Unresolved release operation")
     if not offline:
+        require(web.kind("ligacup-maintenance.aspx") is None, "Unresolved visitor maintenance")
         require(all(api.kind(n) is None for n in ("app_offline.htm", "release-readonly.flag")),
                 "API maintenance in progress")
     raw = web.read(RECEIPT) if web.kind(RECEIPT) else None
@@ -87,6 +88,11 @@ def read_state(dirs, env, target, db, lock=None, offline=False):
         for name in ("web.config", "release-id.txt", *(("runtime-config.json", "index.html") if p == "web"
                                                         else ("LigaCup.API.dll", "LigaCup.API.exe"))):
             data = dirs[p].read(name)
+            if p == "web" and name == "index.html" and bridge:
+                # The signed original must still match the archive and the live substitute
+                # must match this operation byte-for-byte, with both API markers in force.
+                require(lock and offline and data == bridge[0], "Unexpected holding entrypoint")
+                data = bridge[1]
             require(sha(data) == info["files"][name], "Installed file does not match signed inventory")
             if name == "release-id.txt":
                 require(data.decode().strip() == item["release"], "Embedded component identity mismatch")

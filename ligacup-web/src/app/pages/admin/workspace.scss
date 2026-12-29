@@ -5,18 +5,13 @@
   h1 { font-size:clamp(1.8rem,3vw,2.65rem); margin:0; }
   h2 { font-size:1.28rem; }
   h3 { font-size:1.06rem; }
-  @media(max-width:395px) { .workbar .work-brand b {display:none} }
+  @media(max-width:421px) { .workbar .work-brand b {display:none} }
   .workbar { grid-column:1/-1; display:flex; align-items:center; gap:1rem; position:sticky; top:0; z-index:12; padding:.55rem clamp(.8rem,2vw,2rem); background:white; border-bottom:1px solid var(--surface-line); }
   .work-brand { flex:none; white-space:nowrap; display:flex; align-items:center; gap:.45rem; color:var(--forest); text-decoration:none; }
   .work-brand b { font:italic 900 1.5rem/1 Arial,sans-serif; text-transform:uppercase; letter-spacing:-.08em; }
   .work-brand i { color:var(--accent); }
   .work-label { border-left:1px solid var(--surface-line); padding-left:1rem; font-size:.86rem; }
   .language { margin-left:auto; background:white; border:0; white-space:nowrap; font-size:.85rem; }
-  .work-account { position:relative; min-width:0; }
-  .work-account .stack { overflow-wrap:anywhere; }
-  .work-account .stack a { display:flex; align-items:center; min-height:var(--tap); }
-  .work-account summary { border:0; display:flex; gap:.45rem; align-items:center; list-style:none; padding:.6rem; min-height:44px; cursor:pointer; font-weight:650; }
-  .work-account .account-name { display:inline-block; max-width:9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
 
   .work-side { align-self:start; position:sticky; top:4rem; height:calc(100svh - 4rem); overflow:auto; background:white; border-right:1px solid var(--surface-line); padding:1.3rem .85rem; }
   .work-context { display:grid; padding:.4rem .65rem 1.2rem; gap:.2rem; }
@@ -49,15 +44,12 @@
     display:block;
     .work-side,.work-label { display:none; }
     .menu-toggle { display:block; }
-    .workbar { display:grid; grid-template-columns:44px minmax(0,1fr) auto auto 44px; align-items:center; gap:.3rem; }
-    .menu-toggle,.work-account summary { padding:.35rem; }
+    .workbar { display:grid; grid-template-columns:44px minmax(0,1fr) auto auto auto; align-items:center; gap:.3rem; }
+    .menu-toggle { padding:.35rem; }
     .workbar fa-icon svg { width:1em; height:1em; }
     .work-brand { width:fit-content; }
     .language { padding-inline:.4rem; }
 
-    .work-account .account-name { display:none; }
-    .work-account summary { min-width:44px; justify-content:center; }
-    .work-account summary fa-icon { font-size:1.25rem; }
     .work-brand b { font-size:1.2rem; }
     .work-brand img { width:28px; height:28px; }
   }

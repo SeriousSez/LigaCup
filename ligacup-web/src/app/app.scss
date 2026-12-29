@@ -14,6 +14,11 @@ nav a.action { color: var(--action-ink); padding-inline: 1rem; }
 .lang { background: white; color: var(--text-muted); font: 600 .77rem/1 system-ui,sans-serif; border-color: transparent; padding-inline: .25rem; }
 .lang .current { color: var(--text); text-decoration: underline; text-underline-offset: .28rem; }
 .menu { display: none; }
+@media(max-width:540px) {
+  .bar:has(app-account-menu) { gap:.28rem; }
+  .bar:has(app-account-menu) .menu { min-width:44px; padding:0; justify-content:center; }
+  .bar:has(app-account-menu) .menu-text,.bar:has(app-account-menu) .wordmark { display:none; }
+}
 @media(max-width:430px) {
   .bar .brand .wordmark { display:none; }
   .bar .brand { min-width:44px; }

@@ -1,0 +1,39 @@
+<app-action-menu class="work-account" [label]="t().workspace.account + ' · ' + person().name">
+  <span menuTrigger class="avatar" aria-hidden="true">{{ person().initials }}</span>
+  <span menuTrigger class="account-name">{{ person().name }}</span>
+  <fa-icon menuTrigger class="expand" [icon]="icons.expand" aria-hidden="true" />
+  <div class="identity">
+    <span class="avatar" aria-hidden="true">{{ person().initials }}</span>
+    <div>
+      <strong>{{ person().name }}</strong>
+      @if (person().email) { <div class="email">{{ person().email }}</div> }
+      @if (role()) { <div class="role">{{ role() }}</div> }
+    </div>
+  </div>
+  <nav [attr.aria-label]="t().workspace.account">
+    @if (accounts.availability() !== 'disabled') {
+      <a routerLink="/account" routerLinkActive="current" ariaCurrentWhenActive="page">
+        <fa-icon [icon]="icons.account" aria-hidden="true" />{{ da() ? 'Min konto' : 'My account' }}
+      </a>
+    }
+    @if (auth.matchDay()) {
+      <a routerLink="/match-day/matches"><fa-icon [icon]="icons.matches" aria-hidden="true" />{{ da() ? 'Mine kampe' : 'My matches' }}</a>
+    }
+    @if (auth.canAdminister()) {
+      <a routerLink="/admin" routerLinkActive="current" [ariaCurrentWhenActive]="true">
+        <fa-icon [icon]="icons.admin" aria-hidden="true" />{{ t().nav.admin }}
+      </a>
+    }
+    @if (admin()) {
+      <a routerLink="/"><fa-icon [icon]="icons.public" aria-hidden="true" />{{ t().workspace.publicSite }}</a>
+    }
+    <button type="button" aria-haspopup="dialog" (click)="help()">
+      <fa-icon [icon]="icons.help" aria-hidden="true" />{{ t().adminGuide.libraryTitle }}
+    </button>
+  </nav>
+  <div class="session">
+    <button class="logout" type="button" (click)="logout()">
+      <fa-icon [icon]="icons.logout" aria-hidden="true" />{{ t().nav.signOut }}
+    </button>
+  </div>
+</app-action-menu>

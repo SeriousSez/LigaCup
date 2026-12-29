@@ -186,6 +186,7 @@ export class Dashboard {
     return this.run(async()=>{
       if(kind==='profile'){
         await this.a.put('/profile',u);
+        this.a.profileRevision.update(value => value + 1);
         this.feedback.set(da?'Oplysninger gemt.':'Details saved.');
       }else if(kind==='password'){
         await this.a.post('/password',{password:this.currentPassword,newPassword:password,confirmation});

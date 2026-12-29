@@ -3,8 +3,9 @@ import { ExternalContentConsent } from './core/external-content-consent';
 import { PublicPage } from './core/public-page';
 import { environment } from '../environments/environment';
 import { Meta } from '@angular/platform-browser';
+import { AccountMenu } from './shared/account-menu';
 import { LanguageButton } from './shared/language-button';
-import { Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -17,7 +18,7 @@ import { AdminGuide } from './shared/admin-guide';
 
 @Component({
   selector: 'app-root',
-  imports: [GuideButton, LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
+  imports: [AccountMenu, GuideButton, LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
   template: `
     <a class="skip" href="#content" (click)="skip($event)">{{ t().brand.skip }}</a>
     @if (!workspace()) {
@@ -29,23 +30,19 @@ import { AdminGuide } from './shared/admin-guide';
         </a>
         <button appGuide (click)="open.set(false)"></button>
         <button appLanguage class="lang"></button>
-        <button #toggle class="menu" type="button" aria-controls="site-nav" [attr.aria-expanded]="open()" (click)="open.set(!open())">
-          <span aria-hidden="true">{{ open() ? '×' : '☰' }}</span> {{ t().brand.menu }}
+        <button #toggle class="menu" type="button" [attr.aria-label]="t().brand.menu" aria-controls="site-nav" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+          <span aria-hidden="true">{{ open() ? '×' : '☰' }}</span> <span class="menu-text">{{ t().brand.menu }}</span>
         </button>
         <nav id="site-nav" [class.open]="open()" [attr.aria-label]="t().brand.navigation">
           <a routerLink="/staevner/oversigt" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().nav.tournaments }}</a>
           <a [routerLink]="paths[i18n.language()].about" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.about }}</a>
           <a [routerLink]="paths[i18n.language()].contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.contact }}</a>
-          @if (auth.isLoggedIn()) {
-            @if(accounts.availability()!=='disabled'){<a routerLink="/account" routerLinkActive="active" (click)="open.set(false)">{{accounts.da()?'Min konto':'My account'}}</a>}
-            @if(auth.matchDay()){<a routerLink="/match-day/matches" routerLinkActive="active">{{accounts.da()?'Mine kampe':'My matches'}}</a>}
-            @if(auth.canAdminister()){<a routerLink="/admin" routerLinkActive="active" (click)="open.set(false)">{{ t().nav.admin }}</a>}
-            <button type="button" (click)="open.set(false); auth.logout()">{{ t().nav.signOut }}</button>
-          } @else {
+          @if (!auth.isLoggedIn()) {
             <a class="action secondary login-link" routerLink="/login" [queryParams]="registrationReturn()" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
             @if(accounts.enabled()){<a class="action primary" routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a>}
           }
         </nav>
+        @if (auth.isLoggedIn()) { <app-account-menu (click)="open.set(false)" /> }
       </div>
     </header>
     }
@@ -77,12 +74,12 @@ export class App {
   protected readonly open = signal(false);
   protected readonly registrationReturn = signal<{returnUrl:string}|null>(null);
 
-  protected readonly workspace = signal(false);
   protected readonly guides = inject(GuideLauncher);
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
 
   private readonly routePath = signal(window.location.pathname);
+  protected readonly workspace = computed(() => /^\/(?:match-day\/|admin(?:\/|$))/.test(this.routePath()));
   private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
 
   constructor() {
@@ -123,7 +120,6 @@ export class App {
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
         this.registrationReturn.set(leaf.routeConfig?.path===':slug/registration' ? {returnUrl:event.urlAfterRedirects} : null);
         this.routePath.set(path);
-        this.workspace.set(path.startsWith('/match-day/') || path === '/admin' || path.startsWith('/admin/'));
       });
   }
   protected skip(event: Event): void {

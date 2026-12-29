@@ -16,6 +16,7 @@ from pathlib import Path
 
 import deploy
 import installed
+import maintenance
 import planner
 import recovery
 import registration_rehearsal as rehearsal
@@ -188,12 +189,27 @@ class Rollout:
 
     def inspect(self, dirs, manifest, tree, locked=False, offline=False):
         db = installed.database(self.env, self.target, manifest, tree)
-        plan = installed.read_state(dirs, self.env, self.target, db, self.lock if locked else None, offline)
+        bridge = None
+        if offline:
+            maintenance.verify(dirs["web"], self.lock, self.release)
+            if self.bridge:
+                bridge = (self.bridge, self.original)
+        plan = installed.read_state(dirs, self.env, self.target, db, self.lock if locked else None, offline, bridge)
         installed.check(plan, self.env)
         require(plan["contract"] == manifest["contract"], "Candidate contract mismatch")
         if offline:
             frozen(dirs["api"], self.marker)
         return plan
+
+    @property
+    def original(self):
+        return (self.backup / "web/index.html").read_bytes()
+
+    @property
+    def bridge(self):
+        if self.state.get("bridge"):
+            return maintenance.standalone(self.release)
+        return None
 
     def snapshot(self, dirs, manifest, tree, receipt):
         env, backup = self.env, self.backup
@@ -252,6 +268,8 @@ class Rollout:
             for p in self.selected:
                 self.state["attempted"][p] = transfer.preflight(dirs[p], tree, self.backup, plan)
             self.inspect(dirs, manifest, tree)
+            maintenance.check_idle(target, env["STAGING_GATE_KEY"])
+            self.state["bridge"] = self.api and "web" in self.selected and b"window.ligaStartup" not in self.original
             self.save("acquiring lock")
             dirs["web"].put(LOCK, self.lock)
             require(dirs["web"].read(LOCK) == self.lock, "Operation lock mismatch")
@@ -260,6 +278,8 @@ class Rollout:
                            previous=plan["history"], pending=plan["pending"], baseline=plan,
                            manifest=env["MANIFEST_SHA"], mode=plan["mode"])
             if self.api:
+                maintenance.begin(dirs["web"], self.lock, self.release, target, env["STAGING_GATE_KEY"],
+                                  self.bridge, self.original)
                 self.state["freezeStarted"] = time.time()
                 self.save("preparing recovery")
                 print("::notice title=Staging maintenance::Freezing writes. Verify completion and check the operation lock if interrupted.", flush=True)
@@ -322,7 +342,7 @@ class Rollout:
             with self.timer("transfer"):
                 for p in self.selected:
                     inventory = self.state["attempted"][p]
-                    identity = transfer.publish(dirs[p], target, tree, self.backup, plan, self.release, inventory)
+                    identity = transfer.publish(dirs[p], target, tree, self.backup, plan, self.release, inventory, self.bridge)
                     components[p] = dict(release=self.release, contract=manifest["contract"], inventory=identity,
                                          archive=manifest["archives"][p], manifest=e["MANIFEST_SHA"],
                                          artifact=e["CANDIDATE_ARTIFACT"])
@@ -335,6 +355,7 @@ class Rollout:
             self.save("verifying")
             if self.api:
                 with self.timer("restart"):
+                    maintenance.verify(dirs["web"], self.lock, self.release)
                     frozen(dirs["api"], self.marker)
                     dirs["api"].remove_marker("app_offline.htm", self.marker)
                     deploy.browser.cache_clear()
@@ -352,6 +373,8 @@ class Rollout:
                 require(db["applied"] == manifest["migrations"] and not db["pending"] and db["database"] == target.database,
                         "Final database history mismatch")
                 if self.api:
+                    maintenance.verify(dirs["web"], self.lock, self.release)
+                    maintenance.probe(target, e["STAGING_GATE_KEY"], self.release)
                     if plan["pending"]:
                         rehearsal.verify_live(cnf, receipt["registrationRehearsal"], upgraded=True)
                     else:
@@ -371,8 +394,11 @@ class Rollout:
             dirs["web"].put(RECEIPT, signed, plan["receipt"])
             require(installed.decode(dirs["web"].read(RECEIPT), e) == doc, "Receipt readback failed")
             if self.api:
+                maintenance.verify(dirs["web"], self.lock, self.release)
                 dirs["api"].remove_marker("release-readonly.flag", self.marker)
                 print(f"Staging write freeze ended after {time.time() - self.state['freezeStarted']:.2f} s.", flush=True)
+                maintenance.finish(dirs["web"], self.lock, self.release)
+                maintenance.check_idle(target, e["STAGING_GATE_KEY"])
             self.unlock(dirs)
             self.save("verified")
             (self.work / "evidence.json").write_text(json.dumps(doc, indent=2))
@@ -404,15 +430,33 @@ class Rollout:
             for p in set(PARTS) - set(self.selected):
                 require(sha(dirs[p].read(RECORD)) == plan["previous"][p]["inventory"], "Retained component changed")
             retained = {}
+            if self.api:
+                maintenance.verify(web, self.lock, self.release)
             if phase in ("publishing files", "verifying"):
                 if self.api:
                     stop(api, self.target, self.marker)
                 for p in self.selected:
                     retained.update(transfer.restore(dirs[p], self.target, self.backup, plan, self.release,
-                                                     self.state["attempted"][p]))
+                                                     self.state["attempted"][p], self.bridge))
             if self.api and api.kind("app_offline.htm"):
                 api.remove_marker("app_offline.htm", self.marker)
-            self.verify_pair(self.backup, plan["previous"], plan["history"])
+            if self.bridge:
+                # Exercise the prior API and all prior entry assets under the holding
+                # page first. Then repeat ordinary smoke on the exact restored pair.
+                prior = transfer.owned(self.backup, "web", plan)
+                if web.read("index.html") == self.bridge:
+                    api_release = plan["previous"]["api"]
+                    deploy.smoke(self.target, dict(release=api_release["release"], migrations=plan["history"],
+                                 contract=api_release["contract"], verifyContract=True), self.backup,
+                                 self.env["STAGING_GATE_KEY"], holding=self.bridge)
+                    web.put("index.html", self.original, sha(self.bridge))
+                require(sha(web.read("index.html")) == prior["index.html"], "Previous entrypoint changed")
+            try:
+                self.verify_pair(self.backup, plan["previous"], plan["history"])
+            except Exception:
+                if self.bridge:
+                    web.put("index.html", self.bridge, sha(self.original))
+                raise
             if retained:
                 # Preserve chunks requested by tabs that saw the failed entrypoint.
                 # Only this exact operation may add their verified hashes to the old receipt.
@@ -425,6 +469,9 @@ class Rollout:
                 require(installed.decode(web.read(RECEIPT), self.env) == prior, "Rollback receipt mismatch")
             if self.api and api.kind("release-readonly.flag"):
                 api.remove_marker("release-readonly.flag", self.marker)
+            if self.api:
+                maintenance.finish(web, self.lock, self.release)
+                maintenance.check_idle(self.target, self.env["STAGING_GATE_KEY"])
             self.unlock(dirs)
             self.save("verified previous pair restored")
 

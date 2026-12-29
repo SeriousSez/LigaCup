@@ -266,6 +266,7 @@ export class AdminGuide {
     this.closed = true;
     this.resetTarget();
     this.dialog().nativeElement.close();
+    const launcher = this.launcher.trigger();
     this.launcher.trigger.set(null);
     // Hand back focus only on explicit request. Never activate a control or choose a child for the user.
     if (target?.isConnected && !target.matches(':disabled') && target.getClientRects().length) {
@@ -275,7 +276,7 @@ export class AdminGuide {
       if (temporary) target.removeAttribute('tabindex');
       if (document.activeElement === target) return;
     }
-    document.querySelector<HTMLElement>('button[appGuide]')?.focus({preventScroll:true});
+    (launcher?.isConnected ? launcher : document.querySelector<HTMLElement>('button[appGuide]'))?.focus({preventScroll:true});
   }
   private focus(selector: string) {
     requestAnimationFrame(() => {

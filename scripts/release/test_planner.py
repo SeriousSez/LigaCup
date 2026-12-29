@@ -9,6 +9,7 @@ from unittest.mock import patch
 import bundle
 import deploy
 import installed
+import maintenance
 import planner
 import rollout
 import transfer
@@ -198,7 +199,15 @@ class DisposableTests(unittest.TestCase):
         self.tree.mkdir()
         self.manifest = dict(release=NEXT, contract=CONTRACT, migrations=["M"], archives={"web":"c"*64,"api":"d"*64})
         self.env["CANDIDATE_ARTIFACT"] = "33"
-        def http(host, path, gate=None):
+        def http(host, path, gate=None, *, method="GET"):
+            if host == self.target.host and path == "/" + maintenance.PAGE:
+                if not gate:
+                    return 302, b"", {"Location": "/staging-login.aspx"}
+                if not (self.web/maintenance.PAGE).exists():
+                    return 200, b"", {"Content-Type": "text/html", "Cache-Control":"no-store"}
+                body = (self.web/maintenance.PAGE).read_bytes().split(b"</script>", 1)[1]
+                return 503, body, {"Retry-After": "30", "X-LigaCup-Maintenance": "planned",
+                                   "Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
             if (self.api/"app_offline.htm").exists() and host == self.target.api:
                 return 503, (self.api/"app_offline.htm").read_bytes(), {}
             body = canonical(dict(release=RELEASE, environment="Staging", migration="M")) if host == self.target.api else RELEASE.encode()
@@ -247,6 +256,7 @@ class DisposableTests(unittest.TestCase):
                 (folder/rollout.STRIPE_FILE).write_bytes(b"sealed sandbox fixture")
         job.prepare(self.tree, self.manifest)
         self.assertTrue((self.web/LOCK).is_file())
+        self.assertEqual((self.web/maintenance.PAGE).is_file(), job.api)
         with self.assertRaises(ValueError):
             installed.read_state(self.dirs, self.env, self.target, self.db)
         return job
@@ -341,7 +351,69 @@ class DisposableTests(unittest.TestCase):
         job.save("migration started")
         job.recover()
         self.assertTrue((self.api/"app_offline.htm").exists())
+        self.assertEqual((self.web/maintenance.PAGE).read_bytes(), maintenance.marker(NEXT))
+        self.assertEqual((self.web/"index.html").read_bytes(), b"old index")
         self.assertTrue((self.web/LOCK).exists())
+
+    def test_interruption_keeps_gate_and_complete_holding_page_until_verified(self):
+        job = self.prepare("full")
+        page = (self.web/"index.html").read_bytes()
+        self.assertIn(b"data:image/png;base64,", page)
+        self.assertNotIn(b"<script src", page)
+        self.assertNotIn(self.env["STAGING_GATE_KEY"].encode(), page)
+        with patch.object(job, "verify_pair", side_effect=ValueError("injected")):
+            with self.assertRaisesRegex(ValueError, "injected"):
+                job.apply(self.tree, self.manifest)
+            with self.assertRaisesRegex(ValueError, "injected"):
+                job.recover()
+        self.assertEqual((self.web/"index.html").read_bytes(), page)
+        self.assertTrue((self.api/"release-readonly.flag").exists())
+        self.assertTrue((self.web/LOCK).exists())
+        maintenance.verify(self.dirs["web"], job.lock, NEXT)
+
+    def test_unknown_visitor_marker_blocks_preflight_and_drift_stops_apply(self):
+        job = self.prepare("full")
+        (self.web/maintenance.PAGE).write_bytes(b"foreign")
+        with self.assertRaisesRegex(ValueError, "maintenance marker"):
+            job.apply(self.tree, self.manifest)
+        with self.assertRaisesRegex(ValueError, "maintenance marker"):
+            job.recover()
+        self.assertTrue((self.api/"app_offline.htm").exists())
+
+    def test_orphan_maintenance_file_blocks_planning(self):
+        (self.web/maintenance.PAGE).write_bytes(b"unexpected")
+        with self.assertRaisesRegex(ValueError, "Unresolved visitor maintenance"):
+            installed.read_state(self.dirs, self.env, self.target, self.db)
+        self.assertFalse((self.web/LOCK).exists())
+        self.assertFalse((self.api/"release-readonly.flag").exists())
+
+    def test_marker_cannot_be_packaged_or_written_to_api_or_production(self):
+        from unittest.mock import Mock
+        with self.assertRaises(ValueError):
+            bundle.artifact_name("web", maintenance.PAGE)
+        for stage, part in ((False,"web"), (False,"api"), (True,"api")):
+            with self.assertRaises(ValueError):
+                Directory.check(Mock(staging=stage, part=part), maintenance.PAGE, write=True)
+
+    def test_holding_page_requires_login_and_precise_status(self):
+        for reply in [(200, b"", {}), (503, maintenance.standalone(NEXT), {})]:
+            with patch("deploy.get", side_effect=[(302,b"",{"Location":"/staging-login.aspx"}), reply]), \
+                    self.assertRaisesRegex(ValueError, "maintenance response"):
+                maintenance.probe(self.target, "test", NEXT)
+        with patch("deploy.get", return_value=(503, b"", {})), self.assertRaisesRegex(ValueError, "not protected"):
+            maintenance.probe(self.target, "test", NEXT)
+
+    def test_success_only_reopens_after_smoke_and_verified_receipt(self):
+        job = self.prepare("full")
+        def verify(*args):
+            maintenance.verify(self.dirs["web"], job.lock, NEXT)
+            self.assertTrue((self.api/"release-readonly.flag").exists())
+        with patch.object(job, "verify_pair", side_effect=verify):
+            job.apply(self.tree, self.manifest)
+        self.assertFalse((self.web/maintenance.PAGE).exists())
+        self.assertFalse((self.web/LOCK).exists())
+        self.assertEqual((self.web/"index.html").read_bytes(), b"candidate")
+        self.assertEqual(installed.decode((self.web/RECEIPT).read_bytes(), self.env)["smoke"], "passed")
 
     def test_partial_transfer_and_recovery(self):
         job = self.prepare("frontend")

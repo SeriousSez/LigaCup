@@ -1,5 +1,3 @@
-import { stagingLogin } from '../app/core/account-link';
-
 const apiOrigins: Record<string, string> = {
     'https://ligacupfodbold.dk': 'https://api.ligacupfodbold.dk',
     'https://staging.ligacupfodbold.dk': 'https://staging.api.ligacupfodbold.dk',
@@ -21,19 +19,12 @@ export const environment = {
     get enquiriesEnabled() { return this.apiBaseUrl === apiOrigins['https://staging.ligacupfodbold.dk']; },
     apiBaseUrl: '',
     async load() {
-        const response = await fetch('/runtime-config.json', { cache: 'no-store', redirect: 'error' });
+        const response = await fetch('/runtime-config.json', { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000), referrerPolicy: 'no-referrer' });
         if (!response.ok) throw new Error('Runtime configuration unavailable.');
         const config = await response.json();
         this.apiBaseUrl = validateRuntimeConfig(location.origin, config);
         this.browserKey = config.mapsBrowserKey ?? '';
-        if (location.origin === 'https://staging.ligacupfodbold.dk') {
-            const access = await fetch(this.apiBaseUrl + '/api/health', {
-                credentials: 'include', cache: 'no-store', redirect: 'error',
-            });
-            if (access.status === 403) {
-                location.replace(stagingLogin());
-                throw new Error('Staging sign-in required.');
-            }
-        }
+        const meta = (name: string) => document.querySelector<HTMLMetaElement>('meta[name="' + name + '"]')?.content;
+        await window.ligaStartup.ready(config, meta('ligacup-release'), meta('ligacup-contract'));
     },
 };

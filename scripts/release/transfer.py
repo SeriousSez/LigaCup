@@ -65,9 +65,11 @@ def preflight(site, tree, backup, plan):
     return inventory
 
 
-def publish(site, target, tree, backup, plan, release, inventory):
+def publish(site, target, tree, backup, plan, release, inventory, bridge=None):
     part = site.part
     prior = owned(backup, part, plan)
+    if part == "web" and bridge:
+        prior["index.html"] = sha(bridge)
     extras = plan["retained"] if part == "web" else {}
     require(inventory == files(tree / part), "Prepared files changed")
     # Files verified in the prior snapshot need no STOR. Recheck every changed
@@ -88,10 +90,12 @@ def publish(site, target, tree, backup, plan, release, inventory):
     return sha(record)
 
 
-def restore(site, target, backup, plan, release, attempted):
+def restore(site, target, backup, plan, release, attempted, bridge=None):
     """Only undo our own bytes. Never delete earlier assets or restore SQL."""
     part = site.part
     prior = owned(backup, part, plan)
+    if part == "web" and bridge:
+        prior["index.html"] = sha(bridge)
     old = (backup / part / RECORD).read_bytes()
     new = json.dumps(dict(target=target.marker(part), release=release, files=attempted)).encode()
     record = site.read(RECORD)
@@ -106,7 +110,8 @@ def restore(site, target, backup, plan, release, attempted):
             continue
         require(actual == attempted[name], "Unknown bytes during recovery")
         if name in prior:
-            site.put(name, (backup / part / name).read_bytes(), actual)
+            value = bridge if bridge and part == "web" and name == "index.html" else (backup / part / name).read_bytes()
+            site.put(name, value, actual)
             require(sha(site.read(name)) == prior[name], "Rollback verification failed")
         elif part == "web" and name.endswith((".js", ".css")):
             retained[name] = actual

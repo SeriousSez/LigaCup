@@ -155,10 +155,11 @@ def browser(host, gate):
     return opener
 
 
-def get(host, path, gate=None):
+def get(host, path, gate=None, *, method="GET"):
     opener = browser(host, gate)
     headers = {"Cache-Control": "no-cache", "User-Agent": "LigaCup-release"}
-    request = urllib.request.Request("https://" + host + path, headers=headers)
+    require(method in ("GET", "HEAD"), "Invalid probe method")
+    request = urllib.request.Request("https://" + host + path, headers=headers, method=method)
     try:
         response = opener.open(request, timeout=15)
     except urllib.error.HTTPError as error:
@@ -179,7 +180,7 @@ def wait_for(check, attempts=20):
     raise ReleaseError("Hosted status check timed out")
 
 
-def smoke(target, manifest, tree, gate, api_only=False):
+def smoke(target, manifest, tree, gate, api_only=False, holding=None):
     stage = target.env == "Staging"
     def ready():
         code, data, headers = get(target.api, "/api/ready", gate)
@@ -221,7 +222,7 @@ def smoke(target, manifest, tree, gate, api_only=False):
             require(code == 302 and login.split("?")[0] == "https://" + target.host + "/staging-login.aspx",
                     "Staging frontend did not require browser sign-in")
         code, data, _ = get(target.host, "/", gate)
-        require(code == 200 and data == (tree / "web/index.html").read_bytes(),
+        require(code == 200 and data == (holding or (tree / "web/index.html").read_bytes()),
                 "Staging root did not serve the release entrypoint")
     class Entrypoints(HTMLParser):
         def __init__(self):
@@ -241,7 +242,8 @@ def smoke(target, manifest, tree, gate, api_only=False):
     for path in ["index.html", "runtime-config.json", "release-id.txt", *entry.paths]:
         allowed("web", path)
         code, data, headers = get(target.host, "/" + path, gate)
-        require(code == 200 and data == (tree / "web" / path).read_bytes(), "Frontend release smoke failed")
+        expected = holding if holding and path == "index.html" else (tree / "web" / path).read_bytes()
+        require(code == 200 and data == expected, "Frontend release smoke failed")
         if stage:
             require("noindex" in headers.get("X-Robots-Tag", ""), "Missing staging indexing restriction")
     code, body, _ = get(target.api, "/api/tournaments", gate)

@@ -46,6 +46,7 @@ export const validEmail = (s:string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim
 
 @Injectable({providedIn:'root'})
 export class Accounts {
+  readonly profileRevision = signal(0);
   readonly i=inject(I18nService);
   readonly da=computed(()=>this.i.language()==='da');
   private readonly http=inject(HttpClient);

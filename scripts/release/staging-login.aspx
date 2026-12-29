@@ -42,13 +42,34 @@ protected void Page_Load(object sender, EventArgs e)
 <script>
 const form = document.querySelector('form');
 // IIS redirects the path to ReturnUrl. The browser carries the fragment, never the server.
-const path = new URLSearchParams(location.search).get('ReturnUrl');
-const action = path === "/match-day/invitation" && /^#[A-F0-9]{64}\.(da|en)$/.test(location.hash)
-    ? path + location.hash
-    : (/^\/account\/(verify|reset|confirm-email)$/.test(path) || path === "/registration/place-offer") && /^#[A-F0-9]{64}(?:\.(da|en))?$/.test(location.hash)
-    ? path + location.hash : /^\/t\/[1-9][0-9]{0,9}$/.test(path) ? path
-    : /^\/payment\/[a-f0-9]{32}\/(return|cancel)$/.test(path) ? path : null;
-if (location.hash) history.replaceState(null, '', location.pathname);
+function destination() {
+    // A gate challenge during startup carries the entire return path in memory/fragment only.
+    let raw = new URLSearchParams(location.search).get('ReturnUrl');
+    if (!raw && location.hash.startsWith('#resume=')) {
+        try { raw = decodeURIComponent(location.hash.slice(8)); } catch { return null; }
+    } else if (raw) {
+        if (/^\/t\/[1-9]\d{0,9}$/.test(raw)) return raw;
+        if (location.hash && !/^\/(?:account\/(?:verify|reset|confirm-email)|match-day\/invitation|registration\/place-offer|checkout\/recover)$/.test(raw)) return null;
+        raw += location.hash;
+    }
+    if (!raw || !/^\/(?!\/)/.test(raw) || /[\\\s]/.test(raw) || raw.length > 4096) return null;
+    const url = new URL(raw, location.origin);
+    if (url.origin !== location.origin || url.pathname + url.search + url.hash !== raw) return null;
+    const route = url.pathname;
+    if (route === '/match-day/invitation')
+        return /^#[A-F0-9]{64}\.(da|en)$/.test(url.hash) ? route + url.hash : null;
+    if (/^\/account\/(verify|reset|confirm-email)$/.test(route) || route === '/registration/place-offer')
+        return /^#[A-F0-9]{64}(?:\.(da|en))?$/.test(url.hash) ? route + url.hash : null;
+    if (route === '/checkout/recover')
+        return /^#LC-[A-Z2-9]{4}-[A-Z2-9]{4}\.[A-F0-9]{64}$/.test(url.hash) ? route + url.hash : null;
+    if (/^\/payment\/[a-f0-9]{32}\/(return|cancel)$/.test(route)) return route;
+    if ([...url.searchParams.keys()].some(key => /token|secret|proof|credential|password|access/i.test(key))) return null;
+    // Restrict ordinary returns to application routes, excluding files and encoded separators.
+    return /^\/(?:[a-z0-9-]+(?:\/(?:matches\/\d+|registration))?|admin(?:\/[a-z0-9-]+)*|match-day\/matches|staevner\/oversigt|t\/[1-9]\d{0,9}|checkout\/LC-[A-Z2-9]{4}-[A-Z2-9]{4})?$/i.test(route)
+        ? raw : null;
+}
+const resume = destination();
+if (location.hash || location.search) history.replaceState(null, '', location.pathname);
 form.addEventListener('submit', async event => {
     event.preventDefault();
     const button = form.querySelector('button');
@@ -60,13 +81,13 @@ form.addEventListener('submit', async event => {
             body: new URLSearchParams(new FormData(form))
         });
         if (response.status !== 204) throw new Error();
-        if (!action) return form.submit();
+        if (!resume) return form.submit();
         const login = await fetch('/staging-login.aspx', {
             method: 'POST', credentials: 'same-origin',
             body: new URLSearchParams(new FormData(form))
         });
         if (!login.ok || !login.redirected || login.url !== location.origin + '/') throw new Error();
-        location.replace(action);
+        location.replace(resume);
     } catch {
         form.querySelector('[role=alert]').textContent = 'Adgangen kunne ikke åbnes. Kontrollér koden og prøv igen.';
         button.disabled = false;

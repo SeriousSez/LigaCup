@@ -10,6 +10,24 @@ import { Component, ElementRef, HostListener, inject, input, viewChild } from '@
   `,
   styles: `
     :host { position:relative; display:inline-block; }
+    :host(.work-account) { min-width:0; }
+    :host(.work-account) summary {
+      display:flex; align-items:center; gap:.6rem; padding:.25rem .6rem .25rem .3rem;
+      background:transparent; color:var(--forest); min-height:44px; border:1px solid transparent;
+      border-radius:2rem; cursor:pointer; font-weight:650; list-style:none;
+    }
+    :host(.work-account) summary::-webkit-details-marker, :host(.work-account) summary::after { display:none; }
+    :host(.work-account) summary:hover, :host(.work-account) details[open] summary {
+      background:#f3f6f1; border-color:var(--surface-line);
+    }
+    :host(.work-account) .items {
+      display:block; left:auto; right:0; width:min(19.5rem,calc(100vw - 2rem)); min-width:0; background:white;
+      border-radius:.9rem; padding:0; box-shadow:0 12px 36px #12332620,0 2px 6px #1233260a;
+      overscroll-behavior:contain; translate:0 4px;
+    }
+    @media(max-width:440px) {
+      :host(.work-account) summary { padding:.1rem .25rem; gap:.28rem; }
+    }
     summary::after { content: "▾"; font-size: .75em; }
     .items { position:absolute; left:var(--menu-left,0); top:var(--menu-top,100%); bottom:var(--menu-bottom,auto); z-index:12; display:grid; gap:.3rem; padding:.5rem;
       width:max-content; min-width:min(12rem,90vw); max-width:calc(100vw - 1rem); max-height:var(--menu-height,50vh); overflow-y:auto; background:var(--surface-raised);
@@ -54,6 +72,10 @@ export class ActionMenu {
     if (!menu.open) return;
     menu.open = false;
     if (restore) menu.querySelector('summary')?.focus();
+  }
+  @HostListener('focusout', ['$event'])
+  leave(event: FocusEvent) {
+    if (event.relatedTarget instanceof Node && !this.host.nativeElement.contains(event.relatedTarget)) this.close();
   }
   @HostListener('document:click', ['$event.target'])
   outside(target: EventTarget | null): void { if (target instanceof Node && !this.host.nativeElement.contains(target)) this.close(); }

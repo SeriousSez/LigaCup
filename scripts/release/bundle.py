@@ -1,5 +1,6 @@
 """Build a credential-free release and verify its contents before either deployment."""
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -46,7 +47,7 @@ def artifact_name(part, name):
             and not pieces[-1].endswith((".db", ".db-shm", ".db-wal", ".sql", ".env", ".pem", ".pfx", ".key", ".cnf", ".mp4", ".m4v", ".webm", ".mov", ".ogv"))
             and not (pieces[-1].startswith("appsettings.") and pieces[-1] != "appsettings.json")
             and pieces[-1] not in {"hero.jpg", "june.jpg", "august.jpg"}
-            and pieces[-1] not in {"maps.local.json", "runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json", "ligacup-deployment.config", "ligacup-operation.config"},
+            and pieces[-1] not in {"maps.local.json", "runtime-config.json", "app_offline.htm", "release-readonly.flag", "ligacup-target.txt", "ligacup-files.json", "ligacup-deployment.config", "ligacup-operation.config", "ligacup-maintenance.aspx"},
             "Private or environment-specific file in artifact")
     if pieces[-1].endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".heic", ".bmp")):
         require(part == "web" and name in {"assets/liga-cup-logo.png", "assets/parking.png"},
@@ -81,6 +82,12 @@ def check_runtime(api):
     return frameworks
 
 
+def embed_crest(html, path):
+    source = 'src="assets/liga-cup-logo.png"'
+    require(html.count(source) == 1 and 'id="recovery"' in html, "Missing recovery branding")
+    return html.replace(source, 'src="data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode() + '"')
+
+
 def build(out, release, mode="full"):
     require(RELEASE.fullmatch(release), "Invalid release ID")
     out.mkdir(parents=True, exist_ok=False)
@@ -100,7 +107,10 @@ def build(out, release, mode="full"):
         (web / "release-id.txt").write_text(release)
         index = web / "index.html"
         html = index.read_text(encoding="utf-8")
-        require(html.count("<head>") == 1 and "ligacup-contract" not in html, "Invalid Angular entrypoint")
+        # Only the recovery reader may mention the contract before packaging.
+        require(html.count("<head>") == 1 and "ligacup-contract" not in html.replace("meta('ligacup-contract')", ""),
+                "Invalid Angular entrypoint")
+        html = embed_crest(html, web / "assets/liga-cup-logo.png")
         html = html.replace("__LIGACUP_WEB_RELEASE__", release)
         index.write_text(html.replace("<head>", f'<head><meta name="ligacup-contract" content="{contract}">'), encoding="utf-8")
     runtime = None

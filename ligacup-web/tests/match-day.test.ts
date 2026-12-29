@@ -215,12 +215,27 @@ test('both password-gate paths preserve only a stable tournament path', async ()
   const { readFile } = await import('node:fs/promises');
   const { runInNewContext } = await import('node:vm');
   const template = await readFile('../scripts/release/staging-login.aspx','utf8');
-  const script = template.split('const path = ')[1].split('if (location.hash)')[0];
+  const script = template.slice(template.indexOf('function destination()'), template.indexOf('const resume ='));
   for (const path of ['/t/42', '/t/0', '/t/12345678910', '//other.test', '/admin', '/preview/x', '/t/1/../admin', '/t/2?token=3']) {
     const location = {pathname:path, hash:'#ignore', search:'?ReturnUrl='+encodeURIComponent(path)};
     Object.assign(globalThis, {location});
     const expected = path === '/t/42' ? path : null;
     assert.equal(new URL(stagingLogin(),'https://staging.ligacupfodbold.dk').searchParams.get('ReturnUrl'),expected);
-    assert.equal(runInNewContext('const path = '+script+';action',{location,URLSearchParams}),expected);
+    assert.equal(runInNewContext(script+';destination()',{location:{...location,origin:'https://staging.ligacupfodbold.dk'},URL,URLSearchParams}),expected);
   }
+});
+
+test('staging reauthentication keeps the local destination in a fragment and rejects untrusted routes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { runInNewContext } = await import('node:vm');
+  const template = await readFile('../scripts/release/staging-login.aspx','utf8');
+  const script = template.slice(template.indexOf('function destination()'), template.indexOf('const resume ='));
+  const check = (path:string) => runInNewContext(script+';destination()', {URL, URLSearchParams,
+    location:{origin:'https://staging.ligacupfodbold.dk',search:'',hash:'#resume='+encodeURIComponent(path)}});
+  for (const path of ['/', '/t/42?category=2#fixtures', '/account?view=teams', '/admin/tournaments/summer',
+    '/match-day/matches', '/staevner/oversigt', '/spring/matches/2', '/match-day/invitation#'+'B'.repeat(64)+'.en',
+    '/checkout/recover#LC-ABCD-EFGH.'+'A'.repeat(64)]) assert.equal(check(path),path);
+  for (const path of ['https://other.test','//other.test','/\\\\other.test','/%2fother.test','/t/9/../admin',
+    '/t/42?token=3','/staging-login.aspx','/match-day/invitation#short','/checkout/recover#bad'])
+    assert.equal(check(path),null);
 });

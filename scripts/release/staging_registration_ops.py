@@ -136,7 +136,8 @@ def file_inventory(target, env, release, source=False):
         summaries, owners = {}, {}
         stdout_enabled = None
         web = Directory(remote, target, "web")
-        require(not web.kind(LOCK), "File verification requires no staging maintenance files")
+        require(not web.kind(LOCK) and not web.kind("ligacup-maintenance.aspx"),
+                "File verification requires no staging maintenance files")
         doc = decode(web.read(RECEIPT), env) if web.kind(RECEIPT) else None
         if doc:
             require(doc["components"]["api"]["release"] == release and doc["history"] == (PREFIX if source else HISTORY),
