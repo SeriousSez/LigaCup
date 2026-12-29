@@ -511,10 +511,22 @@ input[appPassword]::-ms-reveal { display: none; }
 
 .money { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 
-/* Keep the floating guide clear of the active checkout and its action buttons. */
-body:has(app-payment-panel .checkout) app-admin-guide .guide-hint { display:none; }
-@media (max-width: 760px) {
-    body:has(app-payment-panel .checkout) app-admin-guide .guide-help { display:none; }
+/* Keep the same header button in the tab order. Only float it when there is
+   room beside the page, away from checkout and live match controls. */
+@media screen and (min-width: 1121px) {
+    body:not(:has(app-payment-panel, app-live-console)) {
+        [data-guide-header] .guide-help {
+            position: fixed;
+            right: .75rem;
+            bottom: calc(1rem + var(--safe-bottom));
+            border-color: var(--outlined-line);
+            box-shadow: var(--shadow);
+        }
+
+        .public-main, .footer-inner, .workspace-layout .work-content {
+            padding-inline-end: 4rem;
+        }
+    }
 }
 
 @media print {

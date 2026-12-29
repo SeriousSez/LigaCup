@@ -46,6 +46,10 @@ export function destination(page: Page, event?: string, sport?: string) {
 
 export function recommended(guide: Guide, path: string, view: string, event?: string, sport?: string): boolean {
   if (guide.access === 'helper') return path === '/match-day/matches';
+  if (sport && path === '/admin/tournaments/' + encodeURIComponent(sport)) {
+    return ['setup', 'schedule', 'live'].includes(guide.id) || (guide.id === 'registrations' && sport === event);
+  }
+  if (path === destination('manual', event)) return guide.id === 'registrations';
   switch (guide.id) {
     case 'discover': return path === '/' || path === destinations.directory;
     case 'create': return [destinations.admin, destinations.cups, destinations.create].some(p => p === path) ||

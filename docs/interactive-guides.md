@@ -9,6 +9,12 @@ The existing Angular [AdminGuide](../ligacup-web/src/app/shared/admin-guide.ts) 
 - [ ] Review Danish and English text with the actual UI. Give a reason for using each control. Preserve names entered by users. Never put personal values, references, credentials or invitation links into copy, evidence or progress.
 - [ ] Run the ordinary Angular tests and the local browser rehearsal. Confirm every new step highlights the intended element at 320 px and desktop, including resize, keyboard focus, language switching and dismissal. Update coverage and owner instructions. Treat missing guide review as incomplete acceptance.
 
+## Testing entry points
+
+The public, participant and administration shells keep the same button in the header tab order. On ordinary pages above the 1120 px menu breakpoint, the button appears in a reserved space at bottom right. Payment panels, live consoles and match-day pages keep help in the header. Check placement before scrolling. Avoid putting a second button in a page or form.
+
+With the development build and local API described below, run `python -B scripts/review-liga5-guides.py --entry-points` separately from `--all`. To reuse a particular build, set `LIGACUP_REVIEW_WEB_DIST` to its absolute development `browser` directory. The entry check navigates real pages and account tabs, changes language in the UI and opens the library twice per size. It checks accessible names, hit testing, control overlap, keyboard focus, permissions and the first enabled recommendation against the [catalogue](reviews/LIGA5-GUIDES-INT-catalogue.json). It records workspace names without checkout URLs or invitation details.
+
 ## Data and rendering
 
 Each guide has an independent kebab-case ID, access requirement, derived audience, positive revision, localized title and synopsis, and ordered steps. Step IDs default to the semantic target. Supply a distinct ID when the same element has two explanations. Reuse an ID across translations and releases. Keep new text beside its counterpart using the same language from I18nService as the workspace. Common UI belongs in [strings.ts](../ligacup-web/src/app/core/i18n/strings.ts). The selected language can change mid-step. Keep data and order stable across languages. Use a mode branch only for a real deployment distinction. Use server availability for guest recovery.

@@ -101,6 +101,15 @@ test('recommendations are tied to the selected page', () => {
   assert.ok(recommended(byId('my-entries'),'/account','registrations'));
 });
 
+test('tournament overviews prioritize the selected competition and keep registration with its event', () => {
+  const picks = (path:string, sport:string) => guides
+    .filter(g => g.audience === 'organizer' && recommended(g,path,'','cup',sport)).map(g => g.id);
+  assert.deepEqual(picks('/admin/tournaments/cup','cup'),['registrations','setup','schedule','live']);
+  assert.deepEqual(picks('/admin/tournaments/u13','u13'),['setup','schedule','live']);
+  assert.deepEqual(picks('/admin/tournaments/cup/registrations/new','cup'),['registrations']);
+  assert.deepEqual(picks('/admin/tournaments/unknown','cup'),[]);
+});
+
 test('completion does not cross identities, legacy storage or guide revisions', async () => {
   const one=await progressKey('one'), two=await progressKey('two');
   assert.ok(one && two && one !== two && !one.includes('one'));

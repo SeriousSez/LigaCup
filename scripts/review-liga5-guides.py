@@ -8,6 +8,7 @@ import time
 from urllib.parse import urlparse
 from playwright.sync_api import expect
 
+web_dist = os.environ.get('LIGACUP_REVIEW_WEB_DIST')
 spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('review-liga8.py'))
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
@@ -16,11 +17,17 @@ base.OUT = base.ROOT/'artifacts/transient/LIGA5-GUIDES-INT'
 base.WEB, base.API = 'http://127.0.0.1:42755','http://127.0.0.1:52755'
 os.environ.update(Accounts__Enabled='true', Registration__Public='true', Registration__Offers='true',
                   Notifications__ExternalOnly='false', Email__ExternalDelivery='false',
-                  LIGACUP_REVIEW_WEB_DIST=str(base.OUT/'development/browser'))
-gallery = base.OUT/'local-checks'
+                  LIGACUP_REVIEW_WEB_DIST=web_dist or str(base.OUT/'development/browser'))
 sizes = [(320,568),(360,640),(375,667),(390,844),(768,1024),(1366,768),(1920,1080)]
 cases = []
 capture = '--capture' in sys.argv
+entry_only = '--entry-points' in sys.argv
+if entry_only:
+    base.OUT = base.OUT/'entry-points'
+    base.OUT.mkdir(parents=True,exist_ok=True)
+    catalogue = json.loads((base.ROOT/'docs/reviews/LIGA5-GUIDES-INT-catalogue.json').read_text(encoding='utf-8'))
+    guides = {g['id']:g for g in catalogue['guides']}
+gallery = base.OUT/'local-checks'
 expect.set_options(timeout=8000)
 
 
@@ -37,8 +44,87 @@ def library(p):
     expect(p.locator('.guide-library[open]')).to_be_visible()
 
 
+def entry(p, name, first, role='public'):
+    """Exercise the rendered launcher before Playwright has a chance to scroll it into view."""
+    allowed = {
+        'public': {'public'},
+        'participant': {'public', 'participant'},
+        'helper': {'public', 'helper'},
+        'owner': {'public', 'member', 'edit', 'owner', 'platform', 'helper'},
+    }
+    button = p.locator('.guide-help')
+    url = p.url
+    for lang, title, heading in [('da','Hjælp og vejledninger','På denne side'), ('en','Help and guides','On this page')]:
+        if p.locator('html').get_attribute('lang') != lang:
+            p.locator('button[appLanguage]').click()
+        expect(p.locator('html')).to_have_attribute('lang',lang)
+        for w in [1366,390,320]:
+            print('Entry',name,lang,w,flush=True)
+            p.set_viewport_size(dict(width=w,height=dict(sizes)[w]))
+            expect(button).to_have_count(1)
+            expect(p.get_by_role('button',name=title,exact=True)).to_have_count(1)
+            expect(button).to_have_accessible_name(title)
+            expect(button).to_have_attribute('aria-haspopup','dialog')
+            expect(button).to_be_enabled()
+            expect(p.locator('.guide-dialog')).to_have_count(0)
+            floating = w == 1366 and name not in ('checkout','duties','controller','live')
+            position = button.evaluate("""async b => {
+                await document.fonts.ready;
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                const r=b.getBoundingClientRect(), h=b.closest('header').getBoundingClientRect();
+                const controls=document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=button]');
+                const overlap=Array.from(controls).filter(c=>{
+                    if(c===b || !c.checkVisibility({visibilityProperty:true}))return false;
+                    const q=c.getBoundingClientRect();
+                    return q.right>r.left && q.left<r.right && q.bottom>r.top && q.top<r.bottom;
+                }).map(c=>c.tagName+' '+c.className);
+                return {visible:r.width>=44 && r.height>=44 && r.left>=0 && r.top>=0 &&
+                    r.right<=innerWidth && r.bottom<=innerHeight && b.tabIndex===0 &&
+                    b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+                    floating:getComputedStyle(b).position==='fixed' && innerWidth-r.right<=24 && innerHeight-r.bottom<=24,
+                    header:r.top>=h.top && r.bottom<=h.bottom,overlap};
+            }""")
+            assert position['visible'] and not position['overlap'] and position['floating' if floating else 'header'],position
+            image = f'{name}-{lang}-{w}'
+            if image in ('home-da-1366','tournament-en-1366','match-en-320','registration-da-390','checkout-da-320',
+                         'overview-da-1366','registrations-en-320','duties-en-390','controller-da-320','admin-en-1366'):
+                shot(p,image)
+            for reopen in (False, True):
+                if reopen: p.keyboard.press('Enter')
+                elif w == 1366: button.click()
+                else: button.tap()
+                dialog = p.get_by_role('dialog',name=title,exact=True)
+                expect(dialog).to_be_visible()
+                expect(p.locator('.guide-library[open]')).to_have_count(1)
+                card = dialog.locator('.guide-card').first
+                expect(card).to_have_attribute('data-guide',first)
+                expect(card.locator('button')).to_be_enabled()
+                expect(card.locator('h4')).to_have_text(guides[first][lang])
+                expect(dialog.locator('section h3').first).to_have_text(heading)
+                expect(dialog.locator('.guide-sequence')).to_have_count(int(role=='owner'))
+                if role=='participant': expect(dialog.locator('[data-guide=account]')).to_have_count(1)
+                ids = dialog.locator('.guide-card').evaluate_all('cards=>cards.map(c=>c.dataset.guide)')
+                assert len(set(ids))==len(ids) and all(guides[key]['access'] in allowed[role] for key in ids),ids
+                if name=='duties': assert 'score' not in ids and 'finish' not in ids
+                if name=='controller': assert 'duties' not in ids and 'finish' in ids
+                layout(p)
+                if not reopen and image in ('tournament-en-1366','registrations-en-320','controller-da-320','admin-en-1366'):
+                    shot(p,image+'-library')
+                if reopen: dialog.locator('.guide-close').click()
+                else: p.keyboard.press('Escape')
+                expect(p.locator('.guide-dialog')).to_have_count(0)
+                expect(button).to_be_focused()
+                assert p.url==url
+            cases.append(dict(workspace=name,role=role,language=lang,width=w,first=first,
+                              placement='bottom-right' if floating else 'header'))
+
+
 def layout(p):
-    p.wait_for_function("""() => {
+    # A resize can briefly leave the previous bounds valid before the guide's
+    # ResizeObserver measures the reflowed text and positions the dialog again.
+    p.wait_for_function("""async () => {
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const d=document.querySelector('.guide-dialog[open]'), r=d?.getBoundingClientRect();
       return r && r.left>=-1 && r.top>=-1 && r.bottom<=innerHeight+1 && r.right<=innerWidth+1;
     }""",timeout=3000)
@@ -49,7 +135,7 @@ def layout(p):
       const box=e=>e.getBoundingClientRect();
       const inside=r=>r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
       const invalid=[d,...d.querySelectorAll('header button,footer button')].filter(e=>!inside(box(e)));
-      return { invalid: invalid.map(e=>e.className), overflow:d.scrollWidth-d.clientWidth,
+      return { viewport:[innerWidth,innerHeight], invalid: invalid.map(e=>[e.className,box(e).toJSON()]), overflow:d.scrollWidth-d.clientWidth,
         page:document.documentElement.scrollWidth-innerWidth, focus:d.contains(document.activeElement),
         spot:!spot || inside(box(spot)), unnamed:[...d.querySelectorAll('button')].filter(e=>!e.innerText&&!e.ariaLabel).length };
     }""")
@@ -201,7 +287,8 @@ def run(pw,password,site):
             if req.method not in ('GET','HEAD','OPTIONS') and not (path.startswith('/api/payments/') and path.endswith('/status')) and not path.endswith(('/negotiate','/capacity','/entries/search','/enquiries/search','/auth/refresh','/discover')):
                 writes.append(req.method+' '+path.split('/')[2])
         def page(actor=None,lang='da',w=1366):
-            p=browser.new_page(viewport=dict(width=w,height=dict(sizes)[w]),locale='da-DK',timezone_id='Europe/Copenhagen',reduced_motion='reduce')
+            p=browser.new_page(viewport=dict(width=w,height=dict(sizes)[w]),locale='da-DK',timezone_id='Europe/Copenhagen',
+                               has_touch=entry_only,reduced_motion='reduce')
             p.set_default_timeout(20000)
             p.on('pageerror',lambda err:errors.append(str(err)[:128]))
             p.goto(base.WEB)
@@ -236,7 +323,7 @@ def run(pw,password,site):
                 p=page(None,lang,w)
                 visit(p,link[0].removeprefix(base.WEB),'.accept')
                 p.on('request',watch)
-                tour(p,'invitation',w,lang)
+                if not entry_only: tour(p,'invitation',w,lang)
                 assert not writes,writes
                 p.remove_listener('request',watch)
                 p.locator('input[autocomplete=given-name]').fill('Maja')
@@ -246,13 +333,18 @@ def run(pw,password,site):
                 p.locator('.accept').click()
                 p.locator('.game').first.wait_for()
                 p.on('request',watch)
-                tour(p,'duties',w,lang)
+                if entry_only: entry(p,'duties','duties','helper')
+                else: tour(p,'duties',w,lang)
                 p.remove_listener('request',watch)
                 p.locator('.game').first.click()
                 p.locator('.start,.finish').first.wait_for()
                 if p.locator('.start').count(): p.locator('.start').click()
                 p.locator('.finish').wait_for()
                 p.on('request',watch)
+                if entry_only:
+                    entry(p,'controller','score','helper')
+                    p.close()
+                    return
                 for g in ['score','finish','reconnect']:
                     tour(p,g,w,lang,'controller' if g=='score' and w==320 else None,1)
                 assert not writes,writes
@@ -276,6 +368,16 @@ def run(pw,password,site):
                 p=page(coach,lang,w)
                 visit(p,'/account','[data-guide-target=account]')
                 p.on('request',watch)
+                if entry_only:
+                    for tab in ['overview','teams','registrations','tournaments','settings']:
+                        control=p.locator('[data-guide-target='+tab+']')
+                        if tab!='overview': control.click()
+                        expect(control).to_have_attribute('aria-current','page')
+                        entry(p,tab,'my-entries' if tab in ('registrations','tournaments') else 'account','participant')
+                    visit(p,'/'+fixture.slug+'/registration','.registration .create-team')
+                    entry(p,'managed-registration','register','participant')
+                    p.close()
+                    return
                 tour(p,'account',w,lang)
                 tour(p,'my-entries',w,lang)
                 assert not writes,writes
@@ -290,14 +392,28 @@ def run(pw,password,site):
             call('/api/admin/payments/configuration',dict(active=True,currencies=['DKK','EUR','SEK']))
             for w,lang in [(1366,'da'),(320,'en')]:
                 p=page(None,lang,w)
-                visit(p,'/'+fixture.slug,'[data-guide-target=tournament-header]')
-                p.on('request',watch)
-                tour(p,'entry-options',w,lang)
-                for paid in [False,True]:
+                if entry_only:
+                    match=call(fixture.root+fixture.slug,method='GET')['matches'][0]['id']
+                    p.on('request',watch)
+                    for path,marker,name,guide in [
+                        ('/','calendar','home','discover'),
+                        ('/staevner/oversigt','search','directory','discover'),
+                        ('/signup','signup','signup','signup'),
+                        ('/t/'+str(a),'tournament-header','tournament-id','entry-options'),
+                        ('/'+fixture.slug+'/matches/'+str(match),'match-scoreboard','match','match'),
+                        ('/'+fixture.slug,'tournament-header','tournament','entry-options')]:
+                        visit(p,path,'[data-guide-target='+marker+']')
+                        entry(p,name,guide)
+                else:
+                    visit(p,'/'+fixture.slug,'[data-guide-target=tournament-header]')
+                    p.on('request',watch)
+                    tour(p,'entry-options',w,lang)
+                for paid in ([True] if entry_only else [False,True]):
                     cat=config['offerings'][0 if paid else 1]
                     p.remove_listener('request',watch)
                     visit(p,'/'+fixture.slug+'/registration?category='+str(cat['id']),'[data-guide-target=entries]')
                     p.on('request',watch)
+                    if entry_only: entry(p,'registration','register')
                     if not paid: tour(p,'register',w,lang)
                     assert not writes,writes
                     p.remove_listener('request',watch)
@@ -315,6 +431,10 @@ def run(pw,password,site):
                     p.locator('[data-guide-target='+('checkout-status' if paid else 'receipt')+']').wait_for()
                     if lang=='da':p.locator('button[appLanguage]').click()
                     p.on('request',watch)
+                    if entry_only:
+                        entry(p,'checkout','checkout')
+                        p.close()
+                        return
                     tour(p,'checkout' if paid else 'reference',w,lang)
                     assert not writes,writes
                 p.close()
@@ -427,6 +547,25 @@ def run(pw,password,site):
             p.close()
             print('Boundary checks passed',flush=True)
 
+        if entry_only:
+            guest()
+            participant()
+            helper()
+            p=page(auth)
+            p.on('request',watch)
+            for path,marker,name,guide in [
+                ('/admin','[data-guide-target=workspace-home]','organization','workspace'),
+                (admin,'.daily','admin','registrations'),
+                (admin+'/registrations','[data-guide-target=allocations]','admin-registrations','registrations'),
+                (admin+'/registrations/new','[data-guide-target=entries]','manual','registrations'),
+                (admin+'/live','[data-guide-target=admin-match-picker]','live','live')]:
+                visit(p,path,marker)
+                entry(p,name,guide,'owner')
+            p.close()
+            assert not writes and not errors,(writes,errors)
+            print('Entry points passed',len(cases),flush=True)
+            (base.OUT/'entry-points.json').write_text(json.dumps(cases,indent=2))
+            return
         if '--sequence' in sys.argv:
             for w,lang in [(320,'en'),(1366,'da')]:
                 p=page(auth,lang,w)
