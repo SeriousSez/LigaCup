@@ -525,3 +525,12 @@ body:has(app-payment-panel .checkout) app-admin-guide .guide-hint { display:none
     .payment-receipt[open]::backdrop,.payment-receipt button{display:none!important}
   }
 }
+
+/* A backdrop alone still leaves live links to the workspace inside exported PDFs. */
+@media print {
+    body:has(app-tournament-share dialog[open]) {
+        background: white;
+        *:not(:has(dialog[open]), dialog[open], dialog[open] *) { display: none !important; }
+        *:has(dialog[open]) { display: contents !important; }
+    }
+}

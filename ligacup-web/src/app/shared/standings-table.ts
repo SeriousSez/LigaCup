@@ -1,12 +1,15 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { GroupTable } from '../core/models';
 
 @Component({
   selector: 'app-standings-table',
   template: `
-    <div class="card stack">
+    <div class="card stack" [class.expanded]="expanded()">
       <h3>{{ heading() }}</h3>
+      <button class="toggle" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+        {{ expanded() ? (i.language()==='da' ? 'Vis færre tal' : 'Fewer statistics') : (i.language()==='da' ? 'Alle tal' : 'All statistics') }}
+      </button>
       <small class="scroll-hint">{{ t().commercial.scrollStats }} <span aria-hidden="true">↔</span></small>
       <div class="scroll-x" tabindex="0" role="region" [attr.aria-label]="heading()"><table>
         <thead>
@@ -30,8 +33,8 @@ import { GroupTable } from '../core/models';
         </thead>
         <tbody>
           @for (row of table().rows; track row.teamId) {
-            <tr [class.qualifying]="row.isQualifying">
-              <td class="numeric position pos">@if (row.isQualifying) { <span [title]="t().table.qualifying" class="qualified"><span aria-hidden="true">▴</span><span class="sr-only">{{ t().table.qualifying }}</span></span> } {{ row.position }}</td>
+            <tr [class.follow]="row.teamId === team()">
+              <td class="numeric position pos">{{ row.position }}</td>
               <td class="team">
                 <span class="team-name">{{ row.teamName }}</span>
               </td>
@@ -64,11 +67,18 @@ import { GroupTable } from '../core/models';
     :host { display: block; min-width: 0; }
     h3 { margin: 0; }
     .scroll-x { padding-bottom: .35rem; }
-    .scroll-hint { display:none; color:var(--text-muted); }
+    .toggle,.scroll-hint { display:none; color:var(--text-muted); }
     table { font-size:.9rem; }
     .card { container-type:inline-size; }
     @container (max-width:39rem) {
-      .scroll-hint {display:block}
+      .toggle{display:block;justify-self:start}
+      .expanded .scroll-hint {display:block}
+      .card:not(.expanded) table{min-width:0;table-layout:auto}
+      .card:not(.expanded) tr>:is(:nth-child(n+5):nth-child(-n+9),:last-child){display:none}
+      .card:not(.expanded) tr>*{position:static;width:auto;min-width:0;padding:.6rem .25rem;box-shadow:none}
+      .card:not(.expanded) tr>:nth-child(2){overflow-wrap:anywhere}
+      .card:not(.expanded) tr>:nth-child(3){text-align:right;color:var(--forest)}
+      .card:not(.expanded) th:first-child{width:1.6rem}
       table {min-width:40rem;border-collapse:separate;border-spacing:0;table-layout:fixed}
       th:first-child {width:2.6rem}
       th:nth-child(2) {width:9.5rem}
@@ -84,11 +94,14 @@ import { GroupTable } from '../core/models';
     .form { display: inline-flex; gap: .2rem; }
     .pip { min-width: 1.1rem; text-align: center; border-radius: 3px; background: var(--surface-raised); }
     .pip.w { background: #e0efd3; } .pip.l { color: var(--danger); background: #fae7e6; }
-    .qualified { color: #806600; } .qualifying .position { font-weight: 700; }
+    .card .follow td{background:#e5f7c8}
   `,
 })
 export class StandingsTable {
   readonly table = input.required<GroupTable>();
   protected heading() { return this.table().groupId === null ? this.t().brand.standings : this.table().groupName; }
-  protected readonly t = inject(I18nService).t;
+  readonly team = input(0);
+  protected readonly expanded = signal(false);
+  protected readonly i = inject(I18nService);
+  protected readonly t = this.i.t;
 }

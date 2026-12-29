@@ -206,6 +206,10 @@ export interface MatchClock {
 }
 
 export interface Match {
+    winnerTeamId?: number | null;
+    tie?: string | null;
+    homeSource?: string | null;
+    awaySource?: string | null;
     liveRevision?: string;
     revision?: string;
     id: number;

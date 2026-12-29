@@ -44,7 +44,8 @@ const form = document.querySelector('form');
 // IIS redirects the path to ReturnUrl. The browser carries the fragment, never the server.
 const path = new URLSearchParams(location.search).get('ReturnUrl');
 const action = (/^\/account\/(verify|reset|confirm-email)$/.test(path) || path === "/registration/place-offer") && /^#[A-F0-9]{64}(?:\.(da|en))?$/.test(location.hash)
-    ? path + location.hash : /^\/payment\/[a-f0-9]{32}\/(return|cancel)$/.test(path) ? path : null;
+    ? path + location.hash : /^\/t\/[1-9][0-9]{0,9}$/.test(path) ? path
+    : /^\/payment\/[a-f0-9]{32}\/(return|cancel)$/.test(path) ? path : null;
 if (location.hash) history.replaceState(null, '', location.pathname);
 form.addEventListener('submit', async event => {
     event.preventDefault();

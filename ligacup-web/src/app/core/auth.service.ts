@@ -249,7 +249,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     if (isOwnApi) {
         request = request.clone({ withCredentials: true });
     }
-    const isAuthCall = AUTH_FREE_PATHS.includes(path);
+    const isAuthCall = AUTH_FREE_PATHS.includes(path) || (request.method === 'GET'
+        && (path.startsWith('/api/tournaments/') || /^\/api\/listings\/[^/]+$/.test(path)));
 
     if (!isOwnApi || isAuthCall) {
         return next(request);

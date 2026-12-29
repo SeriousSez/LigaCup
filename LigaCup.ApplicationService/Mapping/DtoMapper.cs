@@ -107,7 +107,16 @@ public static class DtoMapper
             match.AwayPenalties,
             ToClockDto(tournament, match, atUtc ?? DateTime.UtcNow),
             match.Notes,
-            events) { PitchLabel = match.PitchLabel, Revision = match.Revision, LiveRevision = EditRevision.For(match, true) };
+            events)
+        {
+            PitchLabel = match.PitchLabel,
+            Revision = match.Revision,
+            LiveRevision = EditRevision.For(match, true),
+            WinnerTeamId = match.GetWinnerTeamId(),
+            Tie = match.Stage == MatchStage.Group ? null : LigaCup.Domain.Scheduling.FixtureGenerator.TieLabel(match.Stage, match.Round),
+            HomeSource = match.HomePlaceholder,
+            AwaySource = match.AwayPlaceholder
+        };
     }
 
     private static MatchClockDto ToClockDto(Tournament tournament, Match match, DateTime atUtc)

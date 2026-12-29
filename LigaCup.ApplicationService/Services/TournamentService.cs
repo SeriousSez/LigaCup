@@ -36,7 +36,7 @@ public class TournamentService(LigaCupContext dbContext)
     }
 
     public Task<Tournament?> LoadPublishedGraphAsync(string slug, CancellationToken ct) =>
-        BuildGraphQuery().Where(t => dbContext.PublishedTournaments.Any(p => p.Id == t.Id)).FirstOrDefaultAsync(t => t.Slug == slug, ct);
+        BuildGraphQuery(includeRoster: false).Where(t => dbContext.PublishedTournaments.Any(p => p.Id == t.Id)).FirstOrDefaultAsync(t => t.Slug == slug, ct);
 
     public Task<Tournament?> LoadGraphAsync(string slug, CancellationToken cancellationToken = default) =>
         BuildGraphQuery().FirstOrDefaultAsync(tournament => tournament.Slug == slug, cancellationToken);
@@ -44,17 +44,21 @@ public class TournamentService(LigaCupContext dbContext)
     public Task<Tournament?> LoadGraphAsync(int id, CancellationToken cancellationToken = default) =>
         BuildGraphQuery().FirstOrDefaultAsync(tournament => tournament.Id == id, cancellationToken);
 
-    private IQueryable<Tournament> BuildGraphQuery() => dbContext.Tournaments
+    private IQueryable<Tournament> BuildGraphQuery(bool includeRoster = true)
+    {
+        IQueryable<Tournament> query = dbContext.Tournaments;
+        if (includeRoster) query = query.Include(t => t.Teams).ThenInclude(team => team.Players);
+        return query
         .AsNoTracking()
         .AsSplitQuery()
         .Include(tournament => tournament.Groups)
         .Include(tournament => tournament.Teams).ThenInclude(team => team.Group)
-        .Include(tournament => tournament.Teams).ThenInclude(team => team.Players)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.Group)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.HomeTeam)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.AwayTeam)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.Events).ThenInclude(matchEvent => matchEvent.Team)
         .Include(tournament => tournament.Matches).ThenInclude(match => match.Events).ThenInclude(matchEvent => matchEvent.Player);
+    }
 
     public TournamentDetailDto BuildDetail(Tournament tournament, DateTime? atUtc = null)
     {

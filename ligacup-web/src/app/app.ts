@@ -59,7 +59,7 @@ import { AdminGuide } from './shared/admin-guide';
           {{ i18n.language()==='da'?'Træk samtykke til Google Maps tilbage':'Withdraw Google Maps consent' }}</button>}
     </div></footer>
     }
-    @if (showGuide()) { @defer (on immediate) { <app-admin-guide [workspace]="workspace()" /> } }
+    @if (showGuide()) { @defer (on immediate) { <app-admin-guide [spectator]="spectator()" [workspace]="workspace()" /> } }
   `,
   styleUrl: './app.scss',
 })
@@ -73,6 +73,7 @@ export class App {
   protected readonly t = this.i18n.t;
   protected readonly open = signal(false);
   protected readonly registrationReturn = signal<{returnUrl:string}|null>(null);
+  protected readonly spectator = signal(false);
   protected readonly workspace = signal(false);
   protected readonly showGuide = signal(false);
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
@@ -88,7 +89,7 @@ export class App {
     effect(() => {
       const path = this.routePath();
       const listing = publicPage.listing();
-      const current = listing && path === '/' + encodeURIComponent(listing.slug) ? listing : null;
+      const current = listing && (path === '/' + encodeURIComponent(listing.slug) || path === '/t/' + listing.id) ? listing : null;
       const label = current?.title ?? this.routeLabel()?.(this.t());
       const page = this.editorialPage();
       const description = page === 'about' ? this.t().editorial.aboutIntro
@@ -118,6 +119,7 @@ export class App {
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
         this.registrationReturn.set(leaf.routeConfig?.path===':slug/registration' ? {returnUrl:event.urlAfterRedirects} : null);
         this.routePath.set(path);
+        this.spectator.set([':slug', 't/:publicId', ':slug/matches/:matchId'].includes(leaf.routeConfig?.path ?? ''));
         this.workspace.set(path === '/admin' || path.startsWith('/admin/'));
         this.showGuide.set(!page && !path.startsWith('/account') && !path.startsWith('/checkout/') && !path.startsWith('/payment') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
       });

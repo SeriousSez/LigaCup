@@ -56,7 +56,7 @@ interface AdminGuideStep {
   selector: 'app-admin-guide',
   imports: [FontAwesomeModule],
   template: `
-    @if (!workspace() && showHint() && !isOpen()) {
+    @if (!workspace() && showHint() && !isOpen() && !spectator()) {
       <aside class="guide-hint" aria-live="polite">
         <div>
           <strong>{{ t().adminGuide.hintTitle }}</strong>
@@ -68,7 +68,7 @@ interface AdminGuideStep {
         </div>
       </aside>
     }
-    <button class="guide-help" type="button" [attr.aria-label]="t().adminGuide.open" [title]="t().adminGuide.open" (click)="openLibrary()">?</button>
+    <button [class.inline-help]="spectator()" class="guide-help" type="button" [attr.aria-label]="t().adminGuide.open" [title]="t().adminGuide.open" (click)="openLibrary()">?</button>
 
     @if (isOpen()) {
       <div class="guide-backdrop" [class.has-target]="!!targetRect()"></div>
@@ -163,6 +163,7 @@ interface AdminGuideStep {
   styles: `
     :host { position: relative; z-index: 20; }
     .guide-help { position: fixed; right: 1rem; bottom: calc(1rem + var(--safe-bottom)); width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--surface-line); border-radius: 50%; background: var(--surface-raised); color: var(--accent); font-size: 1.2rem; font-weight: 700; box-shadow: var(--shadow); z-index: 25; }
+    .guide-help.inline-help{position:static;display:block;margin:.5rem 1rem .5rem auto}
     .guide-hint { position: fixed; right: 4.5rem; bottom: calc(1rem + var(--safe-bottom)); display: flex; align-items: center; gap: 1rem; width: fit-content; max-width: calc(100vw - 6rem); padding: 0.8rem 0.35rem 0.8rem 1rem; border: 1px solid var(--surface-line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); z-index: 26; }
     .guide-hint strong { font-size: 0.9rem; }
     .guide-hint p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.78rem; line-height: 1.35; }
@@ -224,6 +225,7 @@ export class AdminGuide {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   protected readonly isOpen = signal(false);
+  readonly spectator = input(false);
   protected readonly showHint = signal(this.loadHintVisibility());
   protected readonly activeGuide = signal<GuideId | null>(null);
   protected readonly step = signal(0);

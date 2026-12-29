@@ -34,6 +34,7 @@
     "@fortawesome/free-solid-svg-icons": "^6.6.0",
     "@microsoft/signalr": "^10.0.11",
     "dompurify": "3.5.1",
+    "qrcode-generator": "2.0.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

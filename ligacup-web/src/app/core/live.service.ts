@@ -1,10 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import {
-    HubConnection,
-    HubConnectionBuilder,
-    HubConnectionState,
-    LogLevel,
-} from '@microsoft/signalr';
+import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { LiveUpdate } from './models';
@@ -14,11 +9,11 @@ export type LiveConnectionState = 'disconnected' | 'connecting' | 'connected';
 @Injectable({ providedIn: 'root' })
 export class LiveService {
     private readonly auth = inject(AuthService);
-    private connection: HubConnection | null = null;
-    private currentSlug: string | null = null;
-    private handler: ((update: LiveUpdate) => void) | null = null;
-    private reconnectHandler: (() => Promise<void>) | null = null;
-
+    private connection?: HubConnection;
+    private key = '';
+    private retry?: number;
+    private handler?: (update: LiveUpdate) => void;
+    private refresh?: () => Promise<void>;
     readonly state = signal<LiveConnectionState>('disconnected');
 
     constructor() {
@@ -26,74 +21,72 @@ export class LiveService {
     }
 
     async watch(
-        slug: string,
+        slug: string | string[],
         onUpdate: (update: LiveUpdate) => void,
         onReconnect: () => Promise<void>,
         privateWorkspace = false,
     ): Promise<void> {
+        const slugs = [...new Set(typeof slug === 'string' ? [slug] : slug)].sort();
+        const key = JSON.stringify([privateWorkspace, slugs]);
         this.handler = onUpdate;
-        this.reconnectHandler = onReconnect;
+        this.refresh = onReconnect;
+        if (this.connection && this.key === key) return;
 
-        if (this.connection && this.currentSlug === slug) {
-            return;
-        }
-
-        await this.stop();
-        this.currentSlug = slug;
+        void this.stop();
+        this.key = key;
         this.state.set('connecting');
-
         const contract = document.querySelector<HTMLMetaElement>('meta[name="ligacup-contract"]')?.content;
         const query = contract ? '?contract=' + encodeURIComponent(contract) : '';
-        this.connection = new HubConnectionBuilder()
-            .withUrl(`${environment.apiBaseUrl}/hubs/live${query}`, {
+        const hub = this.connection = new HubConnectionBuilder()
+            .withUrl(environment.apiBaseUrl + '/hubs/live' + query, privateWorkspace ? {
                 accessTokenFactory: async () => (await this.auth.validToken()) ?? '',
-            })
+            } : {})
             .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
             .configureLogging(environment.production ? LogLevel.Warning : LogLevel.Information)
             .build();
 
-        const join = () => privateWorkspace
-            ? this.connection!.invoke('JoinWorkspace', slug, this.auth.organization()?.id)
-            : this.connection!.invoke('JoinTournament', slug);
-        this.connection.on('workspaceChanged', () => this.reconnectHandler?.());
-        this.connection.on('liveUpdate', (update: LiveUpdate) => this.handler?.(update));
-
-        this.connection.onreconnecting(() => this.state.set('connecting'));
-        this.connection.onreconnected(async () => {
-            // Group membership is per connection, so rejoin after a reconnect.
-            await join();
-            await this.reconnectHandler?.();
-            this.state.set('connected');
-        });
-        this.connection.onclose(() => this.state.set('disconnected'));
-
-        try {
-            await this.connection.start();
-            await join();
-            this.state.set('connected');
-        } catch {
+        // A replaced connection can still fire close/reconnect callbacks.
+        const current = () => this.connection === hub;
+        const refresh = () => current() && this.refresh?.().catch(() => undefined);
+        hub.on(privateWorkspace ? 'workspaceChanged' : 'tournamentChanged', refresh);
+        if (!privateWorkspace) hub.on('liveUpdate', update => current() && this.handler?.(update));
+        hub.onreconnecting(() => { if (current()) this.state.set('connecting'); });
+        const retry = () => {
+            if (!current()) return;
             this.state.set('disconnected');
-        }
+            window.clearTimeout(this.retry);
+            this.retry = window.setTimeout(() => void connect(true), 5000 + Math.random() * 3000);
+        };
+        const connect = async (rejoin: boolean) => {
+            if (!current()) return;
+            this.state.set('connecting');
+            try {
+                if (hub.state === HubConnectionState.Disconnected) await hub.start();
+                for (const name of slugs) {
+                    if (!current()) return;
+                    if (privateWorkspace) await hub.invoke('JoinWorkspace', name, this.auth.organization()?.id);
+                    else await hub.invoke('JoinTournament', name);
+                }
+                if (rejoin) await refresh();
+                if (current()) this.state.set('connected');
+            } catch {
+                if (!current()) return;
+                await hub.stop().catch(() => undefined);
+                retry();
+                if (rejoin) void refresh();
+            }
+        };
+        hub.onreconnected(() => connect(true));
+        hub.onclose(retry);
+        await connect(false);
     }
 
     async stop(): Promise<void> {
-        if (!this.connection) {
-            return;
-        }
-
-        const connection = this.connection;
-        this.connection = null;
-
-        try {
-            if (this.currentSlug && connection.state === HubConnectionState.Connected) {
-                await connection.invoke('LeaveTournament', this.currentSlug);
-            }
-            await connection.stop();
-        } catch {
-            // A hub that is already gone needs no further tidying up.
-        }
-
-        this.currentSlug = null;
+        const previous = this.connection;
+        this.connection = undefined;
+        window.clearTimeout(this.retry);
         this.state.set('disconnected');
+        // Closing the transport releases every group atomically, even after a slug rename.
+        await previous?.stop().catch(() => undefined);
     }
 }

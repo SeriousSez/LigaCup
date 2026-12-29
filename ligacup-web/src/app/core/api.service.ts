@@ -47,8 +47,17 @@ export class ApiService {
         return this.http.delete<void>(`${this.base}/api/admin/users/${id}`);
     }
 
+    publicLink(id: number) {
+        return this.http.get<{id: number; slug: string; title: string}>(this.base + '/api/tournaments/public/' + id);
+    }
+
+    listing(slug: string, preview = false) {
+        return this.http.get<import('./commercial').Listing>(this.base +
+            (preview ? '/api/admin/commercial/preview/' : '/api/listings/') + encodeURIComponent(slug));
+    }
+
     getTournament(slug: string, admin = false) {
-        return this.http.get<TournamentDetail>(`${this.base}/api/${admin ? 'admin/' : ''}tournaments/${slug}`);
+        return this.http.get<TournamentDetail>(`${this.base}/api/${admin ? 'admin/' : ''}tournaments/${encodeURIComponent(slug)}`);
     }
 
     createTournament(request: SaveTournamentRequest) {

@@ -135,7 +135,8 @@
       <section class="readiness" role="status"><strong>{{ t().commercial.publication }} · {{ t().commercial[d.publication] }}</strong>
         @if(missing().length){@for(n of [1,2,3,4];track n){@for(msg of stepIssues(n);track msg){<p>{{ msg }}</p>}}}
         @else{<p>{{ t().commercial.ready }}</p>}</section>
-      <div class="actions"><button class="secondary" (click)="preview()">{{ t().commercial.preview }}</button>
+      <div class="actions"><app-tournament-share [organizer]="true" [id]="id" [published]="d.publication === 'Published'" />
+      <button class="secondary" (click)="preview()">{{ t().commercial.preview }}</button>
       @if(d.publication!=='Published'){<button class="primary" [disabled]="missing().length" (click)="publish()">{{ t().commercial.publish }}</button>}
       @else{<a class="action secondary" [routerLink]="['/',slug]">{{ t().setup.publicPage }}</a><button class="danger" (click)="withdraw()">{{ t().commercial.unpublish }}</button>}</div>
     }

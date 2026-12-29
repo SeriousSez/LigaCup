@@ -1,3 +1,4 @@
+using LigaCup.API.Endpoints;
 using LigaCup.ApplicationService.Contracts;
 using LigaCup.ApplicationService.Services;
 using LigaCup.Infrastructure;
@@ -47,8 +48,11 @@ public class SignalRLiveUpdateBroadcaster(IHubContext<LiveHub> hub, IServiceScop
         // Serialize the visibility decision and send with publication and organization changes.
         await using var tx = await db.BeginWriteAsync(cancellationToken);
         var id = update.Match.TournamentId;
-        if (await db.PublishedTournaments.AnyAsync(t => t.Id == id && t.Slug == update.Slug, cancellationToken))
-            await hub.Clients.Group(LiveHub.PublicGroup(id)).SendAsync("liveUpdate", update, cancellationToken);
+        var visibility = await db.PublishedTournaments.Where(t => t.Id == id && t.Slug == update.Slug)
+            .Select(t => new { t.HideMatchAddresses, t.TrackPlayers }).SingleOrDefaultAsync(cancellationToken);
+        if (visibility != null)
+            await hub.Clients.Group(LiveHub.PublicGroup(id)).SendAsync("liveUpdate",
+                PublicSport.Update(update, visibility.HideMatchAddresses, visibility.TrackPlayers), cancellationToken);
         // Private clients refetch through current session and membership authorization.
         await hub.Clients.Group(LiveHub.PrivateGroup(id)).SendAsync("workspaceChanged", cancellationToken);
         await tx.CommitOwnedAsync(cancellationToken);

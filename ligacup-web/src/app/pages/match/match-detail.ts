@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, effect, untracked, computed, inject, input } from '@angular/core';
+import { LiveService } from '../../core/live.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faArrowLeft, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '../../core/auth.service';
@@ -13,6 +14,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
 
 @Component({
   selector: 'app-match-detail',
+  providers: [TournamentStore, LiveService],
   imports: [DatePipe, RouterLink, FontAwesomeModule, HeadingSkeleton],
   template: `
     @if (store.loading()) {
@@ -23,7 +25,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
     } @else if (detail(); as data) {
       @if (match(); as currentMatch) {
         <div class="page-actions">@if(preview){<strong>{{ t().commercial.preview }}</strong>}
-          <a class="back-link" [routerLink]="[preview?'/preview':'/', data.tournament.slug]">
+          <a class="back-link" [queryParams]="backParams" [routerLink]="backId && !preview ? ['/t',backId] : [preview?'/preview':'/', data.tournament.slug]">
             <fa-icon [icon]="faArrowLeft" aria-hidden="true" />
             {{ t().matchPage.back }}
           </a>
@@ -54,9 +56,13 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
             </div>
 
             <div class="result">
-              <strong>{{ currentMatch.homeScore }}&ndash;{{ currentMatch.awayScore }}</strong>
-              @if (isLive()) {
-                <span class="badge live"><span class="pulse"></span> {{ minuteLabel() }}</span>
+              <strong aria-live="polite">@if(currentMatch.status !== 'Scheduled' || currentMatch.homeScore || currentMatch.awayScore) {
+                {{ currentMatch.homeScore }}&ndash;{{ currentMatch.awayScore }}
+              } @else { {{ currentMatch.kickoffUtc | date:'HH:mm':undefined:locale() }} }</strong>
+              @if (store.stale() || store.connectionState() !== 'connected') {
+                <span role="status">{{ i18n.language() === 'da' ? 'Opdatering afventer' : 'Update pending' }}</span>
+              } @else if (isLive()) {
+                <span class="badge live">{{ t().matchStatus[currentMatch.status] }} {{ data.tournament.trackMatchClock ? minuteLabel() : '' }}</span>
               } @else if (currentMatch.status === 'HalfTime') {
                 <span class="badge">{{ breakLabel() }}</span>
               } @else {
@@ -148,7 +154,8 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
     }
   `,
   styles: `
-    .page-actions {
+    :host {overflow-wrap:anywhere}
+    .page-actions {flex-wrap:wrap;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -156,6 +163,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
       margin-bottom: 1.5rem;
     }
 
+    .venue-link,.back-link{min-height:2.75rem;display:inline-flex;align-items:center}
     .back-link {
       display: inline-flex;
       align-items: center;
@@ -315,7 +323,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
     }
   `,
 })
-export class MatchDetail implements OnInit {
+export class MatchDetail {
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly faLocationDot = faLocationDot;
   protected readonly mapsUrl = mapsUrl;
@@ -325,7 +333,7 @@ export class MatchDetail implements OnInit {
 
   protected readonly store = inject(TournamentStore);
   protected readonly auth = inject(AuthService);
-  private readonly i18n = inject(I18nService);
+  protected readonly i18n = inject(I18nService);
   private readonly clock = inject(MatchClockService);
   protected readonly t = this.i18n.t;
   protected readonly locale = this.i18n.locale;
@@ -378,8 +386,14 @@ export class MatchDetail implements OnInit {
     return match && tournament ? this.clock.breakLabel(match, tournament) : '';
   });
 
-  ngOnInit(): void {
-    void this.store.load(this.slug(),this.preview);
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  protected readonly backId = Number(this.query.get('event'));
+  protected readonly backParams = {view: this.query.get('view'), category: Number(this.query.get('category')) || null};
+  constructor() {
+    effect(cleanup => {
+      const slug = this.slug();
+      cleanup(untracked(() => this.store.follow(slug, this.preview, true)));
+    });
   }
 
   protected isLive(): boolean {

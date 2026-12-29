@@ -179,7 +179,12 @@ public record MatchDto(
     int? AwayPenalties,
     MatchClockDto Clock,
     string? Notes,
-    IReadOnlyList<MatchEventDto> Events) { public string? PitchLabel { get; init; } public string Revision { get; init; } = ""; public string LiveRevision { get; init; } = ""; }
+    IReadOnlyList<MatchEventDto> Events) {
+    public int? WinnerTeamId { get; init; }
+    public string? Tie { get; init; }
+    public string? HomeSource { get; init; }
+    public string? AwaySource { get; init; }
+    public string? PitchLabel { get; init; } public string Revision { get; init; } = ""; public string LiveRevision { get; init; } = ""; }
 
 /// <summary>
 /// Raw clock state rather than a rendered minute, so a client can keep counting

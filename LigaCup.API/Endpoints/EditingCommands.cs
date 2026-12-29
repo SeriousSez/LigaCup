@@ -120,6 +120,14 @@ public static class EditingCommands
             }
         }
 
+        // Cover changes without a match push (fixture generation, deletion, seeding,
+        // publication, venue and roster edits). Remember visibility before withdrawal.
+        int? publicId = null;
+        if ((path.StartsWith("/api/admin/tournaments/") || path.StartsWith("/api/admin/commercial/")
+            || path.StartsWith("/api/admin/organizer/events/"))
+            && int.TryParse(context.Request.RouteValues["id"]?.ToString(), out var tournamentId)
+            && await db.PublishedTournaments.AnyAsync(t => t.Id == tournamentId && t.OrganizationId == db.OrganizationScope, ct))
+            publicId = tournamentId;
         var original = context.Response.Body;
         await using var buffer = new MemoryStream();
         context.Response.Body = buffer;
@@ -135,7 +143,7 @@ public static class EditingCommands
                         StatusCode = context.Response.StatusCode, Body = result, ContentType = context.Response.ContentType ?? "application/json" });
                 await db.SaveChangesAsync(context.RequestAborted);
                 await transaction!.CommitAsync(context.RequestAborted);
-                await context.RequestServices.GetRequiredService<PendingNotifications>().FlushAsync();
+                await context.RequestServices.GetRequiredService<PendingNotifications>().FlushAsync(publicId);
             }
             else await transaction!.RollbackAsync();
             buffer.Position = 0;

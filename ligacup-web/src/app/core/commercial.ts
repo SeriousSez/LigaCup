@@ -12,7 +12,12 @@ export interface Offering {
   pricingModel?:PricingModel; squadLimit?:number|null; inheritSquadLimit?:boolean;
   feeMinor: number; currency: string; capacity: number | null; opensUtc: string | null; closesUtc: string | null;
 }
+export interface PublicPitch {
+  number: number; label: string; name: string | null;
+  environment: PlayingEnvironment | null; surface: import('./playing-conditions').Surface | 'Unspecified' | null;
+}
 export interface Listing {
+  pitches?: PublicPitch[];
   environment?: PlayingEnvironment;
   registrationEnabled?: boolean;
   id: number; slug: string; title: string; format: TournamentFormat; teamCount: number | null; status: TournamentStatus; summary: string | null; details: string | null; resultsOnly: boolean;
@@ -20,7 +25,7 @@ export interface Listing {
   showVenueMap?:boolean; locationUrl: string | null; coverUrl: string | null; opensUtc: string | null; closesUtc: string | null;
   mapLocation?:import('../shared/google-location').MapLocation|null;
   parking?:string|null; parkingMap?:string|null; practical?:string|null; rules?:string|null;
-  contacts: Contact[]; offerings: (Offering & { availability: Availability; canWait?: boolean; occupied?: number; reserved?: number; remaining?: number | null; availableToNewTeams?: number | null; competitionSlug: string | null })[];
+  contacts: Contact[]; offerings: (Offering & { availability: Availability; canWait?: boolean; occupied?: number; reserved?: number; remaining?: number | null; availableToNewTeams?: number | null; competitionId?: number | null; competitionSlug: string | null })[];
 }
 export interface Editor {
   conditions: Conditions;

@@ -25,7 +25,7 @@ import { displayMarker, MapLocation } from './google-location';
   }`,
   styles:`:host{display:block}.placeholder{display:flex;align-items:center;justify-content:space-between;gap:.65rem 1rem;flex-wrap:wrap;
     background:var(--surface);border:1px solid var(--surface-line);border-radius:.5rem;padding:.65rem .9rem}
-    .placeholder p,.panel p{margin:0}.placeholder p{flex:1 1 24rem}.panel{position:relative}
+    .placeholder a{display:inline-block;min-height:1.75rem;text-decoration:underline}.placeholder p,.panel p{margin:0}.placeholder p{flex:1 1 24rem}.panel{position:relative}
     .map{height:clamp(15rem,38vw,26rem);background:var(--surface)}.loading{position:absolute;inset:.8rem auto auto .8rem}
     .withdraw{background:transparent;color:var(--text-muted);border:0;text-decoration:underline;padding-inline:0}`})
 export class LocationMap {

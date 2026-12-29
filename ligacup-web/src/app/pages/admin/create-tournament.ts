@@ -1,3 +1,4 @@
+import { TournamentShare } from '../../shared/tournament-share';
 import { DatePipe, Location } from '@angular/common';
 import { ChangeDetectorRef, Component, HostListener, inject, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +26,7 @@ import { ContactEmails } from './contact-emails';
 type Category=Editor['offerings'][number];
 type Property='age'|'level'|'playingFormat';
 @Component({
- imports:[RegistrationSettings,ConditionsEditor,WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
+ imports:[TournamentShare,RegistrationSettings,ConditionsEditor,WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
  templateUrl:'./event-planner.html',
  styleUrl:'./event-planner.scss'
 })

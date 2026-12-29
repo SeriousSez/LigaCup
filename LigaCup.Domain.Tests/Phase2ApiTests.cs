@@ -95,7 +95,7 @@ public class Phase2ApiTests
         using var a = factory.CreateClient(); using var b = factory.CreateClient();
         await Phase1ApiFactory.Login(a); await Phase1ApiFactory.Login(b); await factory.SeedTournament();
         var match = await Create(a);
-        var detail = (await a.GetFromJsonAsync<TournamentDetailDto>("/api/tournaments/phase-one", Phase1ApiFactory.Json))!;
+        var detail = (await a.GetFromJsonAsync<TournamentDetailDto>("/api/admin/tournaments/phase-one", Phase1ApiFactory.Json))!;
         var cases = new (string Path, object Value, string Revision)[] {
             ("/api/admin/tournaments/10/matches/" + match.Id, Changes(4), match.Revision),
             ("/api/admin/tournaments/10", JsonSerializer.Deserialize<SaveTournamentRequest>(JsonSerializer.Serialize(detail.Tournament, Phase1ApiFactory.Json), Phase1ApiFactory.Json)! with { Description = "admin A" }, detail.Tournament.Revision),

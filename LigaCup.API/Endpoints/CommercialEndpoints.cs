@@ -63,6 +63,11 @@ public static class CommercialEndpoints
             title = l.PublicTitle ?? t.Name,
             environment = PlayingConditions.Summary(l.Offerings.Where(o => !l.ResultsOnly && o.Active)
                 .Select(o => o.Environment ?? l.Environment).DefaultIfEmpty(l.Environment)),
+            pitches = TournamentService.SelectedPitches(l).Select((label, index) =>
+            {
+                var pitch = savedVenue?.Pitches.FirstOrDefault(p => p.Active && p.Identifier == label);
+                return new { number = index + 1, label, name = pitch?.Name, environment = pitch?.Environment, surface = pitch?.Surface };
+            }),
             l.Summary,
             l.Details,
             l.ResultsOnly,
@@ -107,6 +112,7 @@ public static class CommercialEndpoints
                 availableToNewTeams = (occupied?.GetValueOrDefault(o.Id) ?? default).AvailableToNewTeams(o.Limit(l)),
                 availability = PublicAvailability(o, l, occupied?.GetValueOrDefault(o.Id) ?? default, now, registrationEnabled, manual),
                 canWait = registrationEnabled && (occupied?.GetValueOrDefault(o.Id) ?? default).Next(o, l, now, manual).CanWait,
+                competitionId = o.CompetitionId is int linked && competitionLinks.ContainsKey(linked) ? o.CompetitionId : null,
                 competitionSlug = o.CompetitionId is int id ? competitionLinks.GetValueOrDefault(id) : null
             })
         };

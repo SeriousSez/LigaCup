@@ -1,3 +1,4 @@
+import { TournamentShare } from '../../shared/tournament-share';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { HttpClient } from '@angular/common/http';
 import { toObservable,toSignal } from '@angular/core/rxjs-interop';
@@ -11,7 +12,7 @@ import { RouterLink } from '@angular/router';
 import { AdminSetup } from './admin-setup';
 
 @Component({
-  imports: [RouterLink, DatePipe],
+  imports: [TournamentShare, RouterLink, DatePipe],
   template: `@if (workspace.store.detail(); as data) {
     @if(context.eventFor(workspace.slug())!==workspace.slug()){<a class="action neutral" [routerLink]="['/admin/org/plan',context.eventFor(workspace.slug()),'categories']">← {{ t().commercial.offerings }}</a>}
     @else if(plan();as event){
@@ -32,6 +33,7 @@ import { AdminSetup } from './admin-setup';
           @if(event.required.length){<p>{{ t().commercial.required }} · {{ missing(event) }}</p>}
           @if(stats.warnings.length){<p role="alert">{{ tr('Kontrollér trupstørrelser','Check squad sizes') }} · {{ stats.warnings.join(', ') }}</p>}
           <div class="action-row">
+            <app-tournament-share [organizer]="true" [id]="event.preview.id" [published]="event.publication === 'Published'" />
             @let next = nextAction(event);
             <a class="action primary" [routerLink]="next.path">{{ next.label }}</a>
             @if(stats.manual){
@@ -46,7 +48,10 @@ import { AdminSetup } from './admin-setup';
     @if(categoryEvent();as event){<section class="panel event-progress"><h2>{{ t().workspace.preparation }}</h2>
       @for(category of event.offerings;track category.id){<div class="work-row">
         @if(competition(category.competitionId);as cup){<a [routerLink]="['/admin/tournaments',cup.slug,'teams']">{{ category.name }}</a>
-          <span>{{ cup.teamCount }} {{ t().setup.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</span>}
+          <span>{{ cup.teamCount }} {{ t().setup.teams }} · {{ cup.matchCount }} {{ t().common.matches }}</span>
+          <a [routerLink]="['/admin/tournaments',cup.slug,'commercial']">
+            {{ tr('Udgivelse af resultater','Results publication') }} · {{ t().commercial[cup.publication || 'Draft'] }}
+          </a>}
         @else{<a routerLink="teams">{{ category.name }}</a>
           <span>{{ t().workspace.pending }}</span>}
       </div>}</section>}

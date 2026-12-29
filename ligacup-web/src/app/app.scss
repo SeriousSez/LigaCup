@@ -38,3 +38,9 @@ footer span { margin-right: auto; font-size: .9rem; }
 }
 
 .footer-consent { color: inherit; background: transparent; border: 0; text-decoration: underline; padding-inline: 0; }
+
+@media (max-width: 389px) {
+  .bar .wordmark { font-size: 1.22rem; white-space: nowrap; }
+  .bar .lang { white-space: nowrap; }
+  .bar .menu { padding-inline: .55rem; }
+}

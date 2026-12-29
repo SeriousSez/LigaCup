@@ -1,0 +1,278 @@
+@if (store.loading()) {
+  <p class="sr-only" role="status">{{ t().common.loading }}</p>
+  <app-heading-skeleton /><app-standings-skeleton [groups]="2" [rows]="4" />
+} @else if (store.error()) {
+  <p role="alert">{{ store.error() === 'pending' ? tr('Opdatering afventer','Update pending') : t().tournament.notFound }}</p>
+  <a routerLink="/staevner/oversigt">← {{ t().brand.all }}</a>
+} @else if (detail(); as data) {
+  @if (listing(); as event) {
+    @let cup = data.tournament;
+    @let sports = all().length > 0 || event.resultsOnly || pitches().length > 0;
+    @if (privatePreview) {
+      <aside class="card"><strong>{{ t().commercial.preview }}</strong> ·
+        <a [routerLink]="auth.canEdit()?['/admin/org/plan',cup.slug]:['/admin/org/tournaments']">
+          {{ auth.canEdit()?t().workspace.workspace:t().workspace.tournaments }}
+        </a>
+      </aside>
+    }
+    <div class="top spread">
+      <a routerLink="/staevner/oversigt">← {{ t().brand.all }}</a>
+      @if (!privatePreview) { <app-tournament-share [id]="event.id" /> }
+    </div>
+    @if (sports) {
+      <header data-guide-target="tournament-header">
+        <h1>{{ event.title }}</h1>
+        <div class="facts">
+          @if (event.tournamentDateUtc) {<span>{{ dates(event,i.locale()) }}</span>}
+          @if (event.venue || event.address || cup.location; as site) {<span>{{ site }}</span>}
+          @if (conditions(event,da()); as text) {<span>{{ text }}</span>}
+        </div>
+        <div class="flags">
+          <span class="badge" data-guide-target="tournament-status">
+            {{ cup.status === 'Draft' && !privatePreview ? tr('Udgivet','Published') : t().tournamentStatus[cup.status] }}
+          </span>
+          @if (stale() || cup.status === 'InProgress' || playing().length) {
+            <small role="status" class="fresh" [class.pending]="stale()">
+              {{ !stale() ? t().commercial.liveUpdates : store.connectionState() === 'connecting'
+                 ? tr('Forbinder igen','Reconnecting') : tr('Opdatering afventer','Update pending') }}
+            </small>
+          }
+          @if (auth.canEdit()) {
+            <a [routerLink]="['/admin', cup.slug]">{{ t().tournament.setup }}</a>
+            <a [routerLink]="['/admin', cup.slug, 'live']">{{ t().tournament.liveConsole }}</a>
+          }
+        </div>
+        <span class="sr-only" role="status" aria-atomic="true">{{ announcement() }}</span>
+      </header>
+
+      @if (tabs().length > 1) {
+        <nav class="tabs" data-guide-target="tournament-tabs" [attr.aria-label]="event.title">
+          @for (option of tabs(); track option.id) {
+            <button type="button" [attr.data-guide-tab]="option.id" [attr.aria-pressed]="tab() === option.id"
+              (click)="navigate(option.id)">{{ option.label }}</button>
+          }
+        </nav>
+      }
+
+      @if (tab() !== 'info' && (teams().length || all().length > 1)) {
+        <div class="finder">
+          @if (all().length > 1) {
+            <select [attr.aria-label]="tr('Række','Category')" [value]="category()?.data?.tournament?.id ?? 0"
+              (change)="changeCategory(+$any($event.target).value)">
+              <option value="0">{{ tr('Alle rækker','All categories') }}</option>
+              @for (c of all(); track c.data.tournament.id) {
+                <option [value]="c.data.tournament.id" [selected]="category() === c">{{ c.label }}</option>
+              }
+            </select>
+          }
+          @if (teams().length) {
+            @if (team(); as chosen) {
+              <div class="chosen"><span><strong>{{ chosen.name }}</strong><small>{{ chosen.context }}</small></span>
+                <button class="neutral" (click)="select(0)">{{ tr('Ryd','Clear') }}</button>
+              </div>
+            } @else {
+              <input type="search" autocomplete="off" [placeholder]="tr('Find dit hold','Find your team')"
+                [attr.aria-label]="tr('Find dit hold','Find your team')" [value]="search()"
+                (focus)="finding.set(true)" (click)="finding.set(true)" (keydown.escape)="finding.set(false)"
+                (input)="search.set($any($event.target).value); finding.set(true)">
+            }
+          }
+        </div>
+        @if (finding()) {
+          <section class="choices" [attr.aria-label]="t().table.team">
+            <button class="close neutral" (click)="finding.set(false)">{{ tr('Luk','Close') }}</button>
+            @for (team of options(); track team.id) {
+              <button class="option" (click)="select(team.id)">{{ team.name }} <small>{{ team.context }}</small></button>
+            } @empty { <p>{{ tr('Ingen hold fundet','No teams found') }}</p> }
+          </section>
+        }
+      }
+
+      <ng-template #card let-g let-compact="compact">
+        <app-match-card data-guide-target="tournament-match" [match]="g.match" [tournament]="g.data.tournament"
+          [category]="g.label" [compact]="!!compact" [stale]="stale()"
+          [selected]="!!team() && involves(g.match,teamId())" [returnId]="!privatePreview ? event.id : undefined" [returnView]="tab()" [returnCategory]="category()?.data?.tournament?.id"
+          [timeOnly]="tab() === 'fixtures' && !byRound()"
+          [venue]="g.venue !== event.venue && g.venue !== event.address ? g.venue : ''" />
+      </ng-template>
+      <ng-template #gamesList let-items>
+        <div class="cards">
+          @for (game of items; track game.match.id) { <ng-container *ngTemplateOutlet="card; context: {$implicit:game}" /> }
+        </div>
+      </ng-template>
+
+      @switch (tab()) {
+        @case ('overview') {
+          @if (playing().length) {
+            <section><h2>{{ stale() ? tr('Sidst vist','Last seen') : t().tournament.playingNow }}</h2>
+              <ng-container *ngTemplateOutlet="gamesList; context: {$implicit: playing()}" />
+            </section>
+          }
+          @if (ended() && (tables().length || brackets().length)) {
+            <div class="row">
+              @if (tables().length) {<button class="primary" (click)="navigate('tables')">{{ tr('Slutstillinger','Final standings') }}</button>}
+              @if (brackets().length) {<button class="outlined" (click)="navigate('bracket')">{{ tr('Slutspil','Knockout stage') }}</button>}
+            </div>
+          }
+          @if (deciders().length) {
+            <section><h2>{{ tr('Finaler og bronzekampe','Finals and third place') }}</h2>
+              <ng-container *ngTemplateOutlet="gamesList; context: {$implicit:deciders()}" />
+            </section>
+          }
+          @if (!ended() && upcoming().length) {
+            <section>
+              <div class="spread">
+                <h2>{{ team() ? tr('Næste kamp','Next match') : tr('Næste kampe','Up next') }}</h2>
+                <button class="primary" (click)="reset(); navigate('fixtures')">{{ tr('Alle kampe','All matches') }} →</button>
+              </div>
+              <ng-container *ngTemplateOutlet="gamesList; context: {$implicit: upcoming().slice(0,team()?1:6)}" />
+            </section>
+          }
+          @if (otherResults().length) {
+            <section><h2>{{ ended() ? tr('Resultater','Results') : tr('Seneste resultater','Recent results') }}</h2>
+              <ng-container *ngTemplateOutlet="gamesList; context: {$implicit: otherResults().slice(0,ended()?6:3)}" />
+            </section>
+          }
+          @if (!focused().length) {
+            <p>{{ team() ? tr('Ingen kampe for dette hold endnu.','No matches for this team yet.') : t().tournament.noFixtures }}</p>
+          }
+          @if (!ended() && !playing().length && teams().length) {
+            <details><summary>{{ tr('Deltagende hold','Participating teams') }} ({{ teams().length }})</summary>
+              @for (team of teams(); track team.id) {
+                <button class="option" (click)="select(team.id)">{{ team.name }} <small>{{ team.context }}</small></button>
+              }
+            </details>
+          }
+        }
+        @case ('fixtures') {
+          <div class="filters">
+            @if (days().length > 1) {
+              <select [attr.aria-label]="tr('Spilledag','Day')" [value]="day()" (change)="day.set($any($event.target).value)">
+                <option value="">{{ tr('Alle dage','All days') }}</option>
+                @for (d of days(); track d) {<option [value]="d" [selected]="day() === d">{{ d | date:'EEE d MMM':undefined:i.locale() }}</option>}
+              </select>
+            }
+            @if (pitches().length) {
+              <select [attr.aria-label]="t().matchCard.pitch" [value]="pitch()" (change)="pitch.set($any($event.target).value)">
+                <option value="">{{ tr('Alle baner','All pitches') }}</option>
+                @for (p of pitches(); track p.key) {
+                  <option [value]="p.key" [selected]="pitch() === p.key">{{ t().matchCard.pitch }} {{ p.label }} {{ p.pitch?.name }} {{ p.venue }}</option>
+                }
+              </select>
+            }
+            <select [attr.aria-label]="tr('Kampstatus','Match status')" [value]="status()" (change)="status.set($any($event.target).value)">
+              <option value="">{{ tr('Alle statusser','All statuses') }}</option>
+              @for (s of states(); track s) {<option [value]="s" [selected]="status() === s">{{ t().matchStatus[s] }}</option>}
+            </select>
+            @if (day() || pitch() || status()) {<button class="neutral" (click)="reset()">{{ tr('Nulstil','Reset') }}</button>}
+          </div>
+          <div class="schedule" data-guide-target="tournament-fixtures">
+            <div class="spread">
+              <strong>{{ schedule().length }} {{ t().common.matches }}</strong>
+              <button class="outlined" [attr.aria-pressed]="byRound()" (click)="byRound.set(!byRound())">
+                {{ byRound() ? t().tournament.allMatches : t().tournament.byRounds }}
+              </button>
+            </div>
+            @for (r of rows(); track r.label) {
+              <h2>{{ byRound() ? r.title : (r.title | date:'EEEE d MMMM':undefined:i.locale()) || tr('Tid afventer','Time pending') }}</h2>
+              @if (r.bye) {<p>{{ t().tournament.bye }} · {{ r.bye }}</p>}
+              <ng-container *ngTemplateOutlet="gamesList; context: {$implicit:r.items}" />
+            } @empty {<p role="status">{{ tr('Ingen kampe med de valgte filtre.','No matches for these filters.') }}</p>}
+          </div>
+        }
+        @case ('pitches') {
+          <div class="pitches">
+            @for (p of pitches(); track p.key) {
+              @let now = pitchGames(p.games,true);
+              @let next = pitchGames(p.games,false);
+              <section>
+                <h2>{{ t().matchCard.pitch }} {{ p.label }} @if (p.pitch?.name && p.pitch?.name !== p.label) { · {{ p.pitch?.name }} }</h2>
+                <p class="muted">{{ p.venue }}
+                  @if (p.pitch?.environment; as env) { @if (env !== 'Unspecified') { · {{ condition(env,da()) }} } }
+                  @if (p.pitch?.surface; as surface) { @if (surface !== 'Unspecified') { · {{ condition(surface,da()) }} } }
+                </p>
+                @for (g of now; track g.match.id) { <ng-container *ngTemplateOutlet="card; context:{$implicit:g,compact:true}" /> }
+                @if (next.length) {
+                  <h3>{{ tr('Næste kamp','Next match') }}</h3>
+                  <ng-container *ngTemplateOutlet="card; context:{$implicit:next[0],compact:true}" />
+                  @if (next.length > 1) {
+                    <details><summary>{{ tr('Senere','Later') }} ({{ next.length - 1 }})</summary>
+                      @for (g of next.slice(1); track g.match.id) {<ng-container *ngTemplateOutlet="card; context:{$implicit:g,compact:true}" />}
+                    </details>
+                  }
+                }
+                @if (!p.games.length) { <p>{{ t().tournament.noFixtures }}</p> }
+                @else {<button class="outlined" (click)="showPitch(p.key)">{{ tr('Kampe på banen','Pitch schedule') }} →</button>}
+              </section>
+            }
+          </div>
+        }
+        @case ('tables') {
+          @for (c of tables(); track c.data.tournament.id) {
+            <section data-guide-target="tournament-table">
+              @if (c.label) {<h2>{{ c.label }}</h2>}
+              <div class="tables">
+                @for (table of c.data.tables; track table.groupId) {
+                  @if(table.rows.length) { <app-standings-table [table]="table" [team]="teamId()" /> }
+                }
+              </div>
+            </section>
+          }
+        }
+        @case ('bracket') {
+          @for (c of brackets(); track c.data.tournament.id) {
+            @let round = selectedRounds()[c.data.tournament.id] || '';
+            <section data-guide-target="tournament-bracket">
+              <div class="spread">
+                <h2>{{ c.label || tr('Slutspil','Knockout stage') }}</h2>
+                <select [attr.aria-label]="tr('Runde','Round')" [value]="round" (change)="selectRound(c.data.tournament.id, $any($event.target).value)">
+                  <option value="">{{ tr('Alle runder','All rounds') }}</option>
+                  @for (r of c.rounds; track r.stage) {<option [value]="r.stage" [selected]="round === r.stage">{{ t().stage[r.stage] }}</option>}
+                </select>
+              </div>
+              <div class="bracket" tabindex="0" role="region" [attr.aria-label]="c.label || t().tournament.tabs.bracket">
+                @for (r of c.rounds; track r.stage) {
+                  @if (!round || r.stage === round) {
+                    <div class="stage" [class.connected]="!round && r.connects">
+                      <h3>{{ t().stagePlural[r.stage] }}</h3>
+                      <div class="ties">
+                        @for (game of r.games; track game.match.id) {
+                          <div class="tie"><ng-container *ngTemplateOutlet="card; context:{$implicit:game,compact:true}" /></div>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            </section>
+          }
+        }
+        @case ('scorers') {
+          @for (c of scorers(); track c.data.tournament.id) {
+            <h2>{{ c.label }}</h2>
+            <div class="card scroll-x"><table>
+              <thead><tr><th>#</th><th>{{ t().tournament.scorers.player }}</th><th>{{ t().tournament.scorers.team }}</th>
+                <th>{{ t().tournament.scorers.goals }}</th><th>{{ t().tournament.scorers.assists }}</th></tr></thead>
+              <tbody>@for (s of c.data.topScorers; track s.playerId) {
+                <tr><td>{{ $index+1 }}</td><td>{{ s.playerName }}</td><td>{{ s.teamName }}</td><td>{{ s.goals }}</td><td>{{ s.assists }}</td></tr>
+              }</tbody>
+            </table></div>
+          }
+        }
+        @case ('info') {
+          <app-listing-detail [practicalOnly]="true" [listing]="event" [parking]="cup.parking" [rules]="data.rules" [fallback]="cup.location" />
+        }
+      }
+    }
+    @if (!event.resultsOnly && (!sports || tab() === 'overview')) {
+      @if (sports) {
+        <details [open]="!ended() && cup.status === 'Draft' && !playing().length">
+          <summary>{{ tr('Om stævnet og rækkerne','Tournament and categories') }}</summary>
+          <app-listing-detail [compact]="true" [listing]="event" />
+        </details>
+      } @else {
+        <app-listing-detail [listing]="event" [rules]="data.rules" [parking]="cup.parking" />
+      }
+    }
+  }
+}

@@ -75,6 +75,11 @@ export const routes: Routes = [
         data: { titleLabel: (s: Strings) => s.live.matchPage },
     },
     {
+        path: 't/:publicId',
+        data: { titleLabel: (s: Strings) => s.nav.tournaments },
+        loadComponent: () => import('./pages/tournament/tournament').then(m => m.Tournament),
+    },
+    {
         path: ':slug',
         data: { titleLabel: (s: Strings) => s.nav.tournaments },
         loadComponent: () => import('./pages/tournament/tournament').then((module) => module.Tournament),

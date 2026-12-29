@@ -1,3 +1,4 @@
+import { TournamentShare } from '../../shared/tournament-share';
 import { defaultConditions } from '../../core/playing-conditions';
 import { ConditionsEditor } from './conditions-editor';
 import { ImageUpload } from '../../shared/image-upload';
@@ -18,7 +19,7 @@ import { ListingDetail } from '../tournament/listing-detail';
 import { AdminSetup } from './admin-setup';
 
 @Component({
- imports:[ConditionsEditor,ImageUpload,RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
+ imports:[TournamentShare,ConditionsEditor,ImageUpload,RouterLink, FormsModule, DateTimePicker, SelectField, ListingDetail, StatusToast],
  template:`
   <h2>{{ c().publication }}</h2>
   @if(draft(); as d) {
@@ -40,7 +41,7 @@ import { AdminSetup } from './admin-setup';
       }</ul>
       @if(!d.resultsOnly && (!d.summary || !d.coverUrl)){<p>{{ c().optional }} · <button class="outlined" (click)="section.set('presentation')">{{ [!d.summary ? c().summary : '',!d.coverUrl ? c().coverUrl : ''].filter(truthy).join(' · ') }}</button></p>}
       <p role="status">{{ ready(d) ? c().ready : c().required }}</p>
-      <div class="row">@if(d.publication !== 'Published'){<button type="button" class="primary" [disabled]="!ready(d)" (click)="publish('Published')">{{ c().publish }}</button>}
+      <div class="row"><app-tournament-share [organizer]="true" [id]="d.preview.id" [published]="d.publication === 'Published'" />@if(d.publication !== 'Published'){<button type="button" class="primary" [disabled]="!ready(d)" (click)="publish('Published')">{{ c().publish }}</button>}
       @else{<button class="danger" type="button" (click)="publish('Unpublished')">{{ c().unpublish }}</button>}</div>
     }
     @case('presentation'){

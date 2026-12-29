@@ -15,15 +15,20 @@ public static class TournamentEndpoints
         var publicApi = app.MapGroup("/api/tournaments").WithTags("Tournaments");
 
         publicApi.MapGet("/", async (TournamentService service, CancellationToken cancellationToken) =>
-            Results.Ok(await service.GetAllAsync(cancellationToken, publishedOnly: true)));
+            Results.Ok((await service.GetAllAsync(cancellationToken, publishedOnly: true)).Select(PublicSport.Summary)));
+
+        publicApi.MapGet("/public/{id:int:min(1)}", async (int id, LigaCup.Infrastructure.LigaCupContext db, CancellationToken ct) =>
+        {
+            var link = await db.Listings.Where(l => l.TournamentId == id && db.PublishedTournaments.Any(t => t.Id == id))
+                .Select(l => new { id, l.Tournament.Slug, title = l.PublicTitle ?? l.Tournament.Name }).SingleOrDefaultAsync(ct);
+            return link == null ? Results.NotFound() : Results.Ok(link);
+        });
 
         publicApi.MapGet("/{slug}", async (string slug, TournamentService service, CancellationToken cancellationToken) =>
         {
             var tournament = await service.LoadPublishedGraphAsync(slug, cancellationToken);
             if (tournament == null) return Results.NotFound();
-            var detail = service.BuildDetail(tournament);
-            return Results.Ok(detail with { Tournament = detail.Tournament with { Publication = LigaCup.Domain.Entities.PublicationState.Published },
-                Teams = detail.Teams.Select(team => team with { Manager = null }).ToList() });
+            return Results.Ok(PublicSport.Detail(service.BuildDetail(tournament)));
         });
 
         var adminApi = app.MapGroup("/api/admin/tournaments")
