@@ -2,22 +2,29 @@
 main {max-width:38rem;margin:auto;padding:0 clamp(.65rem,3vw,1.25rem) 2rem;overflow-wrap:anywhere}
 .invite {max-width:31rem}
 header,.top,footer,.event,.mark {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-header {min-height:4rem;border-bottom:1px solid var(--surface-line)}
-.mark {font:italic 900 1.15rem var(--display);letter-spacing:-.04em;text-decoration:none}
-.mark img {width:2.4rem}
+header {min-height:3.75rem;border-bottom:1px solid var(--surface-line)}
+.mark {font:italic 900 1.42rem/.95 Arial,sans-serif;letter-spacing:-.08em;text-decoration:none}
+.mark i {color:var(--accent)}
+.mark small {display:block;margin-top:.22rem;font:700 .56rem/1 system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase}
 button,a {min-height:44px;touch-action:manipulation;white-space:normal;overflow-wrap:anywhere}
 button {line-height:1.2}
 a {display:inline-flex;align-items:center;color:inherit}
 button[appLanguage],.back,.tabs button {background:transparent;color:inherit;border:0;padding:.6rem;font-weight:700}
+button[appLanguage] {font-size:.875rem;padding-inline:.25rem}
 .back {padding-inline:0;text-decoration:underline;text-underline-offset:.25em}
-.top {margin:1rem 0 .45rem}
+.top {margin:.45rem 0 .25rem}
 h1 {font:800 clamp(1.45rem,6vw,2rem)/1.1 var(--display);letter-spacing:-.045em;margin:.4rem 0}
 h2 {font-size:1.25rem;margin:.5rem 0}
 .cup {font-weight:650;margin-bottom:.6rem}
-.sync,.status,small {font-size:.84rem;font-weight:750;color:#205835}
-.sync,.status {background:#e2efd9;border-radius:20px;padding:.35rem .7rem}
-.status {display:inline-block;margin:.7rem 0 .35rem}
-.notice,.warn {color:#644100;background:#fff0c7}
+.sync,.status,.sheet small {font-size:.84rem;font-weight:750;color:var(--success)}
+.sync.saved::before {content:"✓ " / "";font-weight:bold}
+.status {display:inline-flex;align-items:center;justify-self:end;gap:.38rem;background:#eef0ec;color:#4b584f;border-radius:20px;padding:.34rem .68rem}
+[data-state=Live] {background:#d9f6dc;color:#125332}
+[data-state=Live]::before {content:"";width:.55rem;height:.55rem;border-radius:50%;background:#16743f}
+[data-state=Finished] {background:#345947;color:white}
+[data-state=Paused],[data-state=HalfTime],.notice {color:#644100;background:#fff0c7}
+.warn {color:#764a00}
+.failed {color:var(--danger)}
 .notice {padding:.8rem;border-radius:8px;margin:.6rem 0}
 .notice button {display:block;margin-top:.5rem}
 label {display:grid;gap:.35rem;font-weight:650;margin:.7rem 0;min-width:0;text-align:left}
@@ -29,29 +36,46 @@ select,input {min-height:46px;max-width:100%;width:100%;min-width:0;border:1px s
 .game {display:grid;grid-template-columns:1fr auto;gap:.35rem .55rem;text-align:left;align-items:center}
 .game:hover {border-color:var(--forest)}
 .game b {font-weight:750;font-size:1.12rem}
-.game b:nth-child(even) {text-align:right;font-size:1.3rem}
+.game b:nth-child(even) {text-align:right;font-size:1.3rem;font-variant-numeric:tabular-nums}
 .game strong,.sub,.time,.meta {font-size:.85rem;line-height:1.4}
 .sub,.time,.meta {font-weight:550;color:var(--text-muted)}
 .sub {grid-column:1/-1}
 .playing {border-left:5px solid var(--accent)}
-.playing strong {text-decoration:underline}
+.fixture {display:flex;justify-content:space-between;align-items:center;gap:.4rem;text-align:left}
+.fixture .status {flex-shrink:0;max-width:48%}
+.fixture .meta strong {color:var(--forest)}
 .control {text-align:center}
 .teams,.pair,.score {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
-.teams {font-size:clamp(1rem,4.6vw,1.5rem);line-height:1.2;margin:1.15rem 0 .25rem;align-items:center}
-.score {position:relative;font-size:clamp(3.75rem,18vw,5.5rem);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.06em}
+.teams {font-size:clamp(1rem,4.6vw,1.5rem);line-height:1.2;margin:1.1rem 0 .38rem;align-items:center}
+.score {position:relative;font-size:clamp(3.75rem,18vw,5.5rem);line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.06em;margin-bottom:.9rem}
 .score.wide {font-size:clamp(1.05rem,4vw,1.9rem)}
-.score:has(b:nth-child(3)) {column-gap:1.75rem}
 .score .dash {font-size:.56em;color:#77877c;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
-.score b {font-weight:820}
-.clock {font-size:2.55rem;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.12;letter-spacing:-.05em}
-.saved {font-weight:750;color:var(--success);min-height:1.8rem}
+.score b {font-weight:820;border-radius:10px;margin-inline:.18em}
+.score b.scored {background:#e1f9ac}
+@media (prefers-reduced-motion:no-preference) {
+  .score b:not(.scored) {transition:background-color .2s}
+}
+.clock {font-size:3.05rem;font-weight:750;font-variant-numeric:tabular-nums;line-height:3.42rem;letter-spacing:-.05em;margin-top:.7rem}
+.clock.extended {font-size:2.5rem}
 .goal {font-size:clamp(1.2rem,5vw,1.65rem);min-height:4.7rem;padding:.5rem;font-weight:800}
-.correct {margin:.3rem 0 .75rem}
+.correct {margin:.3rem 0 .75rem;padding-inline:1rem}
 .big,.accept {width:100%;min-height:3.35rem;font-size:1.08rem;margin:.32rem 0}
 .finish {color:#902137;border-color:#ac273b}
-.confirm {border-top:1px solid var(--surface-line);padding-top:.75rem}
+.control :is(button,input,select):disabled,.notice button:disabled,.back:disabled {
+  background:var(--disabled-fill);color:var(--text-muted);border:1px solid #c9cfc9;
+  -webkit-text-fill-color:currentColor;text-decoration:none;box-shadow:none;transition:none;opacity:1
+}
+.confirm {border-top:1px solid var(--surface-line);padding-top:.75rem;scroll-margin-block:8px}
 .confirm label {align-content:space-between}
 details,.event {margin-top:.75rem;text-align:left;border-top:1px solid var(--surface-line);padding:.6rem 0}
 summary {cursor:pointer;font-weight:700;padding:.7rem 0;min-height:44px}
 footer {margin:1rem 0;font-size:.9rem}
 :focus-visible {outline:3px solid var(--focus-ring);outline-offset:3px}
+@media(max-height:680px) {
+  header {min-height:3.2rem}
+  .top {margin:0}
+  .sheet,.cup {margin-block:.3rem}
+  .clock,.teams {margin-top:.4rem}
+  .score {margin-bottom:.55rem}
+  .correct {margin:.15rem 0}
+}

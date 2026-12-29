@@ -20,7 +20,13 @@ interface Offer { organization:string; tournament:string; expiresUtc:string; exi
   styleUrl:'./day.scss',
   template:`
   <main id="content" tabindex="-1" class="invite">
-    <header><a routerLink="/" class="mark"><img src="assets/liga-cup-logo.png" alt="">LIGA CUP</a><button appLanguage></button></header>
+    <header>
+      <a routerLink="/" class="mark" aria-label="LIGA CUP">
+        <img src="assets/liga-cup-logo.png" width="44" height="44" alt="">
+        <span>LIGA <i>CUP</i><small>{{i.t().brand.football}}</small></span>
+      </a>
+      <button appLanguage></button>
+    </header>
     <section class="sheet">
       <small>{{tr('Invitation til kampdagen','Match day invitation')}}</small>
       @if (offer();as o) {

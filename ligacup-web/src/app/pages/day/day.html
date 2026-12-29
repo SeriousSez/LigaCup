@@ -1,37 +1,39 @@
 <main id="content" tabindex="-1">
   <header>
-    <a class="mark" routerLink="/"><img src="assets/liga-cup-logo.png" alt="">LIGA CUP</a>
+    <a class="mark" routerLink="/" aria-label="LIGA CUP">
+      <img src="assets/liga-cup-logo.png" width="44" height="44" alt="">
+      <span>LIGA <i>CUP</i><small>{{t().brand.football}}</small></span>
+    </a>
     <button appLanguage></button>
   </header>
   <div class="top">
     @if(current()){
-      <button class="back" (click)="go({match:0})">← {{tr('Mine kampe','My matches')}}</button>
+      <button class="back" [disabled]="busy()" (click)="go({match:0})">← {{tr('Mine kampe','My matches')}}</button>
     } @else {<h1>{{tr('Mine kampe','My matches')}}</h1>}
-    <span role="status" class="sync" [class.warn]="!online() || stale() || live.state()!=='connected'">
-      @if(!online()){ {{tr('Afventer forbindelse','Waiting for connection')}} }
-      @else if(live.state()!=='connected'){ {{tr('Forbinder igen','Reconnecting')}} }
-      @else if(stale()){ {{tr('Opdaterer','Updating')}} }
-      @else { {{tr('Opdateret','Up to date')}} }
-    </span>
+    <span role="status" aria-atomic="true" class="sync" [class.saved]="saved()"
+      [class.warn]="unconfirmed() || unavailable() && !busy()" [class.failed]="failed()">{{sync()}}</span>
   </div>
-  @if(!online()||stale()&&loaded()||live.state()!=='connected'){
-    <div class="notice">{{tr('Viser senest kendte oplysninger.','Showing last known information.')}}
+  @if(unavailable() && (!busy() || disconnected()) && sheet()){
+    <div class="notice">
+      @if(unconfirmed()){<strong>{{connection()}}. </strong>}
+      {{tr('Viser senest kendte oplysninger.','Showing last known information.')}}
       @if(online()){<button class="outlined" (click)="refresh(true)">{{tr('Opdatér','Refresh')}}</button>}
     </div>
   }
-  @if(problem()){<p role="alert" class="notice">{{problem()}}</p>}
+  @if(problem()){<p #attention role="alert" class="notice">{{problemText()}}</p>}
   @if(!busy() && pending(); as cmd){
-    <div role="alert" class="notice">
-      {{tr('Ikke bekræftet. Kontrollér handlingen for kamp','Unconfirmed. Check the action for match')}} #{{cmd.match}}.
+    <div #attention role="alert" class="notice">
+      {{tr('Vi mangler svar fra kamp','No reply for match')}} #{{cmd.match}}.
+      {{tr('Brug samme handling, så den ikke tæller to gange.','Retry the same action to avoid recording it twice.')}}
       @if(cmd.cup!==pos().cup||cmd.match!==pos().match){
         <button class="secondary" [disabled]="!online()" (click)="go({cup:cmd.cup,match:cmd.match,pitch:'',filter:0})">{{tr('Åbn kamp','Open match')}}</button>
       } @else {
-        <button class="secondary retry" [disabled]="!online()" (click)="submit(cmd)">{{tr('Prøv samme handling igen','Retry the same action')}}</button>
+        <button class="secondary retry" [disabled]="unavailable()" (click)="submit(cmd)">{{tr('Prøv samme handling igen','Retry the same action')}}</button>
       }
     </div>
   }
   @if(!loaded() && !sheet()){
-    <button class="outlined" (click)="refresh(true)">{{tr('Hent kampe','Load matches')}}</button>
+    <button class="outlined" [disabled]="!online()" (click)="refresh(true)">{{tr('Hent kampe','Load matches')}}</button>
   } @else if(!cups().length){<p>{{tr('Du har ingen kampe lige nu.','You have no matches right now.')}}</p>}
   @if(sheet();as s){
     @if(cups().length>1 && !current()){
@@ -43,58 +45,68 @@
     } @else { <div class="cup">{{s.name}}</div> }
     @if(current();as m){
       <section class="sheet control">
-        <div class="meta">{{pitch(m.pitch)}} · {{s.category}} · #{{m.id}}</div>
-        <div class="meta">{{t().stage[m.stage]}} · {{m.kickoffUtc?(m.kickoffUtc|date:'d MMM HH:mm':undefined:i.locale()):tr('Tid afventer','Time to follow')}}</div>
-        <strong class="status">{{t().matchStatus[m.status]}}</strong>
+        <div class="fixture">
+          <div class="meta">
+            <strong>{{pitch(m.pitch)}}</strong> · {{s.category}} · #{{m.id}}<br>
+            {{t().stage[m.stage]}} · {{m.kickoffUtc?(m.kickoffUtc|date:'d MMM HH:mm':undefined:i.locale()):tr('Tid afventer','Time to follow')}}
+          </div>
+          <strong class="status" [attr.data-state]="m.status">{{statusLabel(m.status)}}</strong>
+        </div>
         @if(s.trackMatchClock && (active(m)||m.status==='Finished')){
-          <div class="clock" role="timer" aria-live="off">{{clock()}}</div>
-          <div class="meta">{{tr('Periode','Period')}} {{m.clock.period}} / {{s.periodCount}} · {{s.periodDurationMinutes}} min</div>
-          @if(active(m)&&elapsed()>=s.periodDurationMinutes*60){<p>{{tr('Spilletiden er gået. Kampen fortsætter.','Time is up. Play continues.')}}</p>}
+          <div class="clock" [class.extended]="clock().length>9" role="timer" aria-live="off" [attr.aria-label]="tr('Kampur','Match clock')">{{clock()}}</div>
+          <div class="meta">
+            @if(active(m)&&elapsed()>=s.periodDurationMinutes*60){
+              <span class="sr-only">{{tr('Periode','Period')}}</span>{{m.clock.period}}/{{s.periodCount}} ·
+              <strong class="warn">{{s.periodDurationMinutes}} {{tr('min gået · Kampen fortsætter','min played · Play continues')}}</strong>
+            } @else { {{tr('Periode','Period')}} {{m.clock.period}} / {{s.periodCount}} · {{s.periodDurationMinutes}} min }
+          </div>
         }
         <div class="teams">
           <strong>{{m.home||tr('Ikke afgjort','To be decided')}}</strong><strong>{{m.away||tr('Ikke afgjort','To be decided')}}</strong>
         </div>
         <div class="score" [class.wide]="m.homeScore>999||m.awayScore>999" aria-live="polite" aria-atomic="true">
-          <b><span class="sr-only">{{m.home}} </span>{{m.homeScore}}</b><span class="dash">–</span><b><span class="sr-only">{{m.away}} </span>{{m.awayScore}}</b>
+          <b [class.scored]="saved()?.goalHome===true"><span class="sr-only">{{m.home}} </span>{{m.homeScore}}</b>
+          <span class="dash">–</span>
+          <b [class.scored]="saved()?.goalHome===false"><span class="sr-only">{{m.away}} </span>{{m.awayScore}}</b>
         </div>
         @if(m.homePenalties!==null){<p>{{tr('Straffespark','Penalties')}} {{m.homePenalties}}–{{m.awayPenalties}}</p>}
-        <div class="saved" role="status">{{busy()?tr('Gemmer…','Saving…'):feedback()}}</div>
         @if(m.status==='Scheduled'){
           @if(m.home&&m.away){
             <button class="primary big start" [disabled]="blocked()" (click)="play('start')">{{tr('Start kamp','Start match')}}</button>
           } @else { <p>{{tr('Begge hold skal være på plads, før kampen kan starte.','Both teams must be known before kickoff.')}}</p> }
         } @else if(m.status==='Finished'){
           <h2>{{tr('Slutresultat','Final result')}}</h2>
-          <p>{{tr('Fejl i resultatet? Kontakt arrangøren og oplys kampnummer','Incorrect result? Tell the organizer the match number')}} #{{m.id}}.</p>
-          @if(next();as n){<button class="primary big next" (click)="go({match:n.id})">{{tr('Næste kamp','Next match')}} · {{n.home}} – {{n.away}}</button>}
+          <p>{{tr('Fejl i resultatet? Kontakt arrangøren og oplys kampnummer','Incorrect result? Give the organizer match number')}} #{{m.id}}.</p>
+          @if(next();as n){<button class="primary big next" [disabled]="busy()" (click)="go({match:n.id})">{{tr('Næste kamp','Next match')}} · {{n.home}} – {{n.away}}</button>}
         } @else if(active(m)){
           @if(mode()){
-            <div class="confirm">
+            <div #confirmation class="confirm" tabindex="-1" role="group" aria-labelledby="confirm-title">
               @if(mode()==='finish'){
-                <h2>{{tr('Afslut kampen med resultatet','Finish the match at')}} {{m.homeScore}}–{{m.awayScore}}?</h2>
-                <p>{{tr('Stillingen og et eventuelt slutspil opdateres. Kun arrangøren kan rette bagefter.',
-                  'Standings and knockout places update where applicable. Only the organizer can correct the result afterwards.')}}</p>
+                <h2 id="confirm-title">{{tr('Afslut kamp','Finish match')}} #{{m.id}} · {{pitch(m.pitch)}}</h2>
+                <strong>{{m.home}} {{m.homeScore}}–{{m.awayScore}} {{m.away}}</strong>
+                <p>{{tr('Resultatet tæller i stillingen og kan afgøre, hvem der går videre. Kun arrangøren kan rette resultatet bagefter.',
+                  'The result counts towards the standings and can decide who advances. Only the organizer can correct it afterwards.')}}</p>
               } @else {
-                <h2>{{tr('Ret stillingen','Correct score')}}</h2>
-                <p>{{tr('Ændrer kun måltallet. Fjern en forkert hændelse under Kamphændelser.','Changes only the score. Remove a wrong event under Match events.')}}</p>
+                <h2 id="confirm-title">{{tr('Ret stillingen','Correct score')}}</h2>
+                <p>{{tr('Kun stillingen ændres. Fjern en forkert hændelse under Kamphændelser.','Only the score changes. Remove an incorrect event under Match events.')}}</p>
               }
               @if(mode()==='correct'||tying()){
                 @if(mode()==='finish'){<strong>{{tr('Straffespark · vælg en vinder','Shootout · a winner is required')}}</strong>}
                 <div class="pair">
-                  <label>{{m.home}}<input type="number" inputmode="numeric" min="0" [(ngModel)]="scoreA"></label>
-                  <label>{{m.away}}<input type="number" inputmode="numeric" min="0" [(ngModel)]="scoreB"></label>
+                  <label>{{m.home}}<input type="number" inputmode="numeric" min="0" [disabled]="blocked()" [(ngModel)]="scoreA"></label>
+                  <label>{{m.away}}<input type="number" inputmode="numeric" min="0" [disabled]="blocked()" [(ngModel)]="scoreB"></label>
                 </div>
               }
-              <button class="primary big commit" (click)="confirm()" [disabled]="blocked() || (mode()==='correct'||tying())&&!valid()">
+              <button class="primary big commit" (click)="confirm()" [disabled]="!canConfirm()">
                 {{mode()==='finish'?tr('Bekræft slutresultat','Confirm result'):tr('Gem rettelse','Save correction')}}
               </button>
-              <button class="outlined big" (click)="mode.set('')">{{tr('Annullér','Cancel')}}</button>
+              <button class="outlined big cancel" (click)="mode.set('')">{{tr('Annullér','Cancel')}}</button>
             </div>
           } @else {
             <div class="pair">
               @for(home of [true,false];track home){
                 <button class="primary goal" [disabled]="blocked()" (click)="play('event',{event:'Goal',home:home})"
-                  [attr.aria-label]="tr('Mål til ','Goal for ')+(home?m.home:m.away)">+1 {{tr('mål','goal')}}</button>
+                  [attr.aria-label]="tr('+1 mål til ','+1 goal for ')+(home?m.home:m.away)">+1 {{tr('mål','goal')}}</button>
               }
             </div>
             <button class="back correct" [disabled]="blocked()" (click)="edit('correct',m)">{{tr('Ret stillingen','Correct score')}}</button>
@@ -102,15 +114,15 @@
               <button class="secondary big resume" [disabled]="blocked()" (click)="play('resume')">{{tr('Fortsæt kamp','Resume match')}}</button>
             } @else {
               @if(s.allowTimeouts){<button class="secondary big pause" [disabled]="blocked()" (click)="play('pause')">{{tr('Sæt på pause','Pause match')}}</button>}
-              @if(m.clock.period<s.periodCount){<button class="outlined big" [disabled]="blocked()" (click)="play('interval')">{{tr('Afslut periode','End period')}}</button>}
+              @if(m.clock.period<s.periodCount){<button class="outlined big interval" [disabled]="blocked()" (click)="play('interval')">{{tr('Afslut periode','End period')}}</button>}
             }
             <button class="outlined big finish" [disabled]="blocked()" (click)="edit('finish',m)">{{tr('Afslut kamp','Finish match')}}</button>
             <details>
               <summary>{{tr('Kamphændelser','Match events')}} · {{m.events.length}}</summary>
               <label>{{tr('Ny hændelse','New event')}}
-                <select [(ngModel)]="event">
-                  <option value="PenaltyGoal">{{t().eventType.PenaltyGoal}}</option>
-                  <option value="PenaltyMissed">{{t().eventType.PenaltyMissed}}</option>
+                <select [disabled]="blocked()" [(ngModel)]="event">
+                  <option value="PenaltyGoal">{{eventLabel('PenaltyGoal')}}</option>
+                  <option value="PenaltyMissed">{{eventLabel('PenaltyMissed')}}</option>
                   <option value="OwnGoal">{{t().eventType.OwnGoal}}</option>
                   @if(s.trackCards){
                     <option value="YellowCard">{{t().eventType.YellowCard}}</option>
@@ -118,13 +130,17 @@
                   }
                 </select>
               </label>
+              @if(event==='OwnGoal'){<p>{{tr('Vælg det hold, der lavede selvmålet.','Select the team that scored the own goal.')}}</p>}
               <div class="pair">
-                <button class="secondary" [disabled]="blocked()" (click)="play('event',{event:event,home:true})">{{m.home}}</button>
-                <button class="secondary" [disabled]="blocked()" (click)="play('event',{event:event,home:false})">{{m.away}}</button>
+                @for(home of [true,false];track home){
+                  <button class="secondary" [disabled]="blocked()" (click)="play('event',{event:event,home:home})"
+                    [attr.aria-label]="(home?m.home:m.away)+' · '+eventLabel(event)">{{home?m.home:m.away}}</button>
+                }
               </div>
               @for(e of m.events;track e.id){
-                <div class="event">{{e.minute}}′ {{t().eventType[e.type]}} · {{e.home?m.home:m.away}}
-                  <button class="outlined" [disabled]="blocked()" (click)="play('undo',{eventId:e.id})">{{tr('Fjern','Remove')}}</button>
+                <div class="event">{{e.minute}}′ {{eventLabel(e.type)}} · {{e.home?m.home:m.away}}
+                  <button class="outlined" [disabled]="blocked()" (click)="play('undo',{eventId:e.id})"
+                    [attr.aria-label]="tr('Fjern ','Remove ')+eventLabel(e.type)+' · '+(e.home?m.home:m.away)+' · '+e.minute+'′'">{{tr('Fjern','Remove')}}</button>
                 </div>
               }
             </details>
@@ -146,7 +162,7 @@
       @for(m of visible();track m.id){
         <button class="game" [class.playing]="active(m)" (click)="go({match:m.id})" [attr.data-match]="m.id">
           <span class="time">{{m.kickoffUtc?(m.kickoffUtc|date:'d MMM HH:mm':undefined:i.locale()):tr('Tid afventer','Time to follow')}} · {{pitch(m.pitch)}}</span>
-          <strong>{{t().matchStatus[m.status]}}</strong>
+          <strong class="status" [attr.data-state]="m.status">{{statusLabel(m.status)}}</strong>
           <b>{{m.home||tr('Ikke afgjort','To be decided')}}</b><b>{{m.status==='Scheduled'?'–':m.homeScore}}</b>
           <b>{{m.away||tr('Ikke afgjort','To be decided')}}</b><b>{{m.status==='Scheduled'?'–':m.awayScore}}</b>
           <span class="sub">{{s.category}} · {{t().stage[m.stage]}} · #{{m.id}}
