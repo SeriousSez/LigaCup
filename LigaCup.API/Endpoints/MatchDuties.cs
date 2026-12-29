@@ -32,6 +32,9 @@ internal static class MatchDuties
             .WithMetadata(new OrganizationPolicy(Permission.Edit), new RequestSizeLimitAttribute(32768));
         admin.MapGet("/", List);
         admin.MapPost("/", Change).RequireRateLimiting("account");
+        if (app.Services.GetRequiredService<AccountLaunch>().Staging)
+            admin.MapPost("/staging-mail", app.Services.GetRequiredService<StagingCapture>().TakeHelper)
+                .RequireRateLimiting("account").ExcludeFromDescription();
         app.MapMatchDay();
     }
 
@@ -109,8 +112,8 @@ internal static class MatchDuties
         d.Digest = null;
         if (d.RevokedUtc == null && (invite || d.AcceptedUtc == null))
         {
-            // Invitation proof delivery is exclusively local until a hosted policy is approved.
-            if (!launch.Local || !launch.Allows(h) || !AccountAddress.Synthetic(d.Email)) return Results.Forbid();
+            if (!launch.Allows(h) || !AccountAddress.Synthetic(d.Email) ||
+                !launch.Local && (!launch.Staging || !StagingCapture.CanInvite(h))) return Results.Forbid();
             d.AcceptedUtc = null;
             d.ExpiresUtc = db.Now().AddDays(2);
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -126,13 +129,14 @@ internal static class MatchDuties
     internal static async Task<IResult> Invitation(Proof input, HttpContext h, LigaCupContext db, AuthService auth,
         AccountLaunch launch, CancellationToken ct)
     {
-        if (!launch.Local || input.Token is not { Length: 64 }) return Results.NotFound();
+        if (!launch.Local && (!launch.Staging || h.Items[StagingAccess.SessionClaim] is not string) ||
+            input.Token is not { Length: 64 }) return Results.NotFound();
         var digest = Digest(input.Token);
         var d = await db.Duties.WithTargets().Include(d => d.Tournament).SingleOrDefaultAsync(d => d.Digest == digest &&
             d.AcceptedUtc == null && d.RevokedUtc == null && d.Tournament.Status != TournamentStatus.Archived &&
             d.Tournament.Status != TournamentStatus.Completed &&
             db.Organizations.Any(o => o.Id == d.Tournament.OrganizationId && o.IsActive), ct);
-        if (d == null || d.ExpiresUtc <= db.Now()) return Results.NotFound();
+        if (d == null || d.ExpiresUtc <= db.Now() || !AccountAddress.Synthetic(d.Email)) return Results.NotFound();
         var existing = await AccountEndpoints.Taken(db, d.Email);
         if (h.Request.Path.Value!.TrimEnd('/').EndsWith("/inspect", StringComparison.OrdinalIgnoreCase))
             return Results.Ok(new { existing, tournament = d.Tournament.Name, d.ExpiresUtc, d.Entire,

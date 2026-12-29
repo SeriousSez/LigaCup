@@ -17,6 +17,89 @@ public partial class RegistrationTests
     const string Day = "/api/match-day/10";
     const string Accept = Account + "/helper/accept";
     const string HelperEmail = "ref@example.test";
+    const string PickupDuty = Helpers + "/staging-mail";
+
+    [Fact]
+    public async Task StagingHelperPickupRequiresOriginalGateLoginRecipientAndDutyAndDoesNotPersistAReceipt()
+    {
+        using var f = new Phase1ApiFactory();
+        using var local = await ArrangeDay(f);
+        using var host = StageFixture(f);
+        using var editor = Tester(host);
+        using var second = Tester(host);
+        var pickup = new { dutyId = 1, version = 1, address = HelperEmail };
+        Assert.Equal(HttpStatusCode.NotFound, (await local.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        await Unlock(editor);
+        await Unlock(second);
+        await Phase1ApiFactory.Login(editor);
+        await Invite(editor, new { action = "invite", email = HelperEmail, pitches = new[] { "N:1" }, language = "en" });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await second.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        second.DefaultRequestHeaders.Authorization = editor.DefaultRequestHeaders.Authorization;
+        Assert.Equal(HttpStatusCode.NotFound, (await second.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        second.DefaultRequestHeaders.Authorization = null;
+        using var alternate = Tester(host);
+        alternate.DefaultRequestHeaders.Add("Cookie", editor.DefaultRequestHeaders.GetValues("Cookie"));
+        await Phase1ApiFactory.Login(alternate);
+        Assert.Equal(HttpStatusCode.NotFound, (await alternate.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        editor.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var reply = await editor.PostAsJsonAsync(PickupDuty, pickup);
+        reply.EnsureSuccessStatusCode();
+        Assert.True(reply.Headers.CacheControl!.NoStore);
+        var mail = (await reply.Content.ReadFromJsonAsync<AccountMessage>())!;
+        Assert.Contains(StageOrigin + "/match-day/invitation#", mail.Body);
+        Assert.Equal(HelperEmail, mail.To);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        var token = mail.Body.Split('#')[1][..64];
+        var input = new { token, person = new { firstName = "Ref", lastName = "Nord" }, password = Secret, confirmation = Secret };
+        (await second.PostAsJsonAsync(Account + "/helper/inspect", input)).EnsureSuccessStatusCode();
+        (await second.PostAsJsonAsync(Accept, input)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await second.PostAsJsonAsync(Accept, input)).StatusCode);
+        await Phase1ApiFactory.Login(second, HelperEmail, Secret);
+        Assert.Single(await Games(second));
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        await f.InDb(async db =>
+        {
+            var n = await db.Set<Notification>().SingleAsync();
+            Assert.Equal(MailState.Captured, n.State);
+            Assert.Null(n.SealedProof);
+            Assert.Equal(0, n.Attempts);
+            Assert.False(await db.CommandReceipts.AnyAsync(r => r.Body.Contains(token)));
+            Assert.Empty(await db.TeamMemberships.ToListAsync());
+            Assert.Single(await db.OrganizationMemberships.ToListAsync());
+        });
+    }
+
+    [Fact]
+    public async Task StagingHelperMailExpiresAndResendInvalidatesEarlierPickup()
+    {
+        using var f = new Phase1ApiFactory();
+        using var local = await ArrangeDay(f);
+        var clock = new Clock { Now = DateTimeOffset.UtcNow };
+        using var host = StageFixture(f, sessionClock: clock);
+        using var editor = Tester(host);
+        await Unlock(editor);
+        await Phase1ApiFactory.Login(editor);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PostAsJsonAsync(Helpers,
+            new { action = "invite", email = "ref@ordinary.dk", entire = true })).StatusCode);
+        await Invite(editor, new { action = "invite", email = HelperEmail, entire = true });
+        var pickup = new { dutyId = 1, version = 1, address = HelperEmail };
+        editor.DefaultRequestHeaders.Remove("Origin");
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        editor.DefaultRequestHeaders.Add("Origin", StageOrigin);
+        foreach (var other in new[] { pickup with { address = Coach }, pickup with { version = 2 }, pickup with { dutyId = 2 } })
+            Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(PickupDuty, other)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(Account + "/staging-mail",
+            new { address = HelperEmail, purpose = "Verify" })).StatusCode);
+        clock.Now += TimeSpan.FromMinutes(11);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        clock.Now -= TimeSpan.FromMinutes(11);
+        await Invite(editor, new { action = "resend", id = 1, version = 1 });
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(PickupDuty, pickup)).StatusCode);
+        var mail = await (await editor.PostAsJsonAsync(PickupDuty, pickup with { version = 2 })).Content.ReadFromJsonAsync<AccountMessage>();
+        await Invite(editor, new { action = "revoke", id = 1, version = 2 });
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.PostAsJsonAsync(Accept, new { token = mail!.Body.Split('#')[1][..64] })).StatusCode);
+    }
 
     [Fact]
     public async Task DutyUpgradeLeavesPopulatedSportAndOrganizationIntactAndEnforcesKeys()

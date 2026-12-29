@@ -76,8 +76,20 @@ internal sealed class MailEvents(IHttpContextAccessor accessor, AccountLaunch ac
         n.TournamentId = duty.TournamentId;
         n.ExpiresUtc = duty.ExpiresUtc;
         n.ProofDigest = duty.Digest;
+        if (accounts.Staging)
+        {
+            n.ClientTag = StagingCapture.InvitationTag(accessor.HttpContext!, n);
+            ScheduleCapture(n, db.Now());
+        }
         proofs.Protect(n, token);
         return n;
+    }
+
+    private static void ScheduleCapture(Notification n, DateTime now)
+    {
+        n.State = MailState.Scheduled;
+        n.NextUtc = new[] { n.ExpiresUtc ?? throw new InvalidOperationException("Missing proof expiry."), now.AddMinutes(10) }.Min();
+        n.ExpiresUtc = n.NextUtc;
     }
 
     internal async Task Enquiry(LigaCupContext db, ClubEnquiry enquiry, CancellationToken ct)
@@ -126,9 +138,7 @@ internal sealed class MailEvents(IHttpContextAccessor accessor, AccountLaunch ac
             if (AccountAddress.Synthetic(n.Recipient))
             {
                 n.ClientTag = PaymentLedger.Digest(new { session, n.Id });
-                n.State = MailState.Scheduled;
-                n.NextUtc = new[] { grant.ExpiresUtc, db.Now().AddMinutes(10) }.Min();
-                n.ExpiresUtc = n.NextUtc;
+                ScheduleCapture(n, db.Now());
             }
         }
         proofs.Protect(n, token);

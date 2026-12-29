@@ -1,9 +1,9 @@
 {
   "milestone": "LIGA9",
   "owner": "LigaCup project owner",
-  "state": "pending",
-  "accepted_on": null,
-  "approval_reference": null,
+  "state": "accepted",
+  "accepted_on": "2026-12-29",
+  "approval_reference": "Owner acceptance of LIGA9 and LIGA9-R1 in the LIGA9-INT request, recorded in docs/reviews/LIGA9.md",
   "baseline_bytes": 16609480665,
   "summary": "docs/reviews/LIGA9.md",
   "gallery": "docs/reviews/LIGA9-gallery/index.html",
@@ -131,8 +131,8 @@
       "hold": true,
       "superseded": false,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
     },
     {
       "path": "artifacts/transient/LIGA9/build.log",
@@ -159,8 +159,8 @@
       "hold": true,
       "superseded": false,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
     },
     {
       "path": "artifacts/transient/LIGA9/checks/audit.json",
@@ -227,10 +227,10 @@
         "Local acceptance and reproduction"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
     },
     {
       "path": "artifacts/transient/LIGA9/final-web.log",
@@ -593,8 +593,8 @@
       "hold": true,
       "superseded": false,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
     },
     {
       "path": "artifacts/transient/LIGA9/production-final.log",
@@ -857,10 +857,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/discovery",
@@ -871,10 +871,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga5a-r1",
@@ -885,10 +885,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga5b",
@@ -899,10 +899,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga5c",
@@ -913,10 +913,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga5c-r1-local",
@@ -927,10 +927,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga6a",
@@ -941,10 +941,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga6b1",
@@ -955,10 +955,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga6b2",
@@ -969,10 +969,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga6b3",
@@ -983,10 +983,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/artifacts/liga6c/browser-api.log",
@@ -1025,10 +1025,10 @@
         "Historical regression comparison"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/docs",
@@ -1039,10 +1039,10 @@
         "Review control and LIGA9 regression"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/regression/scripts",
@@ -1221,10 +1221,10 @@
         "LIGA8 public experience regression"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12"
     },
     {
       "path": "artifacts/transient/LIGA9/spectator-verified.log",
@@ -1263,10 +1263,10 @@
         "Local acceptance and reproduction"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
     },
     {
       "path": "artifacts/transient/LIGA9/validation-build.log",
@@ -1305,10 +1305,10 @@
         "Local acceptance and reproduction"
       ],
       "hold": true,
-      "superseded": false,
+      "superseded": true,
       "event": "accepted",
-      "event_on": null,
-      "expires": null
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
     },
     {
       "path": "artifacts/transient/LIGA9/web.log",

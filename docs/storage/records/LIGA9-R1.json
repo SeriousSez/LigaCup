@@ -1,9 +1,9 @@
 {
   "milestone": "LIGA9-R1",
   "owner": "LigaCup project owner",
-  "state": "pending",
-  "accepted_on": null,
-  "approval_reference": null,
+  "state": "accepted",
+  "accepted_on": "2026-12-29",
+  "approval_reference": "Owner acceptance of LIGA9 and LIGA9-R1 in the LIGA9-INT request, recorded in docs/reviews/LIGA9-R1.md",
   "baseline_bytes": 17053136781,
   "summary": "docs/reviews/LIGA9-R1.md",
   "gallery": "docs/reviews/LIGA9-R1-gallery/index.html",
@@ -19,8 +19,8 @@
         "Local Edge rehearsal"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
       "hold": true,
       "superseded": false
     },
@@ -34,8 +34,8 @@
         "Local release manifest"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
       "hold": true,
       "superseded": false
     },
@@ -49,8 +49,8 @@
         "Release regression review"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
       "hold": true,
       "superseded": false
     },
@@ -65,8 +65,8 @@
         "Release integrity review"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
       "hold": true,
       "superseded": false
     },
@@ -80,10 +80,10 @@
         "Original LIGA8 evidence remains protected"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-12",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA9-R1/angular-controls.log",

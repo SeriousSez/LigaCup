@@ -43,7 +43,8 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
         var card = new MailCard(n);
         if (n.Kind == MailKind.HelperInvitation)
         {
-            if (!accounts.Local || !AccountAddress.Synthetic(n.Recipient) || n.SealedProof == null || n.ProofDigest == null)
+            if (!(accounts.Local || accounts.Staging && n.State == MailState.Scheduled && n.ExpiresUtc > now)
+                || !AccountAddress.Synthetic(n.Recipient) || n.SealedProof == null || n.ProofDigest == null)
                 return null;
             var d = await db.Duties.WithTargets().Include(d => d.Tournament).SingleOrDefaultAsync(d =>
                 d.TournamentId == n.TournamentId && d.Tournament.OrganizationId == n.OrganizationId &&

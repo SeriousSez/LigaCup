@@ -17,7 +17,7 @@
           <select [(ngModel)]="d.language"><option value="da">Dansk</option><option value="en">English</option></select>
         </label>
       </div>
-      <p>{{tr('Kun lokale testadresser. Invitationen er gyldig i 48 timer.','Local test addresses only. The invitation expires in 48 hours.')}}</p>
+      <p>{{tr('Brug en testadresse som dommer@example.test. Invitationen er gyldig i 48 timer.','Use a test address such as referee@example.test. The invitation expires in 48 hours.')}}</p>
     }
     <p>{{tr('Hjælperen kan starte kampe, styre uret og registrere mål og slutresultater.','The helper can start matches, run the clock and record goals and results.')}}</p>
     <label class="check"><input type="checkbox" [(ngModel)]="d.entire">{{tr('Hele stævnet','Entire tournament')}}</label>
@@ -65,6 +65,16 @@
             <button class="outlined" (click)="removing.set(null)">{{tr('Annullér','Cancel')}}</button>
           } @else {
             @if(!closed()){
+              @if(canPickUp(d)){
+                @if(testMail()?.id===d.id && testMail()?.version===d.version){
+                  <div><strong>{{testMail()?.subject}}</strong>
+                    <small>{{tr('Brug kun linket i hjælperens separate testbrowser.','Use the link only in the helper’s separate test browser.')}}</small>
+                  </div>
+                  <button class="outlined" (click)="copyInvitation()">{{tr('Kopiér invitationslink','Copy invitation link')}}</button>
+                }@else{
+                  <button class="outlined" [disabled]="busy()" (click)="pickup(d)">{{tr('Åbn testmail','Open staging email')}}</button>
+                }
+              }
               <button class="outlined" (click)="open(d)">{{tr('Ret','Edit')}}</button>
               @if(d.status!=='Accepted'){<button class="outlined" (click)="save('resend',d)">{{tr('Send igen','Resend')}}</button>}
             }

@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accountLink, readAccountLink, stagingLogin, takeAccountLink } from '../src/app/core/account-link';
+import { accountLink, readAccountLink, stagingLogin, takeAccountLink, takeInvitation } from '../src/app/core/account-link';
+
+test('only an exact helper invitation survives the staging challenge, in the fragment only', () => {
+  const token='B'.repeat(64), path='/match-day/invitation';
+  for(const hash of ['#'+token+'.en','#'+token+'.da','#'+token,'#'+token+'.en?next=/admin','#short']){
+    let replaced='';
+    Object.assign(globalThis,{location:{pathname:path,hash},history:{replaceState:(_:unknown,__:string,url:string)=>replaced=url}});
+    readAccountLink();
+    assert.equal(replaced,path);
+    const target=new URL(stagingLogin(),'https://staging.ligacupfodbold.dk');
+    const valid=hash.endsWith('.en')||hash.endsWith('.da');
+    assert.equal(target.searchParams.get('ReturnUrl'),valid?path:null);
+    assert.equal(target.hash,valid?hash:'');
+    assert.ok(!target.search.includes(token));
+    assert.deepEqual(takeInvitation(),valid?{token,language:hash.slice(-2)}:null);
+    assert.equal(takeInvitation(),null);
+    assert.equal(stagingLogin(),'/staging-login.aspx');
+  }
+});
 
 test('strip the account proof before routing and keep only a recognized staging action', () => {
   const token = 'A'.repeat(64);

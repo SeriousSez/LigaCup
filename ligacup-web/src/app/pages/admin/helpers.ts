@@ -8,6 +8,8 @@ import { environment } from '../../../environments/environment';
 import { TournamentStore } from '../../core/tournament.store';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Match, MatchEventType } from '../../core/models';
+import { Accounts } from '../../core/accounts';
+import { privateTestmail } from '../../core/account-mail';
 
 interface Duty {id:number; version:number; email:string; name:string|null; entire:boolean; language:string;
   pitches:string[]; matches:number[]; status:string; expiresUtc:string;}
@@ -70,6 +72,9 @@ export class Helpers {
   readonly draft=signal<Duty|null>(null);
   readonly removing=signal<Duty|null>(null);
   readonly unassigned=signal(false);
+  readonly staging=inject(Accounts).staging;
+  readonly testMail=signal<{id:number;version:number;subject:string}|null>(null);
+  private invitationLink='';
   private seq=0;
   constructor(){
     const timer=setInterval(()=>{if(!document.hidden&&!this.busy())void this.load();},15000);
@@ -96,22 +101,57 @@ export class Helpers {
   }
   toggle<T>(values:T[],v:T){if(values.includes(v))values.splice(values.indexOf(v),1);else values.push(v);}
   private url(){return environment.apiBaseUrl+'/api/admin/helpers/'+this.cup().id;}
+  canPickUp(d:Duty){return d.status==='Pending' && privateTestmail(this.staging(),d.email);}
+  private clearMail(){
+    this.testMail.set(null);
+    this.invitationLink='';
+  }
+  async pickup(d:Duty){
+    if(this.busy()||!this.canPickUp(d))return;
+    this.clearMail();this.error.set('');this.message.set('');this.busy.set(true);
+    try{
+      const mail=await firstValueFrom(this.http.post<{subject:string;to:string;body:string}>(this.url()+'/staging-mail',
+        {dutyId:d.id,version:d.version,address:d.email}));
+      const link=mail.body.split('\n').find(line=>line.startsWith(location.origin+'/match-day/invitation#'));
+      if(mail.to!==d.email || !link || !/^#[A-F0-9]{64}\.(da|en)$/.test(link.slice((location.origin+'/match-day/invitation').length)))throw Error();
+      this.invitationLink=link;
+      this.testMail.set({id:d.id,version:d.version,subject:mail.subject});
+    }catch{
+      this.error.set(this.tr('Ingen ny testmail i denne session. Brug Send igen og åbn mailen her.',
+        'No new test email in this session. Use Resend and open the email here.'));
+    }finally{this.busy.set(false);}
+  }
+  async copyInvitation(){
+    if(!this.invitationLink)return;
+    try{
+      await navigator.clipboard.writeText(this.invitationLink);
+      this.message.set(this.tr('Kopieret. Åbn linket i hjælperens separate browser.','Copied. Open the link in the helper’s separate browser.'));
+      this.clearMail();
+    }catch{this.error.set(this.tr('Tillad kopiering og prøv igen.','Allow clipboard access and retry.'));}
+  }
   async load(){
     const seq=++this.seq;
     try{
       const data=await firstValueFrom(this.http.get<Oversight>(this.url()));
-      if(seq===this.seq)this.roster.set(data);
+      if(seq===this.seq){
+        this.roster.set(data);
+        const mail=this.testMail();
+        if(mail&&!data.duties.some(d=>d.id===mail.id&&d.version===mail.version&&this.canPickUp(d)))this.clearMail();
+      }
     }catch{this.error.set(this.tr('Kunne ikke hente opgaver.','Could not load assignments.'));}
   }
   async save(action:string,d:Duty){
     if(this.busy())return;
+    this.clearMail();
     this.error.set('');this.message.set('');this.busy.set(true);
     try{
       await firstValueFrom(this.http.post(this.url(),{action,id:d.id,email:d.email,language:d.language,version:d.version,
         entire:d.entire,pitches:d.entire?[]:d.pitches,matches:d.entire?[]:d.matches}));
       this.draft.set(null);this.removing.set(null);
       this.message.set(action==='invite'||action==='resend'||action==='edit'&&d.status!=='Accepted'?
-        this.tr('Invitation lagt i mailkøen.','Invitation queued.'):this.tr('Gemt','Saved'));
+        this.staging()?this.tr('Åbn testmailen her inden for 10 minutter. Der sendes ingen e-mail.',
+          'Open the test email here within 10 minutes. No email will be sent.'):
+          this.tr('Invitation lagt i mailkøen.','Invitation queued.'):this.tr('Gemt','Saved'));
     }catch(e){
       this.error.set(e instanceof HttpErrorResponse && e.status===409?this.tr('Opgaven findes allerede eller er ændret. Tjek listen igen.',
         'Assignment already exists or changed. Check the list again.'):this.tr('Kunne ikke gemme. Tjek adgang, testadresse og valg.',

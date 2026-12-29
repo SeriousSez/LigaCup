@@ -76,6 +76,40 @@ public sealed class StagingCapture(IDataProtectionProvider protection, TimeProvi
                 new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(8) });
     }
 
+    internal static bool CanInvite(HttpContext h) =>
+        h.Request.Headers.Origin == StagingAccess.WebOrigin && h.Items[StagingAccess.SessionClaim] is string { Length: > 0 }
+        && h.User.FindFirst("session")?.Value is { Length: > 0 };
+
+    internal static string InvitationTag(HttpContext h, Notification n)
+    {
+        if (!CanInvite(h) || !AccountAddress.Synthetic(n.Recipient)) throw new UnauthorizedAccessException();
+        return PaymentLedger.Digest(new { gate = h.Items[StagingAccess.SessionClaim], actor = h.AccountId(),
+            login = h.User.FindFirst("session")!.Value, n.Id, n.Kind, n.Recipient, n.OrganizationId, n.TournamentId });
+    }
+
+    public record HelperPickup(int DutyId, int Version, string Address);
+
+    // The editor middleware owns this write transaction. Never store a pickup in a retry receipt.
+    internal async Task<IResult> TakeHelper(int id, HelperPickup request, HttpContext h, LigaCupContext db,
+        MailRenderer renderer, CancellationToken ct)
+    {
+        if (!CanInvite(h) || !AccountAddress.Synthetic(request.Address)) return Results.NotFound();
+        var now = clock.GetUtcNow().UtcDateTime;
+        var duty = await db.Duties.SingleOrDefaultAsync(d => d.Id == request.DutyId && d.Version == request.Version &&
+            d.TournamentId == id && d.Tournament.OrganizationId == db.OrganizationScope && d.Email == request.Address &&
+            d.AcceptedUtc == null && d.RevokedUtc == null && d.ExpiresUtc > now && d.Digest != null, ct);
+        if (duty == null) return Results.NotFound();
+        var n = await db.Set<Notification>().SingleOrDefaultAsync(n => n.Kind == MailKind.HelperInvitation &&
+            n.OrganizationId == db.OrganizationScope && n.TournamentId == id && n.Recipient == duty.Email &&
+            n.ProofDigest == duty.Digest && n.State == MailState.Scheduled && n.ExpiresUtc > now, ct);
+        if (n == null || n.ClientTag != InvitationTag(h, n)) return Results.NotFound();
+        var mail = await renderer.Render(n, ct);
+        if (mail == null) return Results.NotFound();
+        n.State = MailState.Captured;
+        n.SealedProof = null;
+        return Results.Ok(new { mail.To, mail.Subject, mail.Body, mail.Action, submission = nameof(Submission.Capture) });
+    }
+
     public record Pickup(string Address, AccountPurpose Purpose);
     public async Task<IResult> Take(HttpContext http, Pickup request, LigaCupContext db, CancellationToken ct)
     {
