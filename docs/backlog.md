@@ -1,8 +1,14 @@
 # Product backlog
 
-## LIGA5-GUIDES-INT · Protected integration pending
+## POLISH1 · Local candidate awaiting owner review
 
-[Review status](reviews/LIGA5-GUIDES-INT.md) · [Danish and English walkthrough](staging-participants.md#liga5-guides). Keep the optional 12-lesson organizer sequence and existing guide catalogue together. Verify the installed pair, maintenance window, release evidence, enrolled roles and owner-created data before hosted acceptance. The owner and brother decide practical acceptance themselves.
+[Review the recovery screens and account menus](reviews/POLISH1-gallery/index.html) and the [implementation, validation and limitations](reviews/POLISH1.md). The candidate keeps the existing match controller, account permissions and 42 guides. No push or deployment has been authorized.
+
+**Next, POLISH1-INT** requires owner approval for a protected staging window. Confirm the latest installed pair and protected evidence, rerun the planner, validate gated IIS behavior and the first cutover, then verify actual QR return, reauthentication, account menus and guide focus on physical devices. Follow the [deployment procedure](deployment.md#polish1--visitor-access-during-a-staging-interruption). Keep production and commercial activation separate.
+
+## LIGA5-GUIDES-INT · Staging verified, owner acceptance pending
+
+[Review status](reviews/LIGA5-GUIDES-INT.md) · [Danish and English walkthrough](staging-participants.md#liga5-guides). Both components were installed in run 52605506435. The closing file and records jobs have since passed. Recheck the live baseline before new hosted work. Preserve the optional 12-lesson organizer sequence and existing catalogue. The owner and brother decide practical acceptance themselves.
 
 After acceptance resume production qualification. Engineering can prepare match-day incident and recovery drills, device and capacity testing, monitoring, email deliverability review and payment reconciliation checks. The owner and brother lead the full rehearsal on physical phones, including printed QR scans, outdoor readability, network interruptions and screen locking. The brother supplies approved media, testimonials, CVR and business details. Merchant approval, provider and webhook tests, capture and refund policy, business mail, independent scheduling and legal sign-off remain separate gates. No production activation is implied.
 

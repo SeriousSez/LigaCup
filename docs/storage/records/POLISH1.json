@@ -1,0 +1,1413 @@
+{
+  "milestone": "POLISH1",
+  "owner": "LigaCup project owner",
+  "state": "pending",
+  "accepted_on": null,
+  "previous_revision": "1dddbcabf0b7136d86413d4dd09520907a611d81",
+  "revision": "a745b9d061f03c222f10db320e62d46fa3543041",
+  "baseline_bytes": 18086395601,
+  "summary": "docs/reviews/POLISH1.md",
+  "gallery": "docs/reviews/POLISH1-gallery/index.html",
+  "outputs": [
+    {
+      "path": "artifacts/transient/POLISH1/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Corrected shared development build for final browser validation",
+      "dependencies": [
+        "Owner decision and POLISH1 browser and packaging reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/development",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Early browser build for the initial width and startup review",
+      "dependencies": [
+        "Owner decision and POLISH1 browser and packaging reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/guide-all",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for guide-all, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/guide-entry-points",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for guide-entry-points, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/guide-queue",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for guide-queue, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/guide-sequence",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for guide-sequence, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/limits",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for limits, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/angular-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for angular-final, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/angular.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for angular, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/backend-portable.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for backend-portable, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/backend.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for backend, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for browser-api, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/dev.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for dev, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/dev2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for dev2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5-accounts, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5-discovery, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5-r2b, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5-verification, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5a, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5b, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5c-r1, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-5c, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-6a, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-6b1, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-6b2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-6b3, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-6c, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-6e, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-8, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/final-9.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for final-9, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/gallery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for gallery, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/guides-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for guides-all, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/guides-entry-points.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for guides-entry-points, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/guides-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for guides-queue, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/guides-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for guides-sequence, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/limits.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for limits, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/limits2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for limits2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/menu1.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for menu1, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/menu2.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for menu2, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/menu3.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for menu3, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/menu4.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for menu4, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/menu5.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for menu5, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/menu6.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for menu6, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for package, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/planner.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for planner, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/planner2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for planner2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/prod.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for prod, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/prod2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for prod2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/recovery1.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for recovery1, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/recovery2.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for recovery2, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/recovery3.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for recovery3, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/recovery4.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for recovery4, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/recovery5.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for recovery5, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/recovery6.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for recovery6, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/retry-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for retry-all, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/schema.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for schema, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/schema2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for schema2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5-accounts, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5-discovery, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5-r2b, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5-verification, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5a, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5b, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5c-r1, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-5c, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-6a, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-6b1, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-6b2, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-6b3, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-6c, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-6e, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-8, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/suite-9.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for suite-9, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/verified-all.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnostic for earlier failed check for verified-all, keep private",
+      "dependencies": [
+        "POLISH1 failure investigation"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/verified-entry-points.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for verified-entry-points, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/verified-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for verified-queue, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/log/verified-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local test or build result for verified-sequence, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release or browser diagnostics, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/current-manifest.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local planner or release manifest evidence",
+      "dependencies": [
+        "Candidate provenance and comparison with installed history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": null,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/current-plan.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local planner or release manifest evidence",
+      "dependencies": [
+        "Candidate provenance and comparison with installed history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": null,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/final-release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release or browser diagnostics, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/gallery.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/guides.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/inspect-menu.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/inspect.png",
+      "kind": "screens",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Temporary menu layout investigation",
+      "dependencies": [
+        "Owner review of replacement gallery"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/limits.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/package.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/regress.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/roadmap.patch",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/schema.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/settle.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/verify-guides.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/ops/verify.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated local review tooling and selective documentation patch",
+      "dependencies": [
+        "Reproduce local tests and preserve unrelated edits"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Optimized browser build for local packaging and simulated startup",
+      "dependencies": [
+        "Owner decision and POLISH1 browser and packaging reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/recovery",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for recovery, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/retry-all",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for retry-all, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/verified-all",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Guide fixture diagnostics during tablet resize observation, keep private",
+      "dependencies": [
+        "Tablet rotation recheck"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/POLISH1/verified-entry-points",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for verified-entry-points, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/verified-queue",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for verified-queue, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/POLISH1/verified-sequence",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local browser fixture diagnostics for verified-sequence, keep private",
+      "dependencies": [
+        "Local POLISH1 validation and evidence"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 # Maintaining interactive guides
 
-The existing Angular [AdminGuide](../ligacup-web/src/app/shared/admin-guide.ts) is still the tour controller. Its [template](../ligacup-web/src/app/shared/admin-guide.html) and [styles](../ligacup-web/src/app/shared/admin-guide.scss) are separate. A lightweight [GuideButton](../ligacup-web/src/app/shared/guide-button.ts) opens one deferred instance from the active shell. Keep it outside page forms. Use one launcher per shell. No route auto-starts a guide.
+The existing Angular [AdminGuide](../ligacup-web/src/app/shared/admin-guide.ts) is still the tour controller. Its [template](../ligacup-web/src/app/shared/admin-guide.html) and [styles](../ligacup-web/src/app/shared/admin-guide.scss) are separate. A lightweight [GuideButton](../ligacup-web/src/app/shared/guide-button.ts) opens one deferred instance from the active shell. Keep it outside page forms. The [account shortcut](../ligacup-web/src/app/shared/account-menu.ts) uses the same launcher and library as the dedicated help button. Keep one controller per shell. No route auto-starts a guide.
 
 ## Change checklist for every user-facing milestone
 
 - [ ] Review the recommended organizer sequence and the [catalogue](../ligacup-web/src/app/core/i18n/guides.ts) against the changed workflow, including its empty, read-only and failure states. Record the affected IDs or explain why none change in the acceptance report.
 - [ ] Check the actual route guards, API permissions, feature switches and test and production behavior. Test a least-privileged identity and an identity with combined responsibilities. Verify access loss during a tour.
+- [ ] Open **Hjælp og vejledninger / Help and guides** from the account disclosure. Confirm the disclosure closes, one library opens, the route and language remain unchanged and permitted recommendations match the dedicated button. Escape should restore focus to the account trigger. Recheck anonymous help and the compact match controller separately.
 - [ ] Review Danish and English text with the actual UI. Give a reason for using each control. Preserve names entered by users. Never put personal values, references, credentials or invitation links into copy, evidence or progress.
 - [ ] Run the ordinary Angular tests and the local browser rehearsal. Confirm every new step highlights the intended element at 320 px and desktop, including resize, keyboard focus, language switching and dismissal. Update coverage and owner instructions. Treat missing guide review as incomplete acceptance.
 
