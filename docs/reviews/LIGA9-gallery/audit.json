@@ -1,0 +1,2014 @@
+[
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "start",
+    "at": "2026-12-29 10:16:58.6403746",
+    "command": "f028a9b2-1148-4a0d-8ba2-101db4cd06fb",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:16:58.57313Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "Goal",
+    "at": "2026-12-29 10:17:00.4784936",
+    "command": "8f40b4e8-5246-4443-b715-9af53b2a82a5",
+    "before": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:16:58.57313Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:16:58.57313Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "pause",
+    "at": "2026-12-29 10:17:01.5379795",
+    "command": "25e8d9f0-475e-45ef-bfef-6e85fb7fe3a2",
+    "before": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:16:58.57313Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Paused",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "resume",
+    "at": "2026-12-29 10:17:02.6090492",
+    "command": "1d8b7686-5f6b-4bac-917b-76001aa5a11e",
+    "before": {
+      "status": "Paused",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 1,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:03.2960768",
+    "command": "217ffcac-c375-4fd7-bf00-7236de82345e",
+    "before": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Live",
+      "home": 1,
+      "away": 1,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:04.1781058",
+    "command": "8595ee33-baeb-4b26-b3fd-3fb4e216ee1b",
+    "before": {
+      "status": "Live",
+      "home": 1,
+      "away": 1,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "Goal",
+    "at": "2026-12-29 10:17:13.2852743",
+    "command": "6a36828f-36c3-4a1e-89f6-eba266ebc673",
+    "before": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Live",
+      "home": 2,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "Goal",
+    "at": "2026-12-29 10:17:15.9340516",
+    "command": "602079c9-2742-4074-bca1-b6acd8e4f39d",
+    "before": {
+      "status": "Live",
+      "home": 2,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Live",
+      "home": 3,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 3,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 3,
+    "duty": 1,
+    "version": 2,
+    "cup": 1,
+    "match": 1,
+    "operation": "finish",
+    "at": "2026-12-29 10:17:16.7808127",
+    "command": "6d86ee64-e456-4be0-b134-65819054702f",
+    "before": {
+      "status": "Live",
+      "home": 3,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:02.600256Z",
+      "PeriodElapsedSeconds": 2,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 3,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Finished",
+      "home": 3,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 16,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 3,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 1,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:17.3981921",
+    "command": "c5b0cbf4-942c-4907-9dd8-28cc5f6c18a7",
+    "before": {
+      "status": "Finished",
+      "home": 3,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 16,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 3,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Finished",
+      "home": 4,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 16,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 1,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 2,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 3,
+          "TeamId": 2,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 5,
+    "duty": 3,
+    "version": 3,
+    "cup": 1,
+    "match": 4,
+    "operation": "start",
+    "at": "2026-12-29 10:17:19.682904",
+    "command": "e84c949b-9b93-47ea-a9da-d38347dc2661",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:19.6748226Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 5,
+    "duty": 3,
+    "version": 3,
+    "cup": 1,
+    "match": 4,
+    "operation": "Goal",
+    "at": "2026-12-29 10:17:19.8734639",
+    "command": "2b25b39d-e6e1-4c2e-93a0-395ab2c7bc2e",
+    "before": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:19.6748226Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:19.6748226Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 4,
+          "TeamId": 6,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 4,
+    "operation": "Goal",
+    "at": "2026-12-29 10:17:20.0522789",
+    "command": "b0b66f43-5ea6-4974-a003-135ed2d789ef",
+    "before": {
+      "status": "Live",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:19.6748226Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 4,
+          "TeamId": 6,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Live",
+      "home": 1,
+      "away": 1,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:19.6748226Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 4,
+          "TeamId": 6,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 5,
+          "TeamId": 5,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 4,
+    "duty": 2,
+    "version": 2,
+    "cup": 1,
+    "match": 4,
+    "operation": "finish",
+    "at": "2026-12-29 10:17:20.2464889",
+    "command": "87328725-cb14-441c-982b-dc67b124814f",
+    "before": {
+      "status": "Live",
+      "home": 1,
+      "away": 1,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:19.6748226Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 4,
+          "TeamId": 6,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 5,
+          "TeamId": 5,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 1,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": [
+        {
+          "Id": 4,
+          "TeamId": 6,
+          "Minute": 0,
+          "type": "Goal"
+        },
+        {
+          "Id": 5,
+          "TeamId": 5,
+          "Minute": 0,
+          "type": "Goal"
+        }
+      ]
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 2,
+    "match": 24,
+    "operation": "status",
+    "at": "2026-12-29 10:17:20.5910586",
+    "command": "c0d52c31-8ddb-4698-a487-d07b2f02ef1d",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:20.5834132Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 2,
+    "match": 24,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:20.6523209",
+    "command": "02d465af-a58e-4a3c-a2d1-5c48e70b62d2",
+    "before": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:20.5834132Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 123,
+      "away": 102,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:20.5834132Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 7,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:22.4559686",
+    "command": "52790582-4f48-4221-88de-2946823264f6",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 7,
+    "operation": "status",
+    "at": "2026-12-29 10:17:22.5954984",
+    "command": "3aee6ea8-fbff-445f-8882-27e936a64f65",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 10,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:22.6466123",
+    "command": "dc15ee16-3857-4a9b-ba22-ce59857015a4",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 10,
+    "operation": "status",
+    "at": "2026-12-29 10:17:22.6797509",
+    "command": "1430d3d3-0fab-410a-bd1b-ec23d3cc2b3c",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 2,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:22.7214025",
+    "command": "b63fc2c6-8ede-46a0-b48f-60081535cd2c",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 2,
+    "operation": "status",
+    "at": "2026-12-29 10:17:22.7607574",
+    "command": "6f7e313a-2880-4894-9182-85b8cf57d410",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 5,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:22.7970637",
+    "command": "831c08bc-c050-4d09-b165-b17bcce213dd",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 5,
+    "operation": "status",
+    "at": "2026-12-29 10:17:22.8298055",
+    "command": "03211190-6eb9-40e9-97fa-9b5ceb905f8b",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 8,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:23.0482081",
+    "command": "f0dca0bc-47f1-439d-b8f4-7d7ea315f668",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 8,
+    "operation": "status",
+    "at": "2026-12-29 10:17:23.1491198",
+    "command": "88f9bff4-537b-4726-ab3d-52182753ce31",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 11,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:23.1974249",
+    "command": "d5f24fd6-db88-44f8-bf9b-009740094ee6",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 11,
+    "operation": "status",
+    "at": "2026-12-29 10:17:23.233864",
+    "command": "feebb30d-078f-4670-8629-a3417a0e5613",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 3,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:23.4448251",
+    "command": "ed024075-969b-4148-854f-05f8de53b52c",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 3,
+    "operation": "status",
+    "at": "2026-12-29 10:17:23.5055486",
+    "command": "46aa6cf4-01ef-44e0-bac4-ed62dc782fba",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 6,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:23.5477632",
+    "command": "68d536c8-143f-4381-b787-78f64e2a6aa9",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 6,
+    "operation": "status",
+    "at": "2026-12-29 10:17:23.586941",
+    "command": "fe21246b-fcb0-4ec6-ac9a-59c8aae0d11d",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 9,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:23.623723",
+    "command": "6b97092d-c412-4f5a-8258-ff21b809b14c",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 9,
+    "operation": "status",
+    "at": "2026-12-29 10:17:23.6618888",
+    "command": "109776c2-0c2a-4a6d-a79e-f6a46956fda4",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 12,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:23.6990763",
+    "command": "709b5c22-a29b-4e69-ad92-8ca0ad11dc30",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 12,
+    "operation": "status",
+    "at": "2026-12-29 10:17:23.8093098",
+    "command": "a66ae55e-ba2d-4e46-a80c-bb5278533ac5",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 5,
+    "duty": 3,
+    "version": 3,
+    "cup": 1,
+    "match": 13,
+    "operation": "start",
+    "at": "2026-12-29 10:17:24.003433",
+    "command": "dc803b27-c744-4236-9bcc-ac8cfc64a730",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:23.9956792Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 5,
+    "duty": 3,
+    "version": 3,
+    "cup": 1,
+    "match": 13,
+    "operation": "finish",
+    "at": "2026-12-29 10:17:24.0784737",
+    "command": "6f03eb40-e699-45c4-86a6-07e0a4cde48a",
+    "before": {
+      "status": "Live",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": "2026-12-29T10:17:23.9956792Z",
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": 3,
+      "AwayPenalties": 2,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 14,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:24.4399477",
+    "command": "a62d3971-14e6-4cbb-aaff-e63cde84db29",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 14,
+    "operation": "status",
+    "at": "2026-12-29 10:17:24.5213241",
+    "command": "99cc836a-21fd-49d1-b49a-bd7dde1de50f",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 15,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:24.5681312",
+    "command": "af767190-e5dc-498e-b088-80028e95f041",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 15,
+    "operation": "status",
+    "at": "2026-12-29 10:17:24.6087594",
+    "command": "778dc723-80bb-44a4-a3ab-a2a5a07f215e",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 16,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:24.649379",
+    "command": "d5fe1304-fb50-4c9c-b57c-a6f357c5e59d",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 16,
+    "operation": "status",
+    "at": "2026-12-29 10:17:24.6828269",
+    "command": "6552d92c-603d-4e60-982d-6e440550440c",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 17,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:24.7484277",
+    "command": "07e5cf74-dbb8-4322-aacd-6af996d0ae9d",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 17,
+    "operation": "status",
+    "at": "2026-12-29 10:17:24.7838663",
+    "command": "b7d11274-642f-4b2e-8777-803f6b4bdac8",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 18,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:24.8258787",
+    "command": "a785b6cc-b838-4b2e-8bae-3edef0904037",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 18,
+    "operation": "status",
+    "at": "2026-12-29 10:17:24.8733166",
+    "command": "ea1f0ad4-6812-4e72-87ac-2c9c8e6aeb83",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 20,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:24.9445817",
+    "command": "a0fd0ef7-3eda-4b52-a68e-179920194c44",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 20,
+    "operation": "status",
+    "at": "2026-12-29 10:17:24.9898001",
+    "command": "b7e11e7f-c10d-46d7-a71a-72c04966ea3e",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 19,
+    "operation": "correct",
+    "at": "2026-12-29 10:17:25.0509339",
+    "command": "acb36ed7-9854-4cf0-8391-7eb00fcaffd0",
+    "before": {
+      "status": "Scheduled",
+      "home": 0,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  },
+  {
+    "actor": 1,
+    "duty": null,
+    "version": null,
+    "cup": 1,
+    "match": 19,
+    "operation": "status",
+    "at": "2026-12-29 10:17:25.0819615",
+    "command": "b4bc832b-0b91-4d1a-bc07-dc2c161b8065",
+    "before": {
+      "status": "Scheduled",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    },
+    "after": {
+      "status": "Finished",
+      "home": 1,
+      "away": 0,
+      "HomePenalties": null,
+      "AwayPenalties": null,
+      "CurrentPeriod": 1,
+      "ClockStartedUtc": null,
+      "PeriodElapsedSeconds": 0,
+      "StoppageMinutes": 0,
+      "events": []
+    }
+  }
+]

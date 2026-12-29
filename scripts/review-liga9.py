@@ -14,7 +14,9 @@ spec.loader.exec_module(fixture)
 base = fixture.base
 base.OUT = base.ROOT/'artifacts/transient/LIGA9'
 base.OUT.mkdir(exist_ok=True, parents=True)
-gallery = base.OUT/'checks' if '--verify' in sys.argv else base.ROOT/'docs/reviews/LIGA9-gallery'
+interactive = '--owner-review' in sys.argv
+verify = '--verify' in sys.argv or interactive
+gallery = base.OUT/'checks' if verify else base.ROOT/'docs/reviews/LIGA9-gallery'
 gallery.mkdir(exist_ok=True, parents=True)
 base.WEB, base.API = 'http://127.0.0.1:42909', 'http://127.0.0.1:52909'
 os.environ['LIGACUP_REVIEW_WEB_DIST'] = web or str(base.OUT/'final-web/browser')
@@ -29,7 +31,7 @@ def page(browser, auth=None, width=390, language='da'):
 
 
 def shot(p, name):
-    if '--verify' in sys.argv:return
+    if verify:return
     p.wait_for_timeout(180)
     p.screenshot(path=gallery/(name+'.jpg'), quality=85, animations='disabled')
     print(name, flush=True)
@@ -76,9 +78,10 @@ def check(p, root, width):
     fixture.size(p,width)
 
 
-def mail(browser,site,address,lang):
+def mail(browser,site,address,lang,exclude=()):
     for _ in range(60):
         for path in (site/'App_Data/account-mail').glob('*.json'):
+            if path in exclude:continue
             msg=json.loads(path.read_text(encoding='utf-8'))
             if msg['To']!=address:continue
             link=re.search(r'http://127[.]0[.]0[.]1:42909/match-day/invitation#[A-F0-9]{64}[.](da|en)',msg['Body'])
@@ -97,7 +100,7 @@ def mail(browser,site,address,lang):
 
 
 def run(pw,password,site,restart):
-    with pw.chromium.launch(channel='msedge',headless=True) as browser:
+    with pw.chromium.launch(channel='msedge', headless=not interactive or '--verify' in sys.argv) as browser:
         print(browser.version,flush=True)
         api=browser.new_context().request
         auth,a,b,call=fixture.seed(api,password)
@@ -192,11 +195,23 @@ def run(pw,password,site,restart):
         check(one,'app-day',390)
         parent=page(browser)
         coach=page(browser,width=1366,language='en')
+        public_frames=[]
+        def record_public(frame):
+            if isinstance(frame,str) and 'liveupdate' in frame.lower():
+                public_frames.append(frame.lower())
+        parent.on('websocket',lambda ws:ws.on('framereceived',record_public))
         parent.goto(base.WEB+'/t/'+str(a))
         coach.goto(base.WEB+'/t/'+str(a)+'?view=fixtures')
         coach.locator('.finder select').select_option(str(a))
         fixture.tab(coach,'tables')
         parent.locator('.cards .match').first.wait_for()
+        if interactive:
+            # Leave seven independent contexts on the disposable local site. No credential handoff.
+            owner.bring_to_front()
+            print('Fjordlys Cup · owner, manager, three helpers, parent and coach',flush=True)
+            print('Local synthetic mail folder',site/'App_Data/account-mail',flush=True)
+            input('Press Enter here when you have finished the review. ')
+            return
         def credentials(p):return {'Authorization':'Bearer '+p.evaluate('JSON.parse(localStorage.getItem("ligacup.auth")).token')}
         h1,h2,h3=[credentials(p) for p in (one,two,extra)]
         subprocess.run(['node',Path(__file__).with_name('review-liga9-live.mjs')],
@@ -239,6 +254,11 @@ def run(pw,password,site,restart):
         expect(console.locator('.value').first).to_have_text('1')
         shot(one,'score')
         shot(parent,'spectator')
+        if verify:
+            assert public_frames,'No public live frame'
+            for marker in ('@example.test','dutyid','actorid','command','proofdigest','north@example','maja fjord','match-manager'):
+                assert not any(marker in frame for frame in public_frames),'Private field in public frame'
+            print('Public frame field check passed',flush=True)
         action('.pause')
         expect(parent.locator(target)).to_contain_text('Tid stoppet')
         shot(one,'paused')
@@ -391,6 +411,35 @@ def run(pw,password,site,restart):
             print('Audit rows',len(rows),'helper operations',sum(r[1]!=None for r in rows),flush=True)
             (gallery/'audit.json').write_text(json.dumps([dict(actor=r[0],duty=r[1],version=r[2],cup=r[3],match=r[4],operation=r[5],at=r[6],
                 command=r[7],before=json.loads(r[8]),after=json.loads(r[9])) for r in rows],indent=2))
+        if verify:
+            # Exercise the helper-only login destination, a second invitation with an
+            # existing account and the tournament selector without retaining another gallery.
+            two.locator('app-day footer button').click()
+            two.wait_for_url(base.WEB+'/')
+            two.goto(base.WEB+'/login')
+            two.locator('input[name=username]').fill('south@example.test')
+            two.locator('input[name=password]').fill(password)
+            two.locator('app-login button[type=submit]').click()
+            two.locator('app-day .game').first.wait_for()
+            expect(two.locator('app-day a[href="/admin"]')).to_have_count(0)
+            previous=set((site/'App_Data/account-mail').glob('*.json'))
+            call('/api/admin/helpers/'+str(b),dict(action='invite',email='south@example.test',language='en',entire=True))
+            link=mail(browser,site,'south@example.test','en',previous)
+            two.evaluate('u=>location.assign(u)',link)
+            two.locator('.accept').wait_for()
+            assert '#' not in two.url
+            expect(two.locator('input[autocomplete=given-name]')).to_have_count(0)
+            two.locator('.accept').click()
+            selector=two.locator('app-day select').first
+            expect(selector.locator('option')).to_have_count(2)
+            selector.select_option(index=1)
+            expect(two.locator('app-day .game')).to_have_count(36)
+            two.reload()
+            expect(two.locator('app-day .game')).to_have_count(36)
+            two.evaluate('u=>location.assign(u)',link)
+            expect(two.locator('main [role=alert]')).to_be_visible()
+            assert '#' not in two.url
+            print('Helper login, second assignment, persisted selection and invitation replay passed',flush=True)
         print('PASS',flush=True)
 
 

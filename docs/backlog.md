@@ -11,11 +11,14 @@ The website stores enquiries independently of delivery. The website organization
 - **Owner and brother** supply approved photographs and video, testimonials, CVR registration, merchant onboarding, payment and cancellation policies and final legal business details.
 - **Launch qualification** requires real external provider acceptance, business email delivery and deliverability review, independent unattended scheduling, hosted guest recovery, financial discrepancy resolution, human-readable refund controls, and security, privacy and accounting sign-off. Keep the existing provider and recovery checks below.
 
-Phase 2 begins from the accepted LIGA6E staging revision.
+**Phase 1 is on staging.** The original scope also includes the transactional communication foundation, payment receipts and the interested-club enquiry form. Provider code and simulated checkout are available for review. Actual payment and business email activation have separate gates.
 
-1. **LIGA8** · [Public match day and QR codes](reviews/LIGA8.md) accepted locally on 29 December. **LIGA8-INT** deployed the spectator experience and all three refinements to staging. Owner acceptance remains open.
-2. **LIGA9** · Mobile result entry for referees and helpers.
-3. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
+**Phase 2 is feature-complete locally, subject to owner acceptance and staging integration.** The brother’s last major software request is implemented in [LIGA9](reviews/LIGA9.md). The hosted baseline remains LIGA8-INT.
+
+1. **LIGA8 and LIGA8-INT** · [Spectator experience and QR codes](reviews/LIGA8.md) accepted on staging, including the three refinements.
+2. **LIGA9** · Local visual and functional review of [mobile result entry](reviews/LIGA9-gallery/index.html) with the [bilingual guide](staging-participants.md#liga9).
+3. **LIGA9-INT** · Hosted Helper Experience and Final Phase 2 Acceptance. Await explicit approval before integration.
+4. **Production qualification for both phases** · After LIGA9-INT, focus on launch readiness.
 
 Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, LIGA5-GUIDES, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
 
@@ -25,20 +28,25 @@ The [local gallery](reviews/LIGA8-gallery/index.html) and [Danish and English te
 
 The spectator software covers mobile anonymous access behind the staging gate, downloadable QR images and A4 printing, team discovery, next and active matches, schedules, pitches, automatic score updates and recovery, standings, knockout progression and practical information. The integration checks cover freshness wording, adjacent rounds and the selected team's highlighted game. Use a newly published test event for scans. The original local sample is withdrawn.
 
-**Phase 2 remains open.** After owner acceptance of LIGA8-INT, the remaining major software requirement is simple mobile result entry for organizers and authorized helpers. Launch qualification can proceed alongside LIGA9.
-
 ### LIGA9 handoff · Mobile Result Entry for Referees and Helpers
 
-The next milestone should let the owner's brother and authorized helpers find their assigned pitch and record a result quickly from a phone. Keep every write in the authenticated organization workspace. Decide helper permissions and assignment limits explicitly before granting access.
+Organizers assign tournament, pitch or fixture access in **Dommere og hjælpere**. **Mine kampe** uses the existing sporting commands and clocks, handles conflicts and interrupted saves, and updates the organizer console and published spectator views. Organizers retain oversight and controlled corrections. Onboarding is restricted to local synthetic mail. See [the review](reviews/LIGA9.md) for permission boundaries, correction safeguards, measurements and outstanding tests.
 
-| Existing surface | Reuse in LIGA9 |
-| --- | --- |
-| [Organizer live console](../ligacup-web/src/app/pages/admin/live-console.ts) and [match operations](../LigaCup.ApplicationService/Services/MatchService.cs) | Start with the existing commands for scores, corrections, periods, pauses, stoppage and finishing. Preserve the existing rules, revision checks and retry handling. Confirm the selected fixture and recover from conflicts. |
-| [Pitch assignments](../LigaCup.ApplicationService/Services/TournamentPitches.cs) and [clock presentation](../ligacup-web/src/app/core/match-clock.service.ts) | Find the current match by competition, venue, pitch and time. Read the authoritative clock before resuming after an interruption. |
-| [Editing commands](../LigaCup.API/Endpoints/EditingCommands.cs) and [tournament endpoints](../LigaCup.API/Endpoints/TournamentEndpoints.cs) | Recheck membership, organization, permission and match ownership server-side. A public QR, local team preference or SignalR membership confers no write rights. |
-| [Hub](../LigaCup.API/Hubs/LiveHub.cs) and [spectator page](../ligacup-web/src/app/pages/tournament/tournament.ts) | Keep private workspace refreshes separate from published sports updates. Exercise simultaneous officials, corrected results and a disconnected parent with the LIGA8 rehearsal. Confirm tables and progression follow the same result. |
+### LIGA9-INT · Hosted Helper Experience and Final Phase 2 Acceptance
 
-Give a helper fast access to assigned tournaments and pitches, with the current and upcoming fixtures clearly separated. Restrict start, scoring, finish and correction actions individually. Keep command IDs stable for retries, reread the saved revision after network loss, show conflicting writes before retry and retain sporting audit history. Verify immediate spectator updates and missed-event recovery. Exclude money, merchants, registrations, participant contacts, organization settings, notification administration and unrelated tournaments from both permissions and responses. LIGA9 is a handoff only. The existing live console remains the result entry point.
+Future work after owner review, in order of dependency.
+
+1. Agree on visual refinements, rerun full regression and confirm the installed component identities, gate configuration, recovery capability and migration history. Recalculate the change-aware plan. Preserve all hosted tournaments and records.
+2. Rehearse the reviewed eighteenth MySQL migration with the existing protected restore and inventory comparison. Require explicit migration and release approval, observe event-day restrictions, verify preservation and check zero pending after integration.
+3. Qualify an approved, secure invitation path through the protected site, including account continuation, expiry, resend and revocation. Current development-only synthetic proofs cannot qualify hosted delivery. Keep account SMTP independent. No live payments, business SMTP, hosted guest recovery, visitor acknowledgements or new scheduler are authorized by this plan.
+4. Use new fictional hosted fixtures for permission isolation, assignment changes, phone controls, clock recovery, concurrent updates, completion, audit, downstream locks, spectator propagation, withdrawal and revocation. Arrange actual owner and brother review. Record their acceptance before declaring Phase 2 deployed.
+
+### Launch qualification after LIGA9-INT
+
+- **Match day** · Physical phones, scanning printed QR codes, sunlight readability, native sharing, screen locks, backgrounding and realistic mobile interruption. Establish representative hosted spectator and helper capacity, rehearse a full tournament day, document event-day deployment restrictions and train organizers on recovery.
+- **Payments** · Public Stripe webhook and remaining hosted Stripe acceptance, authorized Vipps MobilePay MT access and real payment, capture and refund acceptance. Resolve discrepancies, enable clear human-readable refund controls, agree capture timing, finish merchant onboarding and CVR details. Require separate approval to activate production payments.
+- **Email and operations** · Real business mail and helper invitation delivery, hosted guest recovery, Hotmail deliverability review, independent unattended scheduling, monitoring, deployment failure alerts, long-term key custody and retention approval.
+- **Commercial and legal** · The brother supplies approved photographs, video, testimonials and business information. Confirm legal identity, privacy information, commercial payment and cancellation terms, accounting and receipt requirements. Require explicit production approval.
 
 ## LIGA5-ACCOUNTS and R1 · accepted for staging integration
 
