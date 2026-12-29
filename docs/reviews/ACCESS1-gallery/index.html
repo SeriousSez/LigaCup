@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="da">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACCESS1 · LIGA CUP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(16px,4vw,48px);max-width:1450px;background:#f6f7f3;color:#123629;font:16px/1.5 system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+small{font-weight:750;letter-spacing:.07em}
+button{color:inherit;background:white;border:1px solid #568073;border-radius:8px;min-height:44px;padding:8px 14px;font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none;background:white;border:1px solid #ccd9d1;border-radius:12px;overflow:hidden}
+a:hover,button:hover{border-color:#123629;box-shadow:0 3px 12px #12362924}
+:focus-visible{outline:3px solid #1568a5;outline-offset:3px}
+h1{font-size:clamp(26px,4vw,48px);line-height:1.12;letter-spacing:-.03em;margin:28px 0 0}
+p{margin:8px 0 25px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:24px}
+img{display:block;width:100%;aspect-ratio:1366/768;object-fit:contain;object-position:center;background:#e6ede8;border-bottom:1px solid #dfe5df}
+section{padding:16px 18px 20px}
+h2{font-size:1.2rem;margin:0 0 4px;line-height:1.3}
+em{display:inline-block;font:600 .85em/1.4 system-ui;color:#527062;margin-right:.6em}
+html[lang=da] [lang=en],html[lang=en] [lang=da]{display:none}
+</style>
+<header><small>LIGA CUP · ACCESS1</small><button onclick="const root=document.documentElement;root.lang=root.lang==='da'?'en':'da'"><span lang="da">English</span><span lang="en">Dansk</span></button></header>
+<h1><span lang="da">Konti og adgang</span><span lang="en">Accounts and access</span></h1>
+<p lang="da">Lokal prøve med opdigtede oplysninger. Vælg et billede for at se det i fuld størrelse.</p>
+<p lang="en">Local review with fictional data. Select an image to open it at full size.</p>
+<main>
+<a href="public.jpg" id="public">
+  <img alt="" src="public.jpg">
+  <section><h2><em>01</em><span lang="da">Deltagerens forside</span><span lang="en">Participant home</span></h2>
+  <span lang="da">Stævner, om LIGA CUP og kontakt</span><span lang="en">Tournaments, about LIGA CUP and contact</span></section>
+</a>
+<a href="participant.jpg" id="participant">
+  <img alt="" src="participant.jpg">
+  <section><h2><em>02</em><span lang="da">Min konto</span><span lang="en">My account</span></h2>
+  <span lang="da">To hold og én tilmelding, der afventer bekræftelse</span><span lang="en">Two teams and one registration awaiting confirmation</span></section>
+</a>
+<a href="participant-menu.jpg" id="participant-menu">
+  <img alt="" src="participant-menu.jpg">
+  <section><h2><em>03</em><span lang="da">Deltagerens menu</span><span lang="en">Participant menu</span></h2>
+  <span lang="da">Konto og hjælp uden adgang til administration</span><span lang="en">Account and help without administration access</span></section>
+</a>
+<a href="helper.jpg" id="helper">
+  <img alt="" src="helper.jpg">
+  <section><h2><em>04</em><span lang="da">Hjælperens menu</span><span lang="en">Helper menu</span></h2>
+  <span lang="da">Mine kampe efter en godkendt invitation</span><span lang="en">My matches after accepting an invitation</span></section>
+</a>
+<a href="owner-menu.jpg" id="owner-menu">
+  <img alt="" src="owner-menu.jpg">
+  <section><h2><em>05</em><span lang="da">Ejerens menu</span><span lang="en">Owner menu</span></h2>
+  <span lang="da">Administration, Mine kampe og den nye sidemenu</span><span lang="en">Administration, My matches and the revised sidebar</span></section>
+</a>
+<a href="staff.jpg" id="staff">
+  <img alt="" src="staff.jpg">
+  <section><h2><em>06</em><span lang="da">Medarbejdere og adgang</span><span lang="en">Staff and access</span></h2>
+  <span lang="da">Konti, roller og adgang til organisationen</span><span lang="en">Accounts, roles and organization membership</span></section>
+</a>
+<a href="editing.jpg" id="editing">
+  <img alt="" src="editing.jpg">
+  <section><h2><em>07</em><span lang="da">Rediger en rolle</span><span lang="en">Edit a role</span></h2>
+  <span lang="da">Adgang kan ændres uden at lukke kontoen</span><span lang="en">Change membership without closing the account</span></section>
+</a>
+<a href="users.jpg" id="users">
+  <img alt="" src="users.jpg">
+  <section><h2><em>08</em><span lang="da">Brugere</span><span lang="en">Users</span></h2>
+  <span lang="da">Registrerede brugere, også før første stævne</span><span lang="en">Registered users, including those yet to enter a tournament</span></section>
+</a>
+<a href="search.jpg" id="search">
+  <img alt="" src="search.jpg">
+  <section><h2><em>09</em><span lang="da">Søg på navn</span><span lang="en">Search by name</span></h2>
+  <span lang="da">En deltager med to hold og én tilmelding</span><span lang="en">One participant with two teams and one entry</span></section>
+</a>
+<a href="filter.jpg" id="filter">
+  <img alt="" src="filter.jpg">
+  <section><h2><em>10</em><span lang="da">Ubekræftet e-mail</span><span lang="en">Unverified email</span></h2>
+  <span lang="da">Filtrér listen efter bekræftelsesstatus</span><span lang="en">Filter the list by verification status</span></section>
+</a>
+<a href="empty.jpg" id="empty">
+  <img alt="" src="empty.jpg">
+  <section><h2><em>11</em><span lang="da">Ingen resultater</span><span lang="en">No results</span></h2>
+  <span lang="da">Når søgningen ikke giver et match</span><span lang="en">A search without a matching account</span></section>
+</a>
+<a href="mobile.jpg" id="mobile">
+  <img alt="" src="mobile.jpg">
+  <section><h2><em>12</em><span lang="da">Brugere på mobilen</span><span lang="en">Users on mobile</span></h2>
+  <span lang="da">Søgning ved 390 × 844</span><span lang="en">Search at 390 × 844</span></section>
+</a>
+<a href="detail-da.jpg" id="detail-da">
+  <img alt="" src="detail-da.jpg">
+  <section><h2><em>13</em><span lang="da">Brugeroplysninger på dansk</span><span lang="en">User details in Danish</span></h2>
+  <span lang="da">Hold, tilmelding og betaling i simulatoren</span><span lang="en">Teams, registration and simulated payment</span></section>
+</a>
+<a href="detail-en.jpg" id="detail-en">
+  <img alt="" src="detail-en.jpg">
+  <section><h2><em>14</em><span lang="da">Brugeroplysninger på engelsk</span><span lang="en">User details in English</span></h2>
+  <span lang="da">Betalt gebyr og separat status for deltagelse</span><span lang="en">A paid fee and a separate participation status</span></section>
+</a>
+</main>
+</html>

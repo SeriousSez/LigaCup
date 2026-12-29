@@ -1,0 +1,1077 @@
+{
+  "milestone": "ACCESS1",
+  "owner": "LigaCup project owner",
+  "state": "pending",
+  "accepted_on": null,
+  "previous_revision": "8eabffadb67fba3d1ad3b18ca19c62d425bc9437",
+  "revision": "01d3c64929149243aaa7ef02898a8b31a6f9f814",
+  "baseline_bytes": 18100877269,
+  "summary": "docs/reviews/ACCESS1.md",
+  "gallery": "docs/reviews/ACCESS1-gallery/index.html",
+  "outputs": [
+    {
+      "path": "artifacts/transient/ACCESS1/backend",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated final Release API and tests while the standard Release output remained in use by MySQL",
+      "dependencies": [
+        "Owner decision and local build reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Final development build for ACCESS1, guide, account and browser checks",
+      "dependencies": [
+        "Owner decision and local build reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/development",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial development build for the existing browser suites and layout investigation",
+      "dependencies": [
+        "Owner decision and local build reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/optimized",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Final optimized browser build verified in the local package and recovery checks",
+      "dependencies": [
+        "Owner decision and local build reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Earlier optimized build for the initial recovery run",
+      "dependencies": [
+        "Owner decision and local build reproduction"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "accepted",
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/entry-points",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Guide entry point and private local fixture diagnostics",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local tour fixture diagnostics",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/cases.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Guide coverage record from the corrected layout run",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/recovery",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated simulated startup fixture diagnostics",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/current-manifest.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local packaging provenance for current-manifest",
+      "dependencies": [
+        "Prior component receipt, ACCESS1 implementation identity and 18 migrations"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": null,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/current-plan.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local packaging provenance for current-plan",
+      "dependencies": [
+        "Prior component receipt, ACCESS1 implementation identity and 18 migrations"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": null,
+      "event_on": null,
+      "expires": null
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/dependencies.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for dependencies",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/final-release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release and native database recovery results",
+      "dependencies": [
+        "Release rehearsal and package verification"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/gallery.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for gallery",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/owner-docs.patch",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Scoped documentation delta for staging only ACCESS1 hunks",
+      "dependencies": [
+        "Working tree isolation and commit review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/package.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for package",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/recovery.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for recovery",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/regress.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for regress",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/retry.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for retry",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/schema.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for schema",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/scoped.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for scoped",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/ops/settle.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local fixture runner for settle",
+      "dependencies": [
+        "Local test reproduction, shared installations and source history"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/accept.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Membership checkbox dimensions investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/accept2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for accept2",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/access-evidence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for access-evidence",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/access-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for access-final",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for browser-api",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/build.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for build",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/combined-2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for combined-2",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/combined.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Page and search synchronization investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/development-2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for development-2",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/development-3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for development-3",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/development.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for development",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/focused-permitted.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for focused-permitted",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/focused.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Data Protection permissions investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/full-portable.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for full-portable",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/gallery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for gallery",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/guide-all-2.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Reproduced guide target overflow investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/guide-all-3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for guide-all-3",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/guide-all.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Guide target overflow investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/guide-entry.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for guide-entry",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/guide-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for guide-queue",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/guide-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for guide-sequence",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/menu-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for menu-final",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/menu.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for menu",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/mysql-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for mysql-final",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/mysql.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for mysql",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/npm-tree.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for npm-tree",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for package",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/portable.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for portable",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/production-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for production-final",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/production.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for production",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/recovery-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for recovery-final",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/recovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for recovery",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/retry-5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for retry-5-r2b",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/retry-6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for retry-6b3",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/retry-6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for retry-6e",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/retry-9.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for retry-9",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5-accounts",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5-discovery",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5-r2b.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Startup recovery during navigation investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5-verification",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5a",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5b",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5c-r1",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-5c",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-6a",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-6b1",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-6b2",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-6b3.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Team field mount race investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-6c",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-6e.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Enquiry selection race investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for suite-8",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/suite-9.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Match URL variable reused in a new denial check investigation",
+      "dependencies": [
+        "Resolution evidence and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/test-final.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for test-final",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    },
+    {
+      "path": "artifacts/transient/ACCESS1/log/test.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local ACCESS1 validation for test",
+      "dependencies": [
+        "ACCESS1 validation and owner review"
+      ],
+      "hold": true,
+      "superseded": false,
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05"
+    }
+  ]
+}

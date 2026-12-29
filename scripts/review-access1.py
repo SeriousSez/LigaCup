@@ -104,11 +104,13 @@ def run(pw, password, site):
         def login(name):
             return request('/api/auth/login',body=dict(username=name,password=password))
 
-        def proof(address):
+        def proof(address, exclude=None):
             for _ in range(80):
                 for f in (site/'App_Data/account-mail').glob('*.json'):
                     msg=json.loads(f.read_text(encoding='utf-8'))
-                    if msg['To']==address: return msg['Body'].split('#')[1][:64]
+                    if msg['To']==address and '#' in msg['Body']:
+                        token=msg['Body'].split('#')[1][:64]
+                        if token!=exclude: return token
                 time.sleep(.1)
             raise AssertionError('No synthetic message')
 
@@ -152,7 +154,8 @@ def run(pw, password, site):
         signup = dict(person=dict(firstName='Liva',lastName='Vestergaard'),email=coach,password=password,
                       confirmation=password,language='da',team=team,role='Admin',organizationId=1)
         request('/api/account/signup',body=signup)
-        request('/api/account/verify',body=dict(token=proof(coach)))
+        verification=proof(coach)
+        request('/api/account/verify',body=dict(token=verification))
         player = login(coach)
         assert not request('/api/admin/organization/context',player)
         deny(player)
@@ -169,6 +172,8 @@ def run(pw, password, site):
         assert request('/api/account/entries',player)[0]['payment']['state']=='Paid'
         print('Paid and reviewed',flush=True)
         p = page(player,'/','[data-guide-target=calendar]')
+        expect(p.locator('body')).to_contain_text('Fjordlys Cup')
+        expect(p.locator('header a[href="/admin"]')).to_have_count(0)
         shot(p,'public')
         p.goto(base.WEB+'/account')
         p.locator('[data-guide-target=account]').wait_for()
@@ -195,6 +200,7 @@ def run(pw, password, site):
         p.locator('.work-account summary').click()
         expect(p.locator('.work-account a[href="/match-day/matches"]')).to_be_visible()
         expect(p.locator('.work-account a[href="/admin"]')).to_have_count(0)
+        expect(p.locator('body')).to_contain_text('Fjordlys Cup')
         shot(p,'helper')
         p.close()
         print('Helper invitation and denials passed',flush=True)
@@ -202,6 +208,15 @@ def run(pw, password, site):
             p=page(staff,'/admin/org/create','[data-guide-target=workspace-home]')
             expect(p.locator('a[href="/admin/org/create"],a[href="/admin/org/users"]')).to_have_count(0)
             p.close()
+        # A participant can receive a separate duty without becoming an organizer.
+        request('/api/admin/helpers/'+str(cup),owner,dict(action='invite',email=coach,language='da',entire=True))
+        request('/api/account/helper/accept',player,dict(token=proof(coach,verification)))
+        deny(player)
+        p=page(player,'/account','[data-guide-target=account]')
+        p.locator('.work-account summary').click()
+        expect(p.locator('.work-account a[href="/match-day/matches"]')).to_be_visible()
+        expect(p.locator('.work-account a[href="/admin"]')).to_have_count(0)
+        p.close()
         populate(site)
         search = directory+'/search'
         data=request(search,owner,{})
@@ -210,6 +225,7 @@ def run(pw, password, site):
         details = directory+'/'+str(target['id'])
         assert target['teams']==2 and target['registrations']==1
         assert request(details,owner)['registrations'][0]['payment']['state']=='Paid'
+        assert len(request(details,owner)['duties'])==1
         print('Population',data['summary'],flush=True)
         for label,url,body in [('page',search,dict(page=3)),('name',search,dict(query='Liva Vestergaard')),
             ('email',search,dict(query=coach)),('verified',search,dict(filter='verified')),('detail',details,None)]:
@@ -242,9 +258,10 @@ def run(pw, password, site):
             expect(p.locator('.pager')).to_contain_text('1')
             field=p.locator('input[type=search]')
             def find(value,count):
+                expect(view.locator('form button.primary')).to_be_enabled()
                 field.fill(value)
                 with p.expect_response('**/api/admin/website-users/search') as response: field.press('Enter')
-                assert response.value.ok
+                assert response.value.ok and response.value.request.post_data_json['query']==value
                 expect(p.locator('.person')).to_have_count(count)
                 p.evaluate('scrollTo(0,0)')
             find('long.',1)
@@ -271,6 +288,8 @@ def run(pw, password, site):
             view.locator('[role=combobox]').click()
             p.get_by_role('option',name='Ubekræftet e-mail' if lang=='da' else 'Unverified email',exact=True).click()
             view.locator('form button.primary').click()
+            expect(view.locator('form button.primary')).to_be_enabled()
+            expect(results).to_contain_text('30')
             expect(p.locator('.person')).to_have_count(20)
             p.evaluate('scrollTo(0,0)')
             if lang=='en': shot(p,'filter')

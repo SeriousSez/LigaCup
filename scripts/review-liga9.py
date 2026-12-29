@@ -312,8 +312,8 @@ def run(pw,password,site,restart):
         assert api.post(base.API+'/api/admin/registrations/fjordlys-cup/entries/search',headers=h1,data={}).status==403
         assert api.post(base.API+fixture.root+str(a)+'/knockout/seed',headers=h1,data={}).status==403
         assert api.get(base.API+'/api/admin/organization/members',headers=h1).status==403
-        for endpoint in ('/api/admin/website-users/search','/api/admin/tournaments','/api/admin/organizer/events/0'):
-            assert api.post(base.API+endpoint,headers=h1,data={}).status==403
+        for restricted in ('/api/admin/website-users/search','/api/admin/tournaments','/api/admin/organizer/events/0'):
+            assert api.post(base.API+restricted,headers=h1,data={}).status==403
         assert api.get(base.API+'/api/admin/website-users/1',headers=h1).status==403
         assert send(h2,dict(action='start',revision=current()['revision'])).status==403
         owner.goto(admin+'/live?match='+str(mid))
