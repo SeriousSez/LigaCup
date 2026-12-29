@@ -48,6 +48,9 @@ public class TournamentService(LigaCupContext dbContext)
     {
         IQueryable<Tournament> query = dbContext.Tournaments;
         if (includeRoster) query = query.Include(t => t.Teams).ThenInclude(team => team.Players);
+        // The roster include orders teams by key for the organizer and seeding queries.
+        // Keep that input order for unresolved ties without loading private players.
+        else query = query.Include(t => t.Teams.OrderBy(team => team.Id));
         return query
         .AsNoTracking()
         .AsSplitQuery()

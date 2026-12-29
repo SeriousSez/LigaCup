@@ -13,7 +13,7 @@ The website stores enquiries independently of delivery. The website organization
 
 Phase 2 begins from the accepted LIGA6E staging revision.
 
-1. **LIGA8** · [Public match day and QR codes](reviews/LIGA8.md) accepted locally on 29 December. **LIGA8-INT** qualifies the three refinements on staging for owner acceptance.
+1. **LIGA8** · [Public match day and QR codes](reviews/LIGA8.md) accepted locally on 29 December. **LIGA8-INT** deployed the spectator experience and all three refinements to staging. Owner acceptance remains open.
 2. **LIGA9** · Mobile result entry for referees and helpers.
 3. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
 

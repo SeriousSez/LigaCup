@@ -11,6 +11,48 @@ namespace LigaCup.Domain.Tests;
 public class SpectatorTests
 {
     [Fact]
+    public async Task PublicTableKeepsOrganizerOrderWhenAllSportingTiebreakersAreEqual()
+    {
+        using var factory = new Phase1ApiFactory();
+        using var guest = factory.CreateClient();
+        using var organizer = factory.CreateClient();
+        await factory.SeedTournament();
+        await Phase1ApiFactory.Login(organizer);
+        await factory.InDb(async db =>
+        {
+            (await db.Teams.FindAsync(10))!.PointsAdjustment = 0;
+            db.Teams.Add(new Team { Id = 13, TournamentId = 10, GroupId = 10, Name = "Amber" });
+            await db.SaveChangesAsync();
+        });
+
+        async Task Compare(int played)
+        {
+            var admin = (await organizer.GetFromJsonAsync<JsonObject>("/api/admin/tournaments/phase-one"))!;
+            var snapshot = (await guest.GetFromJsonAsync<JsonObject>("/api/tournaments/phase-one"))!;
+            var rows = snapshot["tables"]![0]!["rows"]!.AsArray();
+            Assert.Equal(3, rows.Count);
+            Assert.All(rows, row =>
+            {
+                Assert.Equal(played, (int)row!["played"]!);
+                Assert.Equal(0, (int)row["goalDifference"]!);
+                Assert.Equal(played == 0 ? 0 : 3, (int)row["points"]!);
+            });
+            Assert.True(JsonNode.DeepEquals(admin["tables"], snapshot["tables"]));
+            Assert.All(snapshot["teams"]!.AsArray(), team => Assert.Empty(team!["players"]!.AsArray()));
+        }
+
+        await Compare(0);
+        await factory.InDb(async db =>
+        {
+            foreach (var (home, away) in new[] { (10, 11), (11, 13), (13, 10) })
+                db.Matches.Add(new Match { TournamentId = 10, GroupId = 10, Stage = MatchStage.Group,
+                    Round = 1, HomeTeamId = home, AwayTeamId = away, Status = MatchStatus.Finished, HomeScore = 1 });
+            await db.SaveChangesAsync();
+        });
+        await Compare(2);
+    }
+
+    [Fact]
     public async Task StableLinkRequiresCurrentPublicationAndFollowsTheSameEventThroughRename()
     {
         using var factory = new Phase1ApiFactory();

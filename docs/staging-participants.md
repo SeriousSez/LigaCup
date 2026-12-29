@@ -17,6 +17,8 @@ Brug [staging](https://staging.ligacupfodbold.dk/) og et nyt, tydeligt mærket t
 8. Afslut kampen, kontrollér **Stillinger** og **Alle tal**. Når puljerne er færdige, så placér holdene i slutspillet via arrangørens værktøj. Prøv pilene i **Slutspil**, vælg en runde eller **Alle runder**. Se, at vinderen går videre. Skift mellem DA og EN.
 9. Vælg **Afpublicer** og bekræft for teststævnet og hver separat udgivet testturnering. Tjek den åbne side og scan igen. En telefon uden net kan først få besked, når forbindelsen vender tilbage.
 
+**Efter en ny version på staging** kan du blive bedt om stagingkoden igen. Åbn QR-linket på ny. Teststævnet Fjordlys med nummer 57 er afpubliceret, så dets kode kan kun bruges til at kontrollere, at adgangen er lukket.
+
 **Mangler på fysiske enheder.** Notér telefon, browser og sprog. Tjek læsbarhed i sollys, papirtryk, deling, låst skærm, skift mellem netværk og opdatering efter oplåsning. Belastning og generalprøve på en rigtig stævnedag kræver særskilt afprøvning.
 
 ### English · test with two browsers and a phone
@@ -32,6 +34,8 @@ Use [staging](https://staging.ligacupfodbold.dk/) and a clearly marked fictional
 7. Keep this page open. Select the same game in the organizer’s **Live console** in the other browser. Start play, record a goal, pause and resume the clock. Watch the score update automatically. Disconnect the phone briefly and change the score again. **Connection lost**, **Reconnecting** and **Awaiting update** can show the last known score. Reconnect and wait for **Live updates active** and the corrected score without reloading.
 8. Finish the game and check **Standings** and **All statistics**. Once the groups are complete, seed the knockout stage through the organizer tools. Try the arrows under **Knockout stage**, choose a round or **All rounds** and follow a winner into the next game. Switch DA and EN.
 9. Choose **Unpublish** and confirm for the test event and each separately published test competition. Check the open screen and scan again. Offline devices can only learn of withdrawal when connectivity returns.
+
+**After a staging release**, reopen the QR link and complete the staging challenge again if prompted. The fictional Fjordlys tournament 57 is now unpublished. Its example code can only be used to check that access has ended.
 
 **Outstanding device checks.** Record phone, browser and language. Check outdoor readability, print quality, native sharing, screen locking, network changes and catch-up after unlocking. Hosted capacity and a real tournament-day rehearsal need separate qualification.
 
