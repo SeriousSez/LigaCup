@@ -1,5 +1,11 @@
 # Product backlog
 
+## LIGA5-GUIDES · Local review pending
+
+[Review the guides](reviews/LIGA5-GUIDES.md) and [try the organizer sequence](staging-participants.md#liga5-guides). The accepted staging release remains LIGA9-INT. Owner review comes first. LIGA5-GUIDES-INT follows approval and includes change-aware packaging, protected integration and hosted acceptance with the owner's brother. Then return to production qualification. Keep existing commercial and sporting scope.
+
+Each user-facing milestone must complete the [guide maintenance checklist](interactive-guides.md), update affected DA/EN lessons and rerun their role and browser checks before acceptance.
+
 ## Phase 1 and Phase 2 delivery order
 
 **Phase 1 · Sales and registration portal.** The original software feature list is implemented. The landing page and upcoming tournament directory show dates, age groups, competition levels and participation prices. Teams can register online. The shared checkout includes Stripe and direct MobilePay integrations. LIGA6E-INT completes the [Contact form and owner inbox](staging-participants.md) on the accepted staging baseline. The [first local gallery](reviews/LIGA6E-gallery/index.html) records the approved design before the final field, reference and terminology changes.
@@ -20,7 +26,7 @@ The website stores enquiries independently of delivery. The website organization
 3. **LIGA9-INT** · Hosted Helper Experience and Final Phase 2 Acceptance. Await explicit approval before integration.
 4. **Production qualification for both phases** · After LIGA9-INT, focus on launch readiness.
 
-Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, LIGA5-GUIDES, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
+Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
 
 ### LIGA8 handoff · Public Match-Day Experience and QR Codes
 
@@ -119,7 +125,7 @@ Retain the scoped team memberships. An invited manager must be able to join an e
 - Complete a full accessibility and screen-reader audit in both languages.
 - Agree account retention and deletion policies, including team history and backups. Implement cleanup for abandoned unverified accounts and expired tokens.
 - Review the privacy policy and account registration terms.
-- Validate hosted eight-hour tester expiry. Keep LIGA5-GUIDES deferred.
+- Validate hosted eight-hour tester expiry.
 
 ## Public and organizer presentation
 

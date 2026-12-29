@@ -57,9 +57,23 @@ def layout(p):
 
 def tour(p, guide, width, language, image=None, index=0):
     print('Tour',guide,width,language,flush=True)
+    check_sizes=width==320 and guide in ['account','registrations','duties','overview','checkout','score']
+    if check_sizes:
+        for w,h in sizes+[(320,568)]:
+            p.set_viewport_size(dict(width=w,height=h))
+            p.locator('.guide-help').scroll_into_view_if_needed()
+            p.wait_for_function('''() => {
+                const b=document.querySelector('.guide-help'), r=b.getBoundingClientRect();
+                return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+                  b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+            }''',timeout=3000)
     library(p)
     card=p.locator('[data-guide="'+guide+'"]')
     expect(card.locator('button')).to_be_enabled()
+    if check_sizes:
+        for w,h in sizes+[(320,568)]:
+            p.set_viewport_size(dict(width=w,height=h))
+            layout(p)
     if guide=='registrations' and width==1366:
         shot(p,'organizer')
         search=p.locator('.guide-dialog input')
@@ -91,6 +105,11 @@ def tour(p, guide, width, language, image=None, index=0):
         target='receipt' if key=='recovery' else key
         expect(p.locator('[data-guide-target="'+target+'"]')).to_have_count(1)
         layout(p)
+        if check_sizes and i==0:
+            for w,h in sizes+[(320,568)]:
+                p.set_viewport_size(dict(width=w,height=h))
+                layout(p)
+                expect(p.locator('.guide-spotlight')).to_be_visible()
         if i==index and image: shot(p,image)
         if guide=='fees' and i==1:
             p.locator('.previous').click()
@@ -268,6 +287,35 @@ def run(pw,password,site):
                 expect(p.locator('[data-guide=workspace]')).to_be_visible()
                 expect(p.locator('[data-guide=users],[data-guide=payments],[data-guide=mail],[data-guide=enquiries]')).to_have_count(0)
                 expect(p.locator('[data-guide=create]')).to_have_count(0 if role=='Viewer' else 1)
+                if role=='TournamentManager':
+                    # Use genuine sessions in one profile, without copying progress between accounts.
+                    p.on('request',watch)
+                    p.locator('[data-guide=workspace] button').click()
+                    for key in ['workspace-home','workspace-cups']:
+                        expect(p.locator('.guide-body[aria-busy=false]')).to_have_attribute('data-step',key)
+                        p.locator('.guide-spotlight').wait_for()
+                        p.locator('footer .guide-primary').click()
+                    expect(p.locator('.guide-dialog')).to_have_count(0)
+                    for user,completed in [(auth,0),(response.json(),1)]:
+                        p.evaluate("u=>localStorage.setItem('ligacup.auth',JSON.stringify(u))",user)
+                        visit(p,'/admin','[data-guide-target=workspace-home]')
+                        library(p)
+                        expect(p.locator('[data-guide=workspace]')).to_be_visible()
+                        expect(p.locator('[data-guide=workspace] .guide-complete')).to_have_count(completed)
+                        if not completed:
+                            p.keyboard.press('Escape')
+                            expect(p.locator('.guide-dialog')).to_have_count(0)
+                    p.locator('[data-guide=create] button').click()
+                    p.locator('.guide-spotlight').wait_for()
+                    members='/api/admin/organization/members'
+                    membership=next(m for m in call(members,method='GET') if m['username']==name)
+                    call(members,dict(membership,role='Viewer'),'PUT')
+                    expect(p.locator('.guide-dialog')).to_have_count(0,timeout=40000)
+                    library(p)
+                    expect(p.locator('[data-guide=workspace]')).to_be_visible()
+                    expect(p.locator('[data-guide=create]')).to_have_count(0)
+                    assert not writes,writes
+                    print('Shared-profile isolation and live role downgrade passed',flush=True)
                 p.close()
             p=page(auth,'en',375)
             visit(p,'/admin','[data-guide-target=workspace-home]')
@@ -328,6 +376,38 @@ def run(pw,password,site):
             p.close()
             print('Boundary checks passed',flush=True)
 
+        if '--queue' in sys.argv:
+            # Exercise the same lessons with a non-empty queue as well as an empty one.
+            from uuid import uuid4
+            settings='/api/admin/commercial/'+str(a)
+            config=call(settings,method='GET')
+            category=config['offerings'][0]
+            category.update(manuallyClosed=False,capacity=12)
+            call(settings,config)
+            manage='/api/admin/registrations/'+fixture.slug
+            board=call(manage+'/capacity',{})
+            call(manage+'/settings',dict(version=board['version'],offeringId=category['id'],capacity=12,
+                                         waitingList=True,inheritWaitingLimit=True,offerMinutes=30))
+            url=base.API+'/api/listings/'+fixture.slug+'/registration'
+            ids=[category['id']]*2
+            quote=api.post(url+'/review',data=ids)
+            assert quote.ok
+            result=api.post(url,data=dict(club='Dalby',country='DK',acknowledgeWaiting=True,
+                reviewToken=quote.json()['reviewToken'],contact=dict(name='Maja Fjord',email='dalby@example.test',phone='44440001'),
+                teams=[dict(name='Dalby '+str(i),offeringId=key) for i,key in enumerate(ids,1)]),
+                headers={'Idempotency-Key':str(uuid4())})
+            assert result.ok
+            for w,lang in [(320,'en'),(1366,'da')]:
+                p=page(auth,lang,w)
+                visit(p,admin+'/registrations','[data-guide-target=allocations]')
+                expect(p.locator('[data-guide-target=waiting] strong')).to_have_text('2')
+                p.on('request',watch)
+                tour(p,'registrations',w,lang,'registrations' if w==1366 else None)
+                tour(p,'waiting',w,lang,'waiting' if w==1366 else None,1)
+                assert not writes and not errors,(writes,errors)
+                p.close()
+            print('Populated waiting list passed',flush=True)
+            return
         if '--edges' in sys.argv or '--all' in sys.argv:
             boundary_checks()
         if '--edges' in sys.argv:
