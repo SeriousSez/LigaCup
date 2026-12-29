@@ -154,13 +154,23 @@ def review(pw,password,site):
                     button.evaluate('e=>e.focus()')
                     expect(button).not_to_be_focused()
                     scroll=page.evaluate('scrollY')
-                    env.locator('button').click()
-                    page.wait_for_timeout(180)
+                    trigger=env.locator('button')
+                    trigger.click()
+                    expect(trigger).to_have_attribute('aria-expanded','true')
+                    expect(trigger).to_be_focused()
+                    expect(env.locator('.options')).to_be_visible()
+                    page.wait_for_function("""() => {
+                        const menu=document.querySelector('app-drawer dialog .options');
+                        return menu && menu.style.maxHeight && menu.getBoundingClientRect().height>=44;
+                    }""")
                     assert dialog.evaluate("""d=>{let r=d.querySelector('[data-scroll-panel]').getBoundingClientRect(),
                         m=d.querySelector('.options').getBoundingClientRect();
                         return m.height>=44 && m.top>=r.top-1 && m.bottom<=r.bottom+1 && m.left>=r.left && m.right<=r.right+1}"""),w
                     assert page.evaluate('scrollY')==scroll
                     page.keyboard.press('Escape')
+                    expect(trigger).to_have_attribute('aria-expanded','false')
+                    expect(env.locator('.options')).to_be_hidden()
+                    expect(trigger).to_be_focused()
                     expect(dialog).to_be_visible()
                     close()
                     assert page.evaluate('scrollY')==scroll

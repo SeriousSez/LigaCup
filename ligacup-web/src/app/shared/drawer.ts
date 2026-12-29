@@ -11,7 +11,7 @@ let nextDrawer = 0;
   template: `
     <dialog #panel aria-modal="true" [attr.aria-labelledby]="heading" [style.--width]="width()"
       (cancel)="$event.preventDefault(); dismiss()" (keydown)="contain($event)"
-      (pointerdown)="backdrop = $event.target === panel" (click)="backdrop && $event.target === panel && dismiss()">
+      (pointerdown)="rememberBackdrop($event)" (click)="backdrop && $event.target === panel && dismiss()">
       <div class="sheet">
         <header>
           <div><h2 [id]="heading">{{ title() }}</h2>@if(subtitle()){<p>{{subtitle()}}</p>}</div>
@@ -95,6 +95,11 @@ export class Drawer implements OnDestroy {
     this.opener = undefined;
   }
   ngOnDestroy() { this.close(); }
+
+  protected rememberBackdrop(event: PointerEvent): void {
+    // Returning false from an Angular listener cancels focus on nested controls.
+    this.backdrop = event.target === event.currentTarget;
+  }
 
   protected contain(event: KeyboardEvent) {
     if (event.key !== 'Tab') return;
