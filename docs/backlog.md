@@ -11,9 +11,9 @@ The website stores enquiries independently of delivery. The website organization
 - **Owner and brother** supply approved photographs and video, testimonials, CVR registration, merchant onboarding, payment and cancellation policies and final legal business details.
 - **Launch qualification** requires real external provider acceptance, business email delivery and deliverability review, independent unattended scheduling, hosted guest recovery, financial discrepancy resolution, human-readable refund controls, and security, privacy and accounting sign-off. Keep the existing provider and recovery checks below.
 
-After LIGA6E staging acceptance, proceed directly in this order.
+Phase 2 begins from the accepted LIGA6E staging revision.
 
-1. **LIGA8** · Public match-day experience with QR codes, pitch overview and live results.
+1. **LIGA8** · [Public match day and QR codes](reviews/LIGA8.md) implemented locally. Awaiting owner review before any push or deployment.
 2. **LIGA9** · Mobile result entry for referees and helpers.
 3. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
 
@@ -21,16 +21,22 @@ Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and p
 
 ### LIGA8 handoff · Public Match-Day Experience and QR Codes
 
-Start Phase 2 with the spectator at the pitch. A scan should open the right published event on a phone and show where and when to go, current scores and standings without a participant login.
+The [local gallery](reviews/LIGA8-gallery/index.html) and [Danish and English test guide](staging-participants.md#liga8) cover the phone journey from a scan to the next pitch, score, table and knockout round. A printed `/t/{id}` follows the published tournament across slug changes. Publish linked competitions explicitly. Withdrawal revokes the relevant public page. This work preserves the existing sporting engine and read-only public access.
 
-| Reuse | Remaining work |
+The owner review covers usability, wording, QR print quality and the distinction between event and category publication. Physical scans, sunlight, locked phones, assistive technology and shared-host behavior remain unqualified. The sample QR points to a temporary local test event. No LIGA8 changes are on staging.
+
+### LIGA9 handoff · Mobile Result Entry for Referees and Helpers
+
+The next milestone should let the owner's brother and authorized helpers find their assigned pitch and record a result quickly from a phone. Keep every write in the authenticated organization workspace. Decide helper permissions and assignment limits explicitly before granting access.
+
+| Existing surface | Reuse in LIGA9 |
 | --- | --- |
-| [Public tournament](../ligacup-web/src/app/pages/tournament/tournament.ts), listing and results-only modes, public slugs and private preview | Generate printable QR codes for stable public event URLs. Check scanning, redirects, withdrawn events and private publication boundaries. Never encode a preview, access token or staging credential. |
-| [Fixture generation](../LigaCup.Domain/Scheduling/FixtureGenerator.cs), [scheduling](../LigaCup.Domain/Scheduling/FixtureSchedule.cs), match cards, group tables and knockout bracket | Make current and next matches, schedules, live results, groups and progression quick to find on a small screen. Check ties, delays, changes and incomplete rounds. |
-| [Pitch allocation](../LigaCup.ApplicationService/Services/TournamentPitches.cs), venue, parking, [Google Maps links](../ligacup-web/src/app/core/maps.ts) | Add a pitch overview and filter. Distinguish pitch numbers from venue directions. Handle missing venue data. |
-| [SignalR hub](../LigaCup.API/Hubs/LiveHub.cs), [live client](../ligacup-web/src/app/core/live.service.ts), tournament store and Danish and English translations | Verify real-time spectator updates, catch-up after backgrounding or losing signal, stale state and withdrawal during a live session. Check mobile readability, keyboard access, outdoor use and event load in both languages. |
+| [Organizer live console](../ligacup-web/src/app/pages/admin/live-console.ts) and [match operations](../LigaCup.ApplicationService/Services/MatchService.cs) | Start with the existing commands for scores, corrections, periods, pauses, stoppage and finishing. Preserve the existing rules, revision checks and retry handling. Confirm the selected fixture and recover from conflicts. |
+| [Pitch assignments](../LigaCup.ApplicationService/Services/TournamentPitches.cs) and [clock presentation](../ligacup-web/src/app/core/match-clock.service.ts) | Find the current match by competition, venue, pitch and time. Read the authoritative clock before resuming after an interruption. |
+| [Editing commands](../LigaCup.API/Endpoints/EditingCommands.cs) and [tournament endpoints](../LigaCup.API/Endpoints/TournamentEndpoints.cs) | Recheck membership, organization, permission and match ownership server-side. A public QR, local team preference or SignalR membership confers no write rights. |
+| [Hub](../LigaCup.API/Hubs/LiveHub.cs) and [spectator page](../ligacup-web/src/app/pages/tournament/tournament.ts) | Keep private workspace refreshes separate from published sports updates. Exercise simultaneous officials, corrected results and a disconnected parent with the LIGA8 rehearsal. Confirm tables and progression follow the same result. |
 
-Reserve quick mobile result entry for authorized referees and helpers for LIGA9. Keep spectator access read-only. No commercial additions or general redesign in LIGA8.
+LIGA9 is a handoff only. The existing live console remains the result entry point.
 
 ## LIGA5-ACCOUNTS and R1 · accepted for staging integration
 

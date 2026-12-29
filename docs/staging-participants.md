@@ -1,5 +1,32 @@
 # Participant testing on staging
 
+<a id="liga8"></a>
+## LIGA8 · Kampdag og QR-koder / Match day and QR codes
+
+### Dansk · ejerens lokale gennemgang
+
+**Kun til lokal gennemgang.** Start med [billederne](reviews/LIGA8-gallery/index.html), [QR-koden](reviews/LIGA8-gallery/fjordlys.png) og [A4-plakaten](reviews/LIGA8-gallery/fjordlys.pdf). Eksemplet peger på en lokal testserver. Teststævnet er afpubliceret. LIGA8 er endnu ikke på staging. Brug kun et opdigtet stævne i et godkendt testmiljø til nedenstående trin.
+
+1. Åbn stævnet som arrangør. Tjek, at **QR-kode til stævnet** forklarer, at du først skal udgive en kladde. Brug **Offentliggør** og bekræft. Har en række sit eget stævne, så tjek **Udgivelse af resultater** for den række. Vælg **Kun resultater**, hvis kun det sportslige program skal udgives.
+2. Åbn **QR-kode til stævnet** igen. Prøv **Kopiér link**, **Fuld skærm**, PNG, SVG og **Udskriv**. Slå browserens sidehoved og sidefod fra. Tjek navn, hvid kant og link på én A4-side. Brug aldrig privat forhåndsvisning til deling.
+3. Åbn linket i et privat vindue uden deltagerkonto. Ved en senere godkendt test på staging skal du stadig indtaste stagingkoden. Vælg **Find dit hold**, søg efter fx Fjordlys og skeln mellem U11 og U13. Find næste modstander, tid og bane. Prøv **Kampprogram**, vælg spilledag og gå fra **Baner** til kampene på én bane. Tjek **Praktisk** uden at acceptere Google Maps.
+4. Genåbn siden, tjek holdvalget og tryk **Ryd**. Skift mellem DA og EN. Åbn en kamp og gå tilbage til den valgte række. Prøv **Del**. Del kun testlinket med godkendte testere.
+5. Lad en anden browser vise **Overblik**. Start en kamp i den eksisterende **Livekonsol**, registrér et mål, stop uret og afslut kampen. Tjek mål, **Stillinger**, **Alle tal** og **Slutspil**. Prøv at afbryde nettet, ændre resultatet og tilslutte igen. Vent på det aktuelle resultat.
+6. Vælg **Afpublicer** og bekræft. Tjek den åbne side og det gamle link igen. En række, der blev udgivet særskilt, har sin egen udgivelsesstatus. Afpublicer også testens særskilte rækker.
+7. Når en telefon kan nå et godkendt testmiljø, så lav en ny kode dér. Prøv papir og skærm i sollys, lås telefonen under en ændring og tjek opdateringen bagefter. Notér telefon, browser, sprog og eventuelle problemer. Disse fysiske prøver mangler endnu.
+
+### English · local owner review
+
+**Local review only.** Start with the [gallery](reviews/LIGA8-gallery/index.html), [QR image](reviews/LIGA8-gallery/fjordlys.png) and [A4 poster](reviews/LIGA8-gallery/fjordlys.pdf). The sample uses a local test server and the fixture was withdrawn. LIGA8 is pending review before staging. Use a fictional event in an approved test environment for the following checks.
+
+1. Open the organizer workspace. On a draft, **Tournament QR code** should explain publication. Choose **Publish** and confirm. For separately prepared competitions, check each **Results publication** link. Choose **Results only** for a sports-only page.
+2. Open **Tournament QR code** again. Try **Copy link**, **Fullscreen**, PNG, SVG and **Print**. Disable browser print headers and footers. Check the tournament name, clear white border and readable link on one A4 sheet. Keep private preview links private.
+3. Open the link in a private window without a participant login. A later authorized staging test will still require the staging password. Use **Find your team** to distinguish U11 and U13 teams with the same name. Identify the next opponent, time and pitch. Filter **Schedule** by day. Open one pitch's matches from **Pitches**. Read **Info** without accepting Maps.
+4. Reopen the event, check the remembered selection and choose **Clear**. Switch DA and EN. Open a match and return to your category. Try **Share** with authorized testers only.
+5. Keep **Overview** open in another browser. Start a game, score, stop the clock and finish through the existing **Live console**. Check **Standings**, **All statistics** and **Knockout stage**. Disconnect a spectator, change a score, then reconnect and wait for the corrected result.
+6. Choose **Unpublish**, confirm and check both the open screen and the saved link. Each independently published competition has its own visibility. Withdraw those test competitions separately.
+7. Once an approved test host is reachable from a phone, generate a fresh code there. Scan the printed copy and screen outdoors, lock the phone during an update and check the result after unlocking. Record the device, browser, language and any difficulty. These physical checks are outstanding.
+
 ## LIGA6E-INT · Henvendelser fra hjemmesiden / Website enquiries
 
 ### Dansk · afprøv kontaktformularen
