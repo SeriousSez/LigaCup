@@ -6,7 +6,7 @@
     }
   </nav>
   @if (receipt(); as saved) {
-    <section class="card confirmation">
+    <section data-guide-target="receipt" class="card confirmation">
       <h1>{{ manual ? (i.language()==='da'?'Tilmelding gemt':'Registration saved') : s().received }}</h1>
       @if(linked()){
         <p>{{accounts.da()?'Du kan altid finde tilmeldingen på din konto.':'You can find this registration in your account.'}}</p>
@@ -70,12 +70,12 @@
     } @else {
     @if (warning(); as message){<p class="notice" role="alert">{{ message }}</p>}
     @if (listing()?.registrationEnabled) {
-      <app-wizard-steps [steps]="steps()" [current]="step()+1" [label]="s().action"
+      <app-wizard-steps data-guide-target="entries" [steps]="steps()" [current]="step()+1" [label]="s().action"
         [completeLabel]="i.t().commercial.complete" (selected)="go($event-1)" />
       <section class="card">
         @switch(step()){
           @case(0){
-            <h2>{{ s().teams }}</h2>
+            <h2 data-guide-target="entry-teams">{{ s().teams }}</h2>
             @if(participantError()){<p role="alert" class="notice">{{participantError()}}</p>}
             @if(mode()==='guest'){
               <p>{{accounts.da()?'Gæstetilmelding':'Guest registration'}}

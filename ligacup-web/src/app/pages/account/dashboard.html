@@ -3,10 +3,10 @@
 @if(feedback()){<p role="status" class="note">{{feedback()}}</p>}
 @if(account();as user){
   <div class="workspace">
-    <nav [attr.aria-label]="da()?'Min konto':'My account'">
+    <nav data-guide-target="account" [attr.data-verified]="!!user.verifiedUtc" [attr.aria-label]="da()?'Min konto':'My account'">
       <div class="identity"><b>{{name()}}</b><small>{{da()?'Min konto':'My account'}}</small></div>
       @for(tab of tabs();track $index){
-        <button [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">
+        <button [attr.data-guide-target]="guideTabs[$index]" [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">
           <fa-icon aria-hidden="true" [icon]="icons[$index]"/>{{tab}}</button>
       }
     </nav>

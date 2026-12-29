@@ -20,7 +20,7 @@
     } @else {
       <form #form novalidate (ngSubmit)="send(form)" [attr.aria-busy]="busy()">
         <fieldset [disabled]="busy()">
-          <div class="field">{{ w.type }}
+          <div data-guide-target="topic" class="field">{{ w.type }}
             <app-select name="type" [label]="w.type" [options]="types()" [(ngModel)]="data.type" (ngModelChange)="changeTopic()" />
           </div>
           <h2>{{ w.contacts }}</h2>
@@ -61,7 +61,7 @@
               </div>
             </div>
           }
-          <label for="message" class="message">
+          <label data-guide-target="message" for="message" class="message">
             <span>{{ w.message }}@if (required(data.type, 'message')) { <span aria-hidden="true"> *</span> }</span>
             <textarea [required]="required(data.type, 'message')" name="message" id="message" rows="5" maxlength="3000" [(ngModel)]="data.message" (ngModelChange)="clear('message')"
               [attr.aria-invalid]="error('message') ? 'true' : null" [attr.aria-describedby]="error('message') ? 'hint message-error' : 'hint'"></textarea>

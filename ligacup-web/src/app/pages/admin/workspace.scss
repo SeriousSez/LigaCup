@@ -5,6 +5,10 @@
   h1 { font-size:clamp(1.8rem,3vw,2.65rem); margin:0; }
   h2 { font-size:1.28rem; }
   h3 { font-size:1.06rem; }
+  @media(min-width:801px) {
+    .guide-help {position:fixed; bottom:calc(1rem + var(--safe-bottom)); left:1rem; box-shadow:var(--shadow)}
+  }
+  @media(max-width:395px) { .workbar .work-brand b {display:none} }
   .workbar { grid-column:1/-1; display:flex; align-items:center; gap:1rem; position:sticky; top:0; z-index:12; padding:.55rem clamp(.8rem,2vw,2rem); background:white; border-bottom:1px solid var(--surface-line); }
   .work-brand { flex:none; white-space:nowrap; display:flex; align-items:center; gap:.45rem; color:var(--forest); text-decoration:none; }
   .work-brand b { font:italic 900 1.5rem/1 Arial,sans-serif; text-transform:uppercase; letter-spacing:-.08em; }
@@ -18,6 +22,7 @@
   .work-account .account-name { display:inline-block; max-width:9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
 
   .work-side { align-self:start; position:sticky; top:4rem; height:calc(100svh - 4rem); overflow:auto; background:white; border-right:1px solid var(--surface-line); padding:1.3rem .85rem; }
+  @media(min-width:801px) { .work-side { height:calc(100svh - 9rem - var(--safe-bottom)); } }
   .work-context { display:grid; padding:.4rem .65rem 1.2rem; gap:.2rem; }
   small,.work-context span { color:var(--text-muted); font-size:.8rem; }
   .work-context strong { font-size:1.15rem; }
@@ -48,7 +53,7 @@
     display:block;
     .work-side,.work-label { display:none; }
     .menu-toggle { display:block; }
-    .workbar { display:grid; grid-template-columns:44px minmax(0,1fr) auto 44px; align-items:center; gap:.3rem; }
+    .workbar { display:grid; grid-template-columns:44px minmax(0,1fr) auto auto 44px; align-items:center; gap:.3rem; }
     .menu-toggle,.work-account summary { padding:.35rem; }
     .workbar fa-icon svg { width:1em; height:1em; }
     .work-brand { width:fit-content; }

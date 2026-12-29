@@ -77,17 +77,20 @@ export class AuthService {
     readonly expired = signal(false);
     readonly canAdminister = computed(() => this.isAdmin() || this.organizations().length > 0);
     readonly matchDay = signal(false);
+    readonly participant = signal(false);
     readonly helperOnly = signal(false);
     async loadDuties() {
         const name = this.user()?.username;
-        if (!name) return;
+        if (!name) return false;
         try {
             const data = await firstValueFrom(this.http.get<{cups:{assigned:boolean}[],participant:boolean}>(
                 environment.apiBaseUrl+'/api/match-day'));
-            if (name !== this.user()?.username) return;
+            if (name !== this.user()?.username) return false;
             this.matchDay.set(data.cups.length > 0);
+            this.participant.set(data.participant);
             this.helperOnly.set(!data.participant && data.cups.some(c=>c.assigned));
-        } catch { /* Leave existing navigation available during a brief outage. */ }
+            return true;
+        } catch { /* Keep navigation during a brief outage, but withhold private guides. */ return false; }
     }
     readonly contextFailed = signal(false);
 
@@ -213,7 +216,7 @@ export class AuthService {
             this.contextRequest++;
             this.contextFailed.set(false);
             this.inFlightRefresh = null;
-            this.matchDay.set(false); this.helperOnly.set(false);
+            this.matchDay.set(false); this.helperOnly.set(false); this.participant.set(false);
             this.organization.set(null);
             this.organizations.set([]);
         }
@@ -228,6 +231,7 @@ export class AuthService {
         this.contextFailed.set(false);
         this.session.set(null);
         this.matchDay.set(false); this.helperOnly.set(false);
+        this.participant.set(false);
         this.organization.set(null);
         this.organizations.set([]);
         localStorage.removeItem(STORAGE_KEY);

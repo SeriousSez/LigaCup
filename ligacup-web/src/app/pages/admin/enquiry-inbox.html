@@ -7,7 +7,7 @@
   </header>
   <section class="panel">
     <p class="meta">{{ w[item.type] }} · {{ w.arrived }} {{ item.createdUtc | date:'medium':undefined:locale }}</p>
-    <div class="tools">
+    <div data-guide-target="enquiries" [attr.data-guide-editing]="status!==item.status ? true : null" class="tools">
       <div class="field">{{ w.status }}
         <app-select [label]="w.status" [options]="options()" [(ngModel)]="status" [disabled]="busy()" (ngModelChange)="saved.set(false)" />
       </div>
@@ -39,7 +39,7 @@
 } @else {
   <header class="page-head"><h1 tabindex="-1">{{ w.inbox }}</h1></header>
   <section class="panel">
-    <form class="tools" (ngSubmit)="list()">
+    <form data-guide-target="enquiries" class="tools" (ngSubmit)="list()">
       <label>{{ w.search }}<input type="search" name="query" maxlength="200" [(ngModel)]="query" [disabled]="busy()"></label>
       <div class="field">{{ w.status }}
         <app-select name="status" [label]="w.status" [options]="filters()" [ngModel]="filter" [disabled]="busy()" (ngModelChange)="filter=$event; list()" />

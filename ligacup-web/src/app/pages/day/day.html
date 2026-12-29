@@ -4,13 +4,14 @@
       <img src="assets/liga-cup-logo.png" width="44" height="44" alt="">
       <span>LIGA <i>CUP</i><small>{{t().brand.football}}</small></span>
     </a>
+    <button appGuide></button>
     <button appLanguage></button>
   </header>
-  <div class="top">
+  <div data-guide-target="duty" class="top">
     @if(current()){
       <button class="back" [disabled]="busy()" (click)="go({match:0})">← {{tr('Mine kampe','My matches')}}</button>
     } @else {<h1>{{tr('Mine kampe','My matches')}}</h1>}
-    <span role="status" aria-atomic="true" class="sync" [class.saved]="saved()"
+    <span data-guide-target="sync" role="status" aria-atomic="true" class="sync" [class.saved]="saved()"
       [class.warn]="unconfirmed() || unavailable() && !busy()" [class.failed]="failed()">{{sync()}}</span>
   </div>
   @if(unavailable() && (!busy() || disconnected()) && sheet()){
@@ -45,7 +46,7 @@
     } @else { <div class="cup">{{s.name}}</div> }
     @if(current();as m){
       <section class="sheet control">
-        <div class="fixture">
+        <div data-guide-target="match-id" [attr.data-match-status]="m.status" class="fixture">
           <div class="meta">
             <strong>{{pitch(m.pitch)}}</strong> · {{s.category}} · #{{m.id}}<br>
             {{t().stage[m.stage]}} · {{m.kickoffUtc?(m.kickoffUtc|date:'d MMM HH:mm':undefined:i.locale()):tr('Tid afventer','Time to follow')}}
@@ -64,7 +65,7 @@
         <div class="teams">
           <strong>{{m.home||tr('Ikke afgjort','To be decided')}}</strong><strong>{{m.away||tr('Ikke afgjort','To be decided')}}</strong>
         </div>
-        <div class="score" [class.wide]="m.homeScore>999||m.awayScore>999" aria-live="polite" aria-atomic="true">
+        <div data-guide-target="score" class="score" [class.wide]="m.homeScore>999||m.awayScore>999" aria-live="polite" aria-atomic="true">
           <b [class.scored]="saved()?.goalHome===true"><span class="sr-only">{{m.home}} </span>{{m.homeScore}}</b>
           <span class="dash">–</span>
           <b [class.scored]="saved()?.goalHome===false"><span class="sr-only">{{m.away}} </span>{{m.awayScore}}</b>
@@ -116,7 +117,7 @@
               @if(s.allowTimeouts){<button class="secondary big pause" [disabled]="blocked()" (click)="play('pause')">{{tr('Sæt på pause','Pause match')}}</button>}
               @if(m.clock.period<s.periodCount){<button class="outlined big interval" [disabled]="blocked()" (click)="play('interval')">{{tr('Afslut periode','End period')}}</button>}
             }
-            <button class="outlined big finish" [disabled]="blocked()" (click)="edit('finish',m)">{{tr('Afslut kamp','Finish match')}}</button>
+            <button data-guide-target="finish" class="outlined big finish" [disabled]="blocked()" (click)="edit('finish',m)">{{tr('Afslut kamp','Finish match')}}</button>
             <details>
               <summary>{{tr('Kamphændelser','Match events')}} · {{m.events.length}}</summary>
               <label>{{tr('Ny hændelse','New event')}}
@@ -154,7 +155,7 @@
           @for(p of pitches();track p){<option [value]="p">{{pitch(p)}}</option>}
         </select></label>
       } @else if(pitches().length===1){<strong>{{pitch(pitches()[0])}}</strong>}
-      <nav class="tabs">
+      <nav data-guide-target="match-filter" class="tabs">
         @for(tab of [tr('Alle','All'),tr('I gang','In progress'),tr('Afsluttede','Completed')];track $index){
           <button [attr.aria-pressed]="pos().filter===$index" (click)="go({filter:$index})">{{tab}}</button>
         }

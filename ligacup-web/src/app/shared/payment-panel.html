@@ -1,6 +1,6 @@
 @if(data(); as p){
 <section class="checkout" [class.embedded]="!!slug() && !returning()" [attr.aria-busy]="busy()">
-  <div class="top">
+  <div class="top" data-guide-target="checkout-status">
     <span class="test">{{text('Testbetaling · Ingen rigtige penge','Test payment · No real money')}}</span>
     <button class="refresh" type="button" (click)="send()" [disabled]="busy()">{{text('Opdater','Refresh')}}</button>
   </div>
@@ -62,7 +62,7 @@
         }
       </div>
     </aside>
-    <div class="main">
+    <div class="main" data-guide-target="checkout-actions">
       <h3 aria-live="polite" [attr.data-state]="p.state">{{state(p)}}</h3>
       @if(busy()){
         <p role="status">{{redirecting()?text('Åbner sikker betaling…','Opening secure checkout…'):text('Kontrollerer betalingen…','Checking payment…')}}</p>

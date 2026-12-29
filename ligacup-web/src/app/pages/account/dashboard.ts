@@ -48,7 +48,7 @@ export class Dashboard {
   readonly filtered=computed(()=>this.entries().filter(e=>!this.filter()||e.managedTeamId===this.filter()));
   readonly icons=[faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear];
   private readonly route=inject(ActivatedRoute);
-  private readonly views=['overview','teams','registrations','tournaments','settings'];
+  readonly guideTabs=['overview','teams','registrations','tournaments','settings'];
   readonly panel=signal(0);
   readonly tabs=computed(()=>this.da()?['Overblik','Mine hold','Mine tilmeldinger','Mine stævner','Kontoindstillinger']:
     ['Overview','My teams','My registrations','My tournaments','Account settings']);
@@ -81,7 +81,7 @@ export class Dashboard {
       }
     });
     this.route.queryParamMap.subscribe(params=>{
-      const requested=Math.max(0,this.views.indexOf(params.get('view')??''));
+      const requested=Math.max(0,this.guideTabs.indexOf(params.get('view')??''));
       this.panel.set(this.account()?.verifiedUtc===null?4:requested);
       if(!requested)this.edit.set(null);
     });
@@ -122,7 +122,7 @@ export class Dashboard {
     finally{this.busy.set(false);}
   }
   show(n:number,id:number|null=null){
-    void this.router.navigate([], {relativeTo:this.route,queryParams:n?{view:this.views[n]}:{},replaceUrl:true});
+    void this.router.navigate([], {relativeTo:this.route,queryParams:n?{view:this.guideTabs[n]}:{},replaceUrl:true});
     this.mail.set(null);
     this.panel.set(n);this.filter.set(id);this.edit.set(null);this.feedback.set('');this.error.set('');
     this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';

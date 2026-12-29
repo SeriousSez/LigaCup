@@ -1,14 +1,14 @@
 <div class="bar">
   <h2>{{tr('Dommere og hjælpere','Referees and helpers')}}</h2>
   @if(!closed()){<div class="actions">
-    <a class="action secondary" routerLink="/match-day/matches" [queryParams]="{cup:cup().id}">{{tr('Mine kampe','My matches')}}</a>
-    <button class="primary new" (click)="open()">{{tr('Invitér hjælper','Invite helper')}}</button>
+    <a data-guide-target="my-matches" class="action secondary" routerLink="/match-day/matches" [queryParams]="{cup:cup().id}">{{tr('Mine kampe','My matches')}}</a>
+    <button data-guide-target="invite" class="primary new" (click)="open()">{{tr('Invitér hjælper','Invite helper')}}</button>
   </div>} @else {<p>{{tr('Stævnet er lukket for kampstyring.','Match controls are closed for this tournament.')}}</p>}
 </div>
 <p role="status">{{busy()?tr('Gemmer…','Saving…'):message()}}</p>
 @if(error()){<p role="alert" class="warning">{{error()}}</p>}
 @if(draft();as d){
-  <div class="editor">
+  <div class="editor" data-guide-editing>
     <h3 tabindex="-1">{{d.id?tr('Ret opgave','Edit assignment'):tr('Invitér til kampdagen','Invite to match day')}}</h3>
     @if(d.id){<strong>{{d.name||d.email}}</strong>} @else {
       <div class="fields">
@@ -45,7 +45,7 @@
   </div>
 }
 <section>
-  <div class="bar"><h3>{{tr('Opgaver','Assignments')}}</h3><button class="outlined" (click)="load()">{{tr('Opdatér','Refresh')}}</button></div>
+  <div data-guide-target="assignments" class="bar"><h3>{{tr('Opgaver','Assignments')}}</h3><button class="outlined" (click)="load()">{{tr('Opdatér','Refresh')}}</button></div>
   @for(d of roster().duties;track d.id){
     <div class="person">
       <div><strong>{{d.name||d.email}}</strong> <span class="pill" [class.Accepted]="d.status==='Accepted'">{{label(d.status)}}</span>

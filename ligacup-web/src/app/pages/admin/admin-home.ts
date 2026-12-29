@@ -8,7 +8,7 @@ import { OrganizationTournaments } from './organization-tournaments';
 @Component({
   selector: 'app-admin-home', providers: [OrganizationTournaments], imports: [RouterLink, DatePipe],
   template: `
-    <header class="page-head"><div><small>{{ auth.organization()?.name }}</small><h1>{{ t().workspace.overview }}</h1></div>
+    <header data-guide-target="workspace-home" class="page-head"><div><small>{{ auth.organization()?.name }}</small><h1>{{ t().workspace.overview }}</h1></div>
       @if (auth.canEdit()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }
     </header>
     @if (!auth.organization()) {

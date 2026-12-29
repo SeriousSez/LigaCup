@@ -1,7 +1,7 @@
 @let s=applied();
 @if(!upcoming()){
   <div class="toolbar">
-    <div class="search">
+    <div data-guide-target="search" class="search">
       <fa-icon [icon]="icons.search" />
       @let placeholder=da()?'Søg efter stævne eller spillested':'Search tournaments or venues';
       <input type="search" maxlength="240" [placeholder]="placeholder" [attr.aria-label]="placeholder"
@@ -12,7 +12,7 @@
         <button type="button" [attr.aria-pressed]="s.period===period" (click)="change({period})">{{periodLabel(period)}}</button>
       }
     </nav>
-    <button type="button" #trigger class="filter-toggle secondary" aria-haspopup="dialog" [attr.aria-expanded]="!!draft()" (click)="open(trigger)">
+    <button data-guide-target="filters" type="button" #trigger class="filter-toggle secondary" aria-haspopup="dialog" [attr.aria-expanded]="!!draft()" (click)="open(trigger)">
       <fa-icon [icon]="icons.filter" /> {{da()?'Filtre':'Filters'}}
       @if(filterCount()){<span>{{filterCount()}}</span>}
     </button>

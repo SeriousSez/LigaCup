@@ -19,7 +19,7 @@ import { OrganizationTournaments } from './organization-tournaments';
     <header class="page-head"><h1>{{ t().workspace.tournaments }}</h1>
       @if (auth.canEdit()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }</header>
     <section class="panel">
-      <div class="filters">
+      <div data-guide-target="workspace-cups" class="filters">
         <label>{{ t().workspace.search }}<input type="search" [(ngModel)]="query"></label>
         <label>{{ t().setup.status }}<app-select [label]="t().setup.status" [options]="stateOptions()" [(ngModel)]="status" /></label>
         <label>{{ t().workspace.sort }}<app-select [label]="t().workspace.sort" [options]="sortOptions()" [(ngModel)]="sort" /></label>

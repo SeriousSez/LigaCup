@@ -9,6 +9,7 @@ import { AuthService } from '../../core/auth.service';
 import { takeInvitation } from '../../core/account-link';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { validPassword } from '../../core/password-policy';
+import { GuideButton } from '../../shared/guide-button';
 import { LanguageButton } from '../../shared/language-button';
 import { NewPassword } from '../account/fields';
 
@@ -16,7 +17,7 @@ interface Offer { organization:string; tournament:string; expiresUtc:string; exi
   entire:boolean; pitches:string[]; matches:number[]; }
 
 @Component({
-  imports:[RouterLink,FormsModule,LanguageButton,NewPassword,DatePipe],
+  imports:[GuideButton,RouterLink,FormsModule,LanguageButton,NewPassword,DatePipe],
   styleUrl:'./day.scss',
   template:`
   <main id="content" tabindex="-1" class="invite">
@@ -25,14 +26,15 @@ interface Offer { organization:string; tournament:string; expiresUtc:string; exi
         <img src="assets/liga-cup-logo.png" width="44" height="44" alt="">
         <span>LIGA <i>CUP</i><small>{{i.t().brand.football}}</small></span>
       </a>
+      <button appGuide></button>
       <button appLanguage></button>
     </header>
     <section class="sheet">
       <small>{{tr('Invitation til kampdagen','Match day invitation')}}</small>
       @if (offer();as o) {
-        <h1>{{o.tournament}}</h1>
+        <h1 data-guide-target="invitation">{{o.tournament}}</h1>
         <p>{{o.organization}} · {{tr('Dommer eller hjælper','Referee or helper')}}</p>
-        <strong>{{o.entire ? tr('Hele stævnet','Entire tournament') : ''}}
+        <strong data-guide-target="scope">{{o.entire ? tr('Hele stævnet','Entire tournament') : ''}}
           @for(p of o.pitches;track p){ {{tr('Bane','Pitch')}} {{p.slice(2)}} }
           @for(m of o.matches;track m){ {{tr('Kamp','Match')}} #{{m}} }
         </strong>

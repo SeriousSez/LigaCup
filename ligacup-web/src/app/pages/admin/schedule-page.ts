@@ -72,7 +72,7 @@ interface PitchPlan {pitches:string[];conditions:Conditions[];facilities:(Pick<P
         <details class="fixture-tools" [open]="!data.matches.length"><summary>
           {{ data.matches.length ? t().setup.generate : workspace.tr('Indstillinger for kampprogram','Schedule settings') }}
         </summary>
-          <div class="form-grid"><label>{{ t().common.tournamentDateTime }}<app-date-time-picker [(ngModel)]="workspace.settings.tournamentDateUtc" /></label>
+          <div data-guide-target="fixture-times" class="form-grid"><label>{{ t().common.tournamentDateTime }}<app-date-time-picker [(ngModel)]="workspace.settings.tournamentDateUtc" /></label>
             <label>{{ t().setup.periodDuration }}<input type="number" min="1" max="90" [(ngModel)]="workspace.settings.periodDurationMinutes"></label>
             <label>{{ t().setup.matchInterval }}<input type="number" min="0" max="180" [(ngModel)]="workspace.settings.matchIntervalMinutes"></label>
             <label>{{ t().setup.matchesPerTimeSlot }}<input type="number" min="1" max="16" [(ngModel)]="workspace.settings.matchesPerTimeSlot"></label></div>

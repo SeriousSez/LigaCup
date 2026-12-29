@@ -12,20 +12,22 @@ import { Accounts } from './core/accounts';
 import { AuthService } from './core/auth.service';
 import type { Strings } from './core/i18n/strings';
 import { I18nService } from './core/i18n/i18n.service';
+import { GuideButton, GuideLauncher } from './shared/guide-button';
 import { AdminGuide } from './shared/admin-guide';
 
 @Component({
   selector: 'app-root',
-  imports: [LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
+  imports: [GuideButton, LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
   template: `
     <a class="skip" href="#content" (click)="skip($event)">{{ t().brand.skip }}</a>
     @if (!workspace()) {
-    <header class="site-header" #header (focusout)="leaveHeader($event)">
+    <header data-guide-header class="site-header" #header (focusout)="leaveHeader($event)">
       <div class="container bar">
         <a routerLink="/" class="brand" aria-label="LIGA CUP">
           <img src="assets/liga-cup-logo.png" width="44" height="44" alt="" />
           <span class="wordmark">LIGA <i>CUP</i><small>{{ t().brand.football }}</small></span>
         </a>
+        <button appGuide (click)="open.set(false)"></button>
         <button appLanguage class="lang"></button>
         <button #toggle class="menu" type="button" aria-controls="site-nav" [attr.aria-expanded]="open()" (click)="open.set(!open())">
           <span aria-hidden="true">{{ open() ? '×' : '☰' }}</span> {{ t().brand.menu }}
@@ -60,7 +62,7 @@ import { AdminGuide } from './shared/admin-guide';
           {{ i18n.language()==='da'?'Træk samtykke til Google Maps tilbage':'Withdraw Google Maps consent' }}</button>}
     </div></footer>
     }
-    @if (showGuide()) { @defer (on immediate) { <app-admin-guide [spectator]="spectator()" [workspace]="workspace()" /> } }
+    @if (guides.trigger()) { @defer (on immediate) { <app-admin-guide /> } }
   `,
   styleUrl: './app.scss',
 })
@@ -74,9 +76,9 @@ export class App {
   protected readonly t = this.i18n.t;
   protected readonly open = signal(false);
   protected readonly registrationReturn = signal<{returnUrl:string}|null>(null);
-  protected readonly spectator = signal(false);
+
   protected readonly workspace = signal(false);
-  protected readonly showGuide = signal(false);
+  protected readonly guides = inject(GuideLauncher);
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
 
@@ -121,9 +123,7 @@ export class App {
         const path = event.urlAfterRedirects.split(/[?#]/)[0];
         this.registrationReturn.set(leaf.routeConfig?.path===':slug/registration' ? {returnUrl:event.urlAfterRedirects} : null);
         this.routePath.set(path);
-        this.spectator.set([':slug', 't/:publicId', ':slug/matches/:matchId'].includes(leaf.routeConfig?.path ?? ''));
         this.workspace.set(path.startsWith('/match-day/') || path === '/admin' || path.startsWith('/admin/'));
-        this.showGuide.set(!path.startsWith('/match-day/') && !page && !path.startsWith('/account') && !path.startsWith('/checkout/') && !path.startsWith('/payment') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
       });
   }
   protected skip(event: Event): void {

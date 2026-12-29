@@ -34,7 +34,7 @@ import { AdminSetup } from './admin-setup';
 @if (workspace.detail(); as data) {
         <section class="panel stack">
           <div class="spread">
-            <h3>{{ t().setup.teams }}</h3>
+            <h3 data-guide-target="sport-teams">{{ t().setup.teams }}</h3>
             @if (data.rosterCapacity; as places) {
               <div class="capacity" aria-live="polite">
                 <span>{{ tr('Optagne pladser','Occupied places') }} <strong>{{ places.occupied }}@if(places.limit !== null){ / {{ places.limit }}}</strong></span>
@@ -86,7 +86,7 @@ import { AdminSetup } from './admin-setup';
         </section>
         <section class="card stack roster-layout" [class.mobile-detail]="mobileDetail()">
         <div class="spread">
-          <h3>{{ tr('Deltagende hold','Participating teams') }} · {{ data.teams.length }}</h3>
+          <h3 data-guide-target="roster">{{ tr('Deltagende hold','Participating teams') }} · {{ data.teams.length }}</h3>
           @if(data.teams.length>=2){<a routerLink="../groups">{{ tr('Puljer og format','Groups and format') }} →</a>}
         </div>
         <aside class="team-directory">

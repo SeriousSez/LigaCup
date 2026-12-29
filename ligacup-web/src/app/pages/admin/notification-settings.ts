@@ -39,7 +39,7 @@ const labels:Record<string,[string,string]>={
   'Choose active, verified contacts for internal email. These settings leave public addresses and participant messages unchanged.')}}</p>
   @if(data();as d){
     <fieldset [disabled]="busy()" class="stack">
-    <div class="scope">
+    <div data-guide-target="mail-rules" class="scope">
     <label>{{tr('Gælder for','Applies to')}}<select [disabled]="dirty()" [ngModel]="rule.tournamentId" (ngModelChange)="reset($event)">
      <option [ngValue]="0">{{tr('Hele organisationen','Organization default')}}</option>
      @for(t of d.tournaments;track t.id){<option [ngValue]="t.id">{{t.name}}</option>}
@@ -74,7 +74,7 @@ const labels:Record<string,[string,string]>={
   @if(saved()){<p role="status">{{tr('Gemt','Saved')}}</p>}
  </section>
  <section class="panel stack">
-  <div class="bar"><h2>{{tr('Mailhistorik','Notification history')}}</h2>
+  <div data-guide-target="mail-history" class="bar"><h2>{{tr('Mailhistorik','Notification history')}}</h2>
    <button class="outlined" [disabled]="busy() || dirty()" (click)="load()">{{tr('Opdater','Refresh')}}</button></div>
   <p>{{tr('SMTP kan acceptere en mail, selvom den ikke når indbakken.','SMTP acceptance does not guarantee inbox delivery.')}}</p>
   @for(n of history();track n.id){

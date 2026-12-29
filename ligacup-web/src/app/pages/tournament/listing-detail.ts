@@ -32,7 +32,7 @@ import { environment } from '../../../environments/environment';
     @if (l.details) { <p class="prose">{{ l.details }}</p> }
   }
   @if(l.offerings.length){
-    <section class="entries"><h2>{{ c().offerings }}</h2>
+    <section data-guide-target="categories" class="entries"><h2>{{ c().offerings }}</h2>
       <div class="options">@for(o of l.offerings; track o.id){
         <article class="card"><span class="availability" [attr.data-state]="o.availability === 'Open' && o.availableToNewTeams === 1 ? 'Limited' : o.availability">
           {{ o.canWait ? cap().wait : o.availability === 'Unavailable' && !l.registrationEnabled ? (i.language()==='da'?'Onlinetilmelding ikke tilgængelig':'Online registration unavailable') : o.availability === 'Full' ? cap().full : o.availability !== 'Open' ? c()[o.availability] :

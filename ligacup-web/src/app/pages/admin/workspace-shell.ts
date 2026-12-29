@@ -3,6 +3,7 @@ import { enquiries } from '../../core/enquiries';
 import { environment } from '../../../environments/environment';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { ActionMenu } from '../../shared/action-menu';
+import { GuideButton } from '../../shared/guide-button';
 import { LanguageButton } from '../../shared/language-button';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { Confirmation } from '../../shared/confirmation';
@@ -20,14 +21,15 @@ import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
-  selector: 'app-workspace-shell', imports: [DatePipe,ActionMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
+  selector: 'app-workspace-shell', imports: [GuideButton, DatePipe,ActionMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
   encapsulation: ViewEncapsulation.None, styleUrl: './workspace.scss',
   template: `
     <div class="workspace-layout">
-      <header class="workbar">
+      <header data-guide-header class="workbar">
         <button class="menu-toggle" type="button" aria-controls="work-menu" [attr.aria-label]="t().brand.menu" [attr.aria-expanded]="drawerOpen()" (click)="drawer.showModal(); drawerOpen.set(true)"><fa-icon [icon]="icons.menu" /></button>
         <a routerLink="/admin" class="work-brand" aria-label="LIGA CUP"><img src="assets/liga-cup-logo.png" width="36" height="36" alt=""><b>LIGA <i>CUP</i></b></a>
         <span class="work-label">{{ t().workspace.workspace }}</span>
+        <button appGuide></button>
         <button appLanguage class="language"></button>
         <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ name() }}</span>
           <div class="stack"><strong>{{ name() }}</strong>

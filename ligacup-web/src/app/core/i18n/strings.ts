@@ -67,20 +67,11 @@ const workspaceEnglish = {
 };
 
 type AdminGuideKey =
-    | 'open' | 'close' | 'kicker' | 'title' | 'libraryTitle' | 'libraryText' | 'start' | 'restart' | 'completed' | 'allGuides'
-    | 'hintTitle' | 'hintText' | 'show' | 'dismiss' | 'back' | 'next' | 'done' | 'visitorGuides' | 'organizerGuides' | 'createTitle' | 'createText' | 'createNameTitle' | 'createNameText'
-    | 'createFormatTitle' | 'createFormatText' | 'createSubmitTitle' | 'createSubmitText' | 'setupTitle'
-    | 'setupText' | 'setupRulesTitle' | 'setupRulesText' | 'setupTeamsTitle' | 'setupTeamsText'
-    | 'setupFixturesTitle' | 'setupFixturesText' | 'liveTitle' | 'liveText' | 'livePickerTitle'
-    | 'livePickerText' | 'liveScoreTitle' | 'liveScoreText' | 'liveStatusTitle' | 'liveStatusText'
-    | 'matchTitle' | 'matchText' | 'matchScoreTitle' | 'matchScoreText' | 'matchEventsTitle' | 'matchEventsText' | 'matchDetailsTitle' | 'matchDetailsText'
-    | 'eventsTitle' | 'eventsText' | 'eventsPickerTitle' | 'eventsPickerText' | 'eventsFormTitle' | 'eventsFormText'
-    | 'squadsTitle' | 'squadsText' | 'squadsTabTitle' | 'squadsTabText' | 'squadsManageTitle' | 'squadsManageText'
-    | 'rulesTitle' | 'rulesText' | 'rulesBasicsTitle' | 'rulesBasicsText' | 'rulesClockTitle' | 'rulesClockText' | 'rulesTiebreakersTitle' | 'rulesTiebreakersText'
-    | 'scheduleTitle' | 'scheduleText' | 'scheduleTabTitle' | 'scheduleTabText' | 'scheduleGenerateTitle' | 'scheduleGenerateText' | 'scheduleEditTitle' | 'scheduleEditText'
-    | 'usersTitle' | 'usersText' | 'usersCreateTitle' | 'usersCreateText' | 'usersManageTitle' | 'usersManageText'
-    | 'connectivityTitle' | 'connectivityText' | 'connectivityStatusTitle' | 'connectivityStatusText' | 'connectivityUpdatesTitle' | 'connectivityUpdatesText'
-    | 'noKnockout' | 'noMatches' | 'noPlayerTracking' | 'organizerOnly' | 'adminOnly';
+    | 'libraryTitle' | 'start' | 'restart' | 'completed' | 'allGuides' | 'back' | 'next' | 'done' | 'close'
+    | 'organizer' | 'participant' | 'helper' | 'spectator' | 'recommended' | 'search' | 'empty' | 'steps'
+    | 'loading' | 'missing' | 'skip' | 'selectCup' | 'openPage' | 'selectMatch' | 'players' | 'closed'
+    | 'readOnly' | 'noMatches' | 'selectCategory' | 'publicCup' | 'duty' | 'finishEditing' | 'account' | 'openAdmin' | 'unavailable'
+    | 'restricted' | 'published' | 'noPitch';
 
 const organizationEnglish = {
     organization: 'Organization',
@@ -248,45 +239,6 @@ export interface Strings {
         clear: string;
         today: string;
         weekdays: string[];
-    };
-    guide: {
-        open: string;
-        close: string;
-        kicker: string;
-        title: string;
-        libraryTitle: string;
-        libraryText: string;
-        start: string;
-        overviewTitle: string;
-        overviewText: string;
-        fixturesTitle: string;
-        fixturesText: string;
-        knockoutTitle: string;
-        knockoutText: string;
-        skip: string;
-        back: string;
-        next: string;
-        done: string;
-        headerTitle: string;
-        headerText: string;
-        statusTitle: string;
-        statusText: string;
-        tabsTitle: string;
-        tabsText: string;
-        tableTitle: string;
-        tableText: string;
-        fixturesTabsTitle: string;
-        fixturesTabsText: string;
-        fixturesListTitle: string;
-        fixturesListText: string;
-        fixturesMatchTitle: string;
-        fixturesMatchText: string;
-        knockoutTabsTitle: string;
-        knockoutTabsText: string;
-        knockoutBracketTitle: string;
-        knockoutBracketText: string;
-        knockoutMatchTitle: string;
-        knockoutMatchText: string;
     };
     adminGuide: Record<AdminGuideKey, string>;
     home: {
@@ -849,76 +801,22 @@ export const danish: Strings = {
         today: 'I dag',
         weekdays: ['M', 'T', 'O', 'T', 'F', 'L', 'S'],
     },
-    guide: {
-        open: 'Åbn guide',
-        close: 'Luk guide',
-        kicker: 'LIGA CUP guide',
-        title: 'Sådan følger du stævnet',
-        libraryTitle: 'Hvad vil du vide?',
-        libraryText: 'Vælg en kort guide, og gå gennem funktionerne trin for trin.',
-        start: 'Start guide',
-        overviewTitle: 'Kom godt i gang',
-        overviewText: 'Lær det vigtigste om stævnets side og stillingen.',
-        fixturesTitle: 'Kampe og resultater',
-        fixturesText: 'Se kampprogrammet og følg resultaterne efterhånden som de kommer.',
-        knockoutTitle: 'Slutspillet',
-        knockoutText: 'Få overblik over knockoutkampe og vejen mod finalen.',
-        skip: 'Luk',
-        back: 'Tilbage',
-        next: 'Næste',
-        done: 'Færdig',
-        headerTitle: 'Stævnets overblik',
-        headerText: 'Her kan du se sæsonen, antal hold og hvilken stævneform der bruges.',
-        statusTitle: 'Live-status',
-        statusText: 'Den grønne status viser, om siden modtager liveopdateringer fra stævnet.',
-        tabsTitle: 'Skift visning',
-        tabsText: 'Brug fanerne til at skifte mellem stilling, kampe, resultater og slutspil.',
-        tableTitle: 'Læs stillingen',
-        tableText: 'Tabellen opdateres automatisk med kampe, point, mål og form, når resultater registreres.',
-        fixturesTabsTitle: 'Find kampprogrammet',
-        fixturesTabsText: 'Åbn fanen Kampe og resultater for at se hele stævnets kampprogram.',
-        fixturesListTitle: 'Se spillerunderne',
-        fixturesListText: 'Kampene er samlet efter spillerunde, så du hurtigt kan finde den rigtige dag.',
-        fixturesMatchTitle: 'Følg en kamp',
-        fixturesMatchText: 'På kampkortet kan du se resultat, status og registrerede hændelser.',
-        knockoutTabsTitle: 'Åbn slutspillet',
-        knockoutTabsText: 'Når der er slutspilskampe, vises fanen Slutspil ved siden af de andre visninger.',
-        knockoutBracketTitle: 'Læs slutspilsskemaet',
-        knockoutBracketText: 'Skemaet viser vejen fra de første knockoutkampe til finalen.',
-        knockoutMatchTitle: 'Se knockoutkampen',
-        knockoutMatchText: 'Kampkortet viser hold, resultat og status for hver kamp i slutspillet.',
-    },
     adminGuide: {
-        open: 'Åbn guide', close: 'Luk guide', kicker: 'LIGA CUP guide', title: 'Kom godt i gang',
-        libraryTitle: 'Hvad vil du vide?', libraryText: 'Vælg en kort guide til de vigtigste funktioner i LIGA CUP.', visitorGuides: 'Tilskuerguides', organizerGuides: 'Arrangørguides', start: 'Start guide', restart: 'Start igen', completed: 'Gennemført', allGuides: 'Alle guider', hintTitle: 'Ny til LIGA CUP?', hintText: 'Se en kort guide til de vigtigste funktioner.', show: 'Vis guide', dismiss: 'Luk guide', back: 'Tilbage', next: 'Næste', done: 'Færdig', noKnockout: 'Ingen af dine stævner har et slutspil endnu.',
-        createTitle: 'Opret stævne', createText: 'Opret et nyt stævne fra administrationsforsiden.', createNameTitle: 'Giv stævnet et navn', createNameText: 'Skriv stævnets navn og vælg sæsonen, så den er let at finde.', createFormatTitle: 'Vælg format', createFormatText: 'Vælg liga, puljer eller knockout efter det stævne, du vil afvikle.', createSubmitTitle: 'Opret stævnet', createSubmitText: 'Tryk på Opret for at gemme stævnet og åbne det i administrationen.',
-        setupTitle: 'Konfigurer stævne', setupText: 'Tilføj hold, puljer og regler, før kampene spilles.', setupRulesTitle: 'Start med reglerne', setupRulesText: 'Vælg format, point, tiebreakere og eventuelt kampur.', setupTeamsTitle: 'Tilføj hold og puljer', setupTeamsText: 'Opret puljer og tilføj hold med navn og forkortelse.', setupFixturesTitle: 'Generer kampprogrammet', setupFixturesText: 'Når holdene er klar, genererer du puljekampe og eventuelt slutspil.',
-        liveTitle: 'Opdater live-resultater', liveText: 'Brug livekonsollen under kampene.', livePickerTitle: 'Vælg kampen', livePickerText: 'Vælg den kamp, du vil styre, fra kampvælgeren.', liveScoreTitle: 'Opdater stillingen', liveScoreText: 'Brug plus- og minusknapperne til at registrere mål for hvert hold.', liveStatusTitle: 'Styr kampens status', liveStatusText: 'Start kampen, sæt den på pause eller afslut den, når dommeren fløjter.',
-        matchTitle: 'Følg en livekamp', matchText: 'Se resultat, kampur, hændelser og praktiske oplysninger på kampens egen side.',
-        matchScoreTitle: 'Følg resultatet', matchScoreText: 'Resultat, kampstatus og kampur opdateres automatisk, mens kampen spilles.',
-        matchEventsTitle: 'Se kampens hændelser', matchEventsText: 'Mål, kort, assists og udskiftninger vises her, så snart arrangøren registrerer dem.',
-        matchDetailsTitle: 'Find kampoplysninger', matchDetailsText: 'Her finder du kampstart, bane, spillested og eventuelle noter.',
-        eventsTitle: 'Registrer kamphændelser', eventsText: 'Registrer målscorere, kort, assists og udskiftninger under kampen.',
-        eventsPickerTitle: 'Vælg den rigtige kamp', eventsPickerText: 'Start med at vælge kampen, som hændelsen hører til.',
-        eventsFormTitle: 'Tilføj en hændelse', eventsFormText: 'Vælg hold, spiller, hændelsestype og minut. Resultatet opdateres automatisk ved mål.',
-        squadsTitle: 'Opbyg spillertrupper', squadsText: 'Tilføj spillernavne og trøjenumre til stævnets hold.',
-        squadsTabTitle: 'Åbn spillertrupper', squadsTabText: 'Fanen vises, når spillerregistrering er slået til for stævnet.',
-        squadsManageTitle: 'Administrer spillerne', squadsManageText: 'Tilføj eller fjern spillere for hvert hold efter den valgte registreringsform.',
-        rulesTitle: 'Konfigurer stævneregler', rulesText: 'Tilpas format, point, kampur og rækkefølgen af tiebreakere.',
-        rulesBasicsTitle: 'Vælg grundreglerne', rulesBasicsText: 'Indstil stævneformat, point, antal runder, oprykning og spillerregistrering.',
-        rulesClockTitle: 'Indstil kampuret', rulesClockText: 'Vælg perioder, spilletid, pauser, kampinterval og tillægstid.',
-        rulesTiebreakersTitle: 'Prioriter tiebreakere', rulesTiebreakersText: 'Rækkefølgen bestemmer, hvordan hold med lige mange point placeres.',
-        scheduleTitle: 'Administrer kampprogrammet', scheduleText: 'Generer kampe og tilpas hold, kampstart og bane.',
-        scheduleTabTitle: 'Åbn kampprogrammet', scheduleTabText: 'Her genererer og redigerer du stævnets kampe.',
-        scheduleGenerateTitle: 'Generer kampe', scheduleGenerateText: 'Vælg puljespil eller slutspil. Brug kun Erstat eksisterende, når det nuværende program må overskrives.',
-        scheduleEditTitle: 'Tilpas tidsplanen', scheduleEditText: 'Rediger hold, kampstart, bane og eventuelt spillested for hver kamp, og gem ændringerne enkeltvis.',
-        usersTitle: 'Administrer brugere', usersText: 'Opret brugere og styr deres adgang til administrationen.',
-        usersCreateTitle: 'Opret en bruger', usersCreateText: 'Angiv brugernavn, adgangskode og rolle. Redaktører kan afvikle kampe, mens administratorer også kan styre brugere.',
-        usersManageTitle: 'Vedligehold adgang', usersManageText: 'Skift rolle, deaktiver konti, nulstil adgangskoder eller fjern brugere.',
-        connectivityTitle: 'Forstå liveforbindelsen', connectivityText: 'Se, hvordan live-status og automatiske opdateringer fungerer for tilskuere.',
-        connectivityStatusTitle: 'Kontrollér forbindelsen', connectivityStatusText: 'Statusmærket viser, om siden modtager liveopdateringer. Siden forbinder automatisk igen efter en afbrydelse.',
-        connectivityUpdatesTitle: 'Følg opdateringerne', connectivityUpdatesText: 'Resultater, status og hændelser ændres automatisk uden at genindlæse siden.',
-        noMatches: 'Opret et kampprogram først.', noPlayerTracking: 'Kræver et stævne med spillerregistrering.', organizerOnly: 'Kræver adgang som arrangør.', adminOnly: 'Kræver administratoradgang.',
+        libraryTitle: 'Hjælp og vejledninger', start: 'Start', restart: 'Start igen', completed: 'Gennemført',
+        allGuides: 'Alle guider', back: 'Tilbage', next: 'Næste', done: 'Færdig', close: 'Luk guide', skip: 'Spring over',
+        organizer: 'Arrangør', participant: 'Deltager', helper: 'Dommer og hjælper', spectator: 'Tilskuer',
+        recommended: 'På denne side', search: 'Søg i vejledninger', empty: 'Ingen vejledninger fundet. Prøv et andet ord.',
+        steps: 'trin', loading: 'Henter visningen…', missing: 'Dette trin er ikke tilgængeligt her. Kontrollér valget eller prøv igen, når siden er klar.',
+        selectCup: 'Vælg først et stævne under Stævner i administrationen.', openPage: 'Åbn først den relevante side',
+        selectMatch: 'Åbn først en kamp i kampprogrammet.', players: 'Kræver spillerregistrering og et hold. Vælg holdet på mobilen.',
+        closed: 'Kampstyringen er lukket for dette stævne.', readOnly: 'Afsluttede kampe kan kun læses af hjælpere. Bed arrangøren om rettelser.',
+        noMatches: 'Kræver et kampprogram i den valgte turnering.', selectCategory: 'Vælg en række med denne visning, og åbn guiden igen.',
+        publicCup: 'Åbn en offentlig stævneside fra stævneoversigten.', duty: 'Åbn en tildelt kamp i Mine kampe. Spørg arrangøren, hvis opgaven mangler.',
+        openAdmin: 'Åbn administrationen for at starte denne vejledning.',
+        unavailable: 'Der er ingen vejledninger til dette trin. Prøv igen, når siden er indlæst, eller åbn hjælpen fra din oversigt.',
+        finishEditing: 'Afslut først det, du er i gang med. Åbn derefter vejledningen på den relevante side.',
+        account: 'Åbn Min konto for at følge denne guide.', restricted: 'Adgangen er ændret. Åbn vejledningerne igen.',
+        published: 'Udgiv stævnet, før du deler den offentlige QR-kode.', noPitch: 'Vælg et spillested med aktive baner.',
     },
     home: {
         tagline:
@@ -1346,76 +1244,22 @@ export const english: Strings = {
         today: 'Today',
         weekdays: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     },
-    guide: {
-        open: 'Open guide',
-        close: 'Close guide',
-        kicker: 'LIGA CUP guide',
-        title: 'Following a tournament',
-        libraryTitle: 'What would you like to explore?',
-        libraryText: 'Choose a short guide and walk through the features step by step.',
-        start: 'Start guide',
-        overviewTitle: 'Getting started',
-        overviewText: 'Learn the essentials of the tournament page and table.',
-        fixturesTitle: 'Fixtures and results',
-        fixturesText: 'Find the schedule and follow results as they arrive.',
-        knockoutTitle: 'The knockout stage',
-        knockoutText: 'Understand the bracket and the route to the final.',
-        skip: 'Close',
-        back: 'Back',
-        next: 'Next',
-        done: 'Done',
-        headerTitle: 'Tournament overview',
-        headerText: 'See the season, number of teams and tournament format at a glance.',
-        statusTitle: 'Live status',
-        statusText: 'The status badge shows whether this page is receiving live tournament updates.',
-        tabsTitle: 'Change views',
-        tabsText: 'Use the tabs to switch between the table, fixtures, results and knockout bracket.',
-        tableTitle: 'Read the table',
-        tableText: 'The table updates automatically with matches, points, goals and form as results are recorded.',
-        fixturesTabsTitle: 'Find the fixtures',
-        fixturesTabsText: 'Open Fixtures & results to see the tournament schedule.',
-        fixturesListTitle: 'Browse matchdays',
-        fixturesListText: 'Matches are grouped by matchday so you can quickly find the right date.',
-        fixturesMatchTitle: 'Follow a match',
-        fixturesMatchText: 'The match card shows its result, status and recorded events.',
-        knockoutTabsTitle: 'Open the knockout stage',
-        knockoutTabsText: 'When knockout matches exist, the Knockout tab appears beside the other views.',
-        knockoutBracketTitle: 'Read the bracket',
-        knockoutBracketText: 'The bracket shows the route from the first knockout ties to the final.',
-        knockoutMatchTitle: 'View a knockout match',
-        knockoutMatchText: 'Each match card shows the teams, result and status for a knockout tie.',
-    },
     adminGuide: {
-        open: 'Open guide', close: 'Close guide', kicker: 'LIGA CUP guide', title: 'Getting started',
-        libraryTitle: 'What would you like to explore?', libraryText: 'Choose a short guide to the most important LIGA CUP features.', visitorGuides: 'Visitor guides', organizerGuides: 'Organiser guides', start: 'Start guide', restart: 'Restart guide', completed: 'Completed', allGuides: 'All guides', hintTitle: 'New to LIGA CUP?', hintText: 'Take a short tour of the most important features.', show: 'Show me', dismiss: 'Dismiss guide', back: 'Back', next: 'Next', done: 'Done', noKnockout: 'None of your tournaments have a knockout stage yet.',
-        createTitle: 'Create a tournament', createText: 'Create a new tournament from the admin home.', createNameTitle: 'Name the tournament', createNameText: 'Enter the tournament name and season so it is easy to find.', createFormatTitle: 'Choose the format', createFormatText: 'Choose league, groups or knockout for the tournament you want to run.', createSubmitTitle: 'Create the tournament', createSubmitText: 'Press Create to save the tournament and open it in admin.',
-        setupTitle: 'Set up the tournament', setupText: 'Add teams, groups and rules before matches are played.', setupRulesTitle: 'Start with the rules', setupRulesText: 'Choose the format, points, tiebreakers and optional match clock.', setupTeamsTitle: 'Add teams and groups', setupTeamsText: 'Create groups and add teams with a name and short name.', setupFixturesTitle: 'Generate fixtures', setupFixturesText: 'When teams are ready, generate group fixtures and optionally the knockout stage.',
-        liveTitle: 'Update live results', liveText: 'Use the live console during matches.', livePickerTitle: 'Choose the match', livePickerText: 'Select the match you want to control from the match picker.', liveScoreTitle: 'Update the score', liveScoreText: 'Use the plus and minus buttons to record goals for each team.', liveStatusTitle: 'Control match status', liveStatusText: 'Start, pause or finish the match as the referee calls it.',
-        matchTitle: 'Follow a live match', matchText: 'See the score, clock, events and practical details on the dedicated match page.',
-        matchScoreTitle: 'Follow the score', matchScoreText: 'The score, match status and clock update automatically while the match is played.',
-        matchEventsTitle: 'Read the match events', matchEventsText: 'Goals, cards, assists and substitutions appear here as soon as the organiser records them.',
-        matchDetailsTitle: 'Find match information', matchDetailsText: 'Kickoff, pitch, venue and any match notes are shown here.',
-        eventsTitle: 'Record match events', eventsText: 'Record goalscorers, cards, assists and substitutions during a match.',
-        eventsPickerTitle: 'Choose the right match', eventsPickerText: 'Start by selecting the match that the event belongs to.',
-        eventsFormTitle: 'Add an event', eventsFormText: 'Choose the team, player, event type and minute. Goals update the score automatically.',
-        squadsTitle: 'Build squads', squadsText: 'Add player names and shirt numbers to the tournament teams.',
-        squadsTabTitle: 'Open squads', squadsTabText: 'This tab is available when player tracking is enabled for the tournament.',
-        squadsManageTitle: 'Manage players', squadsManageText: 'Add or remove players for each team using the configured registration mode.',
-        rulesTitle: 'Configure tournament rules', rulesText: 'Adjust the format, points, match clock and tiebreaker order.',
-        rulesBasicsTitle: 'Choose the basic rules', rulesBasicsText: 'Set the tournament format, points, rounds, advancement and player tracking.',
-        rulesClockTitle: 'Configure the match clock', rulesClockText: 'Choose periods, playing time, breaks, match intervals and added time.',
-        rulesTiebreakersTitle: 'Prioritise tiebreakers', rulesTiebreakersText: 'The order determines how teams level on points are ranked.',
-        scheduleTitle: 'Manage the schedule', scheduleText: 'Generate fixtures and adjust teams, kickoff times and pitches.',
-        scheduleTabTitle: 'Open the schedule', scheduleTabText: 'Generate and edit the tournament fixtures here.',
-        scheduleGenerateTitle: 'Generate fixtures', scheduleGenerateText: 'Choose group or knockout fixtures. Use Replace existing only when the current schedule may be overwritten.',
-        scheduleEditTitle: 'Adjust the schedule', scheduleEditText: 'Edit teams, kickoff, pitch and an optional location override for each match, then save each change individually.',
-        usersTitle: 'Manage users', usersText: 'Create users and control their access to administration.',
-        usersCreateTitle: 'Create a user', usersCreateText: 'Set a username, password and role. Editors can run matches, while administrators can also manage users.',
-        usersManageTitle: 'Maintain access', usersManageText: 'Change roles, deactivate accounts, reset passwords or remove users.',
-        connectivityTitle: 'Understand live connectivity', connectivityText: 'See how live status and automatic updates work for visitors.',
-        connectivityStatusTitle: 'Check the connection', connectivityStatusText: 'The status badge shows whether live updates are arriving. The page reconnects automatically after an interruption.',
-        connectivityUpdatesTitle: 'Follow the updates', connectivityUpdatesText: 'Scores, status and events change automatically without reloading the page.',
-        noMatches: 'Create a fixture schedule first.', noPlayerTracking: 'Requires a tournament with player tracking.', organizerOnly: 'Requires organiser access.', adminOnly: 'Requires administrator access.',
+        libraryTitle: 'Help and guides', start: 'Start', restart: 'Restart', completed: 'Completed',
+        allGuides: 'All guides', back: 'Back', next: 'Next', done: 'Done', close: 'Close guide', skip: 'Skip',
+        organizer: 'Organizer', participant: 'Participant', helper: 'Referee and helper', spectator: 'Spectator',
+        recommended: 'On this page', search: 'Search guides', empty: 'No guides found. Try another word.',
+        steps: 'steps', loading: 'Loading view…', missing: 'This step is unavailable here. Check your selection or try again when the page is ready.',
+        selectCup: 'Choose a tournament under Tournaments in administration first.', openPage: 'Open the relevant page first',
+        selectMatch: 'Open a match in the schedule first.', players: 'Requires player tracking and a team. On mobile, select the team first.',
+        closed: 'Match controls are closed for this tournament.', readOnly: 'Finished matches are read-only for helpers. Ask the organizer for corrections.',
+        noMatches: 'Requires fixtures in the selected competition.', selectCategory: 'Choose a category with this view and reopen the guide.',
+        publicCup: 'Open a public tournament from the directory.', duty: 'Open an assigned fixture in My matches. Ask the organizer about missing assignments.',
+        openAdmin: 'Open administration to start this guide.',
+        unavailable: 'No guides are available at this step. Try again after the page loads or open help from your overview.',
+        finishEditing: 'Finish your current task first. Then open the guide on the relevant page.',
+        account: 'Open My account to follow this guide.', restricted: 'Access has changed. Reopen Help and guides.',
+        published: 'Publish the tournament before sharing its public QR code.', noPitch: 'Choose a venue with active pitches.',
     },
     home: {
         tagline:

@@ -4,7 +4,7 @@
   </p>
 }
 @if(policy();as current){
-  <section class="panel confirmation-settings">
+  <section [attr.data-guide-editing]="afterPayment!==current.afterPayment ? true : null" data-guide-target="confirmation" class="panel confirmation-settings">
     <h2>{{tr('Bekræftelse af tilmeldinger','Registration confirmation')}}</h2>
     <p>{{tr('Gælder kun dette stævne.','Applies only to this tournament.')}}</p>
     <fieldset [disabled]="busy()">
@@ -20,7 +20,7 @@
   </section>
 }
 @if(configs().length){
-  <section class="panel payment-settings">
+  <section data-guide-target="payment-settings" class="panel payment-settings">
     <h2>{{tr('Betaling','Payment')}}</h2>
     <p>{{tr('Disse betalingsindstillinger gælder for hele organisationen.','These payment settings apply to the entire organization.')}} <strong>{{organization.name}}</strong></p>
     @for(item of configs();track item.provider){

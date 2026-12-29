@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LiveService } from '../../core/live.service';
 import { MatchEventType, MatchStage, MatchStatus } from '../../core/models';
+import { GuideButton } from '../../shared/guide-button';
 import { LanguageButton } from '../../shared/language-button';
 
 interface Game {
@@ -35,7 +36,7 @@ const empty:Position={cup:0,match:0,pitch:'',filter:0};
 const repeatGuardMs=450;
 
 @Component({
-  selector:'app-day', imports:[FormsModule,DatePipe,RouterLink,LanguageButton],providers:[LiveService],
+  selector:'app-day', imports:[GuideButton,FormsModule,DatePipe,RouterLink,LanguageButton],providers:[LiveService],
   templateUrl:'./day.html', styleUrl:'./day.scss'
 })
 export class Day {

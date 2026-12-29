@@ -26,7 +26,7 @@ import { TournamentList } from './tournament-list';
       </div>
     </section>
     <section class="calendar">
-      <div class="section-title"><h2>{{ t().brand.upcoming }}</h2>
+      <div data-guide-target="calendar" class="section-title"><h2>{{ t().brand.upcoming }}</h2>
         <a routerLink="/staevner/oversigt">{{ t().brand.all }} <span aria-hidden="true">→</span></a>
       </div>
       <app-tournament-list [upcoming]="true" />

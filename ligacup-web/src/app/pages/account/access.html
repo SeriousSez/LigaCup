@@ -1,6 +1,6 @@
 <div class="access stack">
   @if(action==='signup'){
-    <app-wizard-steps [current]="step()" [steps]="steps()" [label]="labels()[0]" [completeLabel]="a.i.t().commercial.complete" (selected)="go($event)"/>
+    <app-wizard-steps data-guide-target="signup" [current]="step()" [steps]="steps()" [label]="labels()[0]" [completeLabel]="a.i.t().commercial.complete" (selected)="go($event)"/>
   }
   <section class="card">
     <div class="banner">

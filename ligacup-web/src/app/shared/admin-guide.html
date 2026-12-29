@@ -1,0 +1,61 @@
+<dialog #dialog class="guide-dialog" [class.guide-library]="!guide()" [class.has-target]="!!targetRect()"
+        aria-labelledby="guide-title" [style.top.px]="dialogPosition()?.top" [style.left.px]="dialogPosition()?.left"
+        [class.positioned]="!!dialogPosition()" (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); close()" (cancel)="$event.preventDefault(); close()">
+  @if (targetRect(); as target) {
+    <div class="guide-spotlight" aria-hidden="true" [style.top.px]="target.top" [style.left.px]="target.left"
+         [style.width.px]="target.width" [style.height.px]="target.height"></div>
+  }
+  <header>
+    <h2 id="guide-title">{{ guide()?.title ?? t().libraryTitle }}</h2>
+    <button class="language" type="button" [attr.aria-label]="i.t().nav.languageLabel" (click)="i.toggle()">{{ i.language() === 'da' ? 'EN' : 'DA' }}</button>
+    <button class="guide-close" type="button" [attr.aria-label]="t().close" (click)="close()">×</button>
+  </header>
+  @if (!guide()) {
+    <input autofocus type="search" [attr.aria-label]="t().search" [placeholder]="t().search" [value]="search()"
+           (input)="search.set($any($event.target).value)" />
+    <div class="guide-list">
+      @if (finished()) { <p class="guide-kicker">{{ t().readOnly }}</p> }
+      @for (group of groups(); track group.label) {
+        <section>
+          <h3 class="guide-kicker"><fa-icon [icon]="group.icon" aria-hidden="true" /> {{ group.label }}</h3>
+          @for (g of group.cards; track g.id) {
+            <article class="guide-card" [attr.data-guide]="g.id">
+              <div>
+                <h4>{{g.title}}</h4>
+                <p>{{g.text}}</p>
+                @if (isGuideCompleted(g)) { <span class="guide-complete">✓ {{t().completed}}</span> }
+                @if (reason(g); as reason) { <p class="reason">{{ reason }}</p> }
+              </div>
+              <button type="button" class="primary compact guide-primary" [disabled]="!!reason(g)"
+                      [attr.aria-label]="(isGuideCompleted(g) ? t().restart : t().start) + ' · ' + g.title" (click)="startGuide(g)">
+                {{ isGuideCompleted(g) ? t().restart : t().start }}
+              </button>
+            </article>
+          }
+        </section>
+      } @empty { <p role="status">{{ emptyMessage() }}</p> }
+    </div>
+  } @else if (currentStep(); as current) {
+    <div class="guide-progress" aria-hidden="true">
+      @for (item of currentSteps(); track item.id; let index = $index) {
+        <span [class.active]="index === step()" [class.complete]="index < step()"></span>
+      }
+    </div>
+    <div class="guide-body" aria-live="polite" aria-atomic="true" [attr.data-step]="current.id" [attr.aria-busy]="loading()">
+      @if (loading()) { <p>{{t().loading}}</p> }
+      @else {
+        <h3><span class="guide-step">{{ step()+1 }} / {{ currentSteps().length }}</span> {{ current.title }}</h3>
+        <p>{{ missing() ? notice() : current.text }}</p>
+      }
+    </div>
+    <footer>
+      <button class="neutral compact" type="button" (click)="openLibrary()">{{ t().allGuides }}</button>
+      @if (step() > 0) { <button class="neutral compact previous" type="button" (click)="previous()">{{ t().back }}</button> }
+      @if (!missing() || current.optional) {
+        <button type="button" class="primary compact guide-primary" [disabled]="loading()" (click)="next()">
+          {{missing() ? t().skip : step() === currentSteps().length-1 ? t().done : t().next}}
+        </button>
+      }
+    </footer>
+  }
+</dialog>
