@@ -424,8 +424,17 @@ def review(pw, password, site):
             for n,name in enumerate(['Fjordby Lime','Fjordby Rød','Fjordby Gul']):
                 if n:
                     button('Tilføj et hold').click()
-                    choose(fields.last.locator('app-select').last,'U9')
-                choose(fields.last.locator('app-select').first,name)
+                # The previous row is still last until Angular mounts the new one.
+                expect(fields).to_have_count(n+1)
+                row=fields.nth(n)
+                selectors=row.locator('app-select')
+                expect(selectors).to_have_count(2)
+                if n:
+                    choose(selectors.last,'U9')
+                expect(selectors.last.locator('.trigger')).to_contain_text('U9')
+                choose(selectors.first,name)
+                expect(row.locator('legend')).to_contain_text(name)
+                expect(selectors.last.locator('.trigger')).to_contain_text('U9')
             button('Fortsæt').click()
             button('Gennemse tilmelding').click()
             expect(button('Send tilmelding')).to_be_disabled()

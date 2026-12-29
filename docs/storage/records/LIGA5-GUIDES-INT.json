@@ -1,0 +1,930 @@
+{
+  "milestone": "LIGA5-GUIDES-INT",
+  "owner": "LigaCup project owner",
+  "state": "pending",
+  "accepted_on": null,
+  "baseline_bytes": 18006291677,
+  "summary": "docs/reviews/LIGA5-GUIDES-INT.md",
+  "gallery": null,
+  "no_gallery_reason": "No hosted installation yet. Keep the approved previous local gallery and three private local previews separate until hosted evidence is available.",
+  "revision": "4faf70ab2457cec0440e62a082161f6c7b6e0f25",
+  "outputs": [
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Loopback test API diagnostic log, keep private",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/cases.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Ordered semantic steps, language and viewport for 84 local guide runs",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/development",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Candidate development files for the local Edge journeys",
+      "dependencies": [
+        "Angular workspace",
+        "Browser regression"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/local-checks",
+      "kind": "screens",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Three fictional local sequence and focus previews for developer review only",
+      "dependencies": [
+        "Awaiting hosted evidence and owner acceptance"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/angular.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for angular",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/backend.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for backend",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/chrome-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Unselected third category before strengthening browser row assertions",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/dev-layout.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for dev-layout",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/dev.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for dev",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/diagnostic-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Browser timeout during concurrent validation of diagnostic-5-accounts",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/final-angular.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for final-angular",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/final-prod.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for final-prod",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/isolated-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Unresponsive browser failure capture and driver exit for the local participant journey",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/LigaCupContext.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for LigaCupContext",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/migration.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for migration",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/mixed-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Unselected third category before strengthening browser row assertions",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/MySqlLigaCupContext.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for MySqlLigaCupContext",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for package",
+      "dependencies": [
+        "Local archive verification",
+        "Disposable recovery validation"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/patient-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Unresponsive browser failure capture and driver exit for the local participant journey",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/people.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Mobile visibility defect reproduced before fix",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/preview.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for preview",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/prod.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for prod",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for queue",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/rehearsal.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for rehearsal",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local validation transcript for release",
+      "dependencies": [
+        "Local archive verification",
+        "Disposable recovery validation"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/rerun-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Browser timeout during concurrent validation of rerun-5-accounts",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/rerun-5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for rerun-5-r2b",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/rerun-5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for rerun-5b",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/rerun-5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for rerun-5c-r1",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/rerun-6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for rerun-6b3",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/single-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Extra network-idle wait conflicted with intentionally held team response. Removed that harness wait.",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5-accounts.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Unselected third category before strengthening browser row assertions",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-5-discovery",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5-r2b.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Browser timeout during concurrent validation of suite-5-r2b",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-5-verification",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-5a",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5b.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Browser timeout during concurrent validation of suite-5b",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5c-r1.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Browser timeout during concurrent validation of suite-5c-r1",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-5c",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-6a",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-6b1",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-6b2",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-6b3.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Browser timeout during concurrent validation of suite-6b3",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-6c",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-6e",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-8",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/suite-9.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for suite-9",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/tours.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Mobile visibility defect reproduced before fix",
+      "dependencies": [
+        "Retain original failure and rerun evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-28",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/tree.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Offline npm tree validation",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/log/verified-5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local regression results for verified-5-accounts",
+      "dependencies": [
+        "Local guide review",
+        "Regression reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/accounts.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Participant test page load harness, interrupted while capturing failure",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/check.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Preparation for blocked protected staging evidence verification, never validated",
+      "dependencies": [
+        "Prior review dependencies",
+        "Protected authorization and operational review"
+      ],
+      "event": "validated",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/chrome.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Verify account registration and mixed allocations in Chrome after Angular bootstraps",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/local-manifest.json",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Checksums, identity and migration evidence for transient coordinated package",
+      "dependencies": [
+        "Local packaging evidence",
+        "Prior release receipt",
+        "Hosted integration review"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/mixed.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Verify the three distinct managed team selections and mixed allocations",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/package.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local planner, bundle, cache and disposable recovery test harness",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/participant.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Diagnose participant login timeout without a failure screenshot",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/plan.json",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Prior-receipt local planner decision",
+      "dependencies": [
+        "Local packaging evidence",
+        "Prior release receipt",
+        "Hosted integration review"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/recheck.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Repeat isolated browser cases after Angular startup",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/regress.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Direct existing browser suites to common builds and disposable capture paths",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/ops/runaccount.py",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Investigate browser readiness in a synthetic participant journey",
+      "dependencies": [
+        "Prior review dependencies",
+        "Developer validation and reproducibility"
+      ],
+      "event": "validated",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    },
+    {
+      "path": "artifacts/transient/LIGA5-GUIDES-INT/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Optimized Angular assets for coordinated archive verification",
+      "dependencies": [
+        "Angular workspace",
+        "Local package integrity"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "hold": true,
+      "superseded": false
+    }
+  ]
+}

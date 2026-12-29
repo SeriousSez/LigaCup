@@ -1,8 +1,10 @@
 # Product backlog
 
-## LIGA5-GUIDES · Local review pending
+## LIGA5-GUIDES-INT · Protected integration pending
 
-[Review the guides](reviews/LIGA5-GUIDES.md) and [try the organizer sequence](staging-participants.md#liga5-guides). The accepted staging release remains LIGA9-INT. Owner review comes first. LIGA5-GUIDES-INT follows approval and includes change-aware packaging, protected integration and hosted acceptance with the owner's brother. Then return to production qualification. Keep existing commercial and sporting scope.
+[Review status](reviews/LIGA5-GUIDES-INT.md) · [Danish and English walkthrough](staging-participants.md#liga5-guides). Keep the optional 12-lesson organizer sequence and existing guide catalogue together. Verify the installed pair, maintenance window, release evidence, enrolled roles and owner-created data before hosted acceptance. The owner and brother decide practical acceptance themselves.
+
+After acceptance resume production qualification. Engineering can prepare match-day incident and recovery drills, device and capacity testing, monitoring, email deliverability review and payment reconciliation checks. The owner and brother lead the full rehearsal on physical phones, including printed QR scans, outdoor readability, network interruptions and screen locking. The brother supplies approved media, testimonials, CVR and business details. Merchant approval, provider and webhook tests, capture and refund policy, business mail, independent scheduling and legal sign-off remain separate gates. No production activation is implied.
 
 Each user-facing milestone must complete the [guide maintenance checklist](interactive-guides.md), update affected DA/EN lessons and rerun their role and browser checks before acceptance.
 

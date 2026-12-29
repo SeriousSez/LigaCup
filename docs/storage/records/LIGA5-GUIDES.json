@@ -1,8 +1,8 @@
 {
   "milestone": "LIGA5-GUIDES",
   "owner": "LigaCup project owner",
-  "state": "pending",
-  "accepted_on": null,
+  "state": "accepted",
+  "accepted_on": "2026-12-29",
   "baseline_bytes": 17994355894,
   "summary": "docs/reviews/LIGA5-GUIDES.md",
   "gallery": "docs/reviews/LIGA5-GUIDES-gallery/index.html",
@@ -36,7 +36,7 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA5-GUIDES/angular.log",
@@ -51,7 +51,7 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA5-GUIDES/backend.log",
@@ -213,8 +213,8 @@
         "Browser regression"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
       "hold": true,
       "superseded": false
     },
@@ -231,7 +231,7 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA5-GUIDES/final-dev.log",
@@ -246,7 +246,7 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA5-GUIDES/final-suite-5-discovery.log",
@@ -426,7 +426,7 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA5-GUIDES/final.py",
@@ -648,7 +648,7 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     },
     {
       "path": "artifacts/transient/LIGA5-GUIDES/production",
@@ -660,8 +660,8 @@
         "Local package integrity"
       ],
       "event": "accepted",
-      "event_on": null,
-      "expires": null,
+      "event_on": "2026-12-29",
+      "expires": "2027-01-05",
       "hold": true,
       "superseded": false
     },
@@ -1173,7 +1173,8 @@
       "event_on": "2026-12-29",
       "expires": "2027-01-05",
       "hold": true,
-      "superseded": false
+      "superseded": true
     }
-  ]
+  ],
+  "approval_reference": "Owner brief LIGA5-GUIDES-INT section 1 accepts local commits 5ae7644 and a7b64a0 as the development baseline. No staging, practical or deletion approval."
 }

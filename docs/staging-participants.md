@@ -1,55 +1,69 @@
 # Participant testing on staging
 
 <a id="liga5-guides"></a>
-## LIGA5-GUIDES · Lokal prøve / Local preview
+## LIGA5-GUIDES-INT · Prøv vejledningerne / Try the guides
 
-[Skærmbilleder / Screens](reviews/LIGA5-GUIDES-gallery/index.html) · [Katalog / Catalogue](reviews/LIGA5-GUIDES-catalogue.json) · [Review](reviews/LIGA5-GUIDES.md)
+[Status](reviews/LIGA5-GUIDES-INT.md) · [Katalog / Catalogue](reviews/LIGA5-GUIDES-INT-catalogue.json) · [Tidligere lokal prøve / Previous local preview](reviews/LIGA5-GUIDES-gallery/index.html)
 
 ### Dansk
 
-Den nye hjælp findes i den lokale prøveversion. Staging kører stadig LIGA9-INT. Brug en fiktiv klub, prøvehold og den lokale betalingssimulator. Vent med at afprøve ændringerne på staging, til integrationen er godkendt.
+**Lokal prøveversion. Afvent bekræftet installation, før I prøver den nye hjælp på staging.**
 
-Tryk **?** i toppen eller nederst til venstre i administrationen. Se **På denne side**, eller søg fx efter *venteliste*. Vælg **Start**. Læs teksten ved det fremhævede felt. Brug **Næste** og **Tilbage**. Du kan skifte sprog undervejs. Hvis et valgfrit felt mangler, kan du springe trinnet over. Gå tilbage til listen med **Alle guider**. Luk med **×** eller Escape, før du selv ændrer noget. Vejledningen gemmer ingen ændringer for dig.
+Tryk **?** i toppen eller nederst til venstre i administrationen. Se **På denne side**, eller vælg **Kom godt i gang som arrangør**. Ejeren ser 12 vejledninger. Administratorer og turneringsledere ser 11, fordi den fjerde kræver ejeradgang. Vælg frit. En grå knap forklarer, hvad der mangler. Gem kladden, vælg stævnet på listen, og åbn den relevante række. **Alle guider** viser hele dit udvalg. Søg fx efter *venteliste* eller *henvendelser*.
 
-Ved en grå knap står der, hvad der mangler. Vælg selv organisation og stævne, og åbn den relevante række. Gem din kladde, før du skifter side. Hvis en kamp mangler, skal du tjekke tildelingen med arrangøren. **Færdig** markerer kun den aktuelle vejledning på denne konto i denne browser. Åbn **?** og start den igen for at gentage den.
+Brug **Start**, **Næste** og **Tilbage**. Du kan skifte mellem dansk og engelsk. **Luk vejledning og fortsæt** lukker hjælpen ved det viste felt. Nu kan du selv foretage handlingen. **×** og Escape lukker også. Ingen vejledning gemmer, betaler, udgiver eller ændrer stillingen for dig. **Færdig** registrerer kun denne vejledning på den aktuelle konto i denne browser. **Start igen** tæller ikke dobbelt.
 
-1. Åbn administrationen. Prøv **Find rundt i administrationen** og **Opret dit første stævne**. Gem kladden, og åbn den fra stævnelisten.
-2. Vælg **Opret rækker og deltagergebyrer**. Tjek beløb pr. hold eller spiller samt eventuelt spillerloft.
-3. Følg **Spillested og baner**. Tjek hal eller udendørsbane, og tilføj praktisk information.
-4. Åbn tilmeldingsindstillingerne som ejer. Vælg, hvordan deltagelse bekræftes.
-5. Åbn Holdtilmeldinger. Prøv vejledningerne om tilmeldinger og venteliste. Tjek plads, betaling og bekræftelse hver for sig. Brug manuelle prøvetilmeldinger, hvis stævnet stadig er en kladde.
-6. Overfør hold til den rigtige turnering. Gennemgå puljer, format og kampindstillinger.
-7. Generér et kampprogram, og tjek hold, tid og bane i forhåndsvisningen.
-8. Følg **Offentliggør dit stævne**. Tjek hver tilknyttet turnering og den offentlige side.
-9. Åbn **Del og udskriv QR-koder**. Prøvescan koden, når siden kan nås fra telefonen.
-10. Invitér en hjælper med en lokal testadresse. Tildel et stævne, en bane eller en kamp.
-11. Brug en anden browserprofil til den private invitation. Åbn **Mine kampe**, find kampen og prøv **Mål og kampur**. Tjek gemt status, før du afslutter. Kun arrangøren kan rette slutresultatet, når reglerne tillader det.
-12. Åbn den offentlige side uden login. Prøv **Find dit hold og næste kamp**. Find banen, stillingen og slutspillet.
+#### Jeres fælles prøve
 
-Prøv også deltagerkontoen i en separat profil. Åbn **?** fra kontooversigten for at finde hold og tilmeldinger. Et gemt hold skal stadig tilmeldes. Som gæst kan du åbne hjælpen ved valg af række, tilmelding, kvittering og testbetaling. Gem referencen privat. Forvent ingen rigtige mails eller gendannelsesmail på staging.
+1. Vælg **Opret dit første stævne**. Opret et fiktivt stævne, og gem kladden.
+2. Opret rækker og deltagergebyrer. Tjek beløb pr. hold eller spiller og eventuelt spillerloft.
+3. Vælg spillested og baner. Tjek indendørs eller udendørs forhold, underlag og praktisk information.
+4. Gennemgå tilmeldingsindstillinger og bekræftelse med ejeren.
+5. Tilmeld fiktive hold. Brug manuel tilmelding, mens stævnet er en kladde.
+6. Åbn Holdtilmeldinger. Tjek venteliste, tilbud, betaling og bekræftelse hver for sig.
+7. Overfør berettigede hold til den rigtige turnering.
+8. Vælg puljer og format. Kontrollér kampindstillinger.
+9. Generér kampprogrammet. Tjek hold, tid og bane før udgivelse.
+10. Offentliggør jeres prøvestævne. Tjek de tilknyttede turneringer hver for sig.
+11. Vis og udskriv QR-koden. Scan den med en anden telefon.
+12. Invitér en hjælper med en fiktiv adresse på `example.test`. Tildel stævne, bane eller kamp. Åbn det private testlink i en anden browserprofil.
+13. Åbn **Mine kampe** på telefonen. Brug **?** til mål og kampur. Tjek gemt status efter hvert tryk. Bed arrangøren om rettelser efter afslutning.
+14. Følg en kamp uden appkonto. Brug **Find dit hold og næste kamp** til at finde hold og bane.
+15. Tjek stillinger og slutspil. Afpublicér kun jeres eget prøvestævne, og tilbagekald jeres testtildelinger bagefter.
+
+Åbn også **?** på deltagerkontoen for at se hold, tilmeldinger og betalingsstatus. Et gemt hold skal stadig tilmeldes. Som gæst kan du åbne hjælpen ved valg af række, tilmelding, kvittering og testbetaling. Gem referencen privat. En ventelisteplads garanterer ikke deltagelse.
+
+På staging skal I bruge adgangskoden til siden og kun fiktive oplysninger. Brug simulatoren. Indtast aldrig rigtige betalingsoplysninger. Stripe, Vipps MobilePay, forretningsmail, rigtige hjælperinvitationer, gæstegendannelse og automatiske svar til besøgende er slået fra.
 
 ### English
 
-Use the local preview with a fictional club, test teams and simulated payments. Staging still runs LIGA9-INT. Wait for approved integration before testing these changes there.
+**Local preview. Wait for confirmed installation before trying the new help on staging.**
 
-Open **?** in the header or at the bottom left of desktop administration. Look under **On this page** or search for *waiting list*. Choose **Start**. Read the explanation beside the highlighted field. Use **Next** and **Back**. Switch languages at any step. Skip an unavailable optional step, return to **All guides**, or close with **×** or Escape. Close the guide before making changes yourself.
+Open **?** in the header or at the bottom left of desktop administration. Check **On this page** or choose **Get started as an organizer**. Owners see 12 lessons. Administrators and tournament managers see 11 because the confirmation lesson requires owner access. Start anywhere. A disabled lesson explains what you need. Save your draft, select the event from the tournament list and open the relevant category. **All guides** returns to the full authorized catalogue. Search for *waiting list* or *enquiries*.
 
-A disabled button explains what is missing. Select your organization, event and competition. Save drafts before changing pages. Ask the organizer about missing assignments. Finish the last step to record completion for this account in this browser. Reopen **?** and restart the guide to repeat it.
+Use **Start**, **Next** and **Back**. Switch languages at any step. **Close guide and continue** dismisses help at the highlighted area. You can now operate the page. **×** and Escape also dismiss help. Guides never save, pay, publish or score for you. **Done** records that lesson for your account in this browser. **Restart** never counts it twice.
 
-1. Open administration. Try **Explore administration** and **Create your first tournament**. Save the draft, then open it in your tournament list.
-2. Use **Set up categories and fees**. Check team or player pricing and any squad cap.
-3. Follow **Venue and pitches**. Check indoor or outdoor conditions and add practical information.
-4. As owner, review registration settings and choose how participation is confirmed.
-5. Open registrations and follow the registration and waiting-list guides. Check place, payment and confirmation separately. Use manual test registrations if the event is still a draft.
-6. Transfer teams to the correct competition. Review groups, format and match settings.
-7. Generate fixtures and check teams, kickoff and pitch in the preview.
-8. Use **Publish your tournament**. Check each linked competition and the public page.
-9. Open **Share and print QR codes**. Try the printed code when the phone can reach the site.
-10. Invite a helper with a local test address. Assign a tournament, pitch or match.
-11. Use another browser profile for the private invitation. Open **My matches**, find the fixture and try **Goals and match clock**. Check saved status before finishing. Only the organizer can correct a final score where permitted.
-12. Open the public page signed out. Try **Find your team and next match**. Locate the pitch, standings and knockout rounds.
+#### Your joint rehearsal
 
-Also try a participant account in a separate profile. Open **?** on the account overview for teams and registrations. A saved team still needs a tournament entry. Guests can open help at category selection, registration, receipt and test checkout. Keep the reference private. Expect no real email or guest recovery email on staging.
+1. Choose **Create your first tournament**. Create a fictional event and save the draft.
+2. Add categories and fees. Check team or player pricing and any squad cap.
+3. Choose the venue and pitches. Verify indoor or outdoor conditions, surfaces and practical information.
+4. Review registration settings and participation confirmation with the owner.
+5. Register fictional teams. Use manual entries while the event is a draft.
+6. Check waiting lists, offers, payment and confirmation separately under registrations.
+7. Transfer eligible teams to the correct competition.
+8. Configure groups and format. Review match settings.
+9. Generate fixtures. Check teams, kickoff and pitches before publication.
+10. Publish your test event. Verify each linked competition separately.
+11. Display and print the QR code. Scan it on a second phone.
+12. Invite a helper with a fictional `example.test` address. Assign a tournament, pitch or fixture. Open the private test link in another browser profile.
+13. Open **My matches** on a phone. Use **?** for goals and the clock. Check saved status after each action. Ask the organizer about corrections after finishing.
+14. Follow a public game without an app account. Use **Find your team and next match** to locate the team and pitch.
+15. Check standings and knockout progress. Afterwards withdraw only your own test event and revoke your test assignments.
+
+Also try **?** on the participant dashboard for teams, registrations and payment status. A saved team still needs to enter the event. Guests can open help at category selection, registration, receipt and checkout. Keep the reference private. Waiting never guarantees a place.
+
+Staging requires the site password. Use fictional information and the simulator only. Never enter real payment details. Stripe, Vipps MobilePay, business SMTP, real helper invitations, guest recovery and visitor acknowledgements remain disabled.
 
 <a id="liga9"></a>
 ## LIGA9-R1 · Lokal prøve / Local review
