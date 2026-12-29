@@ -61,8 +61,11 @@ select,input {min-height:46px;max-width:100%;width:100%;min-width:0;border:1px s
 .correct {margin:.3rem 0 .75rem;padding-inline:1rem}
 .big,.accept {width:100%;min-height:3.35rem;font-size:1.08rem;margin:.32rem 0}
 .finish {color:#902137;border-color:#ac273b}
+/* Keep the accepted LIGA9 disabled-control contrast independent of workspace tints. */
 .control :is(button,input,select):disabled,.notice button:disabled,.back:disabled {
-  background:var(--disabled-fill);color:var(--text-muted);border:1px solid #c9cfc9;
+  --disabled-ink:#526057;
+  --disabled-fill:#e9ece8;
+  background:var(--disabled-fill);color:var(--disabled-ink);border:1px solid #c9cfc9;
   -webkit-text-fill-color:currentColor;text-decoration:none;box-shadow:none;transition:none;opacity:1
 }
 .confirm {border-top:1px solid var(--surface-line);padding-top:.75rem;scroll-margin-block:8px}
