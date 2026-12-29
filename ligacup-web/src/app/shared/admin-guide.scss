@@ -52,3 +52,25 @@ button:focus-visible, input:focus-visible { outline:3px solid var(--focus-ring);
   .guide-card button { padding-inline:.6rem; }
   .guide-progress { margin:.5rem 0; }
 }
+
+.guide-sequence {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .65rem;
+  width:100%; margin-top:.5rem; padding:.7rem .85rem; text-align:left;
+  color:var(--forest); background:var(--paper); border:1px solid var(--surface-line);
+  border-radius:var(--radius); font-size:.95rem; line-height:1.35; font-weight:700;
+}
+.sequence-arrow { grid-column:2; grid-row:1 / 3; align-self:center; font-size:1.25rem; }
+.sequence-progress { grid-column:1; font-size:.83rem; color:var(--text-muted); font-weight:500; }
+.sequence-hint { font-size:.87rem; line-height:1.45; color:var(--text-muted); }
+.lesson-number { color:var(--accent); font-variant-numeric:tabular-nums; }
+.guide-continue {
+  flex:1 0 100%; color:var(--forest); background:transparent; border:none;
+  text-decoration:underline; text-underline-offset:.2em; font-weight:600; font-size:.86rem;
+  min-height:40px; padding:.4rem;
+}
+.guide-continue:focus-visible { outline-offset:-3px; }
+@media (max-height:440px) {
+  .guide-dialog { padding:.65rem; }
+  .guide-progress,footer { margin-top:.35rem; }
+  footer { row-gap:0; }
+}

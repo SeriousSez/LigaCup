@@ -12,12 +12,12 @@ spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_nam
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 base = fixture.base
-base.OUT = base.ROOT/'artifacts/transient/LIGA5-GUIDES'
+base.OUT = base.ROOT/'artifacts/transient/LIGA5-GUIDES-INT'
 base.WEB, base.API = 'http://127.0.0.1:42755','http://127.0.0.1:52755'
 os.environ.update(Accounts__Enabled='true', Registration__Public='true', Registration__Offers='true',
                   Notifications__ExternalOnly='false', Email__ExternalDelivery='false',
                   LIGACUP_REVIEW_WEB_DIST=str(base.OUT/'development/browser'))
-gallery = base.ROOT/'docs/reviews/LIGA5-GUIDES-gallery'
+gallery = base.OUT/'local-checks'
 sizes = [(320,568),(360,640),(375,667),(390,844),(768,1024),(1366,768),(1920,1080)]
 cases = []
 capture = '--capture' in sys.argv
@@ -27,6 +27,7 @@ expect.set_options(timeout=8000)
 def shot(p, name):
     if capture:
         p.mouse.move(0,0)
+        gallery.mkdir(parents=True,exist_ok=True)
         p.screenshot(path=gallery/(name+'.jpg'), quality=86, animations='disabled')
 
 
@@ -53,6 +54,40 @@ def layout(p):
         spot:!spot || inside(box(spot)), unnamed:[...d.querySelectorAll('button')].filter(e=>!e.innerText&&!e.ariaLabel).length };
     }""")
     assert result['page'] <= 1 and result['overflow'] <= 1 and result['spot'] and not result['invalid'] and result['focus'] and not result['unnamed'], result
+
+
+def visible_anchor(p,target):
+    # A unique selector alone is insufficient. Verify the step's ring overlaps the visible
+    # part of the target and that the tooltip leaves at least part of the target exposed.
+    p.wait_for_function('''key=>{
+      const el=document.querySelector('[data-guide-target="'+key+'"]');
+      const ring=document.querySelector('.guide-spotlight');
+      const modal=document.querySelector('.guide-dialog[open]');
+      if(!el||!ring||!modal||!el.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
+      const r=el.getBoundingClientRect(), s=ring.getBoundingClientRect(), d=modal.getBoundingClientRect();
+      let x=Math.max(0,r.left,s.left),y=Math.max(0,r.top,s.top);
+      let right=Math.min(innerWidth,r.right,s.right),bottom=Math.min(innerHeight,r.bottom,s.bottom);
+      for(let node=el.parentElement;node;node=node.parentElement){
+        const b=node.getBoundingClientRect(), style=getComputedStyle(node);
+        if(style.overflowX!=='visible'){x=Math.max(x,b.left);right=Math.min(right,b.right)}
+        if(style.overflowY!=='visible'){y=Math.max(y,b.top);bottom=Math.min(bottom,b.bottom)}
+      }
+      const area=(right-x)*(bottom-y);
+      const covered=Math.max(0,Math.min(right,d.right)-Math.max(x,d.left))*
+        Math.max(0,Math.min(bottom,d.bottom)-Math.max(y,d.top));
+      return right>x && bottom>y && area-covered>30;
+    }''',arg=target,timeout=4000)
+
+
+def sequence(p,owner=True):
+    toggle=p.locator('.guide-sequence')
+    expect(toggle).to_be_visible()
+    toggle.click()
+    lessons=['create','fees','venue','confirmation','registrations','transfer','setup','schedule','publication','qr','helpers','live']
+    if not owner:lessons.remove('confirmation')
+    expect(toggle).to_have_attribute('aria-pressed','true')
+    assert p.locator('.guide-card').evaluate_all('(items)=>items.map(n=>n.dataset.guide)')==lessons
+    layout(p)
 
 
 def tour(p, guide, width, language, image=None, index=0):
@@ -105,6 +140,16 @@ def tour(p, guide, width, language, image=None, index=0):
         target='receipt' if key=='recovery' else key
         expect(p.locator('[data-guide-target="'+target+'"]')).to_have_count(1)
         layout(p)
+        try:
+            visible_anchor(p,target)
+        except Exception as error:
+            boxes=p.evaluate('''key=>[document.querySelector('[data-guide-target="'+key+'"]'),
+                document.querySelector('.guide-dialog'),document.querySelector('.guide-spotlight')].map(e=>{
+                  if(!e)return null;
+                  const {x,y,width,height}=e.getBoundingClientRect();
+                  return {x,y,width,height,visible:e.checkVisibility()};
+                })''', target)
+            raise AssertionError((guide,target,boxes)) from error
         if check_sizes and i==0:
             for w,h in sizes+[(320,568)]:
                 p.set_viewport_size(dict(width=w,height=h))
@@ -287,6 +332,12 @@ def run(pw,password,site):
                 expect(p.locator('[data-guide=workspace]')).to_be_visible()
                 expect(p.locator('[data-guide=users],[data-guide=payments],[data-guide=mail],[data-guide=enquiries]')).to_have_count(0)
                 expect(p.locator('[data-guide=create]')).to_have_count(0 if role=='Viewer' else 1)
+                if role=='Viewer':
+                    expect(p.locator('.guide-sequence')).to_have_count(0)
+                else:
+                    sequence(p,False)
+                    expect(p.locator('[data-guide=confirmation]')).to_have_count(0)
+                    p.locator('.guide-sequence').click()
                 if role=='TournamentManager':
                     # Use genuine sessions in one profile, without copying progress between accounts.
                     p.on('request',watch)
@@ -376,6 +427,39 @@ def run(pw,password,site):
             p.close()
             print('Boundary checks passed',flush=True)
 
+        if '--sequence' in sys.argv:
+            for w,lang in [(320,'en'),(1366,'da')]:
+                p=page(auth,lang,w)
+                visit(p,'/admin','[data-guide-target=workspace-home]')
+                p.on('request',watch)
+                library(p)
+                sequence(p)
+                expect(p.locator('[data-guide=create] button')).to_be_enabled()
+                expect(p.locator('[data-guide=fees] button')).to_be_disabled()
+                if w==320: shot(p,'local-prerequisites')
+                p.locator('[data-guide=create] button').click()
+                for key in ['wizard','event-name','wizard-actions']:
+                    expect(p.locator('.guide-body[aria-busy=false]')).to_have_attribute('data-step',key)
+                    visible_anchor(p,key)
+                    if key=='event-name' and w==320: shot(p,'local-continue')
+                    p.locator('footer .guide-primary').click()
+                expect(p.locator('.guide-dialog')).to_have_count(0)
+                for slug in [fixture.slug,'fjordlys-u13']:
+                    visit(p,'/admin/tournaments/'+slug+'/schedule','[data-guide-target=admin-fixtures]')
+                    library(p)
+                    sequence(p)
+                    expect(p.locator('.sequence-progress')).to_contain_text('1 ')
+                    expect(p.locator('[data-guide=create] .guide-complete')).to_be_visible()
+                    if w==1366 and slug==fixture.slug: shot(p,'local-sequence')
+                    p.locator('[data-guide=setup] button').click()
+                    visible_anchor(p,'admin-rule-settings')
+                    assert '/admin/tournaments/'+slug+'/settings' in p.url
+                    p.keyboard.press('Escape')
+                    expect(p.locator('.guide-dialog')).to_have_count(0)
+                p.close()
+            assert not writes and not errors,(writes,errors)
+            print('Sequence, progress, competition switch and independent lesson choice passed')
+            return
         if '--queue' in sys.argv:
             # Exercise the same lessons with a non-empty queue as well as an empty one.
             from uuid import uuid4
@@ -433,7 +517,49 @@ def run(pw,password,site):
                     shot(p,'prerequisite')
                 p.locator('.guide-close').click()
                 examine('workspace')
+                library(p)
+                sequence(p)
+                expect(p.locator('.sequence-progress')).to_contain_text('0 ')
+                expect(p.locator('[data-guide=schedule] button')).to_be_disabled()
+                expect(p.locator('[data-guide=schedule] .reason')).to_be_visible()
+                p.locator('.guide-dialog .language').click()
+                expect(p.locator('.sequence-progress')).to_contain_text('12')
+                p.locator('.guide-dialog .language').click()
+                p.locator('[data-guide=create] button').click()
+                visible_anchor(p,'wizard')
+                p.locator('footer .guide-primary').click()
+                visible_anchor(p,'event-name')
+                p.locator('.guide-continue').click()
+                expect(p.locator('.guide-dialog')).to_have_count(0)
+                expect(p.locator('[data-guide-target=event-name]')).to_be_focused()
+                library(p)
+                sequence(p)
+                expect(p.locator('.sequence-progress')).to_contain_text('0 ')
+                p.keyboard.press('Escape')
+                expect(p.locator('.guide-dialog')).to_have_count(0)
                 examine('create','create')
+                library(p)
+                sequence(p)
+                expect(p.locator('.sequence-progress')).to_contain_text('1 ')
+                p.locator('[data-guide=create] button').click()
+                visible_anchor(p,'wizard')
+                p.keyboard.press('Escape')
+                expect(p.locator('.guide-dialog')).to_have_count(0)
+                library(p)
+                sequence(p)
+                expect(p.locator('.sequence-progress')).to_contain_text('1 ')
+                p.locator('.guide-library input').fill('zzzzxyz')
+                expect(p.locator('.guide-card')).to_have_count(0)
+                p.keyboard.press('Escape')
+                expect(p.locator('.guide-dialog')).to_have_count(0)
+                visit(p,admin+'/registrations','[data-guide-target=allocations]')
+                library(p)
+                sequence(p)
+                expect(p.locator('[data-guide=fees] button')).to_be_enabled()
+                p.locator('[data-guide=fees] button').click()
+                visible_anchor(p,'category-add')
+                assert '/admin/org/plan/'+fixture.slug+'/categories' in p.url
+                p.keyboard.press('Escape')
                 visit(p,admin+'/registrations','[data-guide-target=allocations]')
                 for g in ['registrations','waiting','payments','transfer','fees','venue','practical','confirmation','setup',
                           'rules','schedule','publication','qr','helpers','live','events','squads','enquiries','mail','users']:

@@ -1,6 +1,7 @@
 <dialog #dialog class="guide-dialog" [class.guide-library]="!guide()" [class.has-target]="!!targetRect()"
         aria-labelledby="guide-title" [style.top.px]="dialogPosition()?.top" [style.left.px]="dialogPosition()?.left"
-        [class.positioned]="!!dialogPosition()" (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); close()" (cancel)="$event.preventDefault(); close()">
+        [class.positioned]="!!dialogPosition()" [style.max-height.px]="dialogPosition()?.room"
+        (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); close()" (cancel)="$event.preventDefault(); close()">
   @if (targetRect(); as target) {
     <div class="guide-spotlight" aria-hidden="true" [style.top.px]="target.top" [style.left.px]="target.left"
          [style.width.px]="target.width" [style.height.px]="target.height"></div>
@@ -12,16 +13,24 @@
   </header>
   @if (!guide()) {
     <input autofocus type="search" [attr.aria-label]="t().search" [placeholder]="t().search" [value]="search()"
-           (input)="search.set($any($event.target).value)" />
+           (input)="sequenceOpen.set(false); search.set($any($event.target).value)" />
     <div class="guide-list">
+      @if (lessons().length && !search().trim()) {
+        <button type="button" class="guide-sequence" [attr.aria-pressed]="inSequence()" (click)="toggleSequence()">
+          <span>{{ inSequence() ? '← ' + t().allGuides : t().sequence }}</span>
+          <span class="sequence-progress">{{ progress() }}</span>
+          @if (!inSequence()) { <span aria-hidden="true" class="sequence-arrow">→</span> }
+        </button>
+      }
       @if (finished()) { <p class="guide-kicker">{{ t().readOnly }}</p> }
       @for (group of groups(); track group.label) {
         <section>
           <h3 class="guide-kicker"><fa-icon [icon]="group.icon" aria-hidden="true" /> {{ group.label }}</h3>
-          @for (g of group.cards; track g.id) {
+          @if (inSequence()) { <p class="sequence-hint">{{ t().sequenceHint }}</p> }
+          @for (g of group.cards; track g.id; let n = $index) {
             <article class="guide-card" [attr.data-guide]="g.id">
               <div>
-                <h4>{{g.title}}</h4>
+                <h4>@if (inSequence()) { <span class="lesson-number">{{n+1}}. </span> }{{g.title}}</h4>
                 <p>{{g.text}}</p>
                 @if (isGuideCompleted(g)) { <span class="guide-complete">✓ {{t().completed}}</span> }
                 @if (reason(g); as reason) { <p class="reason">{{ reason }}</p> }
@@ -55,6 +64,9 @@
         <button type="button" class="primary compact guide-primary" [disabled]="loading()" (click)="next()">
           {{missing() ? t().skip : step() === currentSteps().length-1 ? t().done : t().next}}
         </button>
+      }
+      @if (!loading() && !missing() && targetRect()) {
+        <button type="button" class="guide-continue" (click)="close(true)">{{ t().continueHere }}</button>
       }
     </footer>
   }

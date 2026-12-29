@@ -10,7 +10,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { Audience, Guide, GuideStep, guideCatalogue } from '../core/i18n/guides';
 import { environment } from '../../environments/environment';
 import { GuideLauncher } from './guide-button';
-import { authorized, completion, destination, progressKey, readProgress, recommended } from './guide-context';
+import { authorized, completion, destination, organizerLessons, progressKey, readProgress, recommended } from './guide-context';
 
 const anchor = (target: string) => '[data-guide-target="' + target + '"]';
 const views = ['tables', 'bracket', 'fixtures', 'pitches'];
@@ -75,7 +75,7 @@ export class AdminGuide {
       g?.id === 'knockout' ? this.t().selectCategory : g?.access === 'helper' ? this.t().duty : this.t().missing;
   });
   readonly targetRect = signal<{top:number;left:number;width:number;height:number}|null>(null);
-  readonly dialogPosition = signal<{top:number;left:number}|null>(null);
+  readonly dialogPosition = signal<{top:number;left:number;room:number|null}|null>(null);
   private readonly included = signal<string[]>([]);
   private generation = 0;
   private startUrl = '';
@@ -90,7 +90,21 @@ export class AdminGuide {
   private frame = 0;
   private closed = false;
 
+  readonly lessons = computed(() => this.path().startsWith('/admin')
+    ? organizerLessons(this.catalogue(), this.access()) : []);
+  readonly sequenceOpen = signal(false);
+  readonly inSequence = computed(() => this.sequenceOpen() && !!this.lessons().length && !this.search().trim());
+  readonly progress = computed(() => this.t().progress
+    .replace('{done}', String(this.lessons().filter(g => this.isGuideCompleted(g)).length))
+    .replace('{total}', String(this.lessons().length)));
+
+  toggleSequence() {
+    this.sequenceOpen.update(open => !open);
+    this.dialog().nativeElement.querySelector('.guide-list')?.scrollTo(0, 0);
+  }
+
   readonly groups = computed(() => {
+    if (this.inSequence()) return [{label:this.t().sequence, icon:faBookOpen, cards:this.lessons()}];
     this.rendered();
     const query = this.search().trim().toLowerCase();
     const path = this.path();
@@ -240,17 +254,27 @@ export class AdminGuide {
   }
   openLibrary() {
     this.resetTarget();
+    this.sequenceOpen.set(false);
     this.activeGuide.set(null);
     this.step.set(0);
     this.search.set('');
     this.focus('input');
   }
-  close() {
+  close(continueHere = false) {
     if (this.closed) return;
+    const target = continueHere ? this.target : undefined;
     this.closed = true;
     this.resetTarget();
     this.dialog().nativeElement.close();
     this.launcher.trigger.set(null);
+    // Hand back focus only on explicit request. Never activate a control or choose a child for the user.
+    if (target?.isConnected && !target.matches(':disabled') && target.getClientRects().length) {
+      const temporary = target.tabIndex < 0 && !target.hasAttribute('tabindex');
+      if (temporary) target.setAttribute('tabindex', '-1');
+      target.focus({preventScroll:true});
+      if (temporary) target.removeAttribute('tabindex');
+      if (document.activeElement === target) return;
+    }
     document.querySelector<HTMLElement>('button[appGuide]')?.focus({preventScroll:true});
   }
   private focus(selector: string) {
@@ -344,6 +368,13 @@ export class AdminGuide {
     this.size?.observe(element);
     this.loading.set(false);
     element.scrollIntoView({block:element.offsetHeight > innerHeight / 2 ? 'start' : 'center',inline:'nearest',behavior:'instant'});
+    // On short screens a centered label can disappear behind the footer. Make room
+    // below it first, without scrolling a dialog or a nested workspace out of view.
+    if (innerHeight <= 700 && element.offsetHeight < innerHeight / 3) {
+      const header = document.querySelector('[data-guide-header]')?.getBoundingClientRect().bottom ?? 0;
+      const shift = element.getBoundingClientRect().top - header - 24;
+      if (shift > 0) window.scrollBy({top:shift,behavior:'instant'});
+    }
     this.refreshTarget();
   }
 
@@ -374,7 +405,11 @@ export class AdminGuide {
         Math.max(gap, Math.min(w-gap-dw,(left+right-dw)/2));
       // Reserve a strip for the target on phones even when the panel is taller than the screen.
       const y = beside ? Math.min(top,h-gap-dh) : (h-bottom >= top || h-bottom >= dh+2*gap ? h-dh-gap : gap);
-      this.dialogPosition.set({top:Math.max(gap,y),left:x});
+      // A page at its scroll limit cannot always move the target. Cap the body
+      // against the larger gap while keeping the heading and actions reachable.
+      const room = !beside && bottom-top < h/3
+        ? Math.min(h-2*gap, Math.max(232, Math.floor(Math.max(top,h-bottom)-2*gap))) : null;
+      this.dialogPosition.set({top:Math.max(gap,y),left:x,room});
       this.targetRect.set({top,left,width:right-left,height:bottom-top});
     });
   }

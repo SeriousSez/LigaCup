@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { guideCatalogue, destinations, type Guide } from '../src/app/core/i18n/guides';
-import { authorized, completion, destination, progressKey, readProgress, recommended } from '../src/app/shared/guide-context';
+import { authorized, completion, destination, organizerLessons, organizerSequence, progressKey, readProgress, recommended } from '../src/app/shared/guide-context';
 
 const read = (file:string) => readFileSync('src/app/'+file,'utf8');
 const guides = guideCatalogue('da','local',false);
@@ -112,4 +112,32 @@ test('completion does not cross identities, legacy storage or guide revisions', 
   assert.ok(list.includes('create@2') && !list.includes('create@1') && !list.includes('users@1'));
   store.set(one,'{');
   assert.deepEqual(readProgress(storage,one),[]);
+});
+
+test('organizer learning order references existing lessons with independent access and completion', () => {
+  const order=['create','fees','venue','confirmation','registrations','transfer','setup','schedule','publication','qr','helpers','live'];
+  assert.deepEqual(organizerSequence,order);
+  const capabilities={platform:true,helper:true,participant:true,enquiries:true,invitation:false};
+  for (const locale of ['da','en'] as const) {
+    const catalogue=guideCatalogue(locale,'staging',false);
+    for(const role of [undefined,'Viewer','TournamentManager','Administrator','Owner'] as const) {
+      const lessons=organizerLessons(catalogue,{...capabilities,role});
+      const ids=!role || role==='Viewer' ? [] : order.filter(id=>id!=='confirmation' || role==='Owner');
+      assert.deepEqual(lessons.map(g=>g.id),ids);
+      for(const g of lessons) {
+        assert.ok(catalogue.includes(g));
+        assert.equal(completion(g),completion(byId(g.id)));
+      }
+    }
+    const inbox=catalogue.find(g=>g.id==='enquiries')!;
+    assert.equal(inbox.title,locale==='da'?'Administrér henvendelser':'Manage enquiries');
+    assert.doesNotMatch(JSON.stringify(inbox),/klubhenvendelser|club enquiries|svar klubben|reply to the club/i);
+  }
+});
+
+test('the accepted catalogue retains all guide IDs, revisions and ordered step IDs', () => {
+  const baseline=JSON.parse(readFileSync('../docs/reviews/LIGA5-GUIDES-catalogue.json','utf8'));
+  const current=guides.map(g=>[g.id,g.revision,g.steps.map(s=>s.id+(s.optional?'?':''))]);
+  const accepted=baseline.guides.map((g:{id:string,revision:number,targets:string[]})=>[g.id,g.revision,g.targets]);
+  assert.deepEqual(current,accepted);
 });

@@ -71,7 +71,7 @@ type AdminGuideKey =
     | 'organizer' | 'participant' | 'helper' | 'spectator' | 'recommended' | 'search' | 'empty' | 'steps'
     | 'loading' | 'missing' | 'skip' | 'selectCup' | 'openPage' | 'selectMatch' | 'players' | 'closed'
     | 'readOnly' | 'noMatches' | 'selectCategory' | 'publicCup' | 'duty' | 'finishEditing' | 'account' | 'openAdmin' | 'unavailable'
-    | 'restricted' | 'published' | 'noPitch';
+    | 'restricted' | 'published' | 'noPitch' | 'sequence' | 'sequenceHint' | 'progress' | 'continueHere';
 
 const organizationEnglish = {
     organization: 'Organization',
@@ -802,6 +802,9 @@ export const danish: Strings = {
         weekdays: ['M', 'T', 'O', 'T', 'F', 'L', 'S'],
     },
     adminGuide: {
+        sequence: 'Kom godt i gang som arrangør', progress: '{done} af {total} vejledninger gennemført',
+        sequenceHint: 'Vælg frit mellem trinnene. Nogle kræver et gemt stævne, en række eller et kampprogram.',
+        continueHere: 'Luk vejledning og fortsæt',
         libraryTitle: 'Hjælp og vejledninger', start: 'Start', restart: 'Start igen', completed: 'Gennemført',
         allGuides: 'Alle guider', back: 'Tilbage', next: 'Næste', done: 'Færdig', close: 'Luk guide', skip: 'Spring over',
         organizer: 'Arrangør', participant: 'Deltager', helper: 'Dommer og hjælper', spectator: 'Tilskuer',
@@ -1245,6 +1248,9 @@ export const english: Strings = {
         weekdays: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     },
     adminGuide: {
+        sequence: 'Get started as an organizer', progress: '{done} of {total} guides completed',
+        sequenceHint: 'Start anywhere. Some lessons need a saved tournament, a category or a match schedule.',
+        continueHere: 'Close guide and continue',
         libraryTitle: 'Help and guides', start: 'Start', restart: 'Restart', completed: 'Completed',
         allGuides: 'All guides', back: 'Back', next: 'Next', done: 'Done', close: 'Close guide', skip: 'Skip',
         organizer: 'Organizer', participant: 'Participant', helper: 'Referee and helper', spectator: 'Spectator',

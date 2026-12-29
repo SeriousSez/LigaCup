@@ -25,6 +25,18 @@ export function authorized(guide: Guide, user: GuideAccess): boolean {
   }
 }
 
+// Ordering only. Access, prerequisites, text and history belong to the existing lessons.
+export const organizerSequence = [
+  'create', 'fees', 'venue', 'confirmation', 'registrations', 'transfer',
+  'setup', 'schedule', 'publication', 'qr', 'helpers', 'live'
+] as const;
+
+export function organizerLessons(catalogue: Guide[], user: GuideAccess): Guide[] {
+  return organizerSequence
+    .map(id => catalogue.find(g => g.id === id))
+    .filter((g): g is Guide => !!g && g.audience === 'organizer' && authorized(g, user));
+}
+
 export function destination(page: Page, event?: string, sport?: string) {
   if (!Object.hasOwn(destinations, page)) return null;
   const path = destinations[page as keyof typeof destinations];
