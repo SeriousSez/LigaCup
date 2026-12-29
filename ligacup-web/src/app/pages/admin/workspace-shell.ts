@@ -24,7 +24,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
   encapsulation: ViewEncapsulation.None, styleUrl: './workspace.scss',
   template: `
     <div class="workspace-layout">
-      <header data-guide-header class="workbar">
+      <header data-guide-header class="workbar brand-bar">
         <button class="menu-toggle" type="button" aria-controls="work-menu" [attr.aria-label]="t().brand.menu" [attr.aria-expanded]="drawerOpen()" (click)="drawer.showModal(); drawerOpen.set(true)"><fa-icon [icon]="icons.menu" /></button>
         <a routerLink="/admin" class="work-brand" aria-label="LIGA CUP"><img src="assets/liga-cup-logo.png" width="36" height="36" alt=""><b>LIGA <i>CUP</i></b></a>
         <span class="work-label">{{ t().workspace.workspace }}</span>

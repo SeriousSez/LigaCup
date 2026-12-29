@@ -54,7 +54,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
   `,
     styles: `
     .login-layout { display: grid; grid-template-columns: minmax(0,.95fr) minmax(0,1fr); max-width: 56rem; margin: clamp(.5rem,5vw,5rem) auto; background: white; border: 1px solid var(--surface-line); border-radius: var(--radius); overflow: hidden; }
-    .login-art { container-type: inline-size; position: relative; overflow: hidden; display: flex; align-items: flex-end; background: var(--forest); padding: 2rem; }
+    .login-art { container-type: inline-size; position: relative; overflow: hidden; display: flex; align-items: flex-end; background: var(--brand-gradient); padding: 2rem; }
     .login-art strong { position: relative; color: white; font: italic 800 clamp(1.5rem,12cqi,3.8rem)/1 var(--display); letter-spacing: -.05em; }
     .login-art .pitch-art { --pitch-rotation: 28deg; --pitch-scale: 1.6; --pitch-opacity: .38; --pitch-mask: linear-gradient(white 10%,transparent 90%); }
     @media (max-width: 600px) {

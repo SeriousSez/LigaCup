@@ -13,12 +13,12 @@ import { Component, ElementRef, HostListener, inject, input, viewChild } from '@
     :host(.work-account) { min-width:0; }
     :host(.work-account) summary {
       display:flex; align-items:center; gap:.6rem; padding:.25rem .6rem .25rem .3rem;
-      background:transparent; color:var(--forest); min-height:44px; border:1px solid transparent;
+      background:transparent; color:var(--on-forest); min-height:44px; border:1px solid transparent;
       border-radius:2rem; cursor:pointer; font-weight:650; list-style:none;
     }
     :host(.work-account) summary::-webkit-details-marker, :host(.work-account) summary::after { display:none; }
     :host(.work-account) summary:hover, :host(.work-account) details[open] summary {
-      background:#f3f6f1; border-color:var(--surface-line);
+      background:var(--hover-on-forest); border-color:var(--line-on-forest);
     }
     :host(.work-account) .items {
       display:block; left:auto; right:0; width:min(19.5rem,calc(100vw - 2rem)); min-width:0; background:white;

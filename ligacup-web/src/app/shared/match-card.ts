@@ -68,9 +68,10 @@ import { Match, TournamentSummary } from '../core/models';
     .match:hover,.selected{border-color:var(--accent);text-decoration:none}
     .match:focus-visible{outline:3px solid var(--focus-ring);outline-offset:-3px}
     .playing{box-shadow:inset 4px 0 var(--accent)}
+    .selected{box-shadow:inset 4px 0 var(--accent)}
     .meta{display:flex;align-items:center;gap:.18rem;flex-wrap:wrap;font-size:.81rem;color:var(--text-muted)}
     time{font-weight:780;color:var(--text);font-size:.96rem}
-    .meta strong{margin-inline:.35rem;background:#edf3e6;color:var(--forest);border-radius:4px;padding:.1rem .38rem}
+    .meta strong{margin-inline:.35rem;background:var(--surface-raised);color:var(--forest);border-radius:4px;padding:.1rem .38rem}
     .status{margin-left:auto;font-weight:650}
     .status.live{color:#a32231}
     .status.live::before{content:'';display:inline-block;width:.5rem;height:.5rem;margin-right:.3rem;

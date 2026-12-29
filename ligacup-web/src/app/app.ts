@@ -22,7 +22,7 @@ import { AdminGuide } from './shared/admin-guide';
   template: `
     <a class="skip" href="#content" (click)="skip($event)">{{ t().brand.skip }}</a>
     @if (!workspace()) {
-    <header data-guide-header class="site-header" #header (focusout)="leaveHeader($event)">
+    <header data-guide-header class="site-header brand-bar" #header (focusout)="leaveHeader($event)">
       <div class="container bar">
         <a routerLink="/" class="brand" aria-label="LIGA CUP">
           <img src="assets/liga-cup-logo.png" width="44" height="44" alt="" />

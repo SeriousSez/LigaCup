@@ -4,13 +4,14 @@ nav button,.identity{color:white;background:transparent;text-align:left;border:n
 nav button{display:flex;align-items:center;gap:.65rem;white-space:normal}
 nav fa-icon{flex:0 0 1.15rem;text-align:center}
 nav button:focus-visible{outline:2px solid white;outline-offset:2px}
-nav button:hover{background:#275340}
+nav button:hover{background:var(--pitch)}
 nav button[aria-current]{background:var(--lime);color:var(--forest);font-weight:750}
 .identity{display:grid;gap:.35rem;padding-bottom:1.3rem}
 .identity b{font-size:1.35rem}
-.identity small{color:#d8e6db}
+.identity small{color:var(--muted-on-forest)}
 section{min-width:0;overflow-wrap:anywhere}
 h1:focus{outline:none}
+h1,h2,h3{color:var(--forest)}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(1.75rem,4vw,2.4rem)}
 h2,h3{font-size:1.27rem}

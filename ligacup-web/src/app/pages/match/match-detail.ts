@@ -41,7 +41,7 @@ import { UpdateStatus } from '../../shared/update-status';
           }
         </div>
 
-        <header class="match-header" data-guide-target="match-scoreboard">
+        <header class="match-header event-banner" data-guide-target="match-scoreboard">
           <div class="competition">
             <span>{{ data.tournament.name }}</span>
             <span aria-hidden="true">&middot;</span>
@@ -176,7 +176,8 @@ import { UpdateStatus } from '../../shared/update-status';
     }
 
     .match-header {
-      padding: 1.5rem 0 2rem;
+      padding: 1.5rem clamp(.5rem,2vw,2rem) 2rem;
+      --text-muted: var(--muted-on-forest);
       border-bottom: 1px solid var(--surface-line);
       margin-bottom: 1.5rem;
     }
@@ -231,7 +232,9 @@ import { UpdateStatus } from '../../shared/update-status';
       text-align: center;
     }
 
+    .result .badge:not(.live) { color: var(--forest); }
     .result > strong {
+      color: var(--lime);
       font-size: clamp(2rem, 8vw, 4rem);
       line-height: 1;
       font-variant-numeric: tabular-nums;

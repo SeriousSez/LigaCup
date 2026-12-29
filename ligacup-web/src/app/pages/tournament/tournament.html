@@ -20,7 +20,7 @@
       @if (!privatePreview) { <app-tournament-share data-guide-target="share" [id]="event.id" /> }
     </div>
     @if (sports) {
-      <header data-guide-target="tournament-header">
+      <header class="event-banner" data-guide-target="tournament-header">
         <h1>{{ event.title }}</h1>
         <div class="facts">
           @if (event.tournamentDateUtc) {<span>{{ dates(event,i.locale()) }}</span>}

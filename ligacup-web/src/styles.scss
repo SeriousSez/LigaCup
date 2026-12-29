@@ -1,33 +1,43 @@
 @use 'action-states';
 
-/* LigaCup matchday palette. Dark ink and light surfaces are independent of CTA fills. */
+/* Coming-soon brand colours. Keep working surfaces and status meanings independent. */
 :root {
     color-scheme: light;
-    --forest: #123326;
+    --forest: #102b20;
+    --pitch: #285d36;
+    --brand-gradient: radial-gradient(ellipse at 95% 45%, var(--pitch), transparent 58%) var(--forest);
+    --on-forest: #f5f7ef;
+    --muted-on-forest: #c3d0c6;
+    --line-on-forest: #ffffff30;
+    --hover-on-forest: #ffffff17;
     --lime: #c6fa57;
     --gold: #d4af37;
-    --paper: #f5f6f2;
+    --paper: #e6efe5;
+    --workspace: #f0f5f0;
+    --selected: #d7ebd8;
+    --hover: #eaf3ea;
     --surface: #fff;
-    --surface-raised: #f2f3ef;
-    --surface-line: #d3d8d1;
-    --control-line: #818a82;
+    --surface-raised: #eff5ee;
+    --surface-line: #c6d6c9;
+    --control-line: #70867a;
     --text: #17221d;
-    --text-muted: #526057;
-    --accent: #286044;
+    --text-muted: #475c50;
+    --accent: #185638;
     --accent-strong: var(--lime);
-    --success: #246340;
+    --info: #175981;
+    --success: #21643b;
     --warning: #805100;
     --warn: var(--warning);
     --danger: #ac273b;
     --radius: 10px;
     --control-radius: 6px;
-    --shadow: 0 3px 12px rgb(23 34 29 / 5%);
+    --shadow: 0 3px 12px rgb(16 43 32 / 7%);
     --tap: 44px;
-    --outlined-line: #527564;
-    --disabled-ink: #9ca59e;
-    --disabled-fill: #e9ece8;
-    --disabled-line: #e0e4df;
-    --focus-ring: #1660a5;
+    --outlined-line: #45715a;
+    --disabled-ink: #56655b;
+    --disabled-fill: #e2e8e2;
+    --disabled-line: #a3b2a7;
+    --focus-ring: #135fa0;
     --gutter: clamp(1rem, 3.5vw, 3rem);
     --space-page: clamp(1.2rem, 3vw, 2.7rem);
     --container: 1280px;
@@ -54,6 +64,11 @@ html {
 html:has(app-drawer dialog[open]) {
     overflow: hidden;
     overscroll-behavior: none;
+}
+
+.public-main.container:has(> app-home) {
+    max-width: none;
+    padding: 0 0 var(--space-page);
 }
 
 .public-main:has(> app-directory) {
@@ -207,10 +222,10 @@ button, .action {
     text-decoration: none;
 }
 
-.primary { --action-fill: var(--lime); --action-line: var(--lime); }
+.primary { --action-fill: var(--lime); --action-line: var(--outlined-line); --action-ink: var(--forest); }
 .secondary { --action-fill: var(--forest); --action-line: var(--forest); --action-ink: white; }
-.neutral { --action-ink: #35423a; --action-line: #d3d9d4; }
-.danger { --action-ink: #b42318; --action-line: #e5b5b0; }
+.neutral { --action-ink: var(--text); --action-line: var(--control-line); }
+.danger { --action-ink: var(--danger); --action-line: var(--danger); }
 
 :is(.action, button):where(.primary, .secondary, .outlined, .neutral, .danger):not(:disabled) {
     @media (hover: hover) {
@@ -312,6 +327,7 @@ td {
 }
 
 th {
+    background: var(--surface-raised);
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -341,19 +357,19 @@ th.numeric {
 }
 
 .badge.live {
-    background: rgb(244 72 91 / 15%);
+    background: #ffe8ec;
     border-color: var(--danger);
     color: var(--danger);
 }
 
 .badge.qualifying {
-    background: #eef4ea;
+    background: var(--selected);
     border-color: var(--accent);
     color: var(--accent);
 }
 
 .badge.connected {
-    background: #eef4ea;
+    background: var(--selected);
     border-color: var(--accent);
     color: var(--accent);
 }
@@ -434,7 +450,7 @@ th.numeric {
     height: 22px;
     min-height: 0;
     flex: none;
-    accent-color: var(--accent-strong);
+    accent-color: var(--accent);
 }
 
 .error {
@@ -484,14 +500,52 @@ input:is([type=checkbox],[type=radio]) { width: 1.3rem; height: 1.3rem; min-heig
 summary { cursor: pointer; font-weight: 650; min-height: var(--tap); align-content: center; }
 fieldset { min-inline-size: 0; }
 pre { max-width: 100%; overflow: auto; }
+.brand-bar {
+    color: var(--on-forest);
+    background: var(--forest);
+    border-bottom: 1px solid var(--line-on-forest);
+
+    button[appLanguage] {
+        font: 650 .78rem/1 system-ui,sans-serif;
+        padding-inline: .62rem;
+        white-space: nowrap;
+        border-radius: 2rem;
+        &:enabled {
+            background: transparent;
+            color: var(--muted-on-forest);
+            border-color: var(--line-on-forest);
+            .current { color: var(--lime); }
+            &:hover { background: var(--hover-on-forest); }
+        }
+    }
+
+    :is(a, button, summary):focus-visible { outline-color: white; }
+    .items :focus-visible { outline-color: var(--focus-ring); }
+    .guide-help:focus-visible { outline-color: var(--forest); box-shadow: 0 0 0 7px white; }
+}
+
+/* Limit the inverse palette to the banner. Light cards and badges own their inks. */
+.event-banner {
+    color: var(--on-forest);
+    background: var(--brand-gradient);
+    border-radius: var(--radius);
+    a { color: var(--lime); text-decoration: underline; text-underline-offset: .2em; }
+    a:focus-visible { outline-color: white; }
+    app-update-status {
+        --text-muted: var(--muted-on-forest);
+        --success: #bcf6cb;
+        --warning: #ffda84;
+    }
+}
+
 .page-heading { padding-block: .6rem 1.6rem; }
 .page-heading p, .empty { color: var(--text-muted); }
-.empty { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; border: 1px dashed #a6afa5; padding: 1.3rem; border-radius: var(--radius); background: white; }
+.empty { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; border: 1px dashed var(--control-line); padding: 1.3rem; border-radius: var(--radius); background: white; }
 .empty, .page-heading p { margin: 0; }
 .pitch-art { position: absolute; inset: var(--pitch-inset, 0); background: url('/assets/branding/football-pitch.svg') center / contain no-repeat; transform: rotate(var(--pitch-rotation, 0deg)) scale(var(--pitch-scale, 1)); opacity: var(--pitch-opacity, 1); mask-image: var(--pitch-mask, none); pointer-events: none; }
 [role=alert], .error { color: var(--danger); }
 .notice { padding: .65rem 1rem; background: #fff4d6; color: #69420b; border-inline-start: 3px solid var(--warning); }
-.feedback { display: inline-block; padding: .45rem .7rem; border: 1px solid var(--surface-line); border-radius: var(--control-radius); background: var(--surface-raised); color: var(--text); }
+.feedback { display: inline-block; padding: .45rem .7rem; border: 1px solid var(--surface-line); border-radius: var(--control-radius); background: var(--surface-raised); color: var(--info); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
@@ -520,10 +574,10 @@ input[appPassword]::-ms-reveal { display: none; }
             right: .75rem;
             bottom: calc(1rem + var(--safe-bottom));
             border-color: var(--outlined-line);
-            box-shadow: var(--shadow);
+            &:not(:focus-visible) { box-shadow: var(--shadow); }
         }
 
-        .public-main, .footer-inner, .workspace-layout .work-content {
+        .public-main:not(:has(> app-home)), app-home .container, .footer-inner, .workspace-layout .work-content {
             padding-inline-end: 4rem;
         }
     }

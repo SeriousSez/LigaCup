@@ -14,7 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:description" content="Find fodboldstævner, deltagerrækker, kampprogrammer og resultater hos LIGA CUP.">
   <meta property="og:locale" content="da_DK">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#102b20">
   <meta name="color-scheme" content="light">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,31 +23,32 @@
   <link rel="icon" type="image/png" href="assets/liga-cup-logo.png">
   <style id="recovery-style">
     #recovery[hidden],body:has(#recovery:not([hidden])) app-root { display:none!important }
-    body:has(#recovery:not([hidden])) { margin:0; background:#f5f6f2 }
+    body:has(#recovery:not([hidden])) { margin:0; background:#102b20 }
     #recovery {
-      box-sizing:border-box; color:#123326; background:#f5f6f2; font:1rem/1.5 "Segoe UI",Arial,sans-serif;
+      box-sizing:border-box; color:#f5f7ef; background:radial-gradient(ellipse at 95% 45%,#285d36,transparent 58%) #102b20; font:1rem/1.5 "Segoe UI",Arial,sans-serif;
       min-height:100vh; min-height:100svh; text-align:center; display:grid; justify-items:center;
       grid-template-rows:auto 1fr auto; align-items:center; padding:clamp(16px,5vh,64px) 18px 16px;
     }
     #recovery * { box-sizing:border-box }
     #recovery .lc-brand { display:flex; align-items:center; gap:10px; font:italic 900 1.8rem/.95 Arial,sans-serif; letter-spacing:-.08em }
-    #recovery .lc-brand i { color:#286044 }
+    #recovery .lc-brand i { color:#c6fa57 }
     #recovery .lc-body { width:min(100%,42rem); padding:28px 0 }
     #recovery svg { display:block; margin:0 auto 24px; width:clamp(150px,27vh,244px); max-width:76% }
-    #recovery .lc-state { font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.12em; color:#286044 }
+    #recovery .lc-state { font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.12em; color:#c6fa57 }
     #recovery h1 { font:800 clamp(1.82rem,4vw,3rem)/1.07 "Segoe UI",Arial,sans-serif; letter-spacing:-.045em;
-      color:#123326; margin:12px auto 16px; text-wrap:balance; max-width:22ch }
-    #recovery p { color:#47584f; margin:0 auto; max-width:45ch; font-size:clamp(1rem,1.4vw,1.12rem); text-wrap:pretty }
-    #recovery button { color:#123326; font:700 .95rem/1.2 "Segoe UI",Arial,sans-serif; min-height:44px;
+      color:#f5f7ef; margin:12px auto 16px; text-wrap:balance; max-width:22ch }
+    #recovery p { color:#c3d0c6; margin:0 auto; max-width:45ch; font-size:clamp(1rem,1.4vw,1.12rem); text-wrap:pretty }
+    #recovery button { color:#c2d0c6; font:700 .95rem/1.2 "Segoe UI",Arial,sans-serif; min-height:44px;
       border:0; cursor:pointer; padding:0 12px; background:none; border-radius:8px; transition:none }
-    #recovery button:focus-visible { outline:3px solid #1660a5; outline-offset:3px }
+    #recovery button:focus-visible { outline:3px solid white; outline-offset:3px }
     #recovery button:hover { text-decoration:underline }
-    #recovery #retry { min-height:50px; min-width:11.5rem; padding:0 1.5rem; margin:28px 0 12px; background:#c6fa57; font-size:1.04rem }
+    #recovery #retry { color:#102b20; min-height:50px; min-width:11.5rem; padding:0 1.5rem; margin:28px 0 12px; background:#c6fa57; font-size:1.04rem }
     #recovery #retry:hover { background:#b9ef43; text-decoration:none }
     #recovery #retry:disabled { cursor:wait; background:#dfebcd }
     #recovery .lc-note { font-size:.88rem; max-width:none }
-    #recovery [aria-pressed=true] { background:#e2eadf }
-    #recovery .lc-languages { display:flex; gap:4px; justify-content:center }
+    #recovery [aria-pressed=true] { background:#c6fa57; color:#102b20 }
+    #recovery .lc-languages button { border-radius:24px }
+    #recovery .lc-languages { border:1px solid #ffffff30; border-radius:30px; padding:4px; display:flex; gap:4px; justify-content:center }
     #recovery .lc-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
     @media(max-height:700px) {
       #recovery { padding:12px 16px 8px }
@@ -68,15 +69,15 @@
     <div class="lc-brand"><img alt="" width="50" height="50" src="assets/liga-cup-logo.png"><span>LIGA <i>CUP</i></span></div>
     <main class="lc-body">
       <svg viewBox="0 0 240 120" aria-hidden="true" fill="none">
-        <rect x="1" y="1" width="238" height="118" rx="14" fill="#e4ecdf"/>
-        <path d="M37 1v118M78 1v118M162 1v118M203 1v118" stroke="#dce8d7" stroke-width="20"/>
-        <g stroke="#73957a" stroke-width="1.6">
+        <rect x="1" y="1" width="238" height="118" rx="14" fill="#285d36"/>
+        <path d="M37 1v118M78 1v118M162 1v118M203 1v118" stroke="#204f31" stroke-width="20"/>
+        <g stroke="#d7ffae" stroke-width="1.6">
           <rect x="12" y="11" width="216" height="98" rx="3"/>
           <path d="M120 11v98M12 30h32v60H12m0-45h14v30H12m32-28a16 16 0 0 1 0 26M228 30h-32v60h32m0-45h-14v30h14m-32-28a16 16 0 0 0 0 26"/>
         </g>
-        <circle cx="120" cy="60" r="37" fill="#f5f6f2"/>
+        <circle cx="120" cy="60" r="37" fill="#102b20"/>
         <circle cx="120" cy="60" r="31" fill="#c6fa57"/>
-        <path d="M105 56a16 16 0 0 1 28-6l2 3m0-10v10h-10m10 11a16 16 0 0 1-28 6l-2-3m0 10V67h10" stroke="#123326" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M105 56a16 16 0 0 1 28-6l2 3m0-10v10h-10m10 11a16 16 0 0 1-28 6l-2-3m0 10V67h10" stroke="#102b20" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <div class="lc-state"></div>
       <h1></h1>

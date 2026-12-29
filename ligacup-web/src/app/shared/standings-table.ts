@@ -94,7 +94,7 @@ import { GroupTable } from '../core/models';
     .form { display: inline-flex; gap: .2rem; }
     .pip { min-width: 1.1rem; text-align: center; border-radius: 3px; background: var(--surface-raised); }
     .pip.w { background: #e0efd3; } .pip.l { color: var(--danger); background: #fae7e6; }
-    .card .follow td{background:#e5f7c8}
+    .card .follow td{background:var(--selected)}
   `,
 })
 export class StandingsTable {

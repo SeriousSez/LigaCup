@@ -4,10 +4,11 @@ h2 { line-height: 1.18; }
 p { max-width: 62ch; }
 .lead { font-size: clamp(1.05rem, 1.65vw, 1.3rem); color: var(--text-muted); margin-bottom: 0; }
 .eyebrow { margin: 0 0 .9rem; font-size: .82rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
-.about-intro { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); background: white; }
+.about-intro { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); background: var(--brand-gradient); color: var(--on-forest); --text-muted: var(--muted-on-forest); }
 .intro-copy { padding: clamp(1.25rem, 4vw, 3.75rem); }
-.about-intro h1 { max-width: 18ch; text-wrap: balance; }
-.illustration { display: grid; place-items: center; position: relative; overflow: hidden; background: var(--forest); }
+.about-intro .eyebrow { color: var(--lime); }
+.about-intro h1 { color: inherit; max-width: 18ch; text-wrap: balance; }
+.illustration { display: grid; place-items: center; position: relative; overflow: hidden; }
 .illustration .pitch-art { --pitch-rotation: 35deg; --pitch-scale: 1.9; --pitch-opacity: .38; }
 .crest { position: relative; width: clamp(5rem, 12vw, 11rem); }
 .illustration app-editorial-media { width: 100%; }
