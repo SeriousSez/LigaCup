@@ -133,3 +133,12 @@ test('personal names precede email and generated identifiers are never the fallb
   assert.equal(displayName(null,username,'Account'),'Account');
   assert.equal(displayName(null,'review-owner','Account'),'review-owner');
 });
+
+test('match assignments are independent of participant and organizer fallback routes',()=>{
+  assert.equal(loginDestination(null,false,true),'/match-day/matches');
+  assert.equal(loginDestination('/admin',false,true),'/match-day/matches');
+  assert.equal(loginDestination('/match-day/invitation',false,true),'/match-day/matches');
+  assert.equal(loginDestination('/match-day/matches?cup=2&match=8',false,true),'/match-day/matches?cup=2&match=8');
+  assert.equal(loginDestination('/spring/registration',false,true),'/spring/registration');
+  assert.equal(loginDestination(null,true,true),'/admin');
+});

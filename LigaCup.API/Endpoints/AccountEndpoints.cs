@@ -81,6 +81,8 @@ public static class AccountEndpoints
         });
         var open = group.MapGroup("").RequireRateLimiting("account");
         open.MapPost("/signup", Create);
+        open.MapPost("/helper/inspect", MatchDuties.Invitation);
+        open.MapPost("/helper/accept", MatchDuties.Invitation);
         open.MapPost("/resend", (MailRequest input, HttpContext h, LigaCupContext db) => Request(input, AccountPurpose.Verify, h, db));
         open.MapPost("/forgot", (MailRequest input, HttpContext h, LigaCupContext db) => Request(input, AccountPurpose.Reset, h, db));
         open.MapPost("/verify", Verify);
@@ -136,7 +138,7 @@ public static class AccountEndpoints
         return Results.Ok(new { organization.Id });
     }
 
-    private static void SetPerson(User user, PersonalInfo? person)
+    internal static void SetPerson(User user, PersonalInfo? person)
     {
         user.FirstName = Text(person?.FirstName, "firstName", 60);
         user.LastName = Text(person?.LastName, "lastName", 60);
@@ -146,14 +148,14 @@ public static class AccountEndpoints
             phone.Any(c => !char.IsAsciiDigit(c) && !"+() .-/".Contains(c)))) throw Invalid("phone");
     }
 
-    private static string Email(string? value)
+    internal static string Email(string? value)
     {
         var email = Text(value, "email", 200)!.ToLowerInvariant();
         if (!AccountAddress.Valid(email)) throw Invalid("email");
         return email;
     }
 
-    private static string Password(string? password, string? confirmation)
+    internal static string Password(string? password, string? confirmation)
     {
         if (!NewPasswordPolicy.Accepts(password) || password != confirmation) throw Invalid("password");
         return PasswordHasher.Hash(password);
@@ -164,7 +166,7 @@ public static class AccountEndpoints
         if (current == null || !PasswordHasher.Verify(current, user.PasswordHash)) throw Invalid("currentPassword");
     }
 
-    private static Task<bool> Taken(LigaCupContext db, string email, int except = 0) =>
+    internal static Task<bool> Taken(LigaCupContext db, string email, int except = 0) =>
         db.Users.AnyAsync(u => u.Id != except && (u.Username.ToLower() == email || u.EmailKey == email ||
             u.Email != null && u.Email.ToLower() == email));
 

@@ -48,7 +48,7 @@ export class LiveService {
         // A replaced connection can still fire close/reconnect callbacks.
         const current = () => this.connection === hub;
         const refresh = () => current() && this.refresh?.().catch(() => undefined);
-        hub.on(privateWorkspace ? 'workspaceChanged' : 'tournamentChanged', refresh);
+        hub.on(!slugs.length && privateWorkspace ? 'matchDayChanged' : privateWorkspace ? 'workspaceChanged' : 'tournamentChanged', refresh);
         if (!privateWorkspace) hub.on('liveUpdate', update => current() && this.handler?.(update));
         hub.onreconnecting(() => { if (current()) this.state.set('connecting'); });
         const retry = () => {

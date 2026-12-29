@@ -8,7 +8,19 @@ export function accountLink(path:string, hash:string) {
 
 let pending:ReturnType<typeof accountLink> = null;
 
+let invitation:RegExpExecArray|null = null;
+export function takeInvitation() {
+  const match=invitation;
+  invitation=null;
+  return match ? {token:match[1], language:match[2] as 'en'|'da'} : null;
+}
+
 export function readAccountLink() {
+  if (location.pathname === '/match-day/invitation') {
+    invitation = /^#([A-F0-9]{64})\.(da|en)$/.exec(location.hash);
+    history.replaceState(history.state,'',location.pathname);
+    return;
+  }
   if (!location.hash || !/^\/account\/(verify|reset|confirm-email)$/.test(location.pathname)) return;
   pending = accountLink(location.pathname, location.hash);
   history.replaceState(history.state,'',location.pathname);

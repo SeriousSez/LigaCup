@@ -1,0 +1,57 @@
+:host {display:block;color:var(--forest)}
+main {max-width:38rem;margin:auto;padding:0 clamp(.65rem,3vw,1.25rem) 2rem;overflow-wrap:anywhere}
+.invite {max-width:31rem}
+header,.top,footer,.event,.mark {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+header {min-height:4rem;border-bottom:1px solid var(--surface-line)}
+.mark {font:italic 900 1.15rem var(--display);letter-spacing:-.04em;text-decoration:none}
+.mark img {width:2.4rem}
+button,a {min-height:44px;touch-action:manipulation;white-space:normal;overflow-wrap:anywhere}
+button {line-height:1.2}
+a {display:inline-flex;align-items:center;color:inherit}
+button[appLanguage],.back,.tabs button {background:transparent;color:inherit;border:0;padding:.6rem;font-weight:700}
+.back {padding-inline:0;text-decoration:underline;text-underline-offset:.25em}
+.top {margin:1rem 0 .45rem}
+h1 {font:800 clamp(1.45rem,6vw,2rem)/1.1 var(--display);letter-spacing:-.045em;margin:.4rem 0}
+h2 {font-size:1.25rem;margin:.5rem 0}
+.cup {font-weight:650;margin-bottom:.6rem}
+.sync,.status,small {font-size:.84rem;font-weight:750;color:#205835}
+.sync,.status {background:#e2efd9;border-radius:20px;padding:.35rem .7rem}
+.status {display:inline-block;margin:.7rem 0 .35rem}
+.notice,.warn {color:#644100;background:#fff0c7}
+.notice {padding:.8rem;border-radius:8px;margin:.6rem 0}
+.notice button {display:block;margin-top:.5rem}
+label {display:grid;gap:.35rem;font-weight:650;margin:.7rem 0;min-width:0;text-align:left}
+select,input {min-height:46px;max-width:100%;width:100%;min-width:0;border:1px solid var(--control-line);background:white;color:var(--forest);font-size:1rem;padding:.6rem;border-radius:6px}
+.tabs {display:flex;gap:.2rem;border-bottom:1px solid var(--surface-line);margin:.7rem 0 1rem}
+.tabs button {flex:auto;padding:.45rem .2rem;font-size:.92rem;border-bottom:3px solid transparent;border-radius:0}
+.tabs button[aria-pressed=true] {border-color:var(--forest);background:#e6ebe2}
+.sheet,.game {display:block;background:white;border-radius:12px;border:1px solid var(--surface-line);padding:clamp(.75rem,4vw,1.35rem);margin:.7rem 0;width:100%;color:inherit}
+.game {display:grid;grid-template-columns:1fr auto;gap:.35rem .55rem;text-align:left;align-items:center}
+.game:hover {border-color:var(--forest)}
+.game b {font-weight:750;font-size:1.12rem}
+.game b:nth-child(even) {text-align:right;font-size:1.3rem}
+.game strong,.sub,.time,.meta {font-size:.85rem;line-height:1.4}
+.sub,.time,.meta {font-weight:550;color:var(--text-muted)}
+.sub {grid-column:1/-1}
+.playing {border-left:5px solid var(--accent)}
+.playing strong {text-decoration:underline}
+.control {text-align:center}
+.teams,.pair,.score {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.teams {font-size:clamp(1rem,4.6vw,1.5rem);line-height:1.2;margin:1.15rem 0 .25rem;align-items:center}
+.score {position:relative;font-size:clamp(3.75rem,18vw,5.5rem);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.06em}
+.score.wide {font-size:clamp(1.05rem,4vw,1.9rem)}
+.score:has(b:nth-child(3)) {column-gap:1.75rem}
+.score .dash {font-size:.56em;color:#77877c;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
+.score b {font-weight:820}
+.clock {font-size:2.55rem;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.12;letter-spacing:-.05em}
+.saved {font-weight:750;color:var(--success);min-height:1.8rem}
+.goal {font-size:clamp(1.2rem,5vw,1.65rem);min-height:4.7rem;padding:.5rem;font-weight:800}
+.correct {margin:.3rem 0 .75rem}
+.big,.accept {width:100%;min-height:3.35rem;font-size:1.08rem;margin:.32rem 0}
+.finish {color:#902137;border-color:#ac273b}
+.confirm {border-top:1px solid var(--surface-line);padding-top:.75rem}
+.confirm label {align-content:space-between}
+details,.event {margin-top:.75rem;text-align:left;border-top:1px solid var(--surface-line);padding:.6rem 0}
+summary {cursor:pointer;font-weight:700;padding:.7rem 0;min-height:44px}
+footer {margin:1rem 0;font-size:.9rem}
+:focus-visible {outline:3px solid var(--focus-ring);outline-offset:3px}

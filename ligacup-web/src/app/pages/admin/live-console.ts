@@ -40,6 +40,11 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
         </div>
         <div class="links">
           @if (selectedId(); as matchId) {
+            @if(data.tournament.status!=='Archived' && data.tournament.status!=='Completed'){
+              <a class="action secondary" routerLink="/match-day/matches" [queryParams]="{cup:data.tournament.id,match:matchId}">
+                {{i18n.language()==='da'?'Åbn kampstyring':'Open match controls'}}
+              </a>
+            }
             <a class="action secondary" [routerLink]="['/', data.tournament.slug, 'matches', matchId]">{{ t().live.matchPage }}</a>
           }
         </div>
@@ -478,7 +483,7 @@ export class LiveConsole implements OnInit {
     if (this.commandBusy()) return;
     this.commandBusy.set(true); this.commandError.set(null);
     try { await action(); }
-    catch (failure) { this.commandError.set(requestError(failure, this.t(), this.t().editing.requestFailed)); }
+    catch (failure) { this.commandError.set(requestError(failure, this.t(), this.t().editing.requestFailed)); if ((failure as {status?:number}).status===409) await this.store.reload(); }
     finally { this.commandBusy.set(false); }
   }
 
@@ -551,7 +556,7 @@ export class LiveConsole implements OnInit {
 
   async saveStoppage(matchId: number): Promise<void> {
     await this.command(async () => {
-      this.store.patchMatch(await firstValueFrom(this.api.setStoppage(matchId, this.stoppage)));
+      this.store.patchMatch(await firstValueFrom(this.api.setStoppage(matchId, this.stoppage, this.selected()?.liveRevision)));
       this.acknowledgeFields([5]);
 
 
@@ -608,7 +613,7 @@ export class LiveConsole implements OnInit {
 
   async adjust(matchId: number, side: 'home' | 'away', delta: 1 | -1): Promise<void> {
     await this.command(async () => {
-      this.store.patchMatch(await firstValueFrom(this.api.adjustScore(matchId, side, delta)));
+      this.store.patchMatch(await firstValueFrom(this.api.adjustScore(matchId, side, delta, this.selected()?.liveRevision)));
 
 
     });
@@ -616,7 +621,7 @@ export class LiveConsole implements OnInit {
 
   async setStatus(matchId: number, status: MatchStatus): Promise<void> {
     await this.command(async () => {
-      this.store.patchMatch(await firstValueFrom(this.api.setStatus(matchId, status)));
+      this.store.patchMatch(await firstValueFrom(this.api.setStatus(matchId, status, this.selected()?.liveRevision)));
       await this.store.reload();
 
 
@@ -653,7 +658,7 @@ export class LiveConsole implements OnInit {
 
       this.store.patchMatch(
         await firstValueFrom(
-          this.api.addEvent(matchId, teamId, this.eventPlayerId, this.eventType, this.eventMinute, null),
+          this.api.addEvent(matchId, teamId, this.eventPlayerId, this.eventType, this.eventMinute, null, this.selected()?.liveRevision),
         ),
       );
 
@@ -684,7 +689,7 @@ export class LiveConsole implements OnInit {
 
   async removeEvent(matchId: number, eventId: number): Promise<void> {
     await this.command(async () => {
-      this.store.patchMatch(await firstValueFrom(this.api.deleteEvent(matchId, eventId)));
+      this.store.patchMatch(await firstValueFrom(this.api.deleteEvent(matchId, eventId, this.selected()?.liveRevision)));
 
 
     });

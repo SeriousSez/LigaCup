@@ -76,6 +76,8 @@ public static class EditingCommands
             context.Request.Body.Position = 0;
         }
         var key = useReceipt ? context.Request.Headers["Idempotency-Key"].ToString() : "";
+        if (policy.Permission == Permission.Duty && (!Guid.TryParseExact(key, "D", out var command) || command == Guid.Empty))
+            throw new RequestValidationException("operation", "Missing command identifier.");
         if (key.Length > 100) throw new RequestValidationException("operation", "Operation key is too long.");
         var scope = context.User.FindFirstValue(ClaimTypes.NameIdentifier) + ":" + key;
         if (stagingEvent.HasValue)
@@ -128,6 +130,8 @@ public static class EditingCommands
             && int.TryParse(context.Request.RouteValues["id"]?.ToString(), out var tournamentId)
             && await db.PublishedTournaments.AnyAsync(t => t.Id == tournamentId && t.OrganizationId == db.OrganizationScope, ct))
             publicId = tournamentId;
+        var sporting = policy.Permission == Permission.Duty || path.StartsWith("/api/live/");
+        var before = sporting ? await SportingLog.Before(context, db, ct) : null;
         var original = context.Response.Body;
         await using var buffer = new MemoryStream();
         context.Response.Body = buffer;
@@ -138,12 +142,19 @@ public static class EditingCommands
             {
                 buffer.Position = 0;
                 var result = await new StreamReader(buffer, leaveOpen: true).ReadToEndAsync();
+                if (before != null) await SportingLog.Record(context, db, before, key, ct);
                 if (key.Length > 0)
                     db.CommandReceipts.Add(new CommandReceipt { Id = scope, OrganizationId = db.OrganizationScope, RequestHash = hash,
                         StatusCode = context.Response.StatusCode, Body = result, ContentType = context.Response.ContentType ?? "application/json" });
                 await db.SaveChangesAsync(context.RequestAborted);
                 await transaction!.CommitAsync(context.RequestAborted);
-                await context.RequestServices.GetRequiredService<PendingNotifications>().FlushAsync(publicId);
+                var notifications = context.RequestServices.GetRequiredService<PendingNotifications>();
+                if (path.StartsWith("/api/admin/") && int.TryParse(context.Request.RouteValues["id"]?.ToString(), out var changed)
+                    && (path.StartsWith("/api/admin/tournaments/") || path.StartsWith("/api/admin/organizer/events/")))
+                    notifications.ChangedTournament = changed;
+                await notifications.FlushAsync(publicId);
+                if (context.Items[typeof(Notification)] is Notification mail)
+                    await MailWorker.TestCapture(context, mail);
             }
             else await transaction!.RollbackAsync();
             buffer.Position = 0;

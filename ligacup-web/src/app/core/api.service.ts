@@ -225,10 +225,10 @@ export class ApiService {
         );
     }
 
-    adjustScore(matchId: number, side: 'home' | 'away', delta: 1 | -1) {
+    adjustScore(matchId: number, side: 'home' | 'away', delta: 1 | -1, revision?: string) {
         return this.http.post<Match>(
             `${this.base}/api/live/matches/${matchId}/score/${side}/${delta}`,
-            {},
+            {}, { headers: revision ? { 'If-Match': `"${revision}"` } : {} },
         );
     }
 
@@ -249,14 +249,14 @@ export class ApiService {
         });
     }
 
-    setStatus(matchId: number, status: MatchStatus) {
-        return this.http.put<Match>(`${this.base}/api/live/matches/${matchId}/status`, { status });
+    setStatus(matchId: number, status: MatchStatus, revision?: string) {
+        return this.http.put<Match>(`${this.base}/api/live/matches/${matchId}/status`, { status }, {headers: revision ? {'If-Match': `"${revision}"`} : {}});
     }
 
-    setStoppage(matchId: number, stoppageMinutes: number) {
+    setStoppage(matchId: number, stoppageMinutes: number, revision?: string) {
         return this.http.put<Match>(`${this.base}/api/live/matches/${matchId}/stoppage`, {
             stoppageMinutes,
-        });
+        }, {headers: revision ? {'If-Match': `"${revision}"`} : {}});
     }
 
     addEvent(
@@ -266,6 +266,7 @@ export class ApiService {
         type: MatchEventType,
         minute: number,
         note: string | null,
+        revision?: string,
     ) {
         return this.http.post<Match>(`${this.base}/api/live/matches/${matchId}/events`, {
             teamId,
@@ -273,10 +274,10 @@ export class ApiService {
             type,
             minute,
             note,
-        });
+        }, {headers: revision ? {'If-Match': `"${revision}"`} : {}});
     }
 
-    deleteEvent(matchId: number, eventId: number) {
-        return this.http.delete<Match>(`${this.base}/api/live/matches/${matchId}/events/${eventId}`);
+    deleteEvent(matchId: number, eventId: number, revision?: string) {
+        return this.http.delete<Match>(`${this.base}/api/live/matches/${matchId}/events/${eventId}`, {headers: revision ? {'If-Match': `"${revision}"`} : {}});
     }
 }

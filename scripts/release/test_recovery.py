@@ -173,11 +173,11 @@ class ParticipationUpgradeTests(unittest.TestCase):
             with self.subTest(group=i), self.assertRaises(ValueError):
                 check_financial_schema(Mock(side_effect=broken))
 
-    def test_only_transactional_mail_and_pending_enquiry_migration_are_accepted(self):
+    def test_only_club_enquiries_and_pending_duty_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
-        self.assertEqual(len(PREFIX), 16)
-        self.assertEqual(PREFIX[-1], "20261228074949_TransactionalMail")
-        self.assertEqual(MIGRATIONS, ["20261228124200_ClubEnquiries"])
+        self.assertEqual(len(PREFIX), 17)
+        self.assertEqual(PREFIX[-1], "20261228124200_ClubEnquiries")
+        self.assertEqual(MIGRATIONS, ["20261229093616_MatchDuties"])
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
         validate_plan(plan)
         for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS + MIGRATIONS),
@@ -231,25 +231,28 @@ class ParticipationUpgradeTests(unittest.TestCase):
 
     def test_history_and_every_business_check_must_pass(self):
         from registration_rehearsal import check_upgrade, HISTORY, NEW_TABLES, ENQUIRY_COLUMNS, NULLABLE
+        from registration_rehearsal import DUTY_INDEXES, DUTY_KEYS
         def verify(failure=None):
             def query(sql):
                 if "MigrationId" in sql:
                     return "\n".join(HISTORY if failure != "history" else HISTORY[1:]).encode()
+                if "STATISTICS" in sql:
+                    return (DUTY_INDEXES if failure != "index" else DUTY_INDEXES.replace("UQ Digest", "IX Digest")).encode()
+                if "REFERENTIAL_CONSTRAINTS" in sql:
+                    return (DUTY_KEYS if failure != "fk" else DUTY_KEYS.replace("CASCADE", "RESTRICT")).encode()
                 if "COLUMN_NAME,COLUMN_TYPE" in sql:
                     nullable = NULLABLE - {"Club"} if failure == "club" else NULLABLE
                     return "\n".join(f"{n}\t{t}\t{'YES' if n in nullable else 'NO'}\t"
                                      + ("utf8mb4_0900_bin" if t.startswith("varchar") else "-")
                                      for n, t in ENQUIRY_COLUMNS.items()).encode()
                 if "Notification" in sql:
-                    if "COUNT" in sql:
-                        return b"1" if failure == "linked" else b"0"
                     return b"" if failure == "reference" else b"varchar(24)\tYES\tutf8mb4_0900_bin"
                 if "COLUMN_TYPE" in sql:
                     return b"varchar(2)\tYES\tutf8mb4_0900_bin" if failure != "language" else b"varchar(2)\tNO\tutf8mb4_0900_bin"
                 return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", "language", "club", "reference", "linked", *NEW_TABLES):
+        for name in ("history", "language", "club", "reference", "index", "fk", *NEW_TABLES):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 

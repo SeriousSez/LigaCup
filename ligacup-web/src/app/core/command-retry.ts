@@ -20,7 +20,7 @@ export const commandRetryInterceptor: HttpInterceptorFn = (request, next) => {
   if (request.headers.has('Idempotency-Key')) return next(request);
   const retries = inject(CommandRetries);
   const account = request.context.get(commandAccount);
-  const fingerprint = JSON.stringify([account, request.headers.get('X-Organization-Id'), request.method, request.url, request.body]);
+  const fingerprint = JSON.stringify([account, request.headers.get('X-Organization-Id'), request.method, request.url, request.body, request.headers.get('If-Match')]);
   const updated = request.clone({ setHeaders: { 'Idempotency-Key': retries.key(fingerprint) } });
   return next(updated).pipe(
     tap(event => { if ('status' in event && event.status >= 200) retries.complete(fingerprint); }),

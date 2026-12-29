@@ -51,6 +51,8 @@ public class LigaCupContext : DbContext
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
     public DbSet<CommandReceipt> CommandReceipts => Set<CommandReceipt>();
+    public DbSet<MatchDuty> Duties => Set<MatchDuty>();
+    public DbSet<SportingEntry> SportingEntries => Set<SportingEntry>();
 
     public DbSet<OrganizationVenue> Venues => Set<OrganizationVenue>();
     public DbSet<VenueVersion> VenueVersions => Set<VenueVersion>();
@@ -77,6 +79,21 @@ public class LigaCupContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CommercialModel.Configure(modelBuilder);
+        var duty = modelBuilder.Entity<MatchDuty>();
+        duty.HasIndex(d => new { d.TournamentId, d.Email }).IsUnique();
+        duty.HasIndex(d => new { d.UserId, d.TournamentId }).IsUnique();
+        duty.HasIndex(d => d.Digest).IsUnique();
+        duty.HasOne(d => d.User).WithMany().OnDelete(DeleteBehavior.Restrict);
+        duty.HasOne(d => d.Tournament).WithMany().OnDelete(DeleteBehavior.Cascade);
+        duty.HasMany(d => d.Pitches).WithOne().HasForeignKey(p => p.MatchDutyId);
+        modelBuilder.Entity<DutyPitch>().HasKey(p => new { p.MatchDutyId, p.Code });
+        duty.HasMany(d => d.Fixtures).WithOne().HasForeignKey(f => new { f.MatchDutyId, f.TournamentId })
+            .HasPrincipalKey(d => new { d.Id, d.TournamentId });
+        var fixture = modelBuilder.Entity<DutyFixture>();
+        fixture.HasKey(f => new { f.MatchDutyId, f.MatchId });
+        fixture.HasOne<Match>().WithMany().HasForeignKey(f => new { f.MatchId, f.TournamentId })
+            .HasPrincipalKey(m => new { m.Id, m.TournamentId }).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SportingEntry>().HasIndex(e => new { e.OrganizationId, e.TournamentId, e.Id });
         PaymentModel.Configure(modelBuilder);
         var enquiry = modelBuilder.Entity<ClubEnquiry>();
         enquiry.HasOne<Organization>().WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.Restrict);

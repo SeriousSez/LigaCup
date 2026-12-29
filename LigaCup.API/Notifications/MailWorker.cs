@@ -101,7 +101,7 @@ internal sealed class MailWorker(LigaCupContext db, AccountLaunch accounts, IHos
             try
             {
                 if (accounts.Staging && !external) Stop(n, MailState.Cancelled, "SyntheticOnly");
-                else if (external && (n.Kind is MailKind.ClubEnquiry or MailKind.EnquiryAcknowledgement ||
+                else if (external && (n.Kind is MailKind.ClubEnquiry or MailKind.EnquiryAcknowledgement or MailKind.HelperInvitation ||
                     policy.Settings.Mode != "StagingSmtp" ||
                     n.RegistrationId != null && !config.GetValue<bool>("Notifications:StagingTransactions")))
                     Stop(n, MailState.Failed, "PolicyBlocked");

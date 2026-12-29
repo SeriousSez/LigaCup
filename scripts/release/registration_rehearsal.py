@@ -18,9 +18,9 @@ KNOWN_BEFORE_MAIL = [
     "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
     "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout",
 ]
-PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail"]
+PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail", "20261228124200_ClubEnquiries"]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261228124200_ClubEnquiries"]
+MIGRATIONS = ["20261229093616_MatchDuties"]
 MAIL_TABLES = {
     "Notification": set("Id EventKey Kind TemplateVersion OrganizationId TournamentId RegistrationId EntryId ContactId UserId Receipt Recipient Language ClientTag ProofDigest SealedProof CreatedUtc NextUtc ExpiresUtc State Attempts LastUtc AcceptedUtc Failure Lease LeaseUntilUtc Submitting Retried".split()),
     "DeliveryAttempt": set("Id NotificationId StartedUtc EndedUtc Outcome".split()),
@@ -38,7 +38,13 @@ ENQUIRY_COLUMNS = {
     "Status": "int", "Version": "int", "UpdatedById": "int", "UpdatedUtc": "datetime(6)",
 }
 NULLABLE = set("Club Phone Area PreferredDate Teams Ages Format Message UpdatedById UpdatedUtc".split())
-NEW_TABLES = {"Enquiries": set(ENQUIRY_COLUMNS)}
+MAIL_TABLES["Notification"].add("EnquiryReference")
+NEW_TABLES = {
+    "Duties": set("Id TournamentId Email UserId Digest ExpiresUtc RevokedUtc AcceptedUtc Version Entire Language".split()),
+    "DutyPitch": set("MatchDutyId Code".split()),
+    "DutyFixture": set("MatchDutyId MatchId TournamentId".split()),
+    "SportingEntries": set("Id OrganizationId TournamentId MatchId ActorId DutyId DutyVersion Command Operation AtUtc Before After".split()),
+}
 FINANCE_TABLES = {
     "CheckoutRecovery": set("RegistrationId ContactDigest LinkDigest LinkExpiresUtc AccessDigest AccessExpiresUtc".split()),
     "RegistrationConfirmation": set("TournamentId AfterPayment Version".split()),
@@ -102,6 +108,48 @@ def validate_plan(plan):
             "Unexpected staging database or migration range")
 
 
+DUTY_INDEXES = """
+Duties PK Id
+Duties UQ Id,TournamentId
+Duties UQ Digest
+Duties UQ TournamentId,Email
+Duties UQ UserId,TournamentId
+DutyPitch PK MatchDutyId,Code
+DutyFixture PK MatchDutyId,MatchId
+DutyFixture IX MatchDutyId,TournamentId
+DutyFixture IX MatchId,TournamentId
+SportingEntries PK Id
+SportingEntries IX OrganizationId,TournamentId,Id
+"""
+DUTY_KEYS = """
+Duties TournamentId Tournaments Id CASCADE
+Duties UserId Users Id RESTRICT
+DutyFixture MatchDutyId,TournamentId Duties Id,TournamentId CASCADE
+DutyFixture MatchId,TournamentId Matches Id,TournamentId CASCADE
+DutyPitch MatchDutyId Duties Id CASCADE
+"""
+
+
+def check_duty_schema(query):
+    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES))
+    indexes = query(f"""
+        SELECT TABLE_NAME, IF(INDEX_NAME='PRIMARY','PK',IF(NON_UNIQUE,'IX','UQ')),
+               GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
+        FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ({names}) AND IS_VISIBLE='YES' AND SUB_PART IS NULL
+        GROUP BY TABLE_NAME,INDEX_NAME,NON_UNIQUE""")
+    keys = query(f"""
+        SELECT k.TABLE_NAME,GROUP_CONCAT(k.COLUMN_NAME ORDER BY k.ORDINAL_POSITION),
+               k.REFERENCED_TABLE_NAME,GROUP_CONCAT(k.REFERENCED_COLUMN_NAME ORDER BY k.ORDINAL_POSITION),r.DELETE_RULE
+        FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r
+        USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME,TABLE_NAME)
+        WHERE k.TABLE_SCHEMA=DATABASE() AND k.REFERENCED_TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME IN ({names})
+        GROUP BY k.TABLE_NAME,k.CONSTRAINT_NAME,k.REFERENCED_TABLE_NAME,r.DELETE_RULE""")
+    for data, expected in ((indexes, DUTY_INDEXES), (keys, DUTY_KEYS)):
+        require(sorted(data.decode("ascii").strip().replace("\t", " ").splitlines()) == sorted(expected.strip().splitlines()),
+                "Unexpected match duty constraints")
+
+
 def check_upgrade(query):
     require(migration_history(query) == HISTORY, "Unexpected upgraded migration history")
     require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
@@ -117,8 +165,8 @@ def check_upgrade(query):
     require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
                   "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Notification' AND COLUMN_NAME='EnquiryReference'").strip()
             == b"varchar(24)\tYES\tutf8mb4_0900_bin", "Wrong notification enquiry reference")
-    require(query("SELECT COUNT(*) FROM Notification WHERE EnquiryReference IS NOT NULL").strip() == b"0",
-            "Historical notifications were linked to enquiries")
+    # The source already contains enquiries. Preserve every link via the full before/after inventory.
+    check_duty_schema(query)
     for table in sorted(NEW_TABLES):
         require(query(f"SELECT COUNT(*) FROM `{table}`").strip() == b"0",
                 f"Unexpected historical values in {table}")
@@ -213,7 +261,7 @@ PaymentOperation CK_Operation_Amount (AmountMinor between 1 and 42949672940)
 
 
 def check_financial_schema(query):
-    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES | MAIL_TABLES | FINANCE_TABLES))
+    names = ",".join(f"'{n}'" for n in sorted({"Enquiries"} | MAIL_TABLES.keys() | FINANCE_TABLES.keys()))
 
     def rows(sql):
         return sorted(line.replace("`", "").replace("\t", " ") for line in query(sql).decode("ascii").splitlines())
@@ -288,11 +336,11 @@ def rehearse(name, base, env, database, folder, executable):
     check_upgrade(query)
     upgraded = catalog(query)
     expected = {name: set(columns) for name, columns in tables.items()}
-    require(not set(expected).intersection(NEW_TABLES), "Unexpected source enquiry schema")
+    require(not set(expected).intersection(NEW_TABLES), "Unexpected source match duty schema")
     require(all(expected.get(k) == v for k, v in FINANCE_TABLES.items()), "Unexpected baseline payment schema")
     require(all(expected.get(k) == v for k, v in MAIL_TABLES.items()), "Unexpected baseline mail schema")
     require("Language" in expected["Registrations"], "Missing registration language baseline")
-    expected["Notification"].add("EnquiryReference")
+    require(expected.get("Enquiries") == set(ENQUIRY_COLUMNS), "Unexpected baseline enquiry schema")
     expected.update(NEW_TABLES)
     require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")

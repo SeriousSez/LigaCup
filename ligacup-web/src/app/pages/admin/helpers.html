@@ -1,0 +1,98 @@
+<div class="bar">
+  <h2>{{tr('Dommere og hjælpere','Referees and helpers')}}</h2>
+  @if(!closed()){<div class="actions">
+    <a class="action secondary" routerLink="/match-day/matches" [queryParams]="{cup:cup().id}">{{tr('Mine kampe','My matches')}}</a>
+    <button class="primary new" (click)="open()">{{tr('Invitér hjælper','Invite helper')}}</button>
+  </div>} @else {<p>{{tr('Stævnet er lukket for kampstyring.','Match controls are closed for this tournament.')}}</p>}
+</div>
+<p role="status">{{busy()?tr('Gemmer…','Saving…'):message()}}</p>
+@if(error()){<p role="alert" class="warning">{{error()}}</p>}
+@if(draft();as d){
+  <div class="editor">
+    <h3 tabindex="-1">{{d.id?tr('Ret opgave','Edit assignment'):tr('Invitér til kampdagen','Invite to match day')}}</h3>
+    @if(d.id){<strong>{{d.name||d.email}}</strong>} @else {
+      <div class="fields">
+        <label>{{tr('E-mail','Email')}}<input type="email" autocomplete="off" [(ngModel)]="d.email" maxlength="200"></label>
+        <label>{{tr('Sprog i invitationen','Invitation language')}}
+          <select [(ngModel)]="d.language"><option value="da">Dansk</option><option value="en">English</option></select>
+        </label>
+      </div>
+      <p>{{tr('Kun lokale testadresser. Invitationen er gyldig i 48 timer.','Local test addresses only. The invitation expires in 48 hours.')}}</p>
+    }
+    <p>{{tr('Hjælperen kan starte kampe, styre uret og registrere mål og slutresultater.','The helper can start matches, run the clock and record goals and results.')}}</p>
+    <label class="check"><input type="checkbox" [(ngModel)]="d.entire">{{tr('Hele stævnet','Entire tournament')}}</label>
+    @if(!d.entire){
+      <strong>{{tr('Baner','Pitches')}}</strong>
+      <div class="choices">
+        @for(p of pitches();track p){
+          <label class="check"><input type="checkbox" [checked]="d.pitches.includes(p)" (change)="toggle(d.pitches,p)">{{tr('Bane','Pitch')}} {{p.slice(2)}}</label>
+        }
+      </div>
+      <p>{{tr('Baneadgang følger kampe på banen. Valgte kampe følger med, hvis de flyttes.','Pitch access follows the current fixtures. Selected matches stay assigned if moved.')}}</p>
+      <strong>{{tr('Vælg kampe','Select matches')}}</strong>
+      <div class="pool">
+        @for(m of games();track m.id){
+          <label class="check"><input type="checkbox" [checked]="d.matches.includes(m.id)" (change)="toggle(d.matches,m.id)">
+            #{{m.id}} · {{m.kickoffUtc|date:'dd/MM HH:mm'}} · {{pitch(m).slice(2)||'–'}} · {{team(m)}}</label>
+        }
+      </div>
+    }
+    <div class="actions">
+      <button class="primary save" [disabled]="busy()||!d.email||(!d.entire&&!d.pitches.length&&!d.matches.length)" (click)="save(d.id?'edit':'invite',d)">
+        {{d.id?tr('Gem opgave','Save assignment'):tr('Send invitation','Send invitation')}}</button>
+      <button class="outlined" (click)="draft.set(null)">{{tr('Annullér','Cancel')}}</button>
+    </div>
+  </div>
+}
+<section>
+  <div class="bar"><h3>{{tr('Opgaver','Assignments')}}</h3><button class="outlined" (click)="load()">{{tr('Opdatér','Refresh')}}</button></div>
+  @for(d of roster().duties;track d.id){
+    <div class="person">
+      <div><strong>{{d.name||d.email}}</strong> <span class="pill" [class.Accepted]="d.status==='Accepted'">{{label(d.status)}}</span>
+        @if(d.name){<small>{{d.email}}</small>}
+        @if(d.status==='Pending'){<small>{{tr('Udløber','Expires')}} {{d.expiresUtc|date:'dd/MM HH:mm'}}</small>}
+        <div class="scope">
+          @if(d.entire){ {{tr('Hele stævnet','Entire tournament')}} }
+          @for(p of d.pitches;track p){ {{tr('Bane','Pitch')}} {{p.slice(2)}} }
+          @for(m of d.matches;track m){ {{tr('Kamp','Match')}} #{{m}} }
+        </div>
+      </div>
+      @if(d.status!=='Revoked'){
+        <div class="actions">
+          @if(removing()?.id===d.id){
+            <strong>{{tr('Fjern adgangen nu?','Remove access now?')}}</strong>
+            <button class="danger" (click)="save('revoke',d)">{{tr('Ja, fjern','Yes, remove')}}</button>
+            <button class="outlined" (click)="removing.set(null)">{{tr('Annullér','Cancel')}}</button>
+          } @else {
+            @if(!closed()){
+              <button class="outlined" (click)="open(d)">{{tr('Ret','Edit')}}</button>
+              @if(d.status!=='Accepted'){<button class="outlined" (click)="save('resend',d)">{{tr('Send igen','Resend')}}</button>}
+            }
+            <button class="outlined warning" (click)="removing.set(d)">{{tr('Tilbagekald','Revoke')}}</button>
+          }
+        </div>
+      }
+    </div>
+  } @empty {<p>{{tr('Ingen hjælpere endnu. Du kan selv styre kampene.','No helpers yet. You can run the matches yourself.')}}</p>}
+</section>
+<section>
+  <details open><summary>{{tr('Seneste aktivitet','Recent activity')}}</summary>
+    @for(a of roster().recent;track $index){
+      <div class="entry">{{a.atUtc|date:'dd/MM HH:mm'}} · #{{a.matchId}} · {{a.name}} · {{label(a.operation)}} · {{score(a.before)}} → {{score(a.after)}}</div>
+    } @empty {<p>{{tr('Ingen aktivitet endnu.','No activity yet.')}}</p>}
+  </details>
+</section>
+<section>
+  <div class="bar"><h3>{{tr('Kampe','Matches')}}</h3>
+    <label class="check"><input type="checkbox" [ngModel]="unassigned()" (ngModelChange)="unassigned.set($event)">{{tr('Kun uden hjælper','Unassigned only')}}</label>
+  </div>
+  @for(m of games();track m.id){
+    @if(!unassigned()||!assigned(m)){
+      <div class="fixture">
+        <a [routerLink]="closed()?null:'/match-day/matches'" [queryParams]="{cup:cup().id,match:m.id}">#{{m.id}} · {{team(m)}} · {{m.homeScore}}–{{m.awayScore}}</a>
+        <div>{{t().matchStatus[m.status]}} · {{m.kickoffUtc|date:'dd/MM HH:mm'}} · {{tr('Bane','Pitch')}} {{pitch(m).slice(2)||'–'}}
+          <small>{{assigned(m)||tr('Uden hjælper','Unassigned')}}</small></div>
+      </div>
+    }
+  }
+</section>

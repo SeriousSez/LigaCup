@@ -17,7 +17,7 @@ interface Settings {
  tournaments:{id:number;name:string}[]; contacts:Contact[]; preferences:Preference[]; history:Notice[];
 }
 const labels:Record<string,[string,string]>={
- ClubEnquiry:['Henvendelse fra hjemmesiden','Website enquiry'],EnquiryAcknowledgement:['Kvittering for henvendelse','Enquiry acknowledgement'],
+ HelperInvitation:['Invitation til kampdagen','Match day invitation'], ClubEnquiry:['Henvendelse fra hjemmesiden','Website enquiry'],EnquiryAcknowledgement:['Kvittering for henvendelse','Enquiry acknowledgement'],
  SyntheticOnly:['Kun testadresse','Synthetic address only'],PolicyBlocked:['Udsendelse deaktiveret','Delivery disabled'],Superseded:['Ikke længere aktuel','No longer current'],
  Registration:['Tilmelding','Registration'], Waiting:['Venteliste','Waiting list'], Offer:['Pladstilbud','Place offer'],
  OfferAccepted:['Plads accepteret','Offer accepted'],OfferDeclined:['Plads afslået','Offer declined'],

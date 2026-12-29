@@ -6,6 +6,7 @@ export function requestError(failure: unknown, t: Strings, fallback: string): st
   if (response?.status === 503) return t.workspace.unavailable;
   if (response?.status === 403) return t.organization.noMembership;
   const codes:Record<string,string[]> = {
+    progressionLocked:['Rettelsen kan ændre en vinder eller en plads i slutspillet. Resultatet er uændret. Tjek slutspillet med stævneledelsen.','This correction could change a winner or a knockout place. The result is unchanged. Review progression with the organizer.'],
     Full:['Der er ikke nok ledige pladser i rækken.','There are too few places in this category.'],
     nameConflict:['Brug forskellige holdnavne.','Use distinct team names.'],
     correctRegistration:['Ret spillerantal under Holdtilmeldinger.','Change player count under Team registrations.'],

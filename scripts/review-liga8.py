@@ -32,15 +32,16 @@ def baseline(pw, password, media):
             p.screenshot(path=gallery/f'baseline-{slug.split("?")[0]}.jpg', quality=84)
 
 
-if '--baseline' in sys.argv:
+if __name__ == '__main__' and '--baseline' in sys.argv:
     base.main(baseline, with_media=False)
     sys.exit()
 
 import json
 import time
 import subprocess
-import cv2
-import psutil
+if __name__ == '__main__':
+    import cv2
+    import psutil
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import urlopen
 
@@ -500,4 +501,5 @@ def load(call, live, team):
     print('API RSS samples',memory,'CPU seconds',round(after.user+after.system-before.user-before.system,2),flush=True)
 
 
-base.main(run, with_media=False, restart_review=True)
+if __name__ == '__main__':
+    base.main(run, with_media=False, restart_review=True)

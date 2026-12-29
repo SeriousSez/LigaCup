@@ -11,7 +11,7 @@ public enum MailKind
 {
     Verify, Reset, ChangeEmail, PasswordChanged, AddressChanged, PreviousAddress, GuestRecovery,
     Registration, Confirmed, Waiting, Offer, OfferAccepted, OfferExpired, OfferDeclined,
-    Cancelled, Rejected, CheckoutExpired, Payment, Refund, Review, ClubEnquiry, EnquiryAcknowledgement
+    Cancelled, Rejected, CheckoutExpired, Payment, Refund, Review, ClubEnquiry, EnquiryAcknowledgement, HelperInvitation
 }
 
 public sealed class Notification

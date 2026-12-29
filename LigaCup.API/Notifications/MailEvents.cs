@@ -69,6 +69,17 @@ internal sealed class MailEvents(IHttpContextAccessor accessor, AccountLaunch ac
         return n;
     }
 
+    internal Notification Helper(LigaCupContext db, MatchDuty duty, string token, int organization)
+    {
+        var n = Create(db, MailKind.HelperInvitation, duty.Email, duty.Language, duty.Digest!);
+        n.OrganizationId = organization;
+        n.TournamentId = duty.TournamentId;
+        n.ExpiresUtc = duty.ExpiresUtc;
+        n.ProofDigest = duty.Digest;
+        proofs.Protect(n, token);
+        return n;
+    }
+
     internal async Task Enquiry(LigaCupContext db, ClubEnquiry enquiry, CancellationToken ct)
     {
         void Add(MailKind kind, string to, string language, int? contact)

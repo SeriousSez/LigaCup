@@ -39,7 +39,7 @@ import { ScheduleEditing } from './schedule-editing';
         @else{<a class="action secondary" [routerLink]="['/admin/org/preview',slug()]">{{ t().commercial.preview }}</a>}
         <a class="action secondary" routerLink="live">{{ t().workspace.live }}</a></div>}
       </header>
-    @if (currentSection() !== '' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
+    @if (currentSection() !== '' && currentSection() !== 'helpers' && currentSection() !== 'live' && currentSection() !== 'commercial' || hasUnsavedChanges() || settingsConflict()) {
     <section class="save-panel" [class.dirty]="hasUnsavedChanges()">
       <span class="edit-status" role="status">{{ statusText() }}</span>
       @if (schedule.hasUnsavedScheduleChanges() && currentSection() !== 'schedule') {
@@ -169,7 +169,7 @@ export class AdminSetup {
     if(this.settingsLoaded() && this.isSport() && this.needsCategory() && !this.category() && choices.length===1)
       untracked(()=>void this.openCategory(choices[0].value,true));
   });
-  readonly isSport=computed(()=>['teams','groups','schedule','live','settings'].includes(this.currentSection()));
+  readonly isSport=computed(()=>['teams','groups','schedule','live','helpers','settings'].includes(this.currentSection()));
   readonly needsCategory=computed(()=>{
     const ctx=this.eventContext?.current();
     return !!ctx?.parent || !!ctx?.event.hasParticipationCategories && !ctx.event.teamCount && !ctx.event.matchCount;

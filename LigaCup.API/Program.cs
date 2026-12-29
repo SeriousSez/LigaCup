@@ -246,6 +246,7 @@ if (hosted != null)
 app.MapAuthEndpoints();
 if (app.Environment.IsStaging()) app.MapStagingClientCheck();
 app.MapAccounts();
+app.MapDuties();
 app.MapNotifications();
 app.MapTournamentEndpoints();
 app.MapCommercialEndpoints();

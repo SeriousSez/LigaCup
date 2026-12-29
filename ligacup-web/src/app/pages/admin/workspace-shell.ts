@@ -32,6 +32,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
         <app-action-menu #account class="work-account" [label]="t().workspace.account"><fa-icon menuTrigger [icon]="icons.account" /><span menuTrigger class="account-name">{{ name() }}</span>
           <div class="stack"><strong>{{ name() }}</strong>
             @if(accounts.availability()!=='disabled'){<a routerLink="/account">{{accounts.da()?'Min konto':'My account'}}</a>}
+            @if(auth.matchDay()){<a routerLink="/match-day/matches">{{tr('Mine kampe','My matches')}}</a>}
             <a routerLink="/">{{ t().workspace.publicSite }}</a><button type="button" (click)="logout()">{{ t().nav.signOut }}</button></div>
         </app-action-menu>
       </header>
@@ -180,6 +181,7 @@ export class WorkspaceShell {
       {key:'sport',title:tr('Turnering','Competition'),links:[
         page('groups',tr('Puljer og format','Groups and format'),faTableCells),
         page('schedule',tr('Kampprogram','Schedule'),faCalendarDays),
+        page('helpers',tr('Dommere og hjælpere','Referees and helpers'),faUsers),
         page('live',tr('Live-resultater','Live results'),faStopwatch),
         page('settings',tr('Kampindstillinger','Match settings'),faGear)]},
       {key:'publish',title:tr('Udgivelse','Publication'),links:[

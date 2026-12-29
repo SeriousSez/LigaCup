@@ -378,6 +378,7 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
             }
 
             var tracked = await dbContext.Matches.FirstAsync(candidate => candidate.Id == bracketMatch.Id, cancellationToken);
+            await RequireUnplayedAsync(tracked, cancellationToken);
             tracked.HomeTeamId = qualifiers[slot++];
             tracked.AwayTeamId = qualifiers[slot++];
             tracked.UpdatedUtc = DateTime.UtcNow;
@@ -410,6 +411,7 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
 
         foreach (var successor in successors)
         {
+            await RequireUnplayedAsync(successor, cancellationToken);
             if (successor.HomePlaceholder == winnerToken)
             {
                 successor.HomeTeamId = winnerTeamId;
@@ -432,6 +434,14 @@ public class MatchService(LigaCupContext dbContext, TournamentService tournament
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task RequireUnplayedAsync(Match match, CancellationToken ct)
+    {
+        if (match.Status != MatchStatus.Scheduled || match.HomeScore != 0 || match.AwayScore != 0 ||
+            match.StartedUtc != null || match.HomePenalties != null || match.AwayPenalties != null ||
+            await dbContext.MatchEvents.AnyAsync(e => e.MatchId == match.Id, ct))
+            throw new RequestConflictException("progressionLocked");
     }
 
     private async Task RequireParticipantsAsync(Match match, CancellationToken cancellationToken)

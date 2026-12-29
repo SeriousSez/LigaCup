@@ -56,6 +56,7 @@ export const workspaceRoutes: Routes = [{
         { path: 'schedule', data: title('schedule'), loadComponent: () => import('./schedule-page').then(m => m.SchedulePage) },
         { path: 'rules', canDeactivate: [unsavedChangesGuard], data: { kind: 'rules' }, loadComponent: () => import('./content-editor').then(m => m.ContentEditor) },
         { path: 'parking', canDeactivate: [unsavedChangesGuard], data: { kind: 'parking' }, loadComponent: () => import('./content-editor').then(m => m.ContentEditor) },
+        { path:'helpers', loadComponent:()=>import('./helpers').then(m=>m.Helpers) },
         { path: 'live', data: title('live'), canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./live-console').then(m => m.LiveConsole) },
       ] },
     { path: ':slug/live', redirectTo: 'tournaments/:slug/live', pathMatch: 'full' },

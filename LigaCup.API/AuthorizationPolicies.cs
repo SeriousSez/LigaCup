@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LigaCup.API;
 
-public enum Permission { Context, Platform, Read, Edit, Members, Settings }
+public enum Permission { Context, Platform, Read, Edit, Members, Settings, Duty }
 
 public static class AuthorizationPolicies
 {
@@ -21,6 +21,7 @@ public static class AuthorizationPolicies
         var ct = http.RequestAborted;
         var id = int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         if (permission == Permission.Context) return true;
+        if (permission == Permission.Duty) return await Endpoints.MatchDay.Authorize(http, db, id, ct);
         if (permission == Permission.Platform)
             return await db.Users.AnyAsync(u => u.Id == id && u.IsActive && u.Role == UserRole.Admin, ct);
 

@@ -41,6 +41,28 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
                 accounts.Staging && AccountAddress.External(n.Recipient) ? null : grant.User.FirstName);
         }
         var card = new MailCard(n);
+        if (n.Kind == MailKind.HelperInvitation)
+        {
+            if (!accounts.Local || !AccountAddress.Synthetic(n.Recipient) || n.SealedProof == null || n.ProofDigest == null)
+                return null;
+            var d = await db.Duties.WithTargets().Include(d => d.Tournament).SingleOrDefaultAsync(d =>
+                d.TournamentId == n.TournamentId && d.Tournament.OrganizationId == n.OrganizationId &&
+                d.Email == n.Recipient && d.Digest == n.ProofDigest && d.AcceptedUtc == null && d.RevokedUtc == null, ct);
+            var org = await db.Organizations.SingleOrDefaultAsync(o => o.Id == n.OrganizationId && o.IsActive, ct);
+            if (org == null || d == null || d.ExpiresUtc <= now ||
+                d.Tournament.Status is Domain.Enums.TournamentStatus.Completed or Domain.Enums.TournamentStatus.Archived) return null;
+            card.Row(T("Arrangør", "Organizer"), org.Name);
+            card.Row(T("Opgave", "Duties"), T("Start kampe, styr uret og registrér mål og slutresultater.",
+                "Start matches, control the clock and record goals and final scores."));
+            if (d.Entire) card.Note(T("Du hjælper ved hele stævnet.", "You cover the entire tournament."));
+            if (d.Pitches.Count > 0) card.Row(T("Baner", "Pitches"), string.Join(", ", d.Pitches.Select(p => p.Code[2..])));
+            if (d.Fixtures.Count > 0) card.Row(T("Kampe", "Matches"), string.Join(", ", d.Fixtures.Select(f => "#" + f.MatchId)));
+            card.Row(T("Udløber", "Expires"), card.Date(d.ExpiresUtc));
+            card.Note(T("Log ind med den inviterede adresse, eller opret en konto uden hold. Linket virker én gang.",
+                "Sign in with the invited address or create an account without a team. The link works once."));
+            card.Link(T("Åbn invitation", "Open invitation"), origin + "/match-day/invitation#" + proofs.Open(n) + "." + n.Language);
+            return card.Build(T("Invitation til kampdagen", "Match day invitation"), d.Tournament.Name);
+        }
         if (n.Kind is MailKind.ClubEnquiry or MailKind.EnquiryAcknowledgement)
         {
             var e = await db.Enquiries.AsNoTracking().SingleOrDefaultAsync(e => e.Reference == n.EnquiryReference &&

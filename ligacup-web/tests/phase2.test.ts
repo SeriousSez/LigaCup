@@ -259,18 +259,18 @@ test('live form failures preserve inputs, prevent overlapping actions and protec
   const { MatchClockService } = await import('../src/app/core/match-clock.service');
   const match = { ...original, liveRevision: 'live1', clock: { stoppageMinutes: 0 }, homePenalties: null, awayPenalties: null };
   const detail = signal<any>({ matches: [match], teams: [] });
-  let requests = 0; const pending = new Subject<any>();
+  let requests = 0, reloads = 0; const pending = new Subject<any>();
   const injector = Injector.create({ providers: [
     { provide: ApiService, useValue: { adjustScore: () => { requests++; return pending; }, setScore: () => throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Score changed' } })) } },
     { provide: ActivatedRoute, useValue: {} }, { provide: MatchClockService, useValue: {} },
-    { provide: TournamentStore, useValue: { detail, patchMatch: () => {} } },
+    { provide: TournamentStore, useValue: { detail, patchMatch: () => {}, reload: async () => { reloads++; } } },
     { provide: Confirmation, useValue: { ask: (message: string) => window.confirm(message) } },
     { provide: I18nService, useValue: { t: signal(english) } },
   ] });
   const page = runInInjectionContext(injector, () => new LiveConsole()) as any;
   page.selectMatch(1); page.homePenalties = 3;
   assert.equal(page.canDeactivate(), false); page.selectMatch(2); assert.equal(page.selectedId(), 1);
-  await page.savePenalties(match); assert.equal(page.homePenalties, 3); assert.equal(page.commandError(), 'Score changed');
+  await page.savePenalties(match); assert.equal(reloads, 1); assert.equal(page.homePenalties, 3); assert.equal(page.commandError(), 'Score changed');
   const first = page.adjust(1, 'home', 1); await page.adjust(1, 'home', 1); assert.equal(requests, 1);
   pending.next(match); pending.complete(); await first; assert.equal(page.commandBusy(), false);
 });

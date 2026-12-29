@@ -36,6 +36,7 @@ import { AdminGuide } from './shared/admin-guide';
           <a [routerLink]="paths[i18n.language()].contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.contact }}</a>
           @if (auth.isLoggedIn()) {
             @if(accounts.availability()!=='disabled'){<a routerLink="/account" routerLinkActive="active" (click)="open.set(false)">{{accounts.da()?'Min konto':'My account'}}</a>}
+            @if(auth.matchDay()){<a routerLink="/match-day/matches" routerLinkActive="active">{{accounts.da()?'Mine kampe':'My matches'}}</a>}
             @if(auth.canAdminister()){<a routerLink="/admin" routerLinkActive="active" (click)="open.set(false)">{{ t().nav.admin }}</a>}
             <button type="button" (click)="open.set(false); auth.logout()">{{ t().nav.signOut }}</button>
           } @else {
@@ -84,6 +85,7 @@ export class App {
 
   constructor() {
     if(this.auth.isLoggedIn() && !location.pathname.startsWith('/admin')) void this.auth.loadOrganizations();
+    if(this.auth.isLoggedIn()) void this.auth.loadDuties();
     const metadata = inject(Meta);
     const publicPage = inject(PublicPage);
     effect(() => {
@@ -120,8 +122,8 @@ export class App {
         this.registrationReturn.set(leaf.routeConfig?.path===':slug/registration' ? {returnUrl:event.urlAfterRedirects} : null);
         this.routePath.set(path);
         this.spectator.set([':slug', 't/:publicId', ':slug/matches/:matchId'].includes(leaf.routeConfig?.path ?? ''));
-        this.workspace.set(path === '/admin' || path.startsWith('/admin/'));
-        this.showGuide.set(!page && !path.startsWith('/account') && !path.startsWith('/checkout/') && !path.startsWith('/payment') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
+        this.workspace.set(path.startsWith('/match-day/') || path === '/admin' || path.startsWith('/admin/'));
+        this.showGuide.set(!path.startsWith('/match-day/') && !page && !path.startsWith('/account') && !path.startsWith('/checkout/') && !path.startsWith('/payment') && path!=='/signup' && !['/', '/staevner/oversigt', '/login'].includes(path));
       });
   }
   protected skip(event: Event): void {

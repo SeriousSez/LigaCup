@@ -117,7 +117,8 @@ export class Login {
         try {
             if (!await this.auth.loadOrganizations()) return;
             const requested = this.route.snapshot.queryParamMap.get('returnUrl');
-            await this.router.navigateByUrl(loginDestination(requested, this.auth.canAdminister()));
+            await this.auth.loadDuties();
+            await this.router.navigateByUrl(loginDestination(requested, this.auth.canAdminister(), this.auth.helperOnly()));
         } finally { this.busy.set(false); }
     }
 }
