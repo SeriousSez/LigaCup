@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIGA CUP · LIGA9-R1 · Kampstyring / Match control</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f2;color:#123326;font:16px/1.5 system-ui,sans-serif}
+header{background:#123326;color:#fff;border-bottom:5px solid #c6fa57}
+header div,main,footer{max-width:1392px;margin:auto;padding:2rem clamp(1rem,3vw,2.7rem)}
+header strong{color:#d5ff80;letter-spacing:.08em;font-size:.92rem}
+h1,h2{line-height:1.12;letter-spacing:-.04em}
+h1{font-size:clamp(2rem,4vw,3.8rem);margin:.7rem 0 1rem}
+h1 span{color:#d0dfd6;font-weight:450}
+h2{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 1rem}
+h2 span,small{font-weight:450;color:#526057}
+nav,footer{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem}
+nav{margin-top:1rem}
+a{color:inherit;text-underline-offset:.25rem}
+a:focus-visible{outline:4px solid #1660a5;outline-offset:4px}
+nav a:focus-visible{outline-color:#c6fa57}
+nav a,footer a{display:flex;align-items:center;min-height:44px;font-weight:650}
+section{margin-bottom:3.5rem;scroll-margin:1.5rem}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:1.25rem}
+.grid a{border:1px solid #cdd7cf;background:white;border-radius:12px;overflow:hidden;text-decoration:none}
+.grid a:hover{border-color:#286044;box-shadow:0 4px 12px #16332522}
+.grid a:hover b{text-decoration:underline}
+img{display:block;width:100%;height:auto;border-bottom:1px solid #d3d8d1}
+b,small{display:block;padding:.75rem .95rem 0}
+small{font-size:.92rem;padding-block:.2rem .95rem}
+.wide{grid-column:span 2}
+footer{border-top:1px solid #ccd4cf}
+@media(max-width:1020px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}.wide{grid-column:auto}h1 span,h2 span{display:block}}
+</style>
+</head>
+<body>
+<header id="top"><div>
+<strong>LIGA CUP · LIGA9-R1</strong>
+<h1>Kampstyring <span lang="en">/ Match control</span></h1>
+Fjordlys Cup · 29.12.2026 · Lokal prøve i Edge med fiktive hold og konti.<br>
+<span lang="en">Open any screenshot at full size. The comparisons link to the original LIGA9 files.</span>
+<nav lang="en" aria-label="Gallery sections">
+  <a href="#match">Pitch-side controls</a>
+  <a href="#fixtures">Assigned matches</a>
+  <a href="#changes">Changes and completion</a>
+  <a href="#recovery">Connection and access</a>
+  <a href="#screens">Responsive checks</a>
+  <a href="#compare">Before and after</a>
+</nav></div></header>
+<main>
+<section id="match">
+<h2>Ved banen <span lang="en">/ Pitch-side controls</span></h2>
+<div class="grid">
+  <a href="active.jpg">
+    <img src="active.jpg" alt="">
+    <b>Kampen er i gang</b><small lang="en">Live clock and a 0–0 score</small>
+  </a>
+  <a href="score.jpg">
+    <img src="score.jpg" alt="">
+    <b>Mål til Lindely FK</b><small lang="en">The confirmed 1–0 goal highlights only the scorer’s side</small>
+  </a>
+  <a href="paused.jpg">
+    <img src="paused.jpg" alt="">
+    <b>Tid stoppet</b><small lang="en">Paused clock and resume action</small>
+  </a>
+  <a href="finished.jpg">
+    <img src="finished.jpg" alt="">
+    <b>Slutresultat</b><small lang="en">Read-only result and the next assigned fixture</small>
+  </a>
+</div></section>
+<section id="fixtures">
+<h2>Mine kampe <span lang="en">/ Assigned matches</span></h2>
+<div class="grid">
+  <a href="list-da.jpg">
+    <img loading="lazy" src="list-da.jpg" alt="">
+    <b>Majas kampe på bane 1</b><small lang="en">Danish list · 390 × 844</small>
+  </a>
+  <a href="list-en.jpg">
+    <img loading="lazy" src="list-en.jpg" alt="">
+    <b>Jonas’ kampe på bane 2</b><small lang="en">English list · 320 × 920</small>
+  </a>
+  <a href="list-live.jpg">
+    <img loading="lazy" src="list-live.jpg" alt="">
+    <b>Live og planlagte kampe</b><small lang="en">Live first, then scheduled fixtures</small>
+  </a>
+  <a href="upcoming.jpg">
+    <img loading="lazy" src="upcoming.jpg" alt="">
+    <b>Før kampstart</b><small lang="en">Scheduled game and start action</small>
+  </a>
+</div></section>
+<section id="changes">
+<h2>Rettelser og afslutning <span lang="en">/ Changes and completion</span></h2>
+<div class="grid">
+  <a href="conflict.jpg">
+    <img loading="lazy" src="conflict.jpg" alt="">
+    <b>En anden ændrede stillingen</b><small lang="en">Conflict · the organizer’s 1–1 is visible</small>
+  </a>
+  <a href="correct.jpg">
+    <img loading="lazy" src="correct.jpg" alt="">
+    <b>Ret stillingen</b><small lang="en">Change 1–1 to 1–0 without adding a goal event</small>
+  </a>
+  <a href="confirm.jpg">
+    <img loading="lazy" src="confirm.jpg" alt="">
+    <b>Bekræft slutresultat</b><small lang="en">Pitch, match, teams, score, consequences and cancel</small>
+  </a>
+  <a href="penalties.jpg">
+    <img loading="lazy" src="penalties.jpg" alt="">
+    <b>Kvartfinale på straffespark</b><small lang="en">Tied quarter-final · 3–2 shootout ready to confirm</small>
+  </a>
+</div></section>
+<section id="recovery">
+<h2>Forbindelse og adgang <span lang="en">/ Connection and access</span></h2>
+<div class="grid">
+  <a href="offline.jpg">
+    <img loading="lazy" src="offline.jpg" alt="">
+    <b>Afventer forbindelse</b><small lang="en">Last known 1–0, all sporting actions disabled</small>
+  </a>
+  <a href="events.jpg">
+    <img loading="lazy" src="events.jpg" alt="">
+    <b>Læs kamphændelser uden forbindelse</b><small lang="en">The event list still opens. Editing is disabled</small>
+  </a>
+  <a href="reconnected.jpg">
+    <img loading="lazy" src="reconnected.jpg" alt="">
+    <b>Forbindelsen er tilbage</b><small lang="en">Fresh 1–0 after an API restart</small>
+  </a>
+  <a href="unconfirmed.jpg">
+    <img loading="lazy" src="unconfirmed.jpg" alt="">
+    <b>Ikke bekræftet</b><small lang="en">The score is already 2–0. Retry the original action</small>
+  </a>
+  <a href="failed.jpg">
+    <img loading="lazy" src="failed.jpg" alt="">
+    <b>Kunne ikke gemme</b><small lang="en">Rejected goal · the score stays 1–0</small>
+  </a>
+  <a href="revoked.jpg">
+    <img loading="lazy" src="revoked.jpg" alt="">
+    <b>Adgang fjernet</b><small lang="en">Revoked assignment with no remaining games</small>
+  </a>
+  <a href="active-en.jpg">
+    <img loading="lazy" src="active-en.jpg" alt="">
+    <b>Kampen på engelsk</b><small lang="en">English controls · Live</small>
+  </a>
+  <a href="paused-en.jpg">
+    <img loading="lazy" src="paused-en.jpg" alt="">
+    <b>Uret på engelsk</b><small lang="en">English controls · Paused</small>
+  </a>
+</div></section>
+<section id="screens">
+<h2>Korte og brede skærme <span lang="en">/ Responsive checks</span></h2>
+<div class="grid">
+  <a href="narrow.jpg">
+    <img loading="lazy" src="narrow.jpg" alt="">
+    <b>Smal skærm</b><small lang="en">320 × 568 · both goal buttons and pause fit</small>
+  </a>
+  <a href="short.jpg">
+    <img loading="lazy" src="short.jpg" alt="">
+    <b>Kort skærm</b><small lang="en">360 × 640 · English controls</small>
+  </a>
+  <a href="long.jpg">
+    <img loading="lazy" src="long.jpg" alt="">
+    <b>Langt holdnavn og 123–102</b><small lang="en">320 × 568 · full names, three-digit scores</small>
+  </a>
+  <a href="tablet.jpg">
+    <img loading="lazy" src="tablet.jpg" alt="">
+    <b>Tablet</b><small lang="en">768 × 1024 · Danish</small>
+  </a>
+  <a class="wide" href="desktop.jpg">
+    <img loading="lazy" src="desktop.jpg" alt="">
+    <b>Bærbar computer</b><small lang="en">1366 × 768 · English</small>
+  </a>
+  <a class="wide" href="wide.jpg">
+    <img loading="lazy" src="wide.jpg" alt="">
+    <b>Stor skærm</b><small lang="en">1920 × 1080 · Danish</small>
+  </a>
+</div></section>
+<section id="compare">
+<h2>Før og efter <span lang="en">/ Before and after</span></h2>
+<div class="grid">
+  <a href="../LIGA9-gallery/active.jpg">
+    <img loading="lazy" src="../LIGA9-gallery/active.jpg" alt="">
+    <b>Før · LIGA9</b><small lang="en">Original · persistent saved text</small>
+  </a>
+  <a href="active.jpg">
+    <img loading="lazy" src="active.jpg" alt="">
+    <b>Efter · LIGA9-R1</b><small lang="en">Refined · larger clock, temporary save status</small>
+  </a>
+  <a href="../LIGA9-gallery/offline.jpg">
+    <img loading="lazy" src="../LIGA9-gallery/offline.jpg" alt="">
+    <b>Før · LIGA9</b><small lang="en">Original · disconnected while still showing saved</small>
+  </a>
+  <a href="offline.jpg">
+    <img loading="lazy" src="offline.jpg" alt="">
+    <b>Efter · LIGA9-R1</b><small lang="en">Refined · one warning and the last known score</small>
+  </a>
+</div></section>
+</main>
+<footer lang="en"><a href="../LIGA9-R1.md">Review report</a>
+<a href="../../staging-participants.md#liga9">Owner test guide</a>
+<a href="../LIGA9-gallery/index.html">Original LIGA9 gallery</a>
+<a href="#top">Back to top</a></footer>
+</body></html>

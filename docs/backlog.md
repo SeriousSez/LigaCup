@@ -16,7 +16,7 @@ The website stores enquiries independently of delivery. The website organization
 **Phase 2 is feature-complete locally, subject to owner acceptance and staging integration.** The brother’s last major software request is implemented in [LIGA9](reviews/LIGA9.md). The hosted baseline remains LIGA8-INT.
 
 1. **LIGA8 and LIGA8-INT** · [Spectator experience and QR codes](reviews/LIGA8.md) accepted on staging, including the three refinements.
-2. **LIGA9** · Local visual and functional review of [mobile result entry](reviews/LIGA9-gallery/index.html) with the [bilingual guide](staging-participants.md#liga9).
+2. **LIGA9-R1** · Owner visual and functional review of the [refined match controls](reviews/LIGA9-R1-gallery/index.html) with the [bilingual guide](staging-participants.md#liga9).
 3. **LIGA9-INT** · Hosted Helper Experience and Final Phase 2 Acceptance. Await explicit approval before integration.
 4. **Production qualification for both phases** · After LIGA9-INT, focus on launch readiness.
 
@@ -32,11 +32,13 @@ The spectator software covers mobile anonymous access behind the staging gate, d
 
 Organizers assign tournament, pitch or fixture access in **Dommere og hjælpere**. **Mine kampe** uses the existing sporting commands and clocks, handles conflicts and interrupted saves, and updates the organizer console and published spectator views. Organizers retain oversight and controlled corrections. Onboarding is restricted to local synthetic mail. See [the review](reviews/LIGA9.md) for permission boundaries, correction safeguards, measurements and outstanding tests.
 
+[LIGA9-R1](reviews/LIGA9-R1.md) is ready for local review. Check team identification, confirmed goals, paused clocks, disabled actions, interrupted operations and read-only results on short screens. Record the owner's decision before integration. The local history still contains 18 migrations. The last reported staging history contains 17.
+
 ### LIGA9-INT · Hosted Helper Experience and Final Phase 2 Acceptance
 
 Future work after owner review, in order of dependency.
 
-1. Agree on visual refinements, rerun full regression and confirm the installed component identities, gate configuration, recovery capability and migration history. Recalculate the change-aware plan. Preserve all hosted tournaments and records.
+1. Resolve any LIGA9-R1 review findings, rerun full regression and confirm the installed component identities, gate configuration, recovery capability and migration history. Recalculate the change-aware plan. Preserve all hosted tournaments and records.
 2. Rehearse the reviewed eighteenth MySQL migration with the existing protected restore and inventory comparison. Require explicit migration and release approval, observe event-day restrictions, verify preservation and check zero pending after integration.
 3. Qualify an approved, secure invitation path through the protected site, including account continuation, expiry, resend and revocation. Current development-only synthetic proofs cannot qualify hosted delivery. Keep account SMTP independent. No live payments, business SMTP, hosted guest recovery, visitor acknowledgements or new scheduler are authorized by this plan.
 4. Use new fictional hosted fixtures for permission isolation, assignment changes, phone controls, clock recovery, concurrent updates, completion, audit, downstream locks, spectator propagation, withdrawal and revocation. Arrange actual owner and brother review. Record their acceptance before declaring Phase 2 deployed.

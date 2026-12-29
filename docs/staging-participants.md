@@ -1,9 +1,9 @@
 # Participant testing on staging
 
 <a id="liga9"></a>
-## LIGA9 · Lokal prøve / Local review
+## LIGA9-R1 · Lokal prøve / Local review
 
-[Skærmbilleder / Screenshots](reviews/LIGA9-gallery/index.html) · [Teknisk gennemgang / Technical review](reviews/LIGA9.md)
+[Skærmbilleder / Screenshots](reviews/LIGA9-R1-gallery/index.html) · [Teknisk gennemgang / Technical review](reviews/LIGA9-R1.md) · [Oprindelig prøve / Original LIGA9](reviews/LIGA9.md)
 
 ### Dansk · Dommere og hjælpere
 
@@ -12,10 +12,10 @@ LIGA9 findes kun lokalt. Brug den fiktive Fjordlys Cup. På staging kan I fortsa
 1. **Arrangør.** Åbn **Dommere og hjælpere**. Tjek, at Maja har bane 1, Jonas bane 2 og Liv én kamp. Slå **Kun uden hjælper** til. Åbn en kamp uden hjælper, og se, at I selv kan styre den. Stævnelederen kan følge de samme opgaver på engelsk.
 2. **Invitation.** Vælg **Invitér hjælper**, brug fx `testdommer@example.test` og vælg dansk eller engelsk. Vælg hele stævnet, eller fjern fluebenet og markér flere baner og enkelte kampe. Tjek, at invitationen afventer svar. Vælg **Send igen**. Kun det nyeste link virker.
 3. **Ny hjælper.** Åbn den seneste lokale testmail fra mappen vist i terminalen. Brug linket fra mailens tekst i et separat InPrivate-vindue. Del aldrig linket eller billeder af mailens kilde. Opret en testkonto uden hold. En eksisterende bruger skal logge ind på den inviterede, bekræftede konto. Samme link må ikke kunne bruges igen.
-4. **Ved banen.** Åbn Majas første kamp og hold øje med samme kamp hos Liv og den anonyme tilskuer. Tryk **Start kamp**, giv hjemmeholdet ét mål, vælg **Sæt på pause** og derefter **Fortsæt kamp**. Sammenlign uret efter genindlæsning. Tjek, at Jonas kun ser sine egne kampe.
+4. **Ved banen.** Find **Planlagt** i Majas første kamp. Tryk **Start kamp** og se efter **Live**. Tjek holdnavnet over **+1 mål** og tryk én gang. Når målet er gemt, lyser holdets måltal kort op, og **Gemt** skifter til **Opdateret**. Sammenlign med Liv, arrangøren og tilskueren. Vælg **Sæt på pause**, tjek **Tid stoppet** og vælg **Fortsæt kamp**. Genindlæs siden. Uret skal passe, og målet skal ikke lyse op igen.
 5. **Rettelse.** Fjern et fejlregistreret mål under **Kamphændelser**. Prøv også **Ret stillingen**. En rettelse af måltallet tilføjer ingen mål i hændelseslisten. Prøv at ændre samme kamp hos Liv og Maja samtidig. Hvis der kommer en konflikt, skal I læse den nye stilling før næste tryk.
-6. **Ustabil forbindelse.** Prøv browserens offlinetilstand. En gammel stilling markeres, og målene er spærret. Når forbindelsen kommer igen, skal I kontrollere kampen. Ved et ubekræftet tryk skal I vælge **Prøv samme handling igen**. Registrér ikke et nyt mål for at få svar.
-7. **Afslutning.** Åbn **Afslut kamp**, kontrollér hold og stilling, annullér og bekræft derefter. Se puljestillingen hos træneren. I en uafgjort slutspilskamp kræves en vinder på straffespark. En hjælper kan ikke rette et slutresultat. Oplys kampnummeret til arrangøren, som kan bruge **Live-resultater**, hvis slutspillet tillader rettelsen.
+6. **Ustabil forbindelse.** Prøv browserens offlinetilstand lige efter et mål. **Afventer forbindelse** afløser **Gemt**. Den senest kendte stilling er synlig. Åbn **Kamphændelser** og tjek, at I kan læse listen, men ikke ændre den. Slå forbindelsen til igen og kontrollér stillingen. Står der **Ikke bekræftet**, kan målet allerede være talt med. Vælg **Prøv samme handling igen**. Tryk ikke på **+1 mål** igen. Ved **Kunne ikke gemme** skal I læse beskeden og tjekke den nye stilling først.
+7. **Afslutning.** Vælg **Afslut kamp**. Tjek kampnummer, bane, begge hold og resultat. Prøv **Annullér**, åbn igen og bekræft. Se puljestillingen hos træneren. En uafgjort slutspilskamp kræver en vinder på straffespark. Når der står **Slut**, kan kun arrangøren rette resultatet, hvis slutspillet tillader det. Oplys kampnummeret ved fejl. Prøv **Næste kamp** og **Mine kampe**.
 8. **Skift opgave.** Flyt en planlagt kamp til en anden bane. Adgang via banen følger flytningen. Direkte tildeling af kampen gælder stadig. Ret Majas opgave, mens hun ser en kamp, og tilbagekald den derefter. Tjek beskeden, at knapperne forsvinder, og at tidligere mål og aktivitet bevares.
 
 ### English · Referees and helpers
@@ -25,15 +25,15 @@ This review uses a new, local Fjordlys Cup. Staging still has LIGA8. Start the s
 1. In **Referees and helpers**, check Maja on pitch 1, Jonas on pitch 2 and Liv on one fixture. Check **Unassigned only** and open an uncovered match as organizer. Compare the tournament manager’s view.
 2. Select **Invite helper**. Use a synthetic address such as `testref@example.test`. Pick the email language. Choose the entire tournament or clear the checkbox and combine pitches and specific matches. Check **Pending**, then **Resend**. Only the newest link should work.
 3. In the local mail folder shown in the terminal, open the latest captured message. Use its body link in a separate InPrivate window. Keep the link and raw mail private. Test creating an account without a team. For an existing user, sign in with the invited, verified account. Reopening an accepted invitation must fail.
-4. Watch the same fixture in Maja’s, Liv’s and the anonymous parent’s windows. **Start match**, add one home goal, **Pause match** and **Resume match**. Compare clocks after reload. Jonas should see only his assigned fixtures.
+4. Switch Maja’s screen to English. Check **Scheduled**, then **Start match** and **Live**. Check the name above **+1 goal** and tap once. After acceptance, only that team’s score briefly lights up. **Saved** returns to **Up to date**. Compare Liv’s screen, the organizer console and the anonymous parent’s score. Select **Pause match**, check **Paused**, then **Resume match**. Reload and compare the clock. The goal should stay on the scoreboard without another highlight.
 5. Remove an erroneous goal under **Match events**. Try **Correct score** and verify that it creates no goal event. Try simultaneous changes as Maja and Liv. On conflict, review the new score before deciding whether to repeat the action.
-6. Simulate offline mode in one browser. Check the last-known warning and disabled scoring. Reconnect and verify the match. If an action remains unconfirmed, use **Retry the same action** once. Avoid entering a fresh goal to recover the response.
-7. Select **Finish match**, check the names and score, cancel, then confirm. Watch the coach’s standings. A tied knockout needs a shootout winner. A helper sees the final result read-only. Give the organizer the match number. Use **Live results** for a permitted correction, and respect any progression warning.
+6. Simulate offline mode just after a goal. **Waiting for connection** replaces **Saved**. Check the last known score. Open **Match events** and verify you can read the list while editing is disabled. Reconnect and check the score. **Unconfirmed** means a goal may already count. Choose **Retry the same action** once. Do not enter a new goal to recover a response. For **Could not save**, read the reason and check the latest score first.
+7. Select **Finish match**, check the match number, pitch, names and score, cancel, reopen and confirm. Watch the coach’s standings. A tied knockout needs a shootout winner. At **Full time**, helpers see the result read-only. Give the organizer the match number for any permitted correction. Test **Next match** and **My matches**.
 8. Move a scheduled game to a different pitch. Pitch access follows the new fixture schedule. Direct assignment stays with the match. Edit Maja’s assignment while she is watching, then revoke access. Check the message, removed controls and retained score and activity.
 
 ### Start lokalt / Start locally
 
-PowerShell · LigaCup development machine with the LIGA9 review build, installed Edge and existing Python browser dependencies. For another checkout, [build first](reviews/LIGA9.md#reproduction).
+PowerShell · LigaCup development machine with the LIGA9-R1 review build, installed Edge and existing Python browser dependencies. For another checkout, [build first](reviews/LIGA9-R1.md#reproduction).
 
 ```powershell
 $env:PYTHONPATH="$PWD\artifacts\liga6b1-browser-deps;$PWD\artifacts\liga5-r2b\python"
