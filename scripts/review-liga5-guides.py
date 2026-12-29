@@ -13,7 +13,7 @@ spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_nam
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 base = fixture.base
-base.OUT = base.ROOT/'artifacts/transient/LIGA5-GUIDES-INT'
+base.OUT = Path(os.environ.get('LIGACUP_REVIEW_OUTPUT',base.ROOT/'artifacts/transient/LIGA5-GUIDES-INT'))
 base.WEB, base.API = 'http://127.0.0.1:42755','http://127.0.0.1:52755'
 os.environ.update(Accounts__Enabled='true', Registration__Public='true', Registration__Offers='true',
                   Notifications__ExternalOnly='false', Email__ExternalDelivery='false',
@@ -27,6 +27,8 @@ if entry_only:
     base.OUT.mkdir(parents=True,exist_ok=True)
     catalogue = json.loads((base.ROOT/'docs/reviews/LIGA5-GUIDES-INT-catalogue.json').read_text(encoding='utf-8'))
     guides = {g['id']:g for g in catalogue['guides']}
+    guides['create']['access']='create'
+    guides['website-users']=dict(access='website',da='Find registrerede brugere',en='Find registered users')
 gallery = base.OUT/'local-checks'
 expect.set_options(timeout=8000)
 
@@ -50,7 +52,7 @@ def entry(p, name, first, role='public'):
         'public': {'public'},
         'participant': {'public', 'participant'},
         'helper': {'public', 'helper'},
-        'owner': {'public', 'member', 'edit', 'owner', 'platform', 'helper'},
+        'owner': {'public', 'member', 'create', 'website', 'edit', 'owner', 'platform', 'helper'},
     }
     button = p.locator('.guide-help')
     url = p.url
@@ -126,6 +128,13 @@ def layout(p):
       await document.fonts.ready;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const d=document.querySelector('.guide-dialog[open]'), r=d?.getBoundingClientRect();
+      // A new room limit can reflow the text again after the first placement.
+      // Wait for stable geometry before applying all containment and focus assertions.
+      for (let frame=0; frame<4 && r; frame++) {
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        const next=d.getBoundingClientRect();
+        if (r.y!==next.y || r.height!==next.height || r.x!==next.x || r.width!==next.width) return false;
+      }
       return r && r.left>=-1 && r.top>=-1 && r.bottom<=innerHeight+1 && r.right<=innerWidth+1;
     }""",timeout=3000)
     result = p.evaluate("""async () => {
@@ -165,12 +174,13 @@ def visible_anchor(p,target):
     }''',arg=target,timeout=4000)
 
 
-def sequence(p,owner=True):
+def sequence(p,owner=True,creator=True):
     toggle=p.locator('.guide-sequence')
     expect(toggle).to_be_visible()
     toggle.click()
     lessons=['create','fees','venue','confirmation','registrations','transfer','setup','schedule','publication','qr','helpers','live']
     if not owner:lessons.remove('confirmation')
+    if not creator:lessons.remove('create')
     expect(toggle).to_have_attribute('aria-pressed','true')
     assert p.locator('.guide-card').evaluate_all('(items)=>items.map(n=>n.dataset.guide)')==lessons
     layout(p)
@@ -284,7 +294,7 @@ def run(pw,password,site):
         writes=[]
         def watch(req):
             path=urlparse(req.url).path
-            if req.method not in ('GET','HEAD','OPTIONS') and not (path.startswith('/api/payments/') and path.endswith('/status')) and not path.endswith(('/negotiate','/capacity','/entries/search','/enquiries/search','/auth/refresh','/discover')):
+            if req.method not in ('GET','HEAD','OPTIONS') and not (path.startswith('/api/payments/') and path.endswith('/status')) and not path.endswith(('/negotiate','/capacity','/entries/search','/website-users/search','/enquiries/search','/auth/refresh','/discover')):
                 writes.append(req.method+' '+path.split('/')[2])
         def page(actor=None,lang='da',w=1366):
             p=browser.new_page(viewport=dict(width=w,height=dict(sizes)[w]),locale='da-DK',timezone_id='Europe/Copenhagen',
@@ -451,14 +461,14 @@ def run(pw,password,site):
                 library(p)
                 expect(p.locator('[data-guide=workspace]')).to_be_visible()
                 expect(p.locator('[data-guide=users],[data-guide=payments],[data-guide=mail],[data-guide=enquiries]')).to_have_count(0)
-                expect(p.locator('[data-guide=create]')).to_have_count(0 if role=='Viewer' else 1)
+                expect(p.locator('[data-guide=create]')).to_have_count(1 if role=='Administrator' else 0)
                 if role=='Viewer':
                     expect(p.locator('.guide-sequence')).to_have_count(0)
                 else:
-                    sequence(p,False)
+                    sequence(p,False,role=='Administrator')
                     expect(p.locator('[data-guide=confirmation]')).to_have_count(0)
                     p.locator('.guide-sequence').click()
-                if role=='TournamentManager':
+                if role=='Administrator':
                     # Use genuine sessions in one profile, without copying progress between accounts.
                     p.on('request',watch)
                     p.locator('[data-guide=workspace] button').click()
@@ -701,7 +711,7 @@ def run(pw,password,site):
                 p.keyboard.press('Escape')
                 visit(p,admin+'/registrations','[data-guide-target=allocations]')
                 for g in ['registrations','waiting','payments','transfer','fees','venue','practical','confirmation','setup',
-                          'rules','schedule','publication','qr','helpers','live','events','squads','enquiries','mail','users']:
+                          'rules','schedule','publication','qr','helpers','live','events','squads','enquiries','mail','users','website-users']:
                     if g=='squads' and w==320:
                         visit(p,admin+'/teams','.team-choice')
                         p.locator('.team-choice').first.click()

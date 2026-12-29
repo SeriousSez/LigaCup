@@ -224,7 +224,7 @@ def review(pw,password,unused_media):
         assert image.ok and image.headers["content-type"]=="image/png"
     guest.dispose()
     visit("/admin/tournaments/"+slug,".event-progress")
-    expect(page.locator(".work-side").get_by_role("link",name="Members",exact=True)).to_have_count(0)
+    expect(page.locator(".work-side").get_by_role("link",name="Staff and access",exact=True)).to_have_count(0)
     expect(page.locator(".work-side").get_by_role("link",name="Overview",exact=True)).to_have_count(1)
     shot("16-navigation","Contextual tournament navigation")
     visit("/admin/org/create",".steps")

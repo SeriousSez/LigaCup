@@ -9,7 +9,7 @@ import { OrganizationTournaments } from './organization-tournaments';
   selector: 'app-admin-home', providers: [OrganizationTournaments], imports: [RouterLink, DatePipe],
   template: `
     <header data-guide-target="workspace-home" class="page-head"><div><small>{{ auth.organization()?.name }}</small><h1>{{ t().workspace.overview }}</h1></div>
-      @if (auth.canEdit()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }
+      @if (auth.canCreateTournament()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }
     </header>
     @if (!auth.organization()) {
       <p class="panel">{{ auth.organizations().length ? t().organization.select : t().organization.noMembership }}</p>

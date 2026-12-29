@@ -17,7 +17,7 @@ import { OrganizationTournaments } from './organization-tournaments';
   imports: [DatePipe, FormsModule, RouterLink, ConfirmDialog, SelectField, ActionMenu], providers: [OrganizationTournaments],
   template: `
     <header class="page-head"><h1>{{ t().workspace.tournaments }}</h1>
-      @if (auth.canEdit()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }</header>
+      @if (auth.canCreateTournament()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }</header>
     <section class="panel">
       <div data-guide-target="workspace-cups" class="filters">
         <label>{{ t().workspace.search }}<input type="search" [(ngModel)]="query"></label>

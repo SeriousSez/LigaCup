@@ -12,6 +12,10 @@ import { AuthService, OrganizationContext, OrganizationRole } from '../../core/a
 
 interface Member {
   username: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  accountActive?: boolean;
   role: OrganizationRole;
   isActive: boolean;
   revision: string | null;
@@ -20,21 +24,41 @@ interface Member {
 @Component({
   selector: 'app-organization-panel',
   imports: [FormsModule, SelectField, PasswordInput, PasswordControl],
+  styles: `
+    :host {display:block; overflow-wrap:anywhere}
+    fieldset, .work-row > * {min-width:0; max-width:100%}
+    .staff {display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto; gap:.75rem}
+    .staff small {display:block; color:var(--text-muted)}
+    .access-edit {grid-column:1/-1; display:flex; flex-wrap:wrap; gap:1rem; align-items:center}
+    .access-edit app-select {max-width:100%}
+    .access-edit label {min-height:44px}
+    .access-edit input[type=checkbox] {width:24px; height:24px}
+    @media(max-width:720px) {.staff {grid-template-columns:1fr; justify-items:start}}
+  `,
   template: `
     <header class="page-head"><h1>{{ t().organization.members }}</h1></header>
+    <p class="muted">{{ da() ? 'Her styrer du medarbejdernes adgang til organisationen.' : 'Manage staff access to the organization here.' }}</p>
     <section class="panel">
       <fieldset [disabled]="busy()" class="stack">
         @for (member of members(); track member.username) {
-          <div class="work-row"><strong>{{ member.username }}</strong>
-            <span>{{ t().organization[member.role] }} · {{ member.isActive ? t().organization.active : t().organization.inactive }}</span>
+          <div class="work-row staff">
+            <div><strong>{{ name(member) || member.username }}</strong>
+              @if (name(member)) { <small>{{ member.username }}</small> }
+              @if (organization.isWebsite) { <small>{{ member.email || (da() ? 'Ingen e-mail' : 'No email') }}</small> }
+            </div>
+            <div>{{ t().organization[member.role] }}
+              <small>{{ da() ? 'Adgang' : 'Access' }} · {{ member.isActive ? t().organization.active : t().organization.inactive }}</small>
+              <small>{{ t().workspace.account }} · {{ member.accountActive ? t().organization.active : t().organization.inactive }}</small>
+            </div>
             @if (edited(member)) { <small>{{ t().workspace.unsaved }}</small> }
             @if (editable(member)) {
-              <button class="outlined" type="button" [attr.aria-expanded]="editing() === member.username" (click)="editing.set(editing() === member.username ? null : member.username)">{{ t().common.edit }}</button>
+              <button class="outlined" type="button" [attr.aria-label]="t().common.edit + ' · ' + (name(member) || member.username)" [attr.aria-expanded]="editing() === member.username" (click)="editing.set(editing() === member.username ? null : member.username)">{{ t().common.edit }}</button>
             }
             @if (editable(member) && editing() === member.username) {
+              <div class="access-edit">
               <app-select [label]="t().organization.role" [options]="roleOptions()" [(ngModel)]="member.role" />
               <label class="checkbox"><input type="checkbox" [(ngModel)]="member.isActive" /> {{ t().organization.active }}</label>
-              <button class="primary" type="button" (click)="save(member)">{{ t().organization.saveMember }}</button>
+              <button class="primary" type="button" (click)="save(member)">{{ t().organization.saveMember }}</button></div>
             }
           </div>
         }
@@ -62,7 +86,10 @@ export class OrganizationPanel implements OnChanges {
   private readonly confirmation = inject(Confirmation);
   @Input({ required: true }) organization!: OrganizationContext;
   protected readonly message = signal('');
-  protected readonly t = inject(I18nService).t;
+  private readonly i18n = inject(I18nService);
+  protected readonly t = this.i18n.t;
+  protected da() { return this.i18n.language() === 'da'; }
+  protected name(member: Member) { return [member.firstName, member.lastName].filter(Boolean).join(' '); }
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly base = environment.apiBaseUrl + '/api/admin/organization';
@@ -80,7 +107,7 @@ export class OrganizationPanel implements OnChanges {
   protected roles(): OrganizationRole[] {
     return this.organization.role === 'Owner' ? ['Viewer', 'TournamentManager', 'Administrator', 'Owner'] : ['Viewer', 'TournamentManager'];
   }
-  protected editable(member: Member): boolean { return this.roles().includes(member.role); }
+  protected editable(member: Member): boolean { return member.accountActive !== false && this.roles().includes(member.role); }
 
   private baseline = new Map<string, Member>();
   protected edited(row: Member): boolean {
@@ -160,7 +187,7 @@ export class OrganizationPanel implements OnChanges {
     this.busy.set(true);
     this.error.set(''); this.message.set('');
     try {
-      await firstValueFrom(this.http.put(this.base + '/members', { ...member, username }));
+      await firstValueFrom(this.http.put(this.base + '/members', { username, role: member.role, isActive: member.isActive, revision: member.revision }));
       await this.auth.loadOrganizations();
       if (member === this.addition) this.addition = this.newMember();
       if (await this.load(username)) this.message.set(this.t().workspace.savedMember);

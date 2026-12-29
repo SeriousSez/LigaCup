@@ -73,6 +73,9 @@ import { I18nService } from '../../core/i18n/i18n.service';
             <a routerLink="/admin/org/tournaments" [class.current]="inTournaments()" [attr.aria-current]="inTournaments() ? 'location' : null"><fa-icon [icon]="icons.cups" />{{ t().workspace.tournaments }}</a>
           }
           @if(auth.canEdit()){<a routerLink="/admin/org/venues" routerLinkActive="current"><fa-icon [icon]="icons.org" />{{ i18n.language()==='da'?'Spillesteder':'Venues' }}</a>}
+          @if (auth.canViewWebsiteUsers()) {
+            <a routerLink="/admin/org/users" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.users" />{{ t().organization.websiteUsers }}</a>
+          }
           @if (auth.canManageMembers()) { <a routerLink="/admin/org/members" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.members" />{{ t().organization.members }}</a> }
           @if (auth.organization()?.role === 'Owner') {
             @if (enquiriesEnabled) {
@@ -107,7 +110,7 @@ export class WorkspaceShell {
   protected readonly orgOptions = computed(() => this.auth.organizations().map(org => ({value:org.id, label:org.name})));
   protected readonly enquiries = enquiries;
   protected readonly enquiriesEnabled = environment.enquiriesEnabled;
-  protected readonly icons = { inbox:faInbox, expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, members: faUsers, settings: faGear, org: faBuilding, accounts: faUserShield };
+  protected readonly icons = { inbox:faInbox, expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, users: faUsers, members: faAddressBook, settings: faGear, org: faBuilding, accounts: faUserShield };
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
   constructor() {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {

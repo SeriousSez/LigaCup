@@ -18,6 +18,9 @@ export interface OrganizationContext {
     id: number;
     name: string;
     role: OrganizationRole;
+    canCreateTournament?: boolean;
+    canViewWebsiteUsers?: boolean;
+    isWebsite?: boolean;
     description: string | null;
     contactEmail: string | null;
     revision: string;
@@ -96,6 +99,10 @@ export class AuthService {
 
     readonly organizations = signal<OrganizationContext[]>([]);
     readonly organization = signal<OrganizationContext | null>(null);
+    readonly canCreateTournament = computed(() => this.organization()?.canCreateTournament === true);
+    readonly canViewWebsiteUsers = computed(() => !this.contextFailed() &&
+        (this.organization()?.canViewWebsiteUsers === true ||
+            this.isAdmin() && (!this.organization() || this.organization()?.isWebsite === true)));
     readonly canEdit = computed(() => !!this.organization() && this.organization()?.role !== 'Viewer');
     readonly canManageMembers = computed(() => ['Owner', 'Administrator'].includes(this.organization()?.role ?? ''));
 

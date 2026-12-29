@@ -162,20 +162,6 @@ export class Dashboard {
     if(await this.confirm.ask(label+' · '+e.name+' · '+e.category+'?'+note,action!=='accept'))
       await this.run(async()=>{await this.a.post('/entries/'+e.id,{action,expected:e.status});await this.load();});
   }
-  createTournament(){
-    return this.run(async()=>{
-      if(!await this.auth.loadOrganizations())throw new Error();
-      const organization=this.auth.canEdit()?this.auth.organization():this.auth.organizations().find(o=>o.role!=='Viewer');
-      let id=organization?.id;
-      if(!id){
-        const created=await this.a.post<{id:number}>('/staging-organization',{});
-        id=created.id;
-        if(!await this.auth.loadOrganizations())throw new Error();
-      }
-      this.auth.selectOrganization(id);
-      await this.router.navigateByUrl('/admin/org/create');
-    });
-  }
   settings(kind:'profile'|'email'|'password'|'resend'){
     this.mail.set(null);
     const u=this.account()!, da=this.da();

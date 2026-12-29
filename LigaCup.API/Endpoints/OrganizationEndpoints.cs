@@ -19,12 +19,20 @@ public static class OrganizationEndpoints
     public static void MapOrganizationEndpoints(this IEndpointRouteBuilder app)
     {
         var org = app.MapGroup("/api/admin/organization").RequireAuthorization();
-        org.MapGet("/context", async (ClaimsPrincipal principal, LigaCupContext db, CancellationToken ct) =>
+        org.MapGet("/context", async (ClaimsPrincipal principal, OrganizerPolicy policy, LigaCupContext db, CancellationToken ct) =>
         {
             var id = int.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            return await db.OrganizationMemberships.Where(m => m.UserId == id && m.IsActive && m.Organization.IsActive)
-                .OrderBy(m => m.Organization.Name).Select(m => new { m.Organization.Id, m.Organization.Name, m.Role,
-                    m.Organization.Description, m.Organization.ContactEmail, revision = EditRevision.For(m.Organization, false) }).ToListAsync(ct);
+            var rows = await db.OrganizationMemberships.AsNoTracking()
+                .Where(m => m.UserId == id && m.IsActive && m.User.IsActive && m.Organization.IsActive)
+                .OrderBy(m => m.Organization.Name).Select(m => new { m.Organization, m.Role }).ToListAsync(ct);
+            return rows.Where(m => Enum.IsDefined(m.Role)).Select(m => new
+            {
+                m.Organization.Id, m.Organization.Name, m.Role, m.Organization.Description, m.Organization.ContactEmail,
+                revision = EditRevision.For(m.Organization),
+                canCreateTournament = policy.CanCreate(m.Organization.Id, m.Organization.Slug, m.Role),
+                canViewWebsiteUsers = policy.CanViewUsers(m.Organization.Id, m.Organization.Slug, m.Role),
+                isWebsite = policy.IsSite(m.Organization.Id, m.Organization.Slug)
+            });
         }).WithMetadata(new OrganizationPolicy(Permission.Context));
 
         org.MapPut("/settings", async (Settings settings, LigaCupContext db, CancellationToken ct) =>
@@ -40,11 +48,24 @@ public static class OrganizationEndpoints
             return Results.NoContent();
         }).WithMetadata(new OrganizationPolicy(Permission.Settings));
 
-        org.MapGet("/members", async (LigaCupContext db, CancellationToken ct) =>
+        org.MapGet("/members", async (LigaCupContext db, OrganizerPolicy policy, CancellationToken ct) =>
         {
-            var members = await db.OrganizationMemberships.Include(m => m.User).Where(m => m.OrganizationId == db.OrganizationScope)
-                .OrderBy(m => m.User.Username).ToListAsync(ct);
-            return members.Select(m => new { m.User.Username, m.Role, m.IsActive, revision = EditRevision.For(m) });
+            // An owner of a historical test organization can add a known username.
+            // That operation must not become a way to look up private profile fields.
+            var site = policy.Website.OrganizationId;
+            var members = await db.OrganizationMemberships.AsNoTracking().Where(m => m.OrganizationId == db.OrganizationScope)
+                .OrderBy(m => m.User.Username)
+                .Select(m => new { member = m, profile = m.OrganizationId == site && m.Organization.Slug == OrganizerPolicy.SiteSlug })
+                .Select(row => new
+                {
+                    row.member, row.member.User.Username,
+                    FirstName = row.profile ? row.member.User.FirstName : null,
+                    LastName = row.profile ? row.member.User.LastName : null,
+                    Email = row.profile ? row.member.User.Email : null,
+                    accountActive = row.member.User.IsActive
+                }).ToListAsync(ct);
+            return members.Select(m => new { m.Username, m.FirstName, m.LastName, m.Email, m.accountActive,
+                m.member.Role, m.member.IsActive, revision = EditRevision.For(m.member) });
         }).WithMetadata(new OrganizationPolicy(Permission.Members));
 
         org.MapPost("/staff", async (NewStaff request, HttpContext http, UserService users, LigaCupContext db, CancellationToken ct) =>

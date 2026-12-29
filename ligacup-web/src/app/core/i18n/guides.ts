@@ -2,7 +2,7 @@ import type { Language } from './i18n.service';
 
 export const destinations = {
   admin: '/admin', cups: '/admin/org/tournaments', create: '/admin/org/create',
-  users: '/admin/platform/accounts', enquiries: '/admin/org/enquiries', mail: '/admin/org/contacts',
+  website: '/admin/org/users', users: '/admin/platform/accounts', enquiries: '/admin/org/enquiries', mail: '/admin/org/contacts',
   categories: '/admin/org/plan/:event/categories', venue: '/admin/org/plan/:event/venue',
   practical: '/admin/org/plan/:event/practical', policy: '/admin/org/plan/:event/registration',
   publication: '/admin/org/plan/:event/publication',
@@ -16,7 +16,7 @@ export const destinations = {
 
 export type Page = keyof typeof destinations | 'here' | 'fixtures' | 'tables' | 'bracket' | 'pitches';
 export type Audience = 'organizer' | 'participant' | 'helper' | 'spectator';
-export type Access = 'member' | 'edit' | 'owner' | 'platform' | 'participant' | 'helper' | 'public' | 'invitation';
+export type Access = 'member' | 'edit' | 'create' | 'website' | 'owner' | 'platform' | 'participant' | 'helper' | 'public' | 'invitation';
 export type Mode = 'local' | 'staging' | 'production';
 export interface GuideStep {
   id: string;
@@ -51,15 +51,16 @@ export function guideCatalogue(language: Language, mode: Mode, recovery: boolean
   const test = mode !== 'production';
   return [
     guide('workspace', 'member', 1, 'Find rundt i administrationen', 'Explore administration',
-      'Vælg organisation og find stævner.', 'Check your organization and find tournaments.',
+      'Vælg organisation og find stævner. Medarbejdere og adgang styrer interne roller.',
+      'Choose an organization and find tournaments. Staff and access controls internal roles.',
       step('admin', 'workspace-home', 'Din organisation', 'Your organization',
         'Tjek navnet øverst. Har du flere organisationer, kan du skifte i menuen. Dine rettigheder kan være forskellige.',
         'Check the name at the top. Switch organizations in the menu if you have several. Your permissions may differ.'),
       step('cups', 'workspace-cups', 'Find et stævne', 'Find a tournament',
         'Søg efter navn eller status. Åbn stævnet for at se de sider, du har adgang til. På mobil finder du dem i menuen.',
         'Search by name or status. Open the tournament to see the pages available to you. On mobile, use the menu.')),
-    guide('create', 'edit', 2, 'Opret dit første stævne', 'Create your first tournament',
-      'Fra grundoplysninger til en gemt kladde.', 'From basic information to a saved draft.',
+    guide('create', 'create', 2, 'Opret dit første stævne', 'Create your first tournament',
+      'Ejere og administratorer kan oprette og gemme en kladde.', 'Owners and administrators can create and save a draft.',
       step('create', 'wizard', 'Fem trin', 'Five steps',
         'Start med grundoplysninger. Derefter kommer rækker, tilmeldingsindstillinger, praktisk information og til sidst gennemgang og udgivelse.',
         'Start with the basics, then add categories, registration settings and practical information. Review everything before publishing.'),
@@ -249,8 +250,17 @@ export function guideCatalogue(language: Language, mode: Mode, recovery: boolean
       step('mail', 'mail-history', 'Kontrollér historik', 'Review history',
         test ? 'Se status for beskeder. Testmiljøets historik dokumenterer ikke levering til en rigtig indbakke.' : 'Kontrollér status og fejl. Bekræft levering, før du går ud fra, at en besked er modtaget.',
         test ? 'Check message status. Test history does not prove delivery to a real inbox.' : 'Check status and failures. Verify delivery before assuming a message arrived.')),
+    guide('website-users', 'website', 1, 'Find registrerede brugere', 'Find registered users',
+      'Find deltagerkonti og hold. Du kan kun se oplysningerne.', 'Look up participant accounts and teams. This page is read-only.',
+      step('website', 'website-search', 'Søg og filtrér', 'Search and filter',
+        'Luk guiden, skriv et navn eller en e-mail, vælg eventuelt en kontostatus og tryk Søg.',
+        'Close the guide, enter a name or email, optionally choose an account status and select Search.'),
+      step('website', 'website-results', 'Se en bruger', 'View a user',
+        'Vælg et navn for at se hold. LIGA CUPs ejere kan også se tilmeldinger og betalinger. Brug Medarbejdere og adgang for at tildele interne roller.',
+        'Select a name to see teams. LIGA CUP owners can also see registrations and payments. Use Staff and access to assign internal roles.')),
     guide('users', 'platform', 1, 'Administrér platformskonti', 'Manage platform accounts',
-      'Platformens brugere og adgang.', 'Platform users and access.',
+      'Brugerkonti er for platformadministratorer. Find deltagerkonti under Brugere.',
+      'Accounts is for platform administrators. Look up participant accounts under Users.',
       step('users', 'admin-user-create', 'Opret en bruger', 'Create a user',
         'Vælg brugernavn, adgangskode og platformrolle. Organisationens medlemskab og hjælperopgaver styres særskilt.',
         'Choose a username, password and platform role. Organization membership and helper duties are separate.'),
@@ -262,14 +272,14 @@ export function guideCatalogue(language: Language, mode: Mode, recovery: boolean
         'Opret din egen konto med dit første hold. Bekræft e-mailadressen via det private link. Er du kun hjælper, skal du bruge din invitation.',
         'Create your account with your first team. Verify your email via the private link. If you only help at matches, use your invitation.')),
     guide('account', 'participant', 1, 'Kom godt i gang som deltager', 'Get started as a participant',
-      'Konto, hold og kommende stævner.', 'Account, teams and upcoming tournaments.',
+      'Administrér dine hold og deltag i LIGA CUPs stævner.', 'Manage your teams and enter LIGA CUP tournaments.',
       step('account', 'settings', 'Bekræft din e-mail', 'Verify your email',
         'Tjek e-mailadressen i kontoindstillinger. Brug bekræftelseslinket for at få adgang til dine hold. Her kan du også ændre adgangskode.',
         'Check the address in Account settings. Use the verification link to access your teams. You can also change your password here.'),
       step('account', 'teams', 'Administrér hold', 'Manage teams',
         'Under Mine hold kan du oprette og redigere hold. Et hold kan genbruges ved flere stævner. Det er først tilmeldt, når du har sendt en tilmelding.',
         'Create and edit reusable team profiles in My teams. Each tournament requires a separate registration.'),
-      step('account', 'tournaments', 'Planlæg næste stævne', 'Plan your next tournament',
+      step('account', 'tournaments', 'Find næste stævne', 'Find your next tournament',
         'Find kommende stævner her. Brug stævneoversigten til at søge efter flere rækker, der passer til holdet.',
         'Find upcoming events here. Use the tournament directory to look for more suitable categories.')),
     guide('my-entries', 'participant', 1, 'Mine tilmeldinger og betalinger', 'My registrations and payments',

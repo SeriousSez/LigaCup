@@ -168,7 +168,9 @@
  @if(panelMode==='convert' && conversion?.preview;as p){
  <h3>{{ p.category }}</h3><p>{{ p.create?tr('Ny konkurrence','New competition'):tr('Konkurrence','Competition') }} · <b>{{ p.competition }}</b></p>
  <ul class="conversion">@for(line of p.lines;track line.id){<li><strong>{{ line.name }}</strong><span>{{ line.blocked?issue(line.blocked):line.sportingTeamId?tr('Allerede tilknyttet','Already linked'):tr('Tilføjes','Will be added') }}</span></li>} @empty{<li>{{ tr('Ingen hold med tildelte pladser.','No teams with allocated places.') }}</li>}</ul>
- <button class="primary" (click)="applyConversion()" [disabled]="busy() || !canConvert()">{{ tr('Bekræft overførsel','Confirm transfer to tournament') }}</button>}
+ @if(p.create && !auth.canCreateTournament()){
+   <p>{{tr('En LIGA CUP-ejer eller -administrator skal først oprette konkurrencen.','A LIGA CUP owner or administrator must first create the competition.')}}</p>
+ } @else {<button class="primary" (click)="applyConversion()" [disabled]="busy() || !canConvert()">{{ tr('Bekræft overførsel','Confirm transfer to tournament') }}</button>}}
  @if(panelMode==='policy'){<form #formPolicy="ngForm" (ngSubmit)="savePolicy()"><h3>{{ policyId ? categoryName(policyId) : c().defaults }}</h3>
  <div class="fields"><label>{{ c().limit }}<input type="number" step="1" min="0" name="capacity" [disabled]="policy.inheritCapacity" [(ngModel)]="policy.capacity"></label>
  @if(policyId){<label class="check"><input type="checkbox" name="inheritCapacity" [(ngModel)]="policy.inheritCapacity">{{ c().inherit }}</label>}<small>{{ c().noLimit }}</small>

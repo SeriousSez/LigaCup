@@ -9,7 +9,7 @@ from playwright.sync_api import expect
 spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('review-liga4.py'))
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
-out = base.ROOT/'artifacts/transient/POLISH1'
+out = Path(os.environ.get('LIGACUP_REVIEW_OUTPUT', base.ROOT/'artifacts/transient/POLISH1'))
 base.OUT = out/'log'
 base.OUT.mkdir(exist_ok=True, parents=True)
 base.WEB, base.API = 'http://127.0.0.1:42781', 'http://127.0.0.1:52781'

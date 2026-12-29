@@ -58,12 +58,14 @@ public partial class RegistrationTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Account + "/staging-organization", new {})).StatusCode);
     }
 
-    [Fact]
-    public async Task StagingTesterCanVerifyAndResetOnlyTheirOwnAccountAndCreateAnIsolatedWorkspace()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StagingVerificationAndRecoveryAreIndependentOfExplicitExternalOnboarding(bool external)
     {
         using var f = new Phase1ApiFactory();
         await Seed(f);
-        using var host = StageFixture(f);
+        using var host = StageFixture(f, external: external);
         using var c = Tester(host, true);
         using var other = Tester(host, true);
         const string address = "coach+12@ordinary.invalid";
@@ -78,9 +80,9 @@ public partial class RegistrationTests
         Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
         Assert.Empty(await created.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync(endpoint, pickup)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        Assert.Equal(external ? HttpStatusCode.Unauthorized : HttpStatusCode.NotFound, (await c.PostAsJsonAsync(org, new {})).StatusCode);
         await Phase1ApiFactory.Login(c, address, Secret);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        Assert.Equal(external ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound, (await c.PostAsJsonAsync(org, new {})).StatusCode);
         var payload = await c.PostAsJsonAsync(endpoint, pickup);
         Assert.True(payload.Headers.CacheControl!.NoStore);
         var message = await payload.Content.ReadFromJsonAsync<AccountMessage>();
@@ -95,13 +97,22 @@ public partial class RegistrationTests
         await Phase1ApiFactory.Login(c, address, Secret);
         Assert.Single((await c.GetFromJsonAsync<JsonArray>(Account + "/teams"))!);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(Admin + "/manual/")).StatusCode);
-        (await c.PostAsJsonAsync(org, new { organizationId = 1, role = "Admin" })).EnsureSuccessStatusCode();
-        var membership = Assert.Single((await c.GetFromJsonAsync<JsonArray>("/api/admin/organization/context"))!);
-        Assert.NotEqual(1, (int)membership!["id"]!);
-        Assert.Equal("Owner", (string?)membership["role"]);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync(Admin + "/manual/")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/platform/organizations")).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        if (external)
+        {
+            (await c.PostAsJsonAsync(org, new { organizationId = 1, role = "Admin" })).EnsureSuccessStatusCode();
+            var membership = Assert.Single((await c.GetFromJsonAsync<JsonArray>("/api/admin/organization/context"))!);
+            Assert.NotEqual(1, (int)membership!["id"]!);
+            Assert.Equal("Owner", (string?)membership["role"]);
+            Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync(Admin + "/manual/")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/platform/organizations")).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(org, new {})).StatusCode);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(org, new { organizationId = 1, role = "Owner" })).StatusCode);
+            Assert.Empty((await c.GetFromJsonAsync<JsonArray>("/api/admin/organization/context"))!);
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/api/admin/organizer/events/0", new {})).StatusCode);
+        }
         var forgot = new { email = address, language = "en" };
         var reset = pickup with { purpose = "Reset" };
         (await other.PostAsJsonAsync(Account + "/forgot", forgot)).EnsureSuccessStatusCode();

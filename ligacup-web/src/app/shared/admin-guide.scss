@@ -5,6 +5,7 @@
   background:var(--surface); box-shadow:0 12px 50px #001c173b; overflow-wrap:anywhere;
   &[open] { display:flex; flex-direction:column; }
   &.positioned { margin:0; right:auto; bottom:auto; }
+  &.positioned.below { top:auto; bottom:12px; }
   &::backdrop { background:rgb(0 20 12 / 58%); }
   &.has-target::backdrop { background:transparent; }
 }

@@ -28,9 +28,15 @@ Use the typed destinations and Angular router. Bind the original event and compe
 
 A native modal makes background controls inert. Measure visible anchors after rendering, expand only safe details and observe layout and DOM changes. Wait up to 3.2 seconds for a mounted page's target. Keep a missing required step dismissible and incomplete. Use optional steps only for legitimately absent features. Keep the dialog body scrollable, preserve the current step on resize, and return focus to the launcher. Avoid animation and focus theft from active match controls.
 
+## ACCESS1 access and coverage
+
+The catalogue now contains **43 guides and 98 bilingual steps**. Existing IDs, revisions and ordered anchors are intact. The new `website-users` guide at `/admin/org/users` uses `website-search` and `website-results`. It recommends the read-only directory to authorized owners and platform operators and never submits a search or opens a personal record. Staff and access manages membership. The earlier `users` ID continues to target platform Accounts. Check both surfaces separately.
+
+Refresh the organization capabilities before showing private guides. Neither sign-in, a team nor helper assignment grants organizer lessons. The creation lesson requires the server's create capability. An unrelated organization cannot receive the website lesson. Participant guidance covers joining upcoming events. Verify the list, status filters and permission loss with the [local review](reviews/ACCESS1.md). Run `scripts/review-access1.py` for staff and participant access using the same build.
+
 ## Organizer learning sequence
 
-The ordered list in `organizerSequence` points to canonical IDs. Filter it with the same `authorized` predicate as the catalogue before displaying names or calculating progress. Do not copy lesson content, create another completion key or unlock by position. In administration the owner gets twelve lessons. Editors without owner rights see eleven because confirmation settings are owner-only. Viewers do not get the sequence. A missing event, publication or fixture keeps the visible prerequisite and disables the same button as in the main catalogue. Search always returns to the complete authorized catalogue.
+The ordered list in `organizerSequence` points to canonical IDs. Filter it with the same `authorized` predicate as the catalogue before displaying names or calculating progress. Do not copy lesson content, create another completion key or unlock by position. In LIGA CUP the owner gets twelve lessons. Administrators get eleven because confirmation settings require ownership. Tournament managers get ten because creation is separate. Viewers do not get the sequence. A missing event, publication or fixture keeps the visible prerequisite and disables the same button as in the main catalogue. Search always returns to the complete authorized catalogue.
 
 Keep modal instructions separate from operating the real page. Next and Back navigate lessons. Done records completion. Escape and × return to the launcher. Close guide and continue returns focus to the current anchor when possible and never saves completion or activates it. Validate the actual intersection of the spotlight and the visible target, including clipping by ancestors and the active dialog. A matching selector alone cannot detect an obscured control.
 

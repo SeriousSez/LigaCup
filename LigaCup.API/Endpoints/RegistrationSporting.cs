@@ -41,7 +41,7 @@ internal static partial class RegistrationManagement
         return Results.NoContent();
     }
 
-    private static async Task<IResult> ConvertTeams(string slug, ConversionRequest input, LigaCupContext db, [Microsoft.AspNetCore.Mvc.FromServices] TournamentService service, CancellationToken ct)
+    private static async Task<IResult> ConvertTeams(string slug, ConversionRequest input, HttpContext http, LigaCupContext db, [Microsoft.AspNetCore.Mvc.FromServices] TournamentService service, CancellationToken ct)
     {
         var l = await Listing(slug, db, ct);
         var o = l.Offerings.SingleOrDefault(o => o.Id == input.Category) ?? throw new KeyNotFoundException();
@@ -72,7 +72,8 @@ internal static partial class RegistrationManagement
         if (token != input.Preview) throw new RequestConflictException("conversionChanged");
         var conflict = lines.FirstOrDefault(e => e.blocked != null);
         if (conflict != null || entries.Length == 0) throw new RequestConflictException(conflict?.blocked ?? "ineligible");
-        cup ??= await OrganizerEndpoints.EnsureCompetition(l, o, db, service, ct);
+        cup ??= await OrganizerEndpoints.EnsureCompetition(l, o, http, db, service, ct);
+        if (cup == null) return Results.Forbid();
         var pending = entries.Where(e => e.SportingTeamId == null).Select(e => (Entry: e, Team: new Team { TournamentId = cup.Id, Name = e.Name, SquadSize = e.CurrentPlayers })).ToArray();
         db.Teams.AddRange(pending.Select(p => p.Team));
         await db.SaveChangesAsync(ct);

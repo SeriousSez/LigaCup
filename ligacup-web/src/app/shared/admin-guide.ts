@@ -1,3 +1,4 @@
+import { destinations } from '../core/i18n/guides';
 import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -52,6 +53,8 @@ export class AdminGuide {
     const loggedIn = this.verified() && !!this.auth.user() && this.auth.user()?.username === this.username;
     return {
       role: loggedIn && !this.auth.contextFailed() ? this.auth.organization()?.role : undefined,
+      create: loggedIn && !this.auth.contextFailed() && this.auth.canCreateTournament(),
+      website: loggedIn && this.auth.canViewWebsiteUsers(),
       platform: loggedIn && this.auth.isAdmin() && !this.auth.contextFailed(),
       helper: loggedIn && this.dutiesVerified() && this.auth.matchDay(),
       participant: loggedIn && this.dutiesVerified() && this.accounts.enabled() && this.auth.participant(),
@@ -75,7 +78,7 @@ export class AdminGuide {
       g?.id === 'knockout' ? this.t().selectCategory : g?.access === 'helper' ? this.t().duty : this.t().missing;
   });
   readonly targetRect = signal<{top:number;left:number;width:number;height:number}|null>(null);
-  readonly dialogPosition = signal<{top:number;left:number;room:number|null}|null>(null);
+  readonly dialogPosition = signal<{top:number|null;left:number;room:number|null}|null>(null);
   private readonly included = signal<string[]>([]);
   private generation = 0;
   private startUrl = '';
@@ -129,6 +132,7 @@ export class AdminGuide {
     switch (g.id) {
       case 'discover': return ['/', '/staevner/oversigt', '/login','/about','/om-liga-cup'].includes(path) ||
         has('public-page') || has('match-scoreboard');
+      case 'website-users': return path !== destinations.website || has('website-search');
       case 'signup': return path === '/signup' && this.accounts.enabled();
       case 'register': return path.endsWith('/registration') && !path.startsWith('/admin/') && has('entries');
       case 'reference': return path.endsWith('/registration') && has('receipt');
@@ -405,12 +409,15 @@ export class AdminGuide {
       const x = beside ? (right + dw + 2*gap <= w ? right+gap : left-gap-dw) :
         Math.max(gap, Math.min(w-gap-dw,(left+right-dw)/2));
       // Reserve a strip for the target on phones even when the panel is taller than the screen.
-      const y = beside ? Math.min(top,h-gap-dh) : (h-bottom >= top || h-bottom >= dh+2*gap ? h-dh-gap : gap);
+      // Pin the lower edge when placing below the target. Reflow can change the
+      // height between measuring a resized dialog and applying the next frame.
+      const below = !beside && (h-bottom >= top || h-bottom >= dh+2*gap);
+      const y = beside ? Math.min(top,h-gap-dh) : gap;
       // A page at its scroll limit cannot always move the target. Cap the body
       // against the larger gap while keeping the heading and actions reachable.
       const room = !beside && bottom-top < h/3
         ? Math.min(h-2*gap, Math.max(232, Math.floor(Math.max(top,h-bottom)-2*gap))) : null;
-      this.dialogPosition.set({top:Math.max(gap,y),left:x,room});
+      this.dialogPosition.set({top:below ? null : Math.max(gap,y),left:x,room});
       this.targetRect.set({top,left,width:right-left,height:bottom-top});
     });
   }

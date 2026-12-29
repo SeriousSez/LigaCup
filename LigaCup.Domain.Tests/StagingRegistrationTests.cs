@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using LigaCup.API;
+using LigaCup.API.Endpoints;
 using LigaCup.Domain.Entities;
 using LigaCup.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -82,13 +83,14 @@ public partial class RegistrationTests
         };
     }
 
-    static WebApplicationFactory<Program> StageFixture(Phase1ApiFactory f,string release=TestRelease,TimeProvider? sessionClock=null)
+    static WebApplicationFactory<Program> StageFixture(Phase1ApiFactory f,string release=TestRelease,TimeProvider? sessionClock=null,bool external=false)
     {
         var environment=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Staging"}).Environment;
         var gateConfig=StageConfiguration();
         gateConfig["Release:Id"]=release;
         var launch=RegistrationLaunch.From(environment,gateConfig,release);
         return f.WithWebHostBuilder(b=>b.ConfigureTestServices(services=>{
+            if (external) services.AddSingleton(new OrganizerPolicy(new PublicWebsite(1), External: true));
             services.AddSingleton(launch);
             services.AddSingleton(AccountLaunch.From(environment, gateConfig, release));
             services.AddSingleton(sp => new StagingCapture(

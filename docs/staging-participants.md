@@ -1,5 +1,30 @@
 # Participant testing on staging
 
+<a id="access1"></a>
+## ACCESS1 · Lokal ejerprøve / Local owner review
+
+### Dansk
+
+Prøv dette i den lokale ACCESS1-version med opdigtede oplysninger og simuleret betaling. Staging kører fortsat den tidligere version. De ældre stagingvejledninger nedenfor beskriver den installerede version på tidspunktet for hver prøve.
+
+1. **Deltager.** Opret en konto og et hold, bekræft e-mailen i den lokale testmail, og log ind. Kontoen giver adgang til hold og tilmeldinger. Derfor er Administration skjult. Genvejen til at oprette en testorganisation er fjernet for alle. Find et stævne, tilmeld holdet, betal i simulatoren, og tjek venteliste, betaling og plads under Min konto.
+2. **Ejer eller administrator.** Vælg LIGA CUP i Administration. Kun en ejer eller administrator i denne organisation kan vælge Opret stævne. En stævneleder kan redigere eksisterende stævner. En bruger med læseadgang kan kun se dem. Platformadgang alene giver ingen oprettelsesret.
+3. **Medarbejdere og adgang.** Vælg en eksisterende konto via brugernavn, eller opret en medarbejderkonto. Vælg rolle og bekræft. Rediger en medarbejder for at ændre rollen eller fjerne adgangen. Administratorer må kun administrere stævneledere og personer med læseadgang. Bevar altid en aktiv ejer. En ny ejer får også adgang til Brugere.
+4. **Brugere.** Som ejer kan du søge efter navn, e-mail eller brugernavn. Vælg eventuelt bekræftelsesstatus eller kontostatus og tryk Søg. Vælg navnet for at se e-mail, oprettelsesdato, status og aktive hold, også før første tilmelding. Se tilmeldinger, venteliste, bekræftelse, betaling og eventuelle refunderinger, kvitteringer og hjælperopgaver for LIGA CUP. Åbn stævnet via linket. Du kan kun læse oplysningerne. Brugerkonti er for platformadministratorer. Adgangskoder, genaktivering og udsendelse af mails håndteres ikke her.
+5. **Hjælper.** Brug en særskilt invitation, og åbn Mine kampe. Du behøver hverken et hold eller en medarbejderrolle. Prøv start, mål og slutfløjt i en tildelt kamp, og følg resultatet fra en anden browser.
+6. **Hjælp.** Åbn Hjælp og vejledninger i kontomenuen. Ejeren ser 12 lektioner, administratoren 11 og stævnelederen 10 i det anbefalede forløb. Find registrerede brugere ligger i biblioteket. Eksterne arrangører kræver en særskilt godkendt ændring af serverens adgangspolitik og en ny afprøvning. En klub kan fortsat kontakte LIGA CUP om planlægning uden at få adgang.
+
+### English
+
+Use fictional details and the simulator on the local ACCESS1 candidate. Staging remains on the earlier release. The older walkthroughs below reflect their respective installations.
+
+1. **Participant.** Sign up with a team, verify through local test mail and sign in. The account grants team and registration access, so Administration stays hidden. The staging shortcut that granted test ownership has gone for everyone. Find a tournament, enter the team, pay in the simulator and check waiting list, payment and place confirmation under My account.
+2. **Owner or administrator.** Select LIGA CUP in Administration. Only owners and administrators in this organization can create tournaments. Tournament managers edit existing events. Viewers have read access. Platform access alone cannot create a tournament.
+3. **Staff and access.** Enter an existing username or create an employee account. Choose and confirm a role. Edit a member to change their role or revoke access. Administrators may manage viewers and tournament managers only. Always keep an active owner. A new owner also gains access to Users.
+4. **Users.** As owner, search by name, email or username. Choose an optional verification or activity filter and press Search. Select a name to check email, creation date, status and active teams, even before a first registration. Review LIGA CUP entries, waiting list, confirmation, payment, refunds, receipt references and helper duties where present. Follow the tournament link to registrations. This directory is read-only. Accounts is reserved for platform administrators. No password changes, reactivation or outgoing mail are available here.
+5. **Helper.** Use a separate invitation and open My matches. No team or staff role is required. Start an assigned match, record a goal and finish. Follow the result in a second browser.
+6. **Help.** Open Help and guides from the account menu. The learning sequence contains 12 lessons for owners, 11 for administrators and 10 for tournament managers. Find registered users is in the library. External organizers would require an approved server policy change and fresh qualification. Clubs can still enquire about planning without gaining access.
+
 <a id="liga5-guides"></a>
 ## LIGA5-GUIDES-INT · Prøv vejledningerne / Try the guides
 
@@ -189,8 +214,8 @@ Open [staging](https://staging.ligacupfodbold.dk/) with the usual staging passwo
 
 1. Choose **Sign in → Create account**. Use an unused mailbox you control or a unique address under `example.test` and create your first team. Avoid real participant information and reused passwords.
 2. For a real mailbox, check your inbox and spam folder. For synthetic addresses only, select **Open staging email** (Danish **Åbn testmail**). Open the link and choose **Verify email** (Danish **Bekræft e-mail**). A signed-in participant can continue to **My account**. Otherwise, sign in for the first time in the browser that confirmed the address. Use **My teams** to add more teams.
-3. On the account overview, **Create tournament** opens the normal organizer wizard. A verified tester with no editable organization gets a separate staging organization on first use. The only owner added is the signed-in user. Existing organizers can use their normal workspace. Platform privileges, other organizations and team memberships stay separate.
-4. Publish a tournament with an active category and open registration dates. Use the directory to register a team. For waiting lists, set capacity, enable waiting and consent to queueing when full. Free a place and check the participant dashboard for the offer. Use the organizer's **Registrations** page to review and manage entries. Fees are test prices. No payments are taken.
+3. For the ACCESS1 candidate use **Administration → Create tournament** from the designated owner or administrator account. Keep the participant signed in separately. The earlier staging release still has a test shortcut. Leave it unused.
+4. As an authorized organizer, publish a tournament with an active category and open registration dates. Use the directory to register a team. For waiting lists, set capacity, enable waiting and consent to queueing when full. Free a place and check the participant dashboard for the offer. Use the organizer's **Registrations** page to review and manage entries. Fees are test prices. No payments are taken.
 5. For recovery, sign out, select **Forgot your password?** and enter the verified address. Open the message in your inbox or private testmail and choose **Reset your password**. Sign in with the new password. Email changes and resends are available in account settings.
 
 ## Try simulated payments

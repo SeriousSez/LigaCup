@@ -1,10 +1,18 @@
 # Product backlog
 
-## POLISH1 · Local candidate awaiting owner review
+## ACCESS1 · Local owner review
 
-[Review the recovery screens and account menus](reviews/POLISH1-gallery/index.html) and the [implementation, validation and limitations](reviews/POLISH1.md). The candidate keeps the existing match controller, account permissions and 42 guides. No push or deployment has been authorized.
+LIGA CUP will launch with its own football tournaments. Visitors can discover events and follow live results. Participants manage teams, register, pay and use waiting lists. Internal staff, referees and helpers receive explicit access. The [website user directory](reviews/ACCESS1.md) supports registration and payment enquiries. Use the [Danish and English review](staging-participants.md#access1) and [local gallery](reviews/ACCESS1-gallery/index.html). Existing launch gates below still apply.
 
-**Next, POLISH1-INT** requires owner approval for a protected staging window. Confirm the latest installed pair and protected evidence, rerun the planner, validate gated IIS behavior and the first cutover, then verify actual QR return, reauthentication, account menus and guide focus on physical devices. Follow the [deployment procedure](deployment.md#polish1--visitor-access-during-a-staging-interruption). Keep production and commercial activation separate.
+Defer external organizer self-service, club organizer plans, B2B subscription billing, white-label tournament sites, club-specific CMS and multi-merchant self-service indefinitely. Keep the underlying organization, commercial and payment architecture. Financial dashboards, profitability and analytics may later help the owner operate LIGA CUP. They remain outside ACCESS1.
+
+**THEME1 · Brand Identity and Colour Refinement** comes next after owner review. Sample the actual [production coming-soon page](https://ligacupfodbold.dk/) at that time. Carry forest green and lime into darker headers, heroes, the account menu and maintenance and recovery pages. Try subtle sage backgrounds. Retain readable tables, forms and the compact mobile controller. No theme changes are included here.
+
+After THEME1 acceptance, seek explicit authorization for a combined POLISH1, ACCESS1 and THEME1 protected staging integration. The planner, actual installed pair, protected compatibility checks, event clearance and recovery evidence determine whether it can proceed. Keep production separate.
+
+## POLISH1 · Accepted locally, awaiting integration
+
+[Review the recovery screens and account menus](reviews/POLISH1-gallery/index.html) and the [implementation, validation and limitations](reviews/POLISH1.md). Retain the delivery and first-cutover checks in the [deployment procedure](deployment.md#polish1--visitor-access-during-a-staging-interruption). The combined handoff above supersedes the earlier standalone rollout sequence.
 
 ## LIGA5-GUIDES-INT · Staging verified, owner acceptance pending
 

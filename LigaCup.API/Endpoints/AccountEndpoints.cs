@@ -119,7 +119,7 @@ public static class AccountEndpoints
             return Results.NoContent();
         }).RequireRateLimiting("account");
         mine.MapManagedTeams();
-        if (launch.Staging)
+        if (launch.Staging && app.Services.GetRequiredService<OrganizerPolicy>().External)
             mine.MapPost("/staging-organization", CreateTestOrganization).RequireRateLimiting("account").ExcludeFromDescription();
     }
 

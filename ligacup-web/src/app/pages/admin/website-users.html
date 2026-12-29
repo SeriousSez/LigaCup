@@ -1,0 +1,110 @@
+@if (detail(); as d) {
+  <button class="outlined" [disabled]="busy()" (click)="back()">← {{t().organization.websiteUsers}}</button>
+  <header class="page-head profile">
+    <div><h1 id="website-heading" tabindex="-1">{{name(d.user)}}</h1>
+      {{d.user.email || '—'}} · {{verified(d.user)}}</div>
+    <div><span class="badge">{{status(d.user)}}</span>
+      <small>{{tr('Oprettet','Joined')}} {{d.user.createdUtc | date:'mediumDate':undefined:i.locale()}}</small></div>
+  </header>
+  <section class="panel">
+    <h2>{{tr('Hold','Teams')}}</h2>
+    @for (team of d.teams; track $index) {
+      <div class="work-row"><strong>{{team.name}}</strong><span>{{team.club}}</span>
+        <span>{{team.ageGroup || (team.teamType === 'Senior' ? 'Senior' : '')}} {{team.playingFormat}}</span></div>
+    } @empty { <p class="muted">{{tr('Ingen aktive hold på denne side.','No active teams on this page.')}}</p> }
+  </section>
+  @if (d.registrations; as entries) {
+    <section class="panel">
+      <h2>{{tr('Tilmeldinger til LIGA CUP','LIGA CUP registrations')}}</h2>
+      @for (e of entries; track $index) {
+        <article class="entry">
+          <div>
+            <a [routerLink]="['/admin/tournaments',e.slug,'registrations']">{{e.tournament}} →</a>
+            <small>{{e.tournamentDateUtc | date:'mediumDate':undefined:i.locale()}}</small>
+            {{e.name}} · {{e.category}}
+          </div>
+          <div><strong>{{allocation()[e.allocation]}}</strong><small>{{text()[e.status]}} · {{e.reference}}</small></div>
+          @if (e.payment; as p) {
+            <div><strong>{{paymentLabel(p.state,i.language())}}</strong>
+              @if (p.capturedMinor) {<small>{{tr('Betalt','Paid')}} · {{money(p.capturedMinor,p.currency,i.language()==='da')}} {{p.currency}}</small>}
+              @if (p.refundedMinor) {<small>{{tr('Refunderet','Refunded')}} · {{money(p.refundedMinor,p.currency,i.language()==='da')}} {{p.currency}}</small>}
+              @if (p.dueMinor) {<small>{{tr('Restbeløb','Due')}} · {{money(p.dueMinor,p.currency,i.language()==='da')}} {{p.currency}}</small>}
+              @if (p.receipt) {<small>{{tr('Kvittering','Receipt')}} · {{p.receipt}}</small>}
+            </div>
+          }
+        </article>
+      } @empty {<p class="muted">{{tr('Ingen tilmeldinger på denne side.','No registrations on this page.')}}</p>}
+    </section>
+  }
+  @if (d.duties?.length) {
+    <section class="panel"><h2>{{tr('Opgaver på kampdagen','Match-day duties')}}</h2>
+      @for (duty of d.duties; track $index) {
+        <div class="work-row"><strong>{{duty.name}}</strong>
+          @if (duty.entire) { {{tr('Hele stævnet','Entire tournament')}} }
+          @else { {{tr('Baner','Pitches')}} · {{duty.pitches}} / {{tr('Kampe','Matches')}} · {{duty.matches}} }
+        </div>
+      }
+    </section>
+  }
+  @if (detailPage > 1 || d.more) {
+    <div class="pager">
+      <button class="outlined" [disabled]="busy() || detailPage===1" (click)="open(d.user.id,detailPage-1)">{{tr('Forrige','Previous')}}</button>
+      {{tr('Side','Page')}} {{detailPage}}
+      <button class="outlined" [disabled]="busy() || !d.more" (click)="open(d.user.id,detailPage+1)">{{tr('Næste','Next')}}</button>
+    </div>
+  }
+} @else {
+  <header class="page-head"><div><h1 id="website-heading" tabindex="-1">{{t().organization.websiteUsers}}</h1>
+    <span class="muted">{{tr('Se registrerede brugere på LIGA CUP og de hold, de administrerer.','View registered LIGA CUP users and the teams they manage.')}}</span>
+  </div></header>
+  @if (result()?.summary; as s) {
+    <dl class="metric-strip">
+      @for (n of [s.total,s.verified,s.total-s.verified,s.active,s.total-s.active]; track $index) {
+        <div><dt>{{filters()[$index].label}}</dt><dd>{{n}}</dd></div>
+      }
+    </dl>
+  }
+  <section class="panel">
+    <form data-guide-target="website-search" (ngSubmit)="search()">
+      <label>{{tr('Søg efter en bruger','Find a user')}}
+        <input type="search" name="query" maxlength="200" [(ngModel)]="query" autocomplete="off"
+          [placeholder]="tr('Navn, e-mail eller brugernavn','Name, email or username')">
+      </label>
+      <div><span>{{tr('Kontostatus','Account status')}}</span>
+        <app-select name="filter" [label]="tr('Kontostatus','Account status')" [(ngModel)]="filter" [options]="filters()" />
+      </div>
+      <button class="primary" [disabled]="busy()">{{tr('Søg','Search')}}</button>
+    </form>
+    @if (result(); as list) {
+      <div>
+        <p data-guide-target="website-results" id="website-count" tabindex="-1" role="status">{{tr('Antal resultater','Results')}} · {{list.count}}</p>
+        @if (list.rows.length) {
+          <div class="grid columns" [class.basic]="!list.owner" aria-hidden="true">
+            <span>{{tr('Bruger','User')}}</span><span>{{t().users.email}}</span><span>{{tr('Hold','Teams')}}</span>
+            @if(list.owner){<span>{{tr('Tilmeldinger','Registrations')}}</span>}<span>Status</span>
+          </div>
+        }
+        @for (u of list.rows; track u.id) {
+          <div class="grid person" [class.basic]="!list.owner">
+            <div><button class="name" [id]="'person-'+u.id" [disabled]="busy()" (click)="open(u.id)">{{name(u)}} →</button>
+              <small>{{tr('Oprettet','Joined')}} {{u.createdUtc | date:'mediumDate':undefined:i.locale()}}</small></div>
+            <span>{{u.email || '—'}}</span>
+            <span><span class="caption">{{tr('Hold','Teams')}} · </span>{{u.teams}}</span>
+            @if(list.owner){<span><span class="caption">{{tr('Tilmeldinger','Registrations')}} · </span>{{u.registrations}}</span>}
+            <div><strong>{{status(u)}}</strong><small>{{verified(u)}}</small></div>
+          </div>
+        } @empty {
+          <p>{{tr('Ingen brugere fundet. Prøv et andet navn eller filter.','No users found. Try another name or filter.')}}</p>
+        }
+        @if (list.count > list.pageSize || page > 1) {
+          <div class="pager"><button class="outlined" [disabled]="busy() || page===1" (click)="search(page-1)">{{tr('Forrige','Previous')}}</button>
+            {{tr('Side','Page')}} {{page}}
+            <button class="outlined" [disabled]="busy() || page*list.pageSize>=list.count" (click)="search(page+1)">{{tr('Næste','Next')}}</button>
+          </div>
+        }
+      </div>
+    }
+  </section>
+}
+@if (busy()) {<p role="status">{{t().common.loading}}</p>}
+@if (error()) {<p role="alert">{{error()}}</p>}

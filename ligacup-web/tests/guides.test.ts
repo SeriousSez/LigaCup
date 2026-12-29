@@ -17,7 +17,7 @@ test('guide and step identities, permission levels, text and revisions are stabl
     for (const g of catalogue) {
       assert.match(g.id,/^[a-z-]+$/);
       assert.ok(g.steps.length && g.title.trim() && g.text.trim() && Number.isInteger(g.revision) && g.revision>0);
-      assert.ok(['member','edit','owner','platform','participant','helper','public','invitation'].includes(g.access));
+      assert.ok(['member','edit','create','website','owner','platform','participant','helper','public','invitation'].includes(g.access));
       assert.ok(['organizer','participant','helper','spectator'].includes(g.audience));
       assert.equal(new Set(g.steps.map(s=>s.id)).size,g.steps.length);
       for (const s of g.steps) {
@@ -68,9 +68,12 @@ test('destinations match real routes and keep competition and event separate', (
 test('actual permissions are additive, scoped and independent of guessed URLs', () => {
   const visitor={platform:false,participant:false,helper:false,enquiries:false,invitation:false};
   for(const role of [undefined,'Viewer','TournamentManager','Administrator','Owner'] as const) {
-    const user={...visitor,role};
+    const user={...visitor,role,create:role==='Owner'||role==='Administrator',website:role==='Owner'};
+    assert.equal(authorized(byId('website-users'),user),role==='Owner');
+    assert.ok(!authorized(byId('website-users'),{...user,website:false}));
+    assert.ok(!authorized(byId('create'),{...user,create:false}));
     assert.equal(authorized(byId('workspace'),user),!!role);
-    assert.equal(authorized(byId('create'),user),!!role && role!=='Viewer');
+    assert.equal(authorized(byId('create'),user),role==='Administrator' || role==='Owner');
     assert.equal(authorized(byId('payments'),user),role==='Owner');
     assert.equal(authorized(byId('mail'),user),role==='Owner');
     assert.equal(authorized(byId('enquiries'),user),false);
@@ -79,7 +82,8 @@ test('actual permissions are additive, scoped and independent of guessed URLs', 
   }
   for (const g of guides.filter(g=>g.audience==='organizer')) assert.equal(authorized(g,{...visitor,helper:true}),false);
   const combo={...visitor,role:'TournamentManager' as const,participant:true,helper:true};
-  for (const id of ['create','duties','account','overview']) assert.ok(authorized(byId(id),combo));
+  assert.ok(!authorized(byId('create'),combo));
+  for (const id of ['fees','duties','account','overview']) assert.ok(authorized(byId(id),combo));
   assert.ok(authorized(byId('users'),{...visitor,platform:true}));
   assert.ok(!authorized(byId('payments'),{...visitor,platform:true}));
   assert.ok(!authorized(byId('invitation'),visitor));
@@ -130,8 +134,8 @@ test('organizer learning order references existing lessons with independent acce
   for (const locale of ['da','en'] as const) {
     const catalogue=guideCatalogue(locale,'staging',false);
     for(const role of [undefined,'Viewer','TournamentManager','Administrator','Owner'] as const) {
-      const lessons=organizerLessons(catalogue,{...capabilities,role});
-      const ids=!role || role==='Viewer' ? [] : order.filter(id=>id!=='confirmation' || role==='Owner');
+      const lessons=organizerLessons(catalogue,{...capabilities,role,create:role==='Owner'||role==='Administrator'});
+      const ids=!role || role==='Viewer' ? [] : order.filter(id=>(id!=='confirmation' || role==='Owner') && (id!=='create'||role!=='TournamentManager'));
       assert.deepEqual(lessons.map(g=>g.id),ids);
       for(const g of lessons) {
         assert.ok(catalogue.includes(g));
@@ -148,5 +152,8 @@ test('the accepted catalogue retains all guide IDs, revisions and ordered step I
   const baseline=JSON.parse(readFileSync('../docs/reviews/LIGA5-GUIDES-catalogue.json','utf8'));
   const current=guides.map(g=>[g.id,g.revision,g.steps.map(s=>s.id+(s.optional?'?':''))]);
   const accepted=baseline.guides.map((g:{id:string,revision:number,targets:string[]})=>[g.id,g.revision,g.targets]);
-  assert.deepEqual(current,accepted);
+  assert.deepEqual(current.filter(g=>g[0]!=='website-users'),accepted);
+  assert.deepEqual(current.filter(g=>g[0]==='website-users'),[['website-users',1,['website-search','website-results']]]);
+  assert.equal(guides.length,43);
+  assert.equal(guides.flatMap(g=>g.steps).length,98);
 });

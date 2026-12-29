@@ -64,6 +64,7 @@ builder.Services.AddSingleton(registrationLaunch);
 builder.AddPayments();
 builder.Services.AddRegistrationLimits();
 builder.Services.AddSingleton(new PublicWebsite(builder.Configuration.GetValue("Website:OrganizationId", 1)));
+builder.Services.AddSingleton(sp => new OrganizerPolicy(sp.GetRequiredService<PublicWebsite>()));
 builder.Services.AddSingleton(StagingMailPolicy.Load(builder.Environment, accounts, builder.Configuration, releaseId));
 builder.Services.AddSingleton<IAccountSmtp, AccountSmtp>();
 builder.Services.AddHttpContextAccessor();
@@ -257,6 +258,7 @@ app.MapOrganizerEndpoints();
 app.MapLiveEndpoints();
 app.MapUserEndpoints();
 app.MapOrganizationEndpoints();
+app.MapWebsiteUsers();
 app.MapHub<LiveHub>("/hubs/live");
 
 await InitializeDatabaseAsync(app, hosted);

@@ -49,7 +49,7 @@
         <label>{{ t().common.name }}<input maxlength="120" [(ngModel)]="o.name"></label></div>
         <app-conditions-editor [value]="o.conditions" [defaults]="d.conditions" />
         <div class="actions"><button class="outlined" (click)="add(o)">{{ tr('Dupliker','Duplicate') }}</button><button class="danger" (click)="remove(o)">{{ t().commercial.remove }}</button>
-        @if(editor && o.id){<button class="secondary" (click)="prepare(index)">{{ t().workspace.teams }}</button>}</div>
+        @if(editor && o.id && (o.competitionId || auth.canCreateTournament())){<button class="secondary" (click)="prepare(index)">{{ t().workspace.teams }}</button>}</div>
         <details><summary>{{ tr('Tilgængelighed','Availability') }}</summary><label class="checkbox"><input type="checkbox" [(ngModel)]="o.active">{{ t().commercial.active }}</label>
         <label class="checkbox"><input type="checkbox" [(ngModel)]="o.manuallyClosed">{{ t().commercial.manuallyClosed }}</label></details>
       </details>}

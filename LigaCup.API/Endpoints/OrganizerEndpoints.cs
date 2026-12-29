@@ -56,7 +56,7 @@ public static class OrganizerEndpoints
                 eventSlug = plan == null ? null : await db.Tournaments.Where(t => t.Id == plan.TournamentId)
                     .Select(t => t.Slug).SingleAsync(ct) });
         });
-        group.MapPost("/events/{id:int}", SaveEvent);
+        group.MapPost("/events/{id:int}", SaveEvent).WithMetadata(new OrganizationPolicy(Permission.SaveEvent, true));
         group.MapPost("/events/{id:int}/categories/{category:int}/prepare", Prepare);
     }
 
@@ -144,20 +144,22 @@ public static class OrganizerEndpoints
         return await CommercialEndpoints.Apply(l, input.Listing!, db, launch, ct);
     }
 
-    private static async Task<IResult> Prepare(int id, int category, int version, LigaCupContext db, TournamentService service, CancellationToken ct)
+    private static async Task<IResult> Prepare(int id, int category, int version, HttpContext http, LigaCupContext db, TournamentService service, CancellationToken ct)
     {
         var l = await CommercialEndpoints.Load(db, id, ct);
         var o = l.Offerings.SingleOrDefault(o => o.Id == category) ?? throw new KeyNotFoundException();
         if (l.Version != version) throw new RequestConflictException("revision");
-        var cup = await EnsureCompetition(l, o, db, service, ct);
+        var cup = await EnsureCompetition(l, o, http, db, service, ct);
+        if (cup == null) return Results.Forbid();
         return Results.Ok(new { cup.Slug });
     }
 
-    internal static async Task<Tournament> EnsureCompetition(CommercialListing l, ParticipationOffering o,
+    internal static async Task<Tournament?> EnsureCompetition(CommercialListing l, ParticipationOffering o, HttpContext http,
         LigaCupContext db, TournamentService service, CancellationToken ct)
     {
         if (o.CompetitionId is int existing)
             return await db.Tournaments.SingleAsync(t => t.Id == existing && t.OrganizationId == db.OrganizationScope, ct);
+        if (http.Items[Permission.CreateTournament] is not true) return null;
         var name = l.Tournament.Name + " · " + o.Name;
         var cup = await service.SaveTournamentAsync(null, NewTournament(name[..Math.Min(120, name.Length)], l.Tournament.TournamentDateUtc,
             Location(l) ?? l.Tournament.Location), ct);

@@ -1,6 +1,6 @@
 <dialog #dialog class="guide-dialog" [class.guide-library]="!guide()" [class.has-target]="!!targetRect()"
         aria-labelledby="guide-title" [style.top.px]="dialogPosition()?.top" [style.left.px]="dialogPosition()?.left"
-        [class.positioned]="!!dialogPosition()" [style.max-height.px]="dialogPosition()?.room"
+        [class.positioned]="!!dialogPosition()" [class.below]="dialogPosition()?.top === null" [style.max-height.px]="dialogPosition()?.room"
         (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); close()" (cancel)="$event.preventDefault(); close()">
   @if (targetRect(); as target) {
     <div class="guide-spotlight" aria-hidden="true" [style.top.px]="target.top" [style.left.px]="target.left"

@@ -5,6 +5,8 @@ import { destinations } from '../core/i18n/guides';
 export interface GuideAccess {
   role?: OrganizationRole;
   platform: boolean;
+  create?: boolean;
+  website?: boolean;
   helper: boolean;
   participant: boolean;
   invitation: boolean;
@@ -18,6 +20,8 @@ export function authorized(guide: Guide, user: GuideAccess): boolean {
     case 'helper': return user.helper;
     case 'participant': return user.participant;
     case 'member': return !!user.role;
+    case 'create': return user.create === true;
+    case 'website': return user.website === true;
     case 'edit': return ['Owner', 'Administrator', 'TournamentManager'].includes(user.role ?? '');
     case 'owner': return user.role === 'Owner' && (guide.id !== 'enquiries' || user.enquiries);
     case 'platform': return user.platform;
