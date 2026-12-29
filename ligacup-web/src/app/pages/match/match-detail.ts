@@ -11,17 +11,18 @@ import { mapsUrl } from '../../core/maps';
 import { MatchClockService } from '../../core/match-clock.service';
 import { TournamentStore } from '../../core/tournament.store';
 import { HeadingSkeleton } from '../../shared/loading-skeletons';
+import { UpdateStatus } from '../../shared/update-status';
 
 @Component({
   selector: 'app-match-detail',
   providers: [TournamentStore, LiveService],
-  imports: [DatePipe, RouterLink, FontAwesomeModule, HeadingSkeleton],
+  imports: [DatePipe, RouterLink, FontAwesomeModule, HeadingSkeleton, UpdateStatus],
   template: `
     @if (store.loading()) {
       <p class="sr-only" role="status">{{ t().common.loading }}</p>
       <app-heading-skeleton />
     } @else if (store.error()) {
-      <p class="error">{{ t().tournament.notFound }}</p>
+      <p class="error" role="alert">{{ store.error() === 'pending' ? t().updates.awaiting : t().tournament.notFound }}</p>
     } @else if (detail(); as data) {
       @if (match(); as currentMatch) {
         <div class="page-actions">@if(preview){<strong>{{ t().commercial.preview }}</strong>}
@@ -59,8 +60,8 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
               <strong aria-live="polite">@if(currentMatch.status !== 'Scheduled' || currentMatch.homeScore || currentMatch.awayScore) {
                 {{ currentMatch.homeScore }}&ndash;{{ currentMatch.awayScore }}
               } @else { {{ currentMatch.kickoffUtc | date:'HH:mm':undefined:locale() }} }</strong>
-              @if (store.stale() || store.connectionState() !== 'connected') {
-                <span role="status">{{ i18n.language() === 'da' ? 'Opdatering afventer' : 'Update pending' }}</span>
+              @if (store.pending()) {
+                <span>{{ i18n.language() === 'da' ? 'Sidst vist' : 'Last seen' }}</span>
               } @else if (isLive()) {
                 <span class="badge live">{{ t().matchStatus[currentMatch.status] }} {{ data.tournament.trackMatchClock ? minuteLabel() : '' }}</span>
               } @else if (currentMatch.status === 'HalfTime') {
@@ -83,6 +84,9 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
               <h1>{{ awayName() }}</h1>
             </div>
           </div>
+          @if (store.pending() || isLive() || currentMatch.status === 'HalfTime') {
+            <app-update-status />
+          }
         </header>
 
         <div class="content-grid">
@@ -176,6 +180,7 @@ import { HeadingSkeleton } from '../../shared/loading-skeletons';
       border-bottom: 1px solid var(--surface-line);
       margin-bottom: 1.5rem;
     }
+    app-update-status { justify-content:center; margin-top:.75rem; }
 
     .competition {
       display: flex;

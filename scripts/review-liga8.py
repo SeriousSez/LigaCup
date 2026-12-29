@@ -9,11 +9,13 @@ from playwright.sync_api import expect
 spec = importlib.util.spec_from_file_location('fixture', Path(__file__).with_name('review-liga4.py'))
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
-base.OUT = base.ROOT / 'artifacts/transient/LIGA8'
+verify = '--verify' in sys.argv
+base.OUT = base.ROOT / ('artifacts/transient/LIGA8-INT' if verify else 'artifacts/transient/LIGA8')
 base.OUT.mkdir(exist_ok=True, parents=True)
 base.WEB, base.API = 'http://127.0.0.1:42808', 'http://127.0.0.1:52808'
 base.ThreadingHTTPServer.request_queue_size = 64
-gallery = base.ROOT/'docs/reviews/LIGA8-gallery'
+gallery = base.OUT/'checks' if verify else base.ROOT/'docs/reviews/LIGA8-gallery'
+gallery.mkdir(parents=True, exist_ok=True)
 os.environ.update(Jwt__Key=secrets.token_hex(32), Email__ExternalDelivery='false',
                   Notifications__ExternalOnly='true', Registration__Public='true')
 os.environ.setdefault('LIGACUP_REVIEW_WEB_DIST', str(base.OUT/'web/browser'))
@@ -125,7 +127,8 @@ def shot(p, name, width=390, height=920):
     size(p, width, height)
     p.evaluate('scrollTo({top:0,behavior:"instant"})')
     p.wait_for_timeout(140)
-    p.screenshot(path=gallery/(name+'.jpg'), quality=90, animations='disabled')
+    if not verify or name in ('next', 'round', 'pending'):
+        p.screenshot(path=gallery/(name+'.jpg'), quality=90, animations='disabled')
     print(name, flush=True)
 
 
@@ -151,6 +154,13 @@ def qr(owner, url):
             dialog.locator(f'a[download$=".{ext}"]').click()
         download.value.save_as(gallery/('fjordlys.'+ext))
     assert cv2.QRCodeDetector().detectAndDecode(cv2.imread(str(gallery/'fjordlys.png')))[0] == url
+    import numpy as np
+    svg = owner.context.browser.new_page()
+    svg.set_viewport_size(dict(width=960, height=960))
+    svg.set_content('<style>svg{width:900px;height:900px}</style>'+(gallery/'fjordlys.svg').read_text())
+    pixels = cv2.imdecode(np.frombuffer(svg.locator('svg').screenshot(), np.uint8), cv2.IMREAD_COLOR)
+    assert cv2.QRCodeDetector().detectAndDecode(pixels)[0] == url
+    svg.close()
     button(dialog, 'Kopiér link').click()
     expect(dialog.locator('[role=status]')).to_have_text('Link kopieret')
     assert owner.evaluate('navigator.clipboard.readText()') == url
@@ -241,6 +251,10 @@ def run(pw, password, site, restart):
         expect(parent.locator('.chosen')).to_contain_text(first['homeTeamName'])
         tab(parent,'overview')
         expect(parent.locator('.cards .match').first).to_contain_text(first['awayTeamName'])
+        expect(parent.locator('.highlight h2')).to_have_text('Jeres næste kamp')
+        expect(parent.locator('.highlight .match')).to_have_count(1)
+        check(parent,'app-tournament')
+        shot(parent,'next',320)
         coach.locator('.finder select').select_option(str(a))
         expect(coach.locator('.schedule .match')).to_have_count(20)
         expect(coach.locator('.schedule .match').first).to_contain_text('Pitch 1')
@@ -267,6 +281,9 @@ def run(pw, password, site, restart):
         expect(spectator.locator(watch+' .live')).to_be_visible()
         button(owner,'Tilføj mål til hjemmeholdet').click()
         expect(parent.locator(watch+' .score').first).to_have_text('1')
+        expect(parent.locator('.highlight h2')).to_have_text('Jeres kamp nu')
+        expect(parent.locator(watch)).to_have_count(1)
+        expect(parent.locator('app-update-status [role=status]')).to_have_text('Liveopdatering aktiv')
         expect(spectator.locator('header .sr-only[role=status]')).to_contain_text(first['homeTeamName'])
         call('/api/live/matches/'+str(second['id'])+'/status',dict(status='Live'),'PUT')
         expect(spectator.locator('.playing')).to_have_count(2)
@@ -327,6 +344,10 @@ def run(pw, password, site, restart):
         # while offline to force a genuine gap and an entirely new transport.
         parent.context.set_offline(True)
         expect(parent.locator('.pending')).to_be_visible()
+        expect(parent.locator('.pending')).to_have_text('Forbindelse afbrudt')
+        expect(parent.locator('app-update-status')).to_contain_text('Sidst opdateret')
+        expect(parent.locator('.highlight .status')).to_have_text('Afventer')
+        expect(parent.locator('.highlight .live')).to_have_count(0)
         shot(parent,'pending')
         restart()
         call(first_live+'/score/home/1')
@@ -335,12 +356,14 @@ def run(pw, password, site, restart):
         parent.context.set_offline(False)
         expect(parent.locator(watch+' .score').first).to_have_text('3',timeout=30000)
         expect(parent.locator('.pending')).to_have_count(0,timeout=30000)
+        expect(parent.locator('.highlight .score').first).to_have_text('3')
         print('Reconnected and reconciled',flush=True)
         button(statusbar,'Slut').click()
         expect(coach.locator('app-standings-table').first.locator('td.points').first).to_have_text('3')
         shot(coach,'standings')
         expect(parent.locator(watch)).to_contain_text('Slut')
         button(parent,'Ryd').click()
+        expect(parent.locator('.highlight')).to_have_count(0)
         assert parent.evaluate("localStorage.getItem('ligacup.team.1')") is None
         tab(parent,'fixtures')
         # Move an assigned, unplayed fixture to a free pitch and later time.
@@ -369,9 +392,30 @@ def run(pw, password, site, restart):
         finish(quarter)
         expect(spectator.locator('.stage').nth(1)).to_contain_text(quarter['homeTeamName'])
         shot(spectator,'bracket-desktop',1366,1090)
+        expect(spectator.locator('.rounds button').first).to_be_hidden()
+        expect(spectator.locator('.stage.connected')).to_have_count(2)
         tab(coach,'bracket')
         shot(coach,'bracket-mobile',390)
         check(coach,'app-tournament')
+        size(coach,320)
+        prev, nxt = button(coach,'Previous round'),button(coach,'Next round')
+        expect(prev).to_be_disabled()
+        coach.locator('.rounds select').focus()
+        coach.keyboard.press('Tab')
+        expect(nxt).to_be_focused()
+        assert nxt.evaluate("e=>e.matches(':focus-visible') && getComputedStyle(e).outlineStyle!='none' && e.offsetWidth>=44 && e.offsetHeight>=44")
+        for stage in ['QuarterFinal','SemiFinal','Final','ThirdPlacePlayOff']:
+            nxt.press('Enter')
+            expect(coach.locator('.rounds select')).to_have_value(stage)
+            expect(coach.locator('.stage')).to_have_count(1)
+            if stage == 'QuarterFinal': expect(prev).to_be_disabled()
+            if stage == 'SemiFinal': shot(coach,'round',320)
+        expect(nxt).to_be_disabled()
+        prev.press('Space')
+        expect(coach.locator('.rounds select')).to_have_value('Final')
+        expect(coach.locator('.finder select')).to_have_value(str(a))
+        coach.locator('.spread select').select_option('')
+        expect(coach.locator('.bracket .match')).to_have_count(8)
         coach.locator('.spread select').select_option('SemiFinal')
         expect(coach.locator('.bracket .match')).to_have_count(2)
         for stage in ['QuarterFinal','SemiFinal','ThirdPlacePlayOff','Final']:

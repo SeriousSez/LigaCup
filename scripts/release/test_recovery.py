@@ -11,6 +11,56 @@ from recovery import DUMP, logical_digest, verify_dump
 
 
 class RegistrationFixtureTests(unittest.TestCase):
+    def test_current_schema_snapshot_rejects_migration_or_target_drift(self):
+        from staging_registration_ops import DATABASE, HISTORY, require_current_schema
+        plan = dict(database=DATABASE, applied=HISTORY, pending=[])
+        require_current_schema(plan)
+        for change in (dict(database="other"), dict(pending=["extra"]), dict(applied=HISTORY[:-1]),
+                       dict(applied=list(reversed(HISTORY))), dict(applied=HISTORY + ["extra"])):
+            with self.assertRaises(ValueError):
+                require_current_schema(plan | change)
+
+    def test_frozen_inventory_includes_runtime_and_identity_columns(self):
+        from unittest.mock import patch
+        import rollout
+        tables = {"Users": ["PasswordHash", "LastLoginUtc"], "RefreshTokens": ["Id"], "JobLease": ["Owner"]}
+        with patch.object(rollout, "mysql_session") as session, \
+                patch.object(rollout.rehearsal, "catalog", return_value=tables), \
+                patch.object(rollout.rehearsal, "inventory", return_value={}) as inventory:
+            rollout.businesses("test")
+            query = session.return_value.__enter__.return_value
+            query.assert_called_once_with("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
+            inventory.assert_called_once_with(query, tables)
+            self.assertIn("LastLoginUtc", tables["Users"])
+            self.assertIn("RefreshTokens", tables)
+            self.assertIn("Owner", tables["JobLease"])
+
+    def test_snapshot_uses_verified_native_restore_without_an_upgrade_bundle(self):
+        import hashlib
+        import staging_registration_ops as ops
+        from unittest.mock import patch
+        rows = [{"id": 8}]
+        baseline = {"ids": [8], "digest": hashlib.sha256(json.dumps(rows).encode()).hexdigest()}
+        env = dict(REGISTRATION_OPERATION="snapshot", AGE_RECIPIENT="age1test", RUNNER_TEMP="test",
+                   REGISTRATION_BASELINE=json.dumps(baseline))
+        plan = dict(database=ops.DATABASE, applied=ops.HISTORY, pending=[], charset="utf8mb4", collation="test")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ops, "verify_ready") as ready, \
+                patch.object(ops, "db_command", return_value=plan), \
+                patch.object(ops.subprocess, "check_output", return_value=json.dumps(dict(target=ops.DATABASE, tournaments=rows))), \
+                patch.object(ops.recovery, "snapshot", return_value="verified") as snapshot, \
+                patch.object(ops.subprocess, "run") as encrypt, patch.object(ops, "digest", return_value="encrypted"):
+            proof = ops.preflight("target", env, "release", Path(tmp))
+            ready.assert_called_with("target", env, "release", ops.HISTORY[-1])
+            self.assertEqual(ready.call_count, 2)
+            self.assertIsNone(snapshot.call_args.args[-1])
+            self.assertEqual(encrypt.call_args.args[0][:3], ["age", "-r", env["AGE_RECIPIENT"]])
+            self.assertEqual(proof["restore"], {"history": ops.HISTORY, "pending": []})
+            self.assertEqual(proof["dumpSha256"], "verified")
+            plan["pending"] = ["unexpected"]
+            with self.assertRaises(ValueError):
+                ops.preflight("target", env, "release", Path(tmp))
+            snapshot.assert_called_once()
+
     def test_mail_outcomes_are_read_only_scoped_and_redacted(self):
         from unittest.mock import Mock
         from staging_registration_ops import MAIL_LIMITS, submission_results

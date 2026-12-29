@@ -55,6 +55,23 @@ export function involves(m: Match, id: number) {
   return !id || m.homeTeamId === id || m.awayTeamId === id;
 }
 
+/** Only explicit participants qualify, even when a future tie references their current game. */
+export function teamHighlight(games: Fixture[], team: number) {
+  if (!team) return;
+  const eligible = games.filter(g => involves(g.match, team)
+    && !['Completed','Archived'].includes(g.data.tournament.status));
+  return eligible.find(g => active(g.match)) ?? eligible.find(g => g.match.status === 'Scheduled');
+}
+
+export function roundSelection(stages: {stage: MatchStage}[], selected?: string) {
+  const index = stages.findIndex(r => r.stage === selected);
+  return {
+    current: stages[index]?.stage ?? '',
+    previous: index > 0 ? stages[index-1].stage : '',
+    next: stages[index+1]?.stage ?? ''
+  };
+}
+
 export function filterSchedule(games: Fixture[], team: number, pitch: string, status: string, day: string) {
   return games.filter(g => involves(g.match, team) && (!pitch || pitch === g.pitch)
     && (!status || g.match.status === status) && (!day || g.day === day));

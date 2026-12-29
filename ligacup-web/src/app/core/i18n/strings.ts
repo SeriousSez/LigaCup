@@ -209,6 +209,7 @@ import { commercialDanish, commercialEnglish } from './commercial';
 export interface Strings {
     editorial: typeof editorialEnglish;
     commercial: typeof commercialEnglish;
+    updates: Record<'active' | 'reconnecting' | 'lost' | 'awaiting' | 'last', string>;
     workspace: typeof workspaceEnglish;
     editing: typeof editingEnglish;
     brand: typeof brandEnglish;
@@ -741,6 +742,8 @@ export const danish: Strings = {
     },
     editorial: editorialDanish,
     commercial: commercialDanish,
+    updates: { active: 'Liveopdatering aktiv', reconnecting: 'Forbinder igen', lost: 'Forbindelse afbrudt',
+        awaiting: 'Afventer opdatering', last: 'Sidst opdateret' },
     brand: {
         about: 'Om LIGA CUP',
         contact: 'Kontakt',
@@ -1304,6 +1307,8 @@ export const english: Strings = {
     editing: editingEnglish,
     editorial: editorialEnglish,
     commercial: commercialEnglish,
+    updates: { active: 'Live updates active', reconnecting: 'Reconnecting', lost: 'Connection lost',
+        awaiting: 'Awaiting update', last: 'Last updated' },
     brand: brandEnglish,
     organization: organizationEnglish,
     nav: {

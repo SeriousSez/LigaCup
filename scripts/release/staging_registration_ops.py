@@ -65,14 +65,23 @@ def setup():
     return target, env, release
 
 
+def require_current_schema(plan):
+    require(plan["database"] == DATABASE and plan["pending"] == [] and plan["applied"] == HISTORY,
+            "Expected the exact current staging schema with no pending migration")
+
+
 def preflight(target, env, release, work):
-    verify_ready(target, env, release, BASELINE)
+    current = env["REGISTRATION_OPERATION"] == "snapshot"
+    verify_ready(target, env, release, HISTORY[-1] if current else BASELINE)
     tree = Path(env["RUNNER_TEMP"]) / "registration-tools"
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         env["MYSQL_OPTION_FILE"] = str(folder / "client.cnf")
         plan = db_command("plan", env, target, {"migrations": MIGRATIONS}, tree)
-        validate_plan(plan)
+        if current:
+            require_current_schema(plan)
+        else:
+            validate_plan(plan)
         utility = tree / "db/LigaCup.ReleaseDb.dll"
         inventory = json.loads(subprocess.check_output(["dotnet", str(utility), "inventory", "Staging"], env=env))
         require(inventory["target"] == DATABASE, "Inventory target mismatch")
@@ -85,9 +94,15 @@ def preflight(target, env, release, work):
         require(recipient.startswith("age1"), "Missing staging recovery recipient")
         bundle = Path(env["RUNNER_TEMP"]) / "ligacup-registration-migrate"
         native = recovery.snapshot(Path(env["MYSQL_OPTION_FILE"]), DATABASE, folder, plan["charset"], plan["collation"],
-                                   partial(rehearse, executable=bundle))
+                                   None if current else partial(rehearse, executable=bundle))
         subprocess.run(["age", "-r", recipient, "-o", str(encrypted), str(folder / "database.sql")], check=True)
-        proof = json.loads((folder / "registration-rehearsal.json").read_text())
+        if current:
+            # The normal native verifier has already restored and re-dumped the database.
+            # No EF bundle is built or invoked for a current-schema candidate.
+            verify_ready(target, env, release, HISTORY[-1])
+            proof = {"history": plan["applied"], "pending": plan["pending"]}
+        else:
+            proof = json.loads((folder / "registration-rehearsal.json").read_text())
         return {"sourceRelease": release, "inventoryDigest": invhash, "tournaments": len(rows),
                 "dumpSha256": native, "encryptedSha256": digest(encrypted), "restore": proof}
 
@@ -198,8 +213,7 @@ def database_checks(target, env, release, work, cleanup_requested):
     with tempfile.TemporaryDirectory() as tmp:
         env["MYSQL_OPTION_FILE"] = str(Path(tmp) / "client.cnf")
         plan = db_command("plan", env, target, {"migrations": MIGRATIONS}, Path(env["RUNNER_TEMP"]) / "registration-tools")
-        require(plan["database"] == DATABASE and not plan["pending"] and plan["applied"] == HISTORY,
-                "Unexpected schema for fixture verification")
+        require_current_schema(plan)
         with mysql_session(Path(env["MYSQL_OPTION_FILE"])) as query:
             if cleanup_requested:
                 ledger = json.loads(env["FIXTURE_LEDGER"])
@@ -209,6 +223,9 @@ def database_checks(target, env, release, work, cleanup_requested):
                         "Fixture cleanup requires a closed registration window")
                 return cleanup(query, release, ledger, protected, expected)
             query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
+            if env["REGISTRATION_OPERATION"] == "records":
+                from registration_rehearsal import business_inventory
+                return business_inventory(query, polling=True)
             if env["REGISTRATION_OPERATION"] == "enquiries":
                 return website_evidence(query, release, json.loads(env["FIXTURE_LEDGER"]))
             return verify_inventory(query, expected)
@@ -219,11 +236,11 @@ def main():
     op = env["REGISTRATION_OPERATION"]
     work = Path(env["RUNNER_TEMP"]) / "registration-evidence"
     work.mkdir(mode=0o700)
-    if op == "preflight":
+    if op in ("preflight", "snapshot"):
         proof = preflight(target, env, release, work)
     elif op in ("files", "source-owner"):
         proof = file_inventory(target, env, release, op == "source-owner")
-    elif op in ("compare", "enquiries", "cleanup"):
+    elif op in ("records", "compare", "enquiries", "cleanup"):
         proof = database_checks(target, env, release, work, op == "cleanup")
     else:
         raise ValueError("Invalid maintenance operation")

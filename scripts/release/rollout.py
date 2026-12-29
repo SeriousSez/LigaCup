@@ -106,7 +106,9 @@ def stop(api, target, value):
 def businesses(cnf):
     with mysql_session(cnf) as query:
         query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
-        return rehearsal.business_inventory(query)
+        # While frozen even session, last-login and worker lease columns must remain identical.
+        tables = rehearsal.inventory(query, rehearsal.catalog(query))
+        return {"tables": tables, "digest": sha(canonical(tables))}
 
 
 def media(api, folder):
@@ -370,6 +372,7 @@ class Rollout:
             require(installed.decode(dirs["web"].read(RECEIPT), e) == doc, "Receipt readback failed")
             if self.api:
                 dirs["api"].remove_marker("release-readonly.flag", self.marker)
+                print(f"Staging write freeze ended after {time.time() - self.state['freezeStarted']:.2f} s.", flush=True)
             self.unlock(dirs)
             self.save("verified")
             (self.work / "evidence.json").write_text(json.dumps(doc, indent=2))

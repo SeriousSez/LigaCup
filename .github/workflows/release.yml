@@ -22,7 +22,7 @@ on:
       registration_operation:
         description: Protected staging registration operation
         type: choice
-        options: [preflight, compare, enquiries, cleanup, files, source-owner]
+        options: [preflight, snapshot, records, compare, enquiries, cleanup, files, source-owner]
         default: preflight
       installed_release:
         description: Exact installed release for staging upgrade or registration maintenance
@@ -171,18 +171,21 @@ jobs:
         with:
           global-json-file: global.json
       - name: Build the verified database tool
-        if: contains(fromJSON('["preflight","compare","enquiries","cleanup"]'), inputs.registration_operation)
+        if: contains(fromJSON('["preflight","snapshot","records","compare","enquiries","cleanup"]'), inputs.registration_operation)
         run: dotnet publish LigaCup.ReleaseDb -c Release -o "$RUNNER_TEMP/registration-tools/db"
       - name: Build preflight tools
         if: inputs.registration_operation == 'preflight'
         run: |
           bash scripts/release/build-registration-rehearsal.sh
           sudo apt-get update -qq && sudo apt-get install -y age
-      - name: Verify the inventory and rehearse the website enquiry migration
-        if: inputs.registration_operation == 'preflight'
+      - name: Install encryption for a current-schema snapshot
+        if: inputs.registration_operation == 'snapshot'
+        run: sudo apt-get update -qq && sudo apt-get install -y age
+      - name: Verify publications and independently restore the approved source
+        if: inputs.registration_operation == 'preflight' || inputs.registration_operation == 'snapshot'
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
-          REGISTRATION_OPERATION: preflight
+          REGISTRATION_OPERATION: ${{ inputs.registration_operation }}
           APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
           APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
           REGISTRATION_BASELINE: ${{ vars.STAGING_REGISTRATION_BASELINE }}
@@ -191,7 +194,7 @@ jobs:
           AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
         run: python scripts/release/staging_registration_ops.py
       - name: Compare business records or clean the verified fixture
-        if: contains(fromJSON('["compare","enquiries","cleanup"]'), inputs.registration_operation)
+        if: contains(fromJSON('["records","compare","enquiries","cleanup"]'), inputs.registration_operation)
         env:
           INSTALLED_RELEASE: ${{ inputs.installed_release }}
           REGISTRATION_OPERATION: ${{ inputs.registration_operation }}

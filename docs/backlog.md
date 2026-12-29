@@ -2,7 +2,7 @@
 
 ## Phase 1 and Phase 2 delivery order
 
-**Phase 1 · Sales and registration portal.** The original software feature list is implemented. The landing page and upcoming tournament directory show dates, age groups, competition levels and participation prices. Teams can register online. The shared checkout includes Stripe and direct MobilePay integrations. LIGA6E-INT completes the [Contact form and owner inbox](staging-participants.md). Staging acceptance is pending. The [first local gallery](reviews/LIGA6E-gallery/index.html) records the approved design before the final field, reference and terminology changes.
+**Phase 1 · Sales and registration portal.** The original software feature list is implemented. The landing page and upcoming tournament directory show dates, age groups, competition levels and participation prices. Teams can register online. The shared checkout includes Stripe and direct MobilePay integrations. LIGA6E-INT completes the [Contact form and owner inbox](staging-participants.md) on the accepted staging baseline. The [first local gallery](reviews/LIGA6E-gallery/index.html) records the approved design before the final field, reference and terminology changes.
 
 The website stores enquiries independently of delivery. The website organization’s owner selects any recipients explicitly. The proposed review of closed enquiries after 12 months still needs an owner decision. No automatic deletion is enabled.
 
@@ -13,7 +13,7 @@ The website stores enquiries independently of delivery. The website organization
 
 Phase 2 begins from the accepted LIGA6E staging revision.
 
-1. **LIGA8** · [Public match day and QR codes](reviews/LIGA8.md) implemented locally. Awaiting owner review before any push or deployment.
+1. **LIGA8** · [Public match day and QR codes](reviews/LIGA8.md) accepted locally on 29 December. **LIGA8-INT** qualifies the three refinements on staging for owner acceptance.
 2. **LIGA9** · Mobile result entry for referees and helpers.
 3. **Phase 1 and Phase 2 final acceptance and production qualification** · Resolve the launch gates below before activating live services.
 
@@ -23,7 +23,9 @@ Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and p
 
 The [local gallery](reviews/LIGA8-gallery/index.html) and [Danish and English test guide](staging-participants.md#liga8) cover the phone journey from a scan to the next pitch, score, table and knockout round. A printed `/t/{id}` follows the published tournament across slug changes. Publish linked competitions explicitly. Withdrawal revokes the relevant public page. This work preserves the existing sporting engine and read-only public access.
 
-The owner review covers usability, wording, QR print quality and the distinction between event and category publication. Physical scans, sunlight, locked phones, assistive technology and shared-host behavior remain unqualified. The sample QR points to a temporary local test event. No LIGA8 changes are on staging.
+The spectator software covers mobile anonymous access behind the staging gate, downloadable QR images and A4 printing, team discovery, next and active matches, schedules, pitches, automatic score updates and recovery, standings, knockout progression and practical information. The integration checks cover freshness wording, adjacent rounds and the selected team's highlighted game. Use a newly published test event for scans. The original local sample is withdrawn.
+
+**Phase 2 remains open.** After owner acceptance of LIGA8-INT, the remaining major software requirement is simple mobile result entry for organizers and authorized helpers. Launch qualification can proceed alongside LIGA9.
 
 ### LIGA9 handoff · Mobile Result Entry for Referees and Helpers
 
@@ -36,7 +38,7 @@ The next milestone should let the owner's brother and authorized helpers find th
 | [Editing commands](../LigaCup.API/Endpoints/EditingCommands.cs) and [tournament endpoints](../LigaCup.API/Endpoints/TournamentEndpoints.cs) | Recheck membership, organization, permission and match ownership server-side. A public QR, local team preference or SignalR membership confers no write rights. |
 | [Hub](../LigaCup.API/Hubs/LiveHub.cs) and [spectator page](../ligacup-web/src/app/pages/tournament/tournament.ts) | Keep private workspace refreshes separate from published sports updates. Exercise simultaneous officials, corrected results and a disconnected parent with the LIGA8 rehearsal. Confirm tables and progression follow the same result. |
 
-LIGA9 is a handoff only. The existing live console remains the result entry point.
+Give a helper fast access to assigned tournaments and pitches, with the current and upcoming fixtures clearly separated. Restrict start, scoring, finish and correction actions individually. Keep command IDs stable for retries, reread the saved revision after network loss, show conflicting writes before retry and retain sporting audit history. Verify immediate spectator updates and missed-event recovery. Exclude money, merchants, registrations, participant contacts, organization settings, notification administration and unrelated tournaments from both permissions and responses. LIGA9 is a handoff only. The existing live console remains the result entry point.
 
 ## LIGA5-ACCOUNTS and R1 · accepted for staging integration
 
@@ -96,6 +98,11 @@ The existing journal drives checkout, participant summaries and owner filtering.
 Retain the scoped team memberships. An invited manager must be able to join an existing team without creating a personal team. Keep issuance, verified acceptance, revocation and ownership transfers together in a focused follow-up. See the [membership and invitation design](participant-accounts.md).
 
 ### Outstanding launch work
+
+- Test physical QR scanning from screens and printed A4, outdoor readability, screen locking, network changes, native sharing and real devices. Qualify representative hosted spectator capacity with approval and rehearse a real tournament day. Browser checks establish neither attendance limits nor formal accessibility.
+- Retain Stripe hosted and public webhook checks, authorized Vipps MobilePay MT access and real test payment, capture and refund acceptance. Resolve essential discrepancies, capture timing, readable refunds and merchant/CVR onboarding.
+- Verify business email delivery, hosted guest recovery, unattended scheduling, monitoring and alerting. Approve long-term key custody and retention. Keep Hotmail placement under review.
+- Obtain approved photos, footage, testimonials, legal identity, privacy terms, commercial payment and cancellation policies, accounting and receipt requirements, and explicit production activation approval.
 
 - **External inbox placement is a launch requirement.** The owner reported a Hotmail verification in Junk. Test signup, resend, recovery and address changes at approved external mailboxes, record placement, inspect the receiving system’s redacted authentication and filtering results with permission, and resolve or explicitly review any remaining junk placement before authorizing production. See [account email](account-mail.md). Production SMTP remains disabled.
 - Qualify effective client IP handling, trusted proxies and rate limits across workers.

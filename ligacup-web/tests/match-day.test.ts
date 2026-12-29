@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publicLink } from '../src/app/core/public-link';
-import { active, competitions, filterSchedule, fixtures, pitchList, rounds } from '../src/app/pages/tournament/match-day';
+import { active, competitions, filterSchedule, fixtures, pitchList, rounds, roundSelection, teamHighlight } from '../src/app/pages/tournament/match-day';
+import { danish, english } from '../src/app/core/i18n/strings';
 import type { Match, TournamentDetail } from '../src/app/core/models';
 import type { Listing } from '../src/app/core/commercial';
 
@@ -21,6 +22,117 @@ const a = cup(1,[game(4,{kickoffUtc:null, pitchLabel:null}),game(2,{status:'Paus
 const b = cup(2,[game(5,{status:'Live',venue:'South'}),game(6,{status:'HalfTime'})]);
 const cups = competitions(event, a, [b]);
 const games = fixtures(event,cups);
+
+test('a team sees its own earliest fixture, then its active score ahead of any schedule', () => {
+  const main = cup(1,[game(4,{homeTeamId:1,kickoffUtc:null}),game(2,{awayTeamId:1}),game(7,{homeTeamId:1,
+    kickoffUtc:'2026-03-29T11:00:00Z'})]);
+  const league = cup(2,[game(5,{homeTeamId:2,status:'Live'})]);
+  const pick = (team=1) => teamHighlight(fixtures(event,competitions(event,main,[league])),team);
+  assert.equal(pick()?.match.id,2); // A past kickoff is still scheduled.
+  assert.equal(pick()?.label,'U9');
+  assert.equal(pick(2)?.label,'U11');
+  assert.equal(pick(0),undefined);
+  Object.assign(main.matches[2],{status:'HalfTime',homeScore:3});
+  assert.equal(pick()?.match.homeScore,3);
+  Object.assign(main.matches[2],{status:'Paused',homeScore:4});
+  assert.equal(pick()?.match.homeScore,4);
+  Object.assign(main.matches[2],{status:'Scheduled',kickoffUtc:'2026-03-28T07:00:00Z',pitchLabel:'B'});
+  assert.equal(pick()?.match.pitchLabel,'B');
+});
+
+test('no inferred knockout participant, kickoff, pitch or upcoming game after completion', () => {
+  const main = cup(1,[game(1,{status:'Finished'}),game(2,{stage:'Final',homeTeamId:null,awayTeamId:null,
+    homeSource:'Winner A',kickoffUtc:null,pitchLabel:null,pitchNumber:null})]);
+  const pick = () => teamHighlight(fixtures(event,competitions(event,main,[])),1);
+  assert.equal(pick(),undefined);
+  main.matches[1].awayTeamId = 1;
+  assert.deepEqual([pick()?.match.homeTeamId,pick()?.day,pick()?.pitch],[null,'','']);
+  main.tournament.status='Completed';
+  assert.equal(pick(),undefined);
+  main.tournament.status='Archived';
+  assert.equal(pick(),undefined);
+});
+
+test('each bracket steps through its actual stages, including bronze, without wrapping', () => {
+  const first = rounds(fixtures(event,competitions(event,cup(1,[
+    game(1,{stage:'SemiFinal'}),game(2,{stage:'Final'}),game(3,{stage:'ThirdPlacePlayOff'})]),[])));
+  const second = first.slice(1,2);
+  assert.deepEqual(roundSelection(first,''),{current:'',previous:'',next:'SemiFinal'});
+  assert.deepEqual(roundSelection(first,'SemiFinal'),{current:'SemiFinal',previous:'',next:'Final'});
+  assert.deepEqual(roundSelection(first,'Final'),{current:'Final',previous:'SemiFinal',next:'ThirdPlacePlayOff'});
+  assert.deepEqual(roundSelection(first,'ThirdPlacePlayOff'),{current:'ThirdPlacePlayOff',previous:'Final',next:''});
+  assert.deepEqual(roundSelection(second,'Final'),{current:'Final',previous:'',next:''});
+  assert.equal(roundSelection(second,'SemiFinal').current,'');
+  assert.equal(first[1].connects,false);
+});
+
+test('public update labels distinguish a transport join from a reconciled score in DA and EN', () => {
+  assert.deepEqual(danish.updates,{active:'Liveopdatering aktiv',reconnecting:'Forbinder igen',
+    lost:'Forbindelse afbrudt',awaiting:'Afventer opdatering',last:'Sidst opdateret'});
+  assert.deepEqual(english.updates,{active:'Live updates active',reconnecting:'Reconnecting',
+    lost:'Connection lost',awaiting:'Awaiting update',last:'Last updated'});
+});
+
+test('offline, failed retry, pending catch-up and a superseded snapshot never indicate live', async () => {
+  const { Injector, runInInjectionContext, signal } = await import('@angular/core');
+  const { of, Subject, throwError } = await import('rxjs');
+  const win = Object.assign(new EventTarget(),{location:{hostname:'localhost'},setTimeout,clearTimeout});
+  Object.assign(globalThis,{window:win, document:new EventTarget()});
+  Object.defineProperty(navigator,'onLine',{value:true,configurable:true,writable:true});
+  const { TournamentStore } = await import('../src/app/core/tournament.store');
+  const { ApiService } = await import('../src/app/core/api.service');
+  const { LiveService } = await import('../src/app/core/live.service');
+  const state = signal('connected');
+  let reconcile!: () => Promise<void>;
+  const live = {state, stop:async()=>{},watch:async (_:unknown,__:unknown,fn:typeof reconcile)=>{ reconcile=fn; }};
+  let response = of(cup(1,[game(1,{status:'Live',homeScore:1})]));
+  const api = {listing:()=>of({...event,offerings:[]}),getTournament:()=>response};
+  const injector = Injector.create({providers:[{provide:ApiService,useValue:api},{provide:LiveService,useValue:live}]});
+  const store = runInInjectionContext(injector,()=>new TournamentStore());
+  const stop = store.follow('example');
+  try {
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(store.updateStatus(),'active');
+    const last = store.lastUpdated();
+    assert.ok(last);
+    Object.assign(navigator,{onLine:false});
+    win.dispatchEvent(new Event('offline'));
+    assert.equal(store.updateStatus(),'lost');
+    state.set('connecting');
+    assert.equal(store.updateStatus(),'lost');
+    response = throwError(()=>({status:503}));
+    Object.assign(navigator,{onLine:true});
+    win.dispatchEvent(new Event('online'));
+    assert.equal(store.updateStatus(),'reconnecting');
+    await new Promise(resolve=>setImmediate(resolve));
+    state.set('disconnected');
+    assert.equal(store.updateStatus(),'lost');
+    state.set('connected');
+    assert.equal(store.updateStatus(),'awaiting');
+    assert.equal(store.lastUpdated(),last);
+    assert.equal(store.detail()?.matches[0].homeScore,1);
+    const delayed = new Subject<TournamentDetail>();
+    response = delayed;
+    const inflight = reconcile();
+    await new Promise(resolve=>setImmediate(resolve));
+    await reconcile();
+    delayed.next(cup(1,[game(1,{homeScore:2})]));
+    await inflight;
+    assert.equal(store.updateStatus(),'awaiting');
+    assert.equal(store.detail()?.matches[0].homeScore,1);
+    response = of(cup(1,[game(1,{status:'Live',homeScore:3})]));
+    await reconcile();
+    assert.equal(store.updateStatus(),'active');
+    assert.equal(store.detail()?.matches[0].homeScore,3);
+    response = throwError(()=>({status:404}));
+    await reconcile();
+    assert.equal(store.detail(),null);
+    assert.equal(store.lastUpdated(),null);
+  } finally {
+    stop();
+    injector.destroy();
+  }
+});
 
 test('only approved environment origins and a positive persisted ID form QR links', () => {
   for (const host of ['https://staging.ligacupfodbold.dk','https://ligacupfodbold.dk']) {

@@ -13,9 +13,11 @@ import { HeadingSkeleton, StandingsSkeleton } from '../../shared/loading-skeleto
 import { MatchCard } from '../../shared/match-card';
 import { StandingsTable } from '../../shared/standings-table';
 import { TournamentShare } from '../../shared/tournament-share';
+import { UpdateStatus } from '../../shared/update-status';
 import { ListingDetail } from './listing-detail';
 import type { Match } from '../../core/models';
-import { active, competitions, filterSchedule, fixtures, Fixture, groupBy, involves, pitchList, rounds } from './match-day';
+import { active, competitions, filterSchedule, fixtures, Fixture, groupBy, involves, pitchList, rounds,
+  roundSelection, teamHighlight } from './match-day';
 
 type Tab = 'overview' | 'fixtures' | 'pitches' | 'tables' | 'bracket' | 'scorers' | 'info';
 
@@ -23,7 +25,7 @@ type Tab = 'overview' | 'fixtures' | 'pitches' | 'tables' | 'bracket' | 'scorers
   selector: 'app-tournament',
   providers: [TournamentStore, LiveService],
   imports: [DatePipe, NgTemplateOutlet, RouterLink, ListingDetail, StandingsTable, MatchCard,
-    HeadingSkeleton, StandingsSkeleton, TournamentShare],
+    HeadingSkeleton, StandingsSkeleton, TournamentShare, UpdateStatus],
   templateUrl: './tournament.html',
   styleUrl: './tournament.scss'
 })
@@ -47,7 +49,7 @@ export class Tournament {
   private readonly params = toSignal(this.route.paramMap, {requireSync: true});
   private readonly query = toSignal(this.route.queryParamMap, {requireSync: true});
   private readonly page = inject(PublicPage);
-  readonly stale = computed(() => this.store.stale() || this.store.connectionState() !== 'connected');
+  readonly stale = this.store.pending;
   readonly announcement = computed(() => {
     const m = this.store.lastUpdate()?.match;
     return m && !this.stale() ? [this.i.teamName(m.homeTeamName,m.homeTeamId), m.homeScore,
@@ -77,6 +79,7 @@ export class Tournament {
   readonly deciders = computed(() => this.results().filter(g => g.match.stage === 'Final' || g.match.stage === 'ThirdPlacePlayOff'));
   readonly otherResults = computed(() => this.results().filter(g => !this.deciders().includes(g)));
   readonly ended = computed(() => ['Completed','Archived'].includes(this.detail()?.tournament.status ?? ''));
+  readonly highlight = computed(() => this.ended() ? undefined : teamHighlight(this.focused(), this.teamId()));
   readonly pitches = computed(() => this.listing() ? pitchList(this.listing()!, this.games()) : []);
   readonly pitch = signal('');
   readonly status = signal<Match['status'] | ''>('');
@@ -115,7 +118,8 @@ export class Tournament {
     && c.data.tables.some(table => table.rows.length)));
   readonly brackets = computed(() => this.cups().filter(c => c.data.bracket.length).map(c => {
     const ties = new Set(c.data.bracket.map(b => b.match.id));
-    return { ...c, rounds: rounds(this.games().filter(g => ties.has(g.match.id))) };
+    const stages = rounds(this.games().filter(g => ties.has(g.match.id)));
+    return { ...c, rounds: stages, selection: roundSelection(stages, this.selectedRounds()[c.data.tournament.id]) };
   }));
   readonly scorers = computed(() => this.cups().filter(c => c.data.tournament.trackPlayers && c.data.topScorers.length));
   readonly tabs = computed(() => {
@@ -145,6 +149,7 @@ export class Tournament {
       const route = id === null ? params.get('slug')! : /^[1-9]\d{0,9}$/.test(id) ? Number(id) : 0;
       untracked(() => {
         this.reset();
+        this.selectedRounds.set({});
         this.select(0, false);
         cleanup(this.store.follow(route, this.privatePreview));
       });
@@ -162,7 +167,6 @@ export class Tournament {
   tr(da: string, en: string) { return this.da() ? da : en; }
   navigate(view: Tab, category = this.category()?.data.tournament.id) {
     this.finding.set(false);
-    this.selectedRounds.set({});
     void this.router.navigate([], {relativeTo:this.route, queryParams:{view, category}, replaceUrl:true});
   }
   changeCategory(id: number) {

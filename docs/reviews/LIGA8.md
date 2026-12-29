@@ -1,6 +1,8 @@
 # LIGA8 · Public match day and QR codes
 
-**Local owner review pending · 29 December 2026**
+**Local implementation accepted by the owner · 29 December 2026 UTC**
+
+The LIGA8-INT brief accepts this local experience and requests three refinements for staging. The measurements and deployment boundaries below describe the original local run. The accepted gallery remains permanent. Its QR is a withdrawn loopback example.
 
 [Open the bilingual gallery](LIGA8-gallery/index.html) · [Download PNG](LIGA8-gallery/fjordlys.png) · [Download SVG](LIGA8-gallery/fjordlys.svg) · [Print A4](LIGA8-gallery/fjordlys.pdf) · [Owner steps in DA and EN](../staging-participants.md#liga8) · [LIGA9 handoff](../backlog.md#liga9-handoff--mobile-result-entry-for-referees-and-helpers)
 
@@ -157,7 +159,7 @@ The checks establish browser behavior and software readability. Physical camera 
 
 ## STORAGE-R1 closeout and retention review
 
-The LigaCup project owner retains acceptance authority. The development maintainer owns the temporary local validation outputs. The [pending record](../storage/records/LIGA8.json) gives purpose, dependencies, hold, trigger and earliest review for each of 39 scopes. The [file inventory](../storage/records/LIGA8.inventory.jsonl) is the retained output of `python -B scripts/storage_retention.py --closeout LIGA8` on 29 December 2026 UTC. It covers all 1,484 milestone files. No declared scope was empty, no links were skipped and **zero bytes are eligible**.
+The LigaCup project owner retains acceptance authority. The development maintainer owns the temporary local validation outputs. The [retention record](../storage/records/LIGA8.json) gives purpose, dependencies, hold, trigger and earliest review for each of 39 scopes. The [file inventory](../storage/records/LIGA8.inventory.jsonl) is the retained output of `python -B scripts/storage_retention.py --closeout LIGA8` on 29 December 2026 UTC. It covers all 1,484 milestone files. No declared scope was empty, no links were skipped and **zero bytes are eligible**.
 
 | Repository artifact measurement | Logical bytes |
 | --- | ---: |
@@ -176,4 +178,4 @@ Growth was 2.18%, below both the 1 GB and 10% growth triggers. The existing budg
 - The unpacked packager output accounts for 191,533,120 bytes and the single verified archive set for 83,577,717 bytes. Keep them together with the manifest through review. No hosted release or recovery point depends on this local exercise.
 - Regression drivers, traces and automated intermediate captures account for 43,328,722 bytes. They are separate from the [single canonical gallery](LIGA8-gallery/index.html), which occupies 1,452,934 bytes outside the artifact tree. The regression build stayed available while the final development build changed. The optimized build was separate to preserve the existing dist directory. Installed dependencies, browser and SDK were reused.
 - Loopback SQLite and the dedicated Compose service isolated synthetic writes, restarts and native recovery from existing environments. After validation the new MySQL runner had no test schemas or other clients. It was stopped and retained. Existing containers, active sessions, licensed assets, recovery material and historical evidence were left in place.
-- All pending outputs remain on hold. After owner acceptance, identify superseded builds and intermediate captures and calculate review dates. Build review starts no earlier than seven days after acceptance and screenshot review after fourteen. Dated test traces and tools use their own review triggers. The intermediate print investigation has a 30-day review window from resolution. Expiry only starts review. Revalidate exact paths, dependencies and active users and obtain explicit owner approval before any destructive cleanup. No cleanup or transfer was scheduled.
+- The [accepted record](../storage/records/LIGA8.json) keeps every hold. The original development build was superseded by the final check build. Intermediate regression captures are superseded by canonical evidence. Earliest build review is 5 January 2027 and intermediate screenshot review is 12 January 2027. Preserve the final builds and release chain with their manifests and traces. Dated traces and tools retain their own windows, including 28 January for the print investigation. Expiry only starts review. Revalidate exact paths, dependencies and active users and obtain explicit owner approval before any destructive cleanup. No cleanup or transfer was scheduled.

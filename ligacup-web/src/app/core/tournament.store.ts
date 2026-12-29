@@ -22,6 +22,14 @@ export class TournamentStore {
     readonly loading = signal(false);
     readonly error = signal<string | null>(null);
     readonly connectionState = this.live.state;
+    private readonly offline = signal(false);
+    readonly lastUpdated = signal<number | null>(null);
+    readonly updateStatus = computed(() => {
+        if (this.offline() || this.connectionState() === 'disconnected') return 'lost';
+        if (this.connectionState() === 'connecting') return 'reconnecting';
+        return this.stale() ? 'awaiting' : 'active';
+    });
+    readonly pending = computed(() => this.updateStatus() !== 'active');
 
     readonly groupMatches = computed(
         () => this.detail()?.matches.filter((match) => match.stage === 'Group') ?? [],
@@ -108,8 +116,10 @@ export class TournamentStore {
             this.listing.set(null);
             this.linked.set([]);
             this.lastUpdate.set(null);
+            this.lastUpdated.set(null);
         };
         reset();
+        this.offline.set(!navigator.onLine);
         this.loading.set(true);
         this.error.set(null);
         this.stale.set(true);
@@ -123,7 +133,6 @@ export class TournamentStore {
         const apply = (update: LiveUpdate) => {
             if (closed) return;
             // Do not let an older inflight snapshot overwrite a more recent push.
-            if (running) queued = true;
             const matches = (d: TournamentDetail) => d.tournament.id === update.match.tournamentId
                 && d.tournament.slug === update.slug;
             const main = this.detail();
@@ -131,7 +140,13 @@ export class TournamentStore {
             else if (this.linked().some(matches)) {
                 this.linked.update(list => list.map(d => matches(d) ? mergeUpdate(d, update) : d));
             } else return;
+            if (running) queued = true;
             this.lastUpdate.set(update);
+            if (!this.pending()) this.lastUpdated.set(Date.now());
+        };
+        const reconcile = () => {
+            if (!closed) this.stale.set(true);
+            return refresh();
         };
         const refresh = async () => {
             if (closed) return;
@@ -151,9 +166,9 @@ export class TournamentStore {
                 }
 
                 // Join before reading scores. A slow or blocked hub must not block HTTP access.
-                const joined = this.live.watch(preview ? slug : [slug, ...categories.values()], apply, refresh, preview);
+                const joined = this.live.watch(preview ? slug : [slug, ...categories.values()], apply, reconcile, preview);
                 const ready = await Promise.race([joined.then(() => true), new Promise<boolean>(r => setTimeout(() => r(false), 650))]);
-                if (!ready) void joined.then(() => { if (!closed && this.live.state() === 'connected') void refresh(); });
+                if (!ready) void joined.then(() => { if (!closed && this.live.state() === 'connected') void reconcile(); });
                 if (closed) return;
                 const [main, ...children] = await Promise.all([
                     get(this.api.getTournament(slug, preview)),
@@ -174,7 +189,12 @@ export class TournamentStore {
                     this.detail.set(main);
                     this.linked.set(children.filter((c): c is TournamentDetail => c !== null));
                 }
-                this.stale.set(!navigator.onLine || children.includes(null));
+                // A queued refresh means this response may predate a push or a new subscription.
+                this.stale.set(queued || !ready || !navigator.onLine || children.includes(null));
+                if (!queued && navigator.onLine && !children.includes(null)) {
+                    this.lastUpdate.set(null);
+                    this.lastUpdated.set(Date.now());
+                }
                 this.error.set(null);
             } catch (error) {
                 if (closed) return;
@@ -196,6 +216,7 @@ export class TournamentStore {
             }
         };
         const resume = () => {
+            this.offline.set(!navigator.onLine);
             this.stale.set(true);
             if (!document.hidden && navigator.onLine) void refresh();
         };

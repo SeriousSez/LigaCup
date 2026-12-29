@@ -18,9 +18,13 @@ import { Match, TournamentSummary } from '../core/models';
         @if (m.kickoffUtc) {
           <time>{{ m.kickoffUtc | date: (timeOnly() ? 'HH:mm' : 'd MMM HH:mm') : undefined : locale() }}</time>
           @if(m.scheduledEndUtc && !compact()) {<span>– {{ m.scheduledEndUtc | date:'HH:mm':undefined:locale() }}</span>}
+        } @else if (featured()) {
+          <strong>{{ i.language() === 'da' ? 'Tid afventer' : 'Time pending' }}</strong>
         }
         @if (m.pitchNumber || m.pitchLabel) {
           <strong>{{ t().matchCard.pitch }} {{ m.pitchLabel ?? m.pitchNumber }}</strong>
+        } @else if (featured()) {
+          <strong>{{ i.language() === 'da' ? 'Bane afventer' : 'Pitch pending' }}</strong>
         }
         <span class="status" [class.live]="playing() && !stale()">
           @if (playing() && stale()) { {{ i.language() === 'da' ? 'Afventer' : 'Pending' }} }
@@ -88,6 +92,7 @@ export class MatchCard {
   readonly category = input('');
   readonly venue = input('');
   readonly compact = input(false);
+  readonly featured = input(false);
   readonly selected = input(false);
   readonly stale = input(false);
   readonly returnView = input<string>();

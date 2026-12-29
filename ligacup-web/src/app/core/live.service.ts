@@ -67,6 +67,12 @@ export class LiveService {
                     if (privateWorkspace) await hub.invoke('JoinWorkspace', name, this.auth.organization()?.id);
                     else await hub.invoke('JoinTournament', name);
                 }
+                // A public group join restores transport only. The page separately tracks catch-up.
+                if (rejoin && !privateWorkspace) {
+                    if (current()) this.state.set('connected');
+                    await refresh();
+                    return;
+                }
                 if (rejoin) await refresh();
                 if (current()) this.state.set('connected');
             } catch {
