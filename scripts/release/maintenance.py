@@ -1,9 +1,10 @@
 """One temporary gated file per staging API interruption. No IIS policy changes."""
+import secrets
 import urllib.parse
 from pathlib import Path
 
 import deploy
-from bundle import ROOT, embed_crest, require
+from bundle import ROOT, ReleaseError, embed_crest, require
 from installed import LOCK, sha
 
 PAGE = "ligacup-maintenance.aspx"
@@ -27,26 +28,74 @@ def marker(release):
     return header.encode("utf-8-sig") + standalone(release)
 
 
-def probe(target, gate, release):
-    code, _, headers = deploy.get(target.host, "/" + PAGE)
-    location = urllib.parse.urljoin("https://" + target.host, headers.get("Location", ""))
-    require(code == 302 and location.split("?")[0] == "https://" + target.host + "/staging-login.aspx",
-            "Holding page is not protected")
-    code, body, headers = deploy.get(target.host, "/" + PAGE, gate)
-    require(code == 503 and headers.get("Retry-After") == "30" and headers.get("X-LigaCup-Maintenance") == "planned"
-            and "no-store" in headers.get("Cache-Control", "") and "noindex" in headers.get("X-Robots-Tag", "")
-            and body.strip() == standalone(release).strip(), "Gated maintenance response changed")
-    code, _, headers = deploy.get(target.host, "/" + PAGE, gate, method="HEAD")
-    require(code == 503 and headers.get("X-LigaCup-Maintenance") == "planned" and
-            "no-store" in headers.get("Cache-Control", ""), "Missing browser maintenance signal")
+class ResponseError(ReleaseError):
+    """Only the fixed message goes to the public log."""
+
+    def __init__(self, message, route, method, status, failures):
+        super().__init__(message)
+        self.detail = dict(route=route, method=method, status=status, failures=failures)
+
+
+def fresh_path():
+    # IIS can reuse a previous IsFile result across marker creation or removal,
+    # even with Cache-Control: no-store. Never prime the bare URL while idle.
+    return "/" + PAGE + "?probe=" + secrets.token_hex(16)
+
+
+def login_redirect(target, headers):
+    origin = "https://" + target.host
+    try:
+        location = urllib.parse.urljoin(origin, headers.get("Location", ""))
+    except ValueError:
+        return False
+    return location.split("?")[0] == origin + "/staging-login.aspx"
+
+
+def signals(headers, active):
+    failures = []
+    for name, value in (("Cache-Control", "no-store"), ("X-Robots-Tag", "noindex")):
+        if value not in [item.strip().lower() for item in headers.get(name, "").split(",")]:
+            failures.append(name + (" missing" if name not in headers else " lacks " + value))
+    if headers.get("Content-Type", "").split(";")[0].strip().lower() != "text/html":
+        failures.append("Content-Type missing or not HTML")
+    if active:
+        for name, value in (("Retry-After", "30"), ("X-LigaCup-Maintenance", "planned")):
+            if headers.get(name) != value:
+                failures.append(name + (" missing" if name not in headers else " incorrect"))
+    elif "X-LigaCup-Maintenance" in headers:
+        failures.append("unexpected maintenance signal")
+    return failures
+
+
+def probe(target, gate, release, prior=None):
+    expected = standalone(release).strip()
+    # Keep the canonical contract mandatory, and check the browser's fresh route too.
+    for route, path in (("canonical", "/" + PAGE), ("fresh", fresh_path())):
+        for method in ("GET", "HEAD"):
+            code, _, headers = deploy.get(target.host, path, method=method)
+            if code != 302 or not login_redirect(target, headers):
+                raise ResponseError("Holding page is not protected", route, method, code,
+                                    ["anonymous status" if code != 302 else "wrong login redirect"])
+            code, body, headers = deploy.get(target.host, path, gate, method=method)
+            failures = signals(headers, active=True)
+            if code != 503:
+                failures.append("login redirect" if 300 <= code < 400 and login_redirect(target, headers)
+                                else "unexpected status")
+            if method == "GET" and body.strip() != expected:
+                failures.append("previous index" if body == prior else "standalone HTML mismatch")
+            if method == "HEAD" and body:
+                failures.append("unexpected HEAD body")
+            if failures:
+                raise ResponseError("Gated maintenance response changed", route, method, code, failures)
 
 
 def check_idle(target, gate):
-    # Validate the actual rewrite used by the browser before any visitor-facing change.
-    code, _, headers = deploy.get(target.host, "/" + PAGE, gate, method="HEAD")
-    require(code == 200 and headers.get("Content-Type", "").startswith("text/html")
-            and "no-store" in headers.get("Cache-Control", "") and not headers.get("X-LigaCup-Maintenance"),
-            "Unexpected staging maintenance fallback")
+    code, _, headers = deploy.get(target.host, fresh_path(), gate, method="HEAD")
+    failures = signals(headers, active=False)
+    if code != 200:
+        failures.append("unexpected idle status")
+    if failures:
+        raise ResponseError("Unexpected staging maintenance fallback", "idle", "HEAD", code, failures)
 
 
 def verify(web, lock, release):
@@ -57,7 +106,7 @@ def begin(web, lock, release, target, gate, bridge, prior):
     require(web.read(LOCK) == lock and web.kind(PAGE) is None, "Conflicting visitor maintenance operation")
     web.put(PAGE, marker(release))
     verify(web, lock, release)
-    probe(target, gate, release)
+    probe(target, gate, release, prior)
     if bridge:
         # First transition only. Pre-POLISH1 browsers cannot recognize the new marker.
         web.put("index.html", bridge, sha(prior))

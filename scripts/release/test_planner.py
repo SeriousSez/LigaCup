@@ -11,6 +11,7 @@ import deploy
 import installed
 import maintenance
 import planner
+import report
 import rollout
 import transfer
 from installed import RECORD, RECEIPT, LOCK, canonical, sha
@@ -200,14 +201,15 @@ class DisposableTests(unittest.TestCase):
         self.manifest = dict(release=NEXT, contract=CONTRACT, migrations=["M"], archives={"web":"c"*64,"api":"d"*64})
         self.env["CANDIDATE_ARTIFACT"] = "33"
         def http(host, path, gate=None, *, method="GET"):
-            if host == self.target.host and path == "/" + maintenance.PAGE:
+            if host == self.target.host and path.partition("?")[0] == "/" + maintenance.PAGE:
                 if not gate:
                     return 302, b"", {"Location": "/staging-login.aspx"}
                 if not (self.web/maintenance.PAGE).exists():
-                    return 200, b"", {"Content-Type": "text/html", "Cache-Control":"no-store"}
+                    return 200, b"", {"Content-Type": "text/html", "Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
                 body = (self.web/maintenance.PAGE).read_bytes().split(b"</script>", 1)[1]
-                return 503, body, {"Retry-After": "30", "X-LigaCup-Maintenance": "planned",
-                                   "Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+                return 503, body if method == "GET" else b"", {
+                    "Retry-After": "30", "X-LigaCup-Maintenance": "planned", "Content-Type": "text/html; charset=utf-8",
+                    "Cache-Control": "no-cache, no-store", "X-Robots-Tag": "noindex, nofollow"}
             if (self.api/"app_offline.htm").exists() and host == self.target.api:
                 return 503, (self.api/"app_offline.htm").read_bytes(), {}
             body = canonical(dict(release=RELEASE, environment="Staging", migration="M")) if host == self.target.api else RELEASE.encode()
@@ -217,6 +219,7 @@ class DisposableTests(unittest.TestCase):
             self.addCleanup(m.stop)
             return m.start()
         self.mock = mock
+        self.http = http
         mock("deploy.get", side_effect=http)
         mock("deploy.db_command", return_value=self.db)
         mock("rollout.Remote", side_effect=lambda e: LocalFiles(self.host))
@@ -402,6 +405,127 @@ class DisposableTests(unittest.TestCase):
                 maintenance.probe(self.target, "test", NEXT)
         with patch("deploy.get", return_value=(503, b"", {})), self.assertRaisesRegex(ValueError, "not protected"):
             maintenance.probe(self.target, "test", NEXT)
+
+    def test_fresh_idle_and_browser_checks_keep_canonical_gate(self):
+        requests = []
+        # Model IIS retaining its routing decision per URL across both transitions.
+        routes = {}
+        def cached(host, path, gate=None, *, method="GET"):
+            requests.append((path, bool(gate), method))
+            active = (self.web/maintenance.PAGE).exists()
+            if routes.setdefault(path, active) != active:
+                return (200 if active else 404), b"old index", {}
+            return self.http(host, path, gate, method=method)
+        with patch("deploy.get", side_effect=cached):
+            maintenance.check_idle(self.target, "test")
+            (self.web/maintenance.PAGE).write_bytes(maintenance.marker(NEXT))
+            maintenance.probe(self.target, "test", NEXT)
+            (self.web/maintenance.PAGE).unlink()
+            maintenance.check_idle(self.target, "test")
+        bare = "/" + maintenance.PAGE
+        self.assertIn((bare, True, "GET"), requests)
+        self.assertEqual(len(routes), 4)
+        for path in routes:
+            if path != bare:
+                self.assertRegex(path, r"^/ligacup-maintenance\.aspx\?probe=[0-9a-f]{32}$")
+            if routes[path]:
+                for gate in (False, True):
+                    for method in ("GET", "HEAD"):
+                        self.assertIn((path, gate, method), requests)
+            else:
+                self.assertIn((path, True, "HEAD"), requests)
+
+    def test_each_maintenance_signal_and_authentication_fail_closed(self):
+        (self.web/maintenance.PAGE).write_bytes(maintenance.marker(NEXT))
+        secret = "sensitive-fixture"
+        for method in ("GET", "HEAD"):
+            for field, value, reason in (
+                ("Retry-After", None, "Retry-After missing"),
+                ("Retry-After", "31", "Retry-After incorrect"),
+                ("X-LigaCup-Maintenance", secret, "X-LigaCup-Maintenance incorrect"),
+                ("Cache-Control", "no-store-other", "Cache-Control lacks no-store"),
+                ("X-Robots-Tag", "noindex-other", "X-Robots-Tag lacks noindex"),
+                ("Content-Type", "text/plain", "Content-Type missing or not HTML"),
+                ("body", secret.encode(), "standalone HTML mismatch" if method == "GET" else "unexpected HEAD body"),
+                ("status", 200, "unexpected status"),
+                ("status", 302, "login redirect"),
+                ("anonymous", 302, "wrong login redirect"),
+                ("anonymous", 503, "anonymous status"),
+            ):
+                def changed(host, path, gate=None, **options):
+                    code, body, headers = self.http(host, path, gate, **options)
+                    if "?" in path and options["method"] == method:
+                        if not gate and field == "anonymous":
+                            return value, b"", {"Location": "https://example.invalid/" + secret}
+                        if gate:
+                            headers["Set-Cookie"] = secret
+                            if field == "status":
+                                headers["Location"] = "/staging-login.aspx?ReturnUrl=" + secret
+                                code = value
+                            elif field == "body":
+                                body = value
+                            elif value is None:
+                                del headers[field]
+                            else:
+                                headers[field] = value
+                    return code, body, headers
+                with self.subTest(method=method, reason=reason), patch("deploy.get", side_effect=changed), \
+                        self.assertRaises(maintenance.ResponseError) as error:
+                    maintenance.probe(self.target, secret, NEXT)
+                detail = error.exception.detail
+                self.assertEqual((detail["method"], detail["route"]), (method, "fresh"))
+                self.assertIn(reason, detail["failures"])
+                self.assertNotIn(secret, str(error.exception) + json.dumps(detail))
+
+    def test_stale_canonical_get_stops_before_freeze_and_recovers(self):
+        def stale(host, path, gate=None, **options):
+            if gate and path == "/" + maintenance.PAGE:
+                return 200, b"old index", {"Content-Type": "text/html"}
+            return self.http(host, path, gate, **options)
+        with patch("deploy.get", side_effect=stale), patch("rollout.drain") as drain, \
+                self.assertRaises(maintenance.ResponseError) as error:
+            self.prepare("full")
+        self.assertEqual(error.exception.detail["status"], 200)
+        self.assertIn("previous index", error.exception.detail["failures"])
+        drain.assert_not_called()
+        self.assertEqual((self.web/"index.html").read_bytes(), b"old index")
+        job = rollout.Rollout(self.env)
+        job.state = json.loads(job.journal.read_bytes())
+        with patch.object(job, "verify_pair"):
+            job.recover()
+        self.assertEqual(job.state["phase"], "verified previous pair restored")
+        self.assertFalse((self.web/maintenance.PAGE).exists())
+        self.assertFalse((self.web/LOCK).exists())
+
+    def test_failed_idle_after_recovery_keeps_lock(self):
+        job = self.prepare("full")
+        def stale(host, path, gate=None, **options):
+            if path.startswith("/" + maintenance.PAGE):
+                return 404, b"", {}
+            return self.http(host, path, gate, **options)
+        with patch.object(job, "verify_pair"), patch("deploy.get", side_effect=stale), \
+                self.assertRaises(maintenance.ResponseError) as error:
+            job.recover()
+        self.assertEqual(error.exception.detail["route"], "idle")
+        self.assertTrue((self.web/LOCK).exists())
+        self.assertFalse((self.web/maintenance.PAGE).exists())
+        self.assertEqual((self.web/"index.html").read_bytes(), b"old index")
+
+    def test_maintenance_details_only_published_encrypted(self):
+        folder = self.root / "ligacup-Staging"
+        folder.mkdir()
+        summary = self.root / "summary"
+        detail = dict(route="canonical", method="GET", status=200, failures=["previous index"])
+        env = dict(self.env, DEPLOY_MODE="full", GITHUB_STEP_SUMMARY=str(summary))
+        with patch("report.os.environ", env), patch("report.subprocess.run") as age, patch("report.print") as log:
+            age.side_effect = [subprocess.CompletedProcess([], 0, b"ciphertext"), OSError("sensitive-fixture")]
+            report.maintenance_failure("prepare", detail)
+            report.maintenance_failure("recover", detail)
+            report.main()
+        evidence = (folder/"evidence.json").read_text()
+        self.assertEqual(json.loads(evidence)["maintenanceAge"], {"prepare": "ciphertext"})
+        for private in ("sensitive-fixture", "previous index"):
+            self.assertNotIn(private, evidence + str(log.call_args_list))
 
     def test_success_only_reopens_after_smoke_and_verified_receipt(self):
         job = self.prepare("full")

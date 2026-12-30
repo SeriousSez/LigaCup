@@ -1,8 +1,21 @@
 """Print non-secret evidence even if apply or automatic recovery failed."""
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
+
+
+def maintenance_failure(action, detail):
+    # The existing evidence artifact is public. Keep each action's diagnosis
+    # encrypted separately so recovery cannot overwrite the original failure.
+    try:
+        folder = Path(os.environ["RUNNER_TEMP"]) / "ligacup-Staging"
+        sealed = subprocess.run(["age", "-a", "-r", os.environ["AGE_RECIPIENT"]],
+                                input=json.dumps(detail).encode(), capture_output=True, check=True, timeout=10)
+        (folder / f"maintenance-{action}.age").write_bytes(sealed.stdout)
+    except (KeyError, OSError, subprocess.SubprocessError):
+        print("::warning::Private maintenance diagnostics unavailable.")
 
 
 def main():
@@ -14,6 +27,10 @@ def main():
         failure = dict(phase=state.get("phase", "before verified recovery preparation"),
                        candidate=os.environ["GITHUB_SHA"], mode=os.environ["DEPLOY_MODE"],
                        seconds=state.get("seconds"), smoke="not certified", baseline=state.get("plan"))
+        for action in ("prepare", "apply", "recover"):
+            sealed = folder / f"maintenance-{action}.age"
+            if sealed.is_file():
+                failure.setdefault("maintenanceAge", {})[action] = sealed.read_text(encoding="ascii")
         evidence.write_text(json.dumps(failure, indent=2))
     doc = json.loads(evidence.read_bytes())
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:

@@ -170,7 +170,8 @@
     }
     async function maintenance() {
       if (!stage) return false;
-      const response = await read('/ligacup-maintenance.aspx', {method:'HEAD'});
+      // IIS can reuse a stale file routing decision across a maintenance transition.
+      const response = await read('/ligacup-maintenance.aspx?probe=' + crypto.randomUUID(), {method:'HEAD'});
       if (response.status === 503 && response.headers.get('X-LigaCup-Maintenance') === 'planned') return true;
       // With no temporary file, the unchanged Angular rewrite serves index.html.
       if (response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('text/html')) throw 'network';

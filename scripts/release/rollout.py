@@ -20,6 +20,7 @@ import maintenance
 import planner
 import recovery
 import registration_rehearsal as rehearsal
+import report
 import transfer
 from bundle import ReleaseError, digest, require, verify
 from installed import LOCK, RECEIPT, RECORD, PARTS, canonical, sha
@@ -507,6 +508,8 @@ if __name__ == "__main__":
     try:
         execute(sys.argv[1])
     except Exception as exc:
+        if isinstance(exc, maintenance.ResponseError):
+            report.maintenance_failure(sys.argv[1], exc.detail)
         frames = traceback.extract_tb(exc.__traceback__)
         where = " > ".join(f.name for f in frames if Path(f.filename).parent == Path(__file__).parent)
         reason = str(exc) if isinstance(exc, ReleaseError) else type(exc).__name__
