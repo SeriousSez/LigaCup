@@ -52,6 +52,17 @@ class LocalFiles:
 
 
 class ProtectionTests(unittest.TestCase):
+    def test_angular_chunk_hash_alphabet_is_limited_to_generated_scripts(self):
+        for name in ("chunk-2CXUKPBR.js", "chunk--tkYCWDe.js", "chunk-CrbEbQ_P.js",
+                     "chunk-B-CYuE-3.js", "main-NCSND6HT.js", "styles-JTTZROJS.css"):
+            with self.subTest(name=name):
+                bundle.artifact_name("web", name)
+        for name in ("chunk-a_b.js", "chunk-1234567_9.js", "chunk-CrbEbQ_P.css",
+                     "chunk-CrbEbQ_P.js.map", "chunk-CrbEbQ_P/other.js", "chunk-1234.567.js",
+                     "main-CrbEbQ_P.js", "other-CrbEbQ_P.js", "node_modules/chunk-CrbEbQ_P.js"):
+            with self.subTest(name=name), self.assertRaises(bundle.ReleaseError):
+                bundle.artifact_name("web", name)
+
     def test_staging_smoke_requires_participants_and_disabled_guest_recovery(self):
         target = Target("Staging")
         flags = dict(enabled=True, staging=True, guestRecovery=False)

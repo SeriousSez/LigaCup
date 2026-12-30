@@ -53,7 +53,9 @@ def artifact_name(part, name):
         require(part == "web" and name in {"assets/liga-cup-logo.png", "assets/parking.png"},
                 "Unreviewed raster asset in release")
     if part == "web":
-        allowed_root = pieces[0] in {"index.html", "web.config", "favicon.ico", "release-id.txt"} or re.fullmatch(
+        # Angular 22 also emits lazy JS chunks with eight URL-safe base64 characters.
+        angular_chunk = re.fullmatch(r"chunk-[a-z0-9_-]{8}\.js", pieces[0])
+        allowed_root = angular_chunk or pieces[0] in {"index.html", "web.config", "favicon.ico", "release-id.txt"} or re.fullmatch(
             r"(?:chunk|main|styles|polyfills|scripts)-[a-z0-9]+\.(?:js|css)", pieces[0])
         require((len(pieces) == 1 and allowed_root) or (len(pieces) > 1 and pieces[0] in {"assets", "media"}),
                 "Unexpected frontend path")
