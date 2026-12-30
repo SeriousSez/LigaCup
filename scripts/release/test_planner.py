@@ -406,10 +406,11 @@ class DisposableTests(unittest.TestCase):
         with patch("deploy.get", return_value=(503, b"", {})), self.assertRaisesRegex(ValueError, "not protected"):
             maintenance.probe(self.target, "test", NEXT)
 
-    def test_fresh_idle_and_browser_checks_keep_canonical_gate(self):
+    def test_warmed_bare_route_cannot_poison_marker_transitions(self):
         requests = []
-        # Model IIS retaining its routing decision per URL across both transitions.
-        routes = {}
+        # Another visitor already primed the bare URL with the idle rewrite.
+        bare = "/" + maintenance.PAGE
+        routes = {bare: False}
         def cached(host, path, gate=None, *, method="GET"):
             requests.append((path, bool(gate), method))
             active = (self.web/maintenance.PAGE).exists()
@@ -422,12 +423,11 @@ class DisposableTests(unittest.TestCase):
             maintenance.probe(self.target, "test", NEXT)
             (self.web/maintenance.PAGE).unlink()
             maintenance.check_idle(self.target, "test")
-        bare = "/" + maintenance.PAGE
-        self.assertIn((bare, True, "GET"), requests)
-        self.assertEqual(len(routes), 4)
-        for path in routes:
-            if path != bare:
-                self.assertRegex(path, r"^/ligacup-maintenance\.aspx\?probe=[0-9a-f]{32}$")
+        self.assertFalse(any(path == bare for path, _, _ in requests))
+        self.assertEqual(len(requests), 10)
+        self.assertEqual(len(routes), 5)
+        for path in set(routes) - {bare}:
+            self.assertRegex(path, r"^/ligacup-maintenance\.aspx\?probe=(?:[0-9a-f]{32}|[0-9a-f-]{36})$")
             if routes[path]:
                 for gate in (False, True):
                     for method in ("GET", "HEAD"):
@@ -438,7 +438,7 @@ class DisposableTests(unittest.TestCase):
     def test_each_maintenance_signal_and_authentication_fail_closed(self):
         (self.web/maintenance.PAGE).write_bytes(maintenance.marker(NEXT))
         secret = "sensitive-fixture"
-        for method in ("GET", "HEAD"):
+        for method, route in (("GET", "release"), ("HEAD", "release"), ("GET", "browser"), ("HEAD", "browser")):
             for field, value, reason in (
                 ("Retry-After", None, "Retry-After missing"),
                 ("Retry-After", "31", "Retry-After incorrect"),
@@ -454,7 +454,8 @@ class DisposableTests(unittest.TestCase):
             ):
                 def changed(host, path, gate=None, **options):
                     code, body, headers = self.http(host, path, gate, **options)
-                    if "?" in path and options["method"] == method:
+                    request_route = "browser" if "-" in path.partition("?probe=")[2] else "release"
+                    if request_route == route and options["method"] == method:
                         if not gate and field == "anonymous":
                             return value, b"", {"Location": "https://example.invalid/" + secret}
                         if gate:
@@ -469,22 +470,26 @@ class DisposableTests(unittest.TestCase):
                             else:
                                 headers[field] = value
                     return code, body, headers
-                with self.subTest(method=method, reason=reason), patch("deploy.get", side_effect=changed), \
+                with self.subTest(route=route, method=method, reason=reason), patch("deploy.get", side_effect=changed), \
                         self.assertRaises(maintenance.ResponseError) as error:
                     maintenance.probe(self.target, secret, NEXT)
                 detail = error.exception.detail
-                self.assertEqual((detail["method"], detail["route"]), (method, "fresh"))
+                self.assertEqual((detail["method"], detail["route"]), (method, route))
                 self.assertIn(reason, detail["failures"])
                 self.assertNotIn(secret, str(error.exception) + json.dumps(detail))
 
-    def test_stale_canonical_get_stops_before_freeze_and_recovers(self):
+    def test_stale_release_get_stops_before_freeze_and_recovers(self):
+        attempts = []
         def stale(host, path, gate=None, **options):
-            if gate and path == "/" + maintenance.PAGE:
+            if gate and path.startswith("/" + maintenance.PAGE + "?probe=") and options["method"] == "GET":
+                attempts.append(path)
                 return 200, b"old index", {"Content-Type": "text/html"}
             return self.http(host, path, gate, **options)
         with patch("deploy.get", side_effect=stale), patch("rollout.drain") as drain, \
                 self.assertRaises(maintenance.ResponseError) as error:
             self.prepare("full")
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual(error.exception.detail["route"], "release")
         self.assertEqual(error.exception.detail["status"], 200)
         self.assertIn("previous index", error.exception.detail["failures"])
         drain.assert_not_called()
@@ -515,7 +520,7 @@ class DisposableTests(unittest.TestCase):
         folder = self.root / "ligacup-Staging"
         folder.mkdir()
         summary = self.root / "summary"
-        detail = dict(route="canonical", method="GET", status=200, failures=["previous index"])
+        detail = dict(route="release", method="GET", status=200, failures=["previous index"])
         env = dict(self.env, DEPLOY_MODE="full", GITHUB_STEP_SUMMARY=str(summary))
         with patch("report.os.environ", env), patch("report.subprocess.run") as age, patch("report.print") as log:
             age.side_effect = [subprocess.CompletedProcess([], 0, b"ciphertext"), OSError("sensitive-fixture")]

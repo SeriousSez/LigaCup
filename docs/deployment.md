@@ -8,6 +8,8 @@
 
 The staging [rollout](../scripts/release/rollout.py) owns a temporary [gated page](../scripts/release/maintenance.py). Only a same-origin HEAD of `/ligacup-maintenance.aspx` returning **503** and `X-LigaCup-Maintenance: planned` authorizes update wording. Maintenance has no estimated end time. A database outage, offline API, generic 503, missing file, authentication challenge or unsuccessful deployment never establishes that signal by itself. Treat an unresolved marker as an open maintenance incident even if the transfer has stopped.
 
+Use a new, non-secret `?probe=` value for every check, including independent monitoring. IIS can keep routing a previously requested URL to the idle index after the file appears, or to a missing file after removal. Never poll the bare URL or reuse a query across transitions. Each active probe requires two independent checks on the same ASPX path, one with the release query format and one with the browser UUID format. On each URL verify anonymous redirects and authenticated GET and HEAD. Any incorrect response, including an active 200, stops the operation immediately. A different URL cannot rescue a failed check.
+
 | Request on staging | Required behavior |
 | --- | --- |
 | Visitor without the web gate | IIS sends the user to the existing staging sign-in page. Only the sign-in page is anonymous. |

@@ -1,6 +1,7 @@
 """One temporary gated file per staging API interruption. No IIS policy changes."""
 import secrets
 import urllib.parse
+import uuid
 from pathlib import Path
 
 import deploy
@@ -69,8 +70,11 @@ def signals(headers, active):
 
 def probe(target, gate, release, prior=None):
     expected = standalone(release).strip()
-    # Keep the canonical contract mandatory, and check the browser's fresh route too.
-    for route, path in (("canonical", "/" + PAGE), ("fresh", fresh_path())):
+    # Even unrelated idle traffic can pin the bare URL to index.html. Use
+    # independent, single-probe URLs for the release check and the browser's
+    # UUID format. Both must pass. Never retry a failed response on a new URL.
+    browser_path = "/" + PAGE + "?probe=" + str(uuid.uuid4())
+    for route, path in (("release", fresh_path()), ("browser", browser_path)):
         for method in ("GET", "HEAD"):
             code, _, headers = deploy.get(target.host, path, method=method)
             if code != 302 or not login_redirect(target, headers):
