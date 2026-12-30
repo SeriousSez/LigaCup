@@ -1,20 +1,18 @@
 # Product backlog
 
-## ANGULAR22 · Local owner review
+## ANGULAR22-INT · One combined staging candidate
 
-The [Angular 22 review](reviews/ANGULAR22.md) records the [visual comparison](reviews/ANGULAR22-gallery/index.html), regression results and separate [installer risk](reviews/ANGULAR22-evidence/installer.md). The application passes the existing audit gate without SECURITY1-R1. npm still bundles vulnerable tar and the stable build chain resolves eight prerelease entries. Full acceptance is open.
+The owner accepted the [Angular 22 application](reviews/ANGULAR22.md) locally at `2606381` with evidence at `01839d4`. Only the [eight documented transitive paths](reviews/ANGULAR22-evidence/verification.json) are accepted. Keep direct dependencies stable and review any lock change. The normal application gate applies. SECURITY1-R1 is shelved, its authorization is withdrawn and the exception stays in local history only.
 
-### ANGULAR22-INT · Proposed after owner review
-
-Follow the [integration proposal](reviews/ANGULAR22.md#angular22-int-proposal). Resolve the tooling findings, preserve intervening fixes and reconcile the roadmap without carrying forward a temporary exception. Revalidate the exact revision and recompute the protected plan from the actual installed pair. This local branch grants no deployment authorization.
+[ANGULAR22-R1](reviews/ANGULAR22-INT.md) remains open for installer remediation or an explicit owner risk decision. Use a single POLISH1, ACCESS1, THEME1 and Angular 22 candidate with the discovery fixes. Require exact-SHA approval before push, Linux validation, fresh protected planning and separate approval of scope and maintenance time. No previous window carries forward. Owner and brother practical acceptance is pending. Production remains disabled and requires independent qualification.
 
 ## THEME1 · Accepted locally for integration
 
-The owner accepted POLISH1, ACCESS1 and THEME1 locally for integration. [Compare the application before and after THEME1](reviews/THEME1-gallery/index.html) and review the [palette, checks and limitations](reviews/THEME1.md). Practical review by the owner and brother remains separate. Consult the current integration branch for deployment status.
+The owner accepted the three local implementations for integration. [Compare the application before and after THEME1](reviews/THEME1-gallery/index.html) and review the [palette, checks and limitations](reviews/THEME1.md). Practical acceptance by the owner and brother remains separate.
 
 ### POLISH1 + ACCESS1 + THEME1-INT · Combined Protected Staging Integration
 
-Verify the current authorization for the exact revision and maintenance window before any hosted work. Follow the [combined handoff](reviews/THEME1.md#combined-staging-handoff). Run the full MySQL application suite, authorization and privacy checks and fresh authorized audits on that release. Recalculate the plan from the actual installed pair. Preserve business data, uploads, migration history and recovery evidence. Qualify the gated ASPX response, QR recovery, permissions, theme and guide resizing on the host. Keep production qualification separate.
+The [inventory-only run](https://github.com/SeriousSez/LigaCup/actions/runs/52647948927) for `89a1811` completed its encrypted export but failed the Angular 21 development audit for `tar`. Angular 22 removes both application paths. The last confirmed staging pair used `1dddbca`. Reconcile both receipts and intervening work before rollout. The reported extra owner is the original operator. Preserve both owners and verify their grants and directory purposes separately. After hosted technical and independent practical acceptance, return directly to production qualification. No optional features are scheduled.
 
 ## ACCESS1 · Accepted locally, awaiting integration
 
@@ -47,14 +45,14 @@ The website stores enquiries independently of delivery. The website organization
 
 **Phase 1 is on staging.** The original scope also includes the transactional communication foundation, payment receipts and the interested-club enquiry form. Provider code and simulated checkout are available for review. Actual payment and business email activation have separate gates.
 
-**Phase 2 is feature-complete locally, subject to owner acceptance and staging integration.** The brother’s last major software request is implemented in [LIGA9](reviews/LIGA9.md). The hosted baseline remains LIGA8-INT.
+**Phase 2 is software feature-complete on staging, pending owner and brother acceptance.** LIGA9-INT brings the restricted match-day workspace, organizer oversight and sporting journal to the existing spectator experience. [Test both phases](staging-participants.md#liga9-int) before commercial activation.
 
 1. **LIGA8 and LIGA8-INT** · [Spectator experience and QR codes](reviews/LIGA8.md) accepted on staging, including the three refinements.
-2. **LIGA9-R1** · Owner visual and functional review of the [refined match controls](reviews/LIGA9-R1-gallery/index.html) with the [bilingual guide](staging-participants.md#liga9).
-3. **LIGA9-INT** · Hosted Helper Experience and Final Phase 2 Acceptance. Await explicit approval before integration.
-4. **Production qualification for both phases** · After LIGA9-INT, focus on launch readiness.
+2. **LIGA9 and LIGA9-R1** · The owner accepted the local software and [mobile controls](reviews/LIGA9-R1-gallery/index.html) on 29 December 2026 UTC.
+3. **LIGA9-INT** · Hosted evidence and [separate-account walkthrough](staging-participants.md#liga9-int). Record the owner's and brother's decisions separately.
+4. **Production qualification for both phases** · Use the launch checklist by dependency and responsible person. Commercial launch still requires explicit approval.
 
-Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. External approvals, mailbox placement and scheduler provisioning can continue alongside the remaining features. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
+Defer advanced LIGA6D financial administration, LIGA7 financial dashboards and profitability, LIGA10 advanced analytics, B2B subscription billing, CMS and white-label functionality. Essential refunds with human-readable amounts, security, discrepancy resolution and reliable payment reconciliation still gate live payments. Obtain separate approval for infrastructure. The owner's brother supplies approved testimonials, photographs, video permissions and merchant business details.
 
 ### LIGA8 handoff · Public Match-Day Experience and QR Codes
 
@@ -64,18 +62,15 @@ The spectator software covers mobile anonymous access behind the staging gate, d
 
 ### LIGA9 handoff · Mobile Result Entry for Referees and Helpers
 
-Organizers assign tournament, pitch or fixture access in **Dommere og hjælpere**. **Mine kampe** uses the existing sporting commands and clocks, handles conflicts and interrupted saves, and updates the organizer console and published spectator views. Organizers retain oversight and controlled corrections. Onboarding is restricted to local synthetic mail. See [the review](reviews/LIGA9.md) for permission boundaries, correction safeguards, measurements and outstanding tests.
+Organizers assign tournament, pitch or fixture access in **Dommere og hjælpere**. **Mine kampe** uses the existing sporting commands and clocks, handles conflicts and interrupted saves, and updates the organizer console and published spectator views. Organizers retain oversight and controlled corrections. [LIGA9](reviews/LIGA9.md) records the authorization model and [LIGA9-R1](reviews/LIGA9-R1.md) the accepted mobile controls.
 
-[LIGA9-R1](reviews/LIGA9-R1.md) is ready for local review. Check team identification, confirmed goals, paused clocks, disabled actions, interrupted operations and read-only results on short screens. Record the owner's decision before integration. The local history still contains 18 migrations. The last reported staging history contains 17.
+The staging organizer can collect a private synthetic invitation in the initiating session for ten minutes. The resulting single-use link lasts up to 48 hours. Use a separate test profile for the invited person. Existing accounts must sign in. Actual external delivery remains a launch dependency.
 
 ### LIGA9-INT · Hosted Helper Experience and Final Phase 2 Acceptance
 
-Future work after owner review, in order of dependency.
+The [protected full release](https://github.com/SeriousSez/LigaCup/actions/runs/52536493786) installed both components from `049b8b9` with 18 MySQL migrations and zero pending. Helpers have dedicated mobile result entry, authoritative clocks, active score correction and guarded completion. The organizer can review activity and revoke duties during play. The hosted rehearsal used 21 fictional teams, four pitches, 56 matches and seven independent roles. The two test competitions are unpublished and the test assignments revoked. Create a fresh fictional event for owner review.
 
-1. Resolve any LIGA9-R1 review findings, rerun full regression and confirm the installed component identities, gate configuration, recovery capability and migration history. Recalculate the change-aware plan. Preserve all hosted tournaments and records.
-2. Rehearse the reviewed eighteenth MySQL migration with the existing protected restore and inventory comparison. Require explicit migration and release approval, observe event-day restrictions, verify preservation and check zero pending after integration.
-3. Qualify an approved, secure invitation path through the protected site, including account continuation, expiry, resend and revocation. Current development-only synthetic proofs cannot qualify hosted delivery. Keep account SMTP independent. No live payments, business SMTP, hosted guest recovery, visitor acknowledgements or new scheduler are authorized by this plan.
-4. Use new fictional hosted fixtures for permission isolation, assignment changes, phone controls, clock recovery, concurrent updates, completion, audit, downstream locks, spectator propagation, withdrawal and revocation. Arrange actual owner and brother review. Record their acceptance before declaring Phase 2 deployed.
+The next decision belongs to the owner and brother. Record device and match-day findings and sign off each phase. Production qualification is the next priority. Keep staging simulation-only, account mail separate, business SMTP and hosted guest recovery disabled and the external scheduler unprovisioned. Production payments require explicitly approved real providers.
 
 ### Launch qualification after LIGA9-INT
 

@@ -21,7 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      DEPLOY_MODE: ${{ inputs.mode || 'full' }}
+      # Exercise the full package on inventory-only pushes without publishing a deployable artifact.
+      PACKAGE_MODE: ${{ (inputs.mode == 'none' && github.event_name == 'push' && contains(github.event.head_commit.message, '[staging-inventory]') && 'full') || inputs.mode || 'full' }}
     outputs:
       manifest: ${{ steps.pack.outputs.manifest }}
       artifact: ${{ steps.archive.outputs.artifact-id }}
@@ -34,7 +35,7 @@ jobs:
           global-json-file: global.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '24'
+          node-version: '24.24.0'
       - name: Validate workflow syntax
         run: |
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/lint.tgz"
@@ -44,7 +45,8 @@ jobs:
       - name: Audit, build and test backend
         run: |
           dotnet restore LigaCup.slnx -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
-          dotnet list LigaCup.slnx package --vulnerable --include-transitive
+          dotnet list LigaCup.slnx package --no-restore --vulnerable
+          dotnet list LigaCup.slnx package --no-restore --vulnerable --include-transitive
           dotnet build LigaCup.slnx -c Release --no-restore
           dotnet test LigaCup.Domain.Tests -c Release --no-build --filter 'LegacyImport!=true'
       - name: Run real MySQL suites and recovery rehearsal
@@ -65,23 +67,39 @@ jobs:
           TEST_RECOVERY_DATABASE=1 python -m unittest discover -s scripts/release -p test_recovery.py -v
       - name: Audit, test and build frontend
         working-directory: ligacup-web
+        env:
+          npm_config_registry: https://registry.npmjs.org/
+          npm_config_ignore_scripts: 'true'
         run: |
-          npm ci
-          npm audit --omit=dev
+          set -euo pipefail
+          umask 077
+          reports=$(mktemp -d "$RUNNER_TEMP/audits.XXXXXXXX")
+          node ../scripts/release/frontend.mjs inputs
+          test "$(npm --version)" = 11.21.3
+          node -e 'const root = require("node:path").resolve(process.argv[1], "../..")
+            const npm = require(root + "/package.json").version
+            const tar = require(root + "/node_modules/tar/package.json").version
+            console.log("Installer only: npm", npm, "tar", tar)
+            if (npm !== "11.21.3" || tar !== "7.5.22") throw Error("Review changed installer")' "$(realpath "$(command -v npm)")"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --all --json > "$reports/tree.json"
+          npm audit signatures
+          npm audit --omit=dev --json > "$reports/production.json"
           status=0
-          npm audit --json > "$RUNNER_TEMP/npm.json" || status=$?
+          npm audit --json > "$reports/full.json" || status=$?
           test "$status" -le 1
-          python ../scripts/release/audit.py "$RUNNER_TEMP/npm.json"
+          python ../scripts/release/audit.py "$reports/full.json"
+          node ../scripts/release/frontend.mjs installed
           npm test
-          if [[ "$DEPLOY_MODE" != backend && "$DEPLOY_MODE" != none ]]; then
+          if [[ "$PACKAGE_MODE" != backend && "$PACKAGE_MODE" != none ]]; then
             npm run build -- --configuration development
             npm run build -- --configuration production
           fi
       - name: Package immutable release
-        if: env.DEPLOY_MODE != 'none'
+        if: env.PACKAGE_MODE != 'none'
         id: pack
         run: |
-          python scripts/release/bundle.py candidate "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --mode "$DEPLOY_MODE"
+          python scripts/release/bundle.py candidate "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --mode "$PACKAGE_MODE"
           python - <<'PY'
           import os, sys, tempfile
           from pathlib import Path
@@ -89,17 +107,22 @@ jobs:
           import bundle
           with tempfile.TemporaryDirectory() as work:
               bundle.verify(Path("candidate"), bundle.digest(Path("candidate/manifest.json")), os.environ["GITHUB_SHA"],
-                            Path(work) / "tree", os.environ["DEPLOY_MODE"])
+                            Path(work) / "tree", os.environ["PACKAGE_MODE"])
           PY
           echo "Packaging took $SECONDS s." >> "$GITHUB_STEP_SUMMARY"
           echo "manifest=$(sha256sum candidate/manifest.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Simulate both deployments and test release protections
         run: |
           sudo apt-get update -qq && sudo apt-get install -y age
-          if [[ "$DEPLOY_MODE" == full || "$DEPLOY_MODE" == coordinated ]]; then export TEST_CANDIDATE=candidate; fi
+          if [[ "$PACKAGE_MODE" == full || "$PACKAGE_MODE" == coordinated ]]; then export TEST_CANDIDATE=candidate; fi
           python -m unittest discover -s scripts/release -v
+      - name: Check the verified manifest again before upload
+        if: env.PACKAGE_MODE != 'none'
+        env:
+          VERIFIED_MANIFEST: ${{ steps.pack.outputs.manifest }}
+        run: echo "$VERIFIED_MANIFEST  candidate/manifest.json" | sha256sum -c -
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: env.DEPLOY_MODE != 'none'
+        if: inputs.mode != 'none'
         id: archive
         with:
           name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
