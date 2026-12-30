@@ -2,7 +2,7 @@ import { takeOffer } from '../../core/checkout-access';
 import { RegistrationStatus } from '../../shared/registration-status';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -39,6 +39,7 @@ interface Offer extends Fee { tournament:string; tournamentDateUtc:string|null; 
         <input type="password" maxlength="64" required autocomplete="off" name="credential" [(ngModel)]="credential"></label>
         <button class="primary" [disabled]="credential.length !== 64">{{ s().inspect }}</button></form>
     }</div></section>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles:`.offer-card{max-width:38rem;margin:clamp(1rem,5vw,4rem) auto;background:white;border:1px solid var(--surface-line);border-radius:.7rem;overflow:hidden}
   header,.body{padding:clamp(1rem,4vw,2rem)}header{background:var(--forest);color:white;border-bottom:4px solid var(--lime,#c2f542)}header h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:0 0 .75rem}header h2,header p{margin:.25rem 0}
   .deadline{background:#fff1ce;color:#653d0e;border-radius:var(--control-radius);padding:.5rem}dl{display:grid;grid-template-columns:1fr 1.4fr;gap:.65rem;border-block:1px solid var(--surface-line);padding:1rem 0}dd{margin:0;font-weight:650}p{line-height:1.55}form,label{display:grid;gap:.6rem}button{justify-self:start}.actions{display:flex;flex-wrap:wrap;gap:.7rem}`

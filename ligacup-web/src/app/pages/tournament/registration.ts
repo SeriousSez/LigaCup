@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -26,7 +26,8 @@ import { guestAccess, rememberGuest } from '../../core/checkout-access';
 
 @Component({
   imports:[ConditionalFee,RegistrationStatus,TeamFields,AccountMailNotice,RegistrationFees, WizardSteps, AdultFields, DatePipe, FormsModule, RouterLink, SelectField],
-  templateUrl:'./registration.html', styleUrl:'./registration.scss'
+  templateUrl:'./registration.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrl:'./registration.scss'
 })
 export class Registration {
   readonly i = inject(I18nService);

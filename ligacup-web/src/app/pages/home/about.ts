@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { editorialPaths } from '../../core/editorial-pages';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -37,6 +37,7 @@ import { approvedMedia, EditorialMedia } from './editorial-media';
       <a class="action primary" routerLink="/staevner/oversigt" [queryParams]="{view:'upcoming'}">{{ t().brand.upcoming }} <span aria-hidden="true">→</span></a>
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './editorial.scss',
 })
 export class About {

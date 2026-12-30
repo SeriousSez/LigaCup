@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -20,6 +20,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
       }
     } @else { <p role="status">{{ t().common.loading }}</p> }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display: grid; justify-items: start; gap: .45rem; }
     a { display: grid; align-content: center; min-height: var(--tap); overflow-wrap: anywhere; font-weight: 700; }
     a span { color: var(--text-muted); font-weight: 500; font-size: .9rem; }

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { Confirmation } from '../../shared/confirmation';
 import { FormsModule } from '@angular/forms';
 import { SelectField } from '../../shared/select-field';
-import { Component, ElementRef, HostListener, ViewEncapsulation, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewEncapsulation, computed, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,6 +22,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 @Component({
   selector: 'app-workspace-shell', imports: [GuideButton, DatePipe, AccountMenu, LanguageButton, ConfirmDialog, FormsModule, SelectField, RouterLink, RouterLinkActive, RouterOutlet, NgTemplateOutlet, FontAwesomeModule],
   encapsulation: ViewEncapsulation.None, styleUrl: './workspace.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div class="workspace-layout">
       <header data-guide-header class="workbar brand-bar">
@@ -63,7 +64,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <small>{{ t().organization.organization }}</small>
           @if (auth.organizations().length > 1) {
             <app-select #switcher [label]="t().organization.select" [placeholder]="t().organization.select" [options]="orgOptions()"
-              [ngModel]="auth.organization()?.id" (ngModelChange)="switchOrganization($event,switcher)" />
+              [ngModel]="$safeNavigationMigration(auth.organization()?.id)" (ngModelChange)="switchOrganization($event,switcher)" />
           } @else if (auth.organization(); as org) { <strong>{{ org.name }}</strong> }
           @if (auth.organization(); as org) { <span>{{ t().organization[org.role] }}</span> }
         </div>

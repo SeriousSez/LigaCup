@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { Skeleton } from './skeleton';
 
 @Component({
@@ -10,6 +10,7 @@ import { Skeleton } from './skeleton';
       <app-skeleton width="40%" height="0.9rem" />
     </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     .heading {
       display: grid;
@@ -24,6 +25,7 @@ export class HeadingSkeleton { }
 @Component({
     selector: 'app-card-list-skeleton',
     imports: [Skeleton],
+    changeDetection: ChangeDetectionStrategy.Eager,
     template: `
     <div class="grid-auto">
       @for (card of placeholders(); track $index) {
@@ -71,6 +73,7 @@ export class CardListSkeleton {
       }
     </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     .tables {
       display: grid;
@@ -131,6 +134,7 @@ export class StandingsSkeleton {
       </div>
     </div>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     .picker {
       display: grid;
@@ -186,6 +190,7 @@ export class ScoreboardSkeleton { }
       </div>
     }
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     .section {
       margin-bottom: 1rem;

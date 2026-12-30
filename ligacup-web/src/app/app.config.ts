@@ -1,7 +1,7 @@
-import { HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpInterceptorFn, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { environment } from '../environments/environment';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, RouteReuseStrategy, provideRouter, withInMemoryScrolling, withComponentInputBinding } from '@angular/router';
+import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, RouteReuseStrategy, provideRouter, withInMemoryScrolling, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { authInterceptor } from './core/auth.service';
 import { commandRetryInterceptor } from './core/command-retry';
 import { routes } from './app.routes';
@@ -25,7 +25,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     { provide: RouteReuseStrategy, useClass: WorkspaceReuseStrategy },
-    provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
-    provideHttpClient(withInterceptors([contractInterceptor, authInterceptor, commandRetryInterceptor])),
+    provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' }), withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
+    provideHttpClient(withXhr(), withInterceptors([contractInterceptor, authInterceptor, commandRetryInterceptor])),
   ],
 };

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 
 /**
  * A single shimmering placeholder bar. Marked aria-hidden because it carries no
@@ -13,6 +13,7 @@ import { Component, input } from '@angular/core';
         '[style.height]': 'height()',
         '[style.border-radius]': 'radius()',
     },
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     :host {
       display: block;

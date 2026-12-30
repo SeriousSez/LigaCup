@@ -1,7 +1,7 @@
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ConfirmDialog } from './confirm-dialog';
 import { Confirmation } from './confirmation';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { I18nService } from '../core/i18n/i18n.service';
 import { guestAccess } from '../core/checkout-access';
@@ -10,6 +10,7 @@ import { PaymentPanel } from './payment-panel';
 
 @Component({
   imports:[PaymentPanel],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template:`@for (item of checkout(); track item.reference) {
     <app-payment-panel [expanded]="true" [reference]="item.reference" [access]="item.access" />
   }`,
@@ -57,6 +58,7 @@ export function returnContext(handle: string, outcome: string): ReturnContext | 
   <app-confirm-dialog [open]="!!confirm.pending()" [destructive]="true" [title]="da()?'Bekræft':'Confirm'"
     [message]="confirm.pending()?.message||''" [confirmLabel]="da()?'Ja':'Yes'" [cancelLabel]="da()?'Tilbage':'Back'"
     (confirmed)="confirm.finish(true)" (cancelled)="confirm.finish(false)"/>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `section:not(:has(app-payment-panel)){max-width:38rem;margin:clamp(1rem,5vw,4rem) auto;padding:1rem}
     h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15;color:var(--forest)} p{line-height:1.5}`,
 })

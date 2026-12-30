@@ -1,4 +1,4 @@
-import { Component, ViewChild, inject, input, output, signal } from '@angular/core';
+import { Component, ViewChild, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -59,7 +59,8 @@ import { VenueMap } from './venue-map';
   @if(venue().id){<label class="checkbox"><input type="checkbox" [(ngModel)]="venue().archived">{{ tr('Arkiveret','Archived') }}</label>}
   <div class="row"><button class="primary" [disabled]="!!lookup || (!(d.name||'').trim() && !(d.street||'').trim())" (click)="save()">{{ tr('Gem spillested','Save venue') }}</button>
   <button class="neutral" (click)="cancel.emit()">{{ i.t().common.cancel }}</button></div>
-  @if(error()){<p role="alert">{{ error() }}</p>}</fieldset>`,styles:`.pitch{padding:.75rem;border:1px solid var(--surface-line);border-radius:.5rem}.pitch .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:600px){.pitch .form-grid{grid-template-columns:minmax(0,1fr)}}.pitch details{margin-top:.65rem}.pitch details>label{margin-block:.5rem}.lookup-review{border-left:3px solid var(--forest);padding-inline:1rem}`})
+  @if(error()){<p role="alert">{{ error() }}</p>}</fieldset>`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:`.pitch{padding:.75rem;border:1px solid var(--surface-line);border-radius:.5rem}.pitch .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:600px){.pitch .form-grid{grid-template-columns:minmax(0,1fr)}}.pitch details{margin-top:.65rem}.pitch details>label{margin-block:.5rem}.lookup-review{border-left:3px solid var(--forest);padding-inline:1rem}`})
 export class VenueEditor {
  readonly venue=input.required<Venue>();readonly saved=output<Venue>();readonly cancel=output<void>();
  readonly i=inject(I18nService);private http=inject(HttpClient);readonly busy=signal(false);readonly error=signal('');

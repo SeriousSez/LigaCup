@@ -1,6 +1,6 @@
 import { TournamentShare } from '../../shared/tournament-share';
 import { DatePipe, Location } from '@angular/common';
-import { ChangeDetectorRef, Component, HostListener, inject, signal, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, inject, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -28,6 +28,7 @@ type Property='age'|'level'|'playingFormat';
 @Component({
  imports:[TournamentShare,RegistrationSettings,ConditionsEditor,WizardSteps,FormsModule,RouterLink,DatePipe,DateTimePicker,SelectField,ImageUpload,VenueDialog,ContactEmails],
  templateUrl:'./event-planner.html',
+ changeDetection: ChangeDetectionStrategy.Eager,
  styleUrl:'./event-planner.scss'
 })
 export class CreateTournament {

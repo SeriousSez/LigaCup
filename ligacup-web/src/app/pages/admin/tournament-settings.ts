@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SelectField } from '../../shared/select-field';
 import { DateTimePicker } from '../../shared/date-time-picker';
@@ -6,6 +6,7 @@ import { AdminSetup } from './admin-setup';
 
 @Component({
   imports: [FormsModule, DateTimePicker, SelectField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
         <section class="card stack rules-section" data-guide-target="admin-rules">
         <div class="rules-header">

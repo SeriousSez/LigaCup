@@ -5,7 +5,7 @@ import { environment } from '../environments/environment';
 import { Meta } from '@angular/platform-browser';
 import { AccountMenu } from './shared/account-menu';
 import { LanguageButton } from './shared/language-button';
-import { Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -61,6 +61,7 @@ import { AdminGuide } from './shared/admin-guide';
     }
     @if (guides.trigger()) { @defer (on immediate) { <app-admin-guide /> } }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.scss',
 })
 export class App {

@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 
 export interface WizardStep {
   title: string;
@@ -23,6 +23,7 @@ export interface WizardStep {
       }
     </ol></nav>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './wizard-steps.scss',
 })
 export class WizardSteps {

@@ -4,7 +4,7 @@ import { ConditionsEditor } from './conditions-editor';
 import { ImageUpload } from '../../shared/image-upload';
 import { minorUnits,moneyText } from '../../core/organizer';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -35,7 +35,7 @@ import { AdminSetup } from './admin-setup';
       <ul class="checklist">@for(item of items;track item.key){
         <li><span [class.done]="item.done">{{ item.done ? '✓' : '○' }} {{ label(item.key) }}</span>
           @if(item.key === 'dates' && !w.detail()?.tournament?.tournamentDateUtc){
-            <a [routerLink]="['/admin/tournaments',w.detail()?.tournament?.slug,'settings']">{{ c().missing }}</a>
+            <a [routerLink]="['/admin/tournaments',$safeNavigationMigration(w.detail()?.tournament?.slug),'settings']">{{ c().missing }}</a>
           } @else {<button class="outlined" type="button" (click)="section.set(item.section)">{{ item.done ? c().complete : c().missing }}</button>}
         </li>
       }</ul>
@@ -92,6 +92,7 @@ import { AdminSetup } from './admin-setup';
   @if(failure()){<p role="alert">{{ failure() }} <button class="outlined" (click)="reload()">{{ w.t().editing.reload }}</button></p>}
   @if(saved()){<app-status-toast [message]="w.t().common.saved" (dismissed)="saved.set(false)" />}
  `,
+ changeDetection: ChangeDetectionStrategy.Eager,
  styles:`.section-choice{display:grid;gap:.3rem;max-width:23rem;margin-bottom:1rem}.checklist{padding:0;list-style:none;margin:0}.checklist li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--surface-line)}.checklist button{border:0;text-decoration:underline;color:var(--forest)}.checklist .done{font-weight:650}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.9rem}.offer{padding:1rem;border:1px solid var(--surface-line)}summary{cursor:pointer;font-weight:700;min-height:44px}.offer .fields{margin-block:1rem}.thumb{max-height:6rem}fieldset{min-width:0}.row input[type=checkbox]{width:auto}`
 })
 export class CommercialEditor {

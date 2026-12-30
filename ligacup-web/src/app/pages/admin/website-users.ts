@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -44,6 +44,7 @@ interface Detail {
 @Component({
   imports: [DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl: './website-users.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './website-users.scss',
 })
 export class WebsiteUsers {

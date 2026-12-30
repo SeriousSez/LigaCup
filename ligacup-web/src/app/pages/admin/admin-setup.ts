@@ -3,7 +3,7 @@ import { requestError } from '../../core/request-error';
 import { EditDrafts, scheduleFields, teamFields } from '../../core/edit-drafts';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { effect, untracked, Component, HostListener, computed, inject, input, signal } from '@angular/core';
+import { effect, untracked, Component, HostListener, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -28,6 +28,7 @@ import { ScheduleEditing } from './schedule-editing';
   imports: [CommonModule, FormsModule, SelectField, RouterLink, RouterOutlet, ConfirmDialog, HeadingSkeleton, FormSkeleton],
   encapsulation: ViewEncapsulation.None,
   styles: `@use './tournament-workspace';`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fieldset [disabled]="busy()">
     @if (!authorized()) { <p>{{ t().organization.noMembership }}</p> }
@@ -52,7 +53,7 @@ import { ScheduleEditing } from './schedule-editing';
       <button class="outlined" type="button" [disabled]="busy()" (click)="reload()">{{ t().editing.reload }}</button></details>
       @if (settingsConflict()) {
         <p>{{ t().editing.settingsChanged }}</p>
-        <details><summary>{{ t().editing.compare }}</summary><strong>{{ t().workspace.draft }}</strong><pre>{{ conflictValues(settings) }}</pre><strong>{{ t().editing.settings }}</strong><pre>{{ conflictValues(store.detail()?.tournament) }}</pre></details>
+        <details><summary>{{ t().editing.compare }}</summary><strong>{{ t().workspace.draft }}</strong><pre>{{ conflictValues(settings) }}</pre><strong>{{ t().editing.settings }}</strong><pre>{{ conflictValues($safeNavigationMigration(store.detail()?.tournament)) }}</pre></details>
         <button class="outlined" (click)="resolveSettings(true)">{{ t().editing.keepSettings }}</button>
         <button class="danger" (click)="resolveSettings(false)">{{ t().editing.discardSettings }}</button>
       }

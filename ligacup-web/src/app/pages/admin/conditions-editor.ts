@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Conditions, conditionLabel, environmentOptions, resolveConditions, Surface, surfaces, surfaceText } from '../../core/playing-conditions';
@@ -33,6 +33,7 @@ import { SelectField } from '../../shared/select-field';
         }
       }
     </details>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles:`
     :host{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.25rem;margin-block:.75rem;align-items:start}
     details{min-width:0}summary{cursor:pointer;font-weight:600;line-height:1.55;padding-block:.5rem}

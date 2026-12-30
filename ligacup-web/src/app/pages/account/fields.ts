@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ClubLocationField, validLocation } from '../../shared/club-location';
 import { Accounts, Person, Profile, teamTypes, TeamType } from '../../core/accounts';
@@ -10,6 +10,7 @@ import { PasswordInput, PasswordControl } from '../../shared/password-input';
 
 @Component({
   selector:'app-team-fields',imports:[FormsModule,SelectField,ClubLocationField],styleUrl:'./forms.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template:`
     <div class="fields">
       <label>{{da()?'Klubnavn':'Club name'}}<input required maxlength="120" autocomplete="organization" [(ngModel)]="team().club"></label>
@@ -66,6 +67,7 @@ export class TeamFields {
 
 @Component({
   selector:'app-person-fields',imports:[FormsModule],styleUrl:'./forms.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template:`<div class="fields">
     <label>{{da()?'Fornavn':'First name'}}<input autocomplete="given-name" required maxlength="60" [(ngModel)]="person().firstName"></label>
     <label>{{da()?'Efternavn':'Last name'}}<input autocomplete="family-name" required maxlength="60" [(ngModel)]="person().lastName"></label>
@@ -85,6 +87,7 @@ export class PersonFields {
 
 @Component({
   selector:'app-new-password',imports:[FormsModule,PasswordControl,PasswordInput],styleUrl:'./forms.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template:`<p id="password-hint" class="muted">{{hint()}}</p>
   <div class="fields">
     <div><label for="new-password">{{da()?'Adgangskode':'Password'}}</label>

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PRIVATE_PREVIEW } from '../core/public-page';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -60,6 +60,7 @@ import { Match, TournamentSummary } from '../core/models';
       }
     </a>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host{display:block;min-width:0}
     .match{display:grid;align-content:start;gap:.45rem;height:100%;padding:.85rem 1rem;

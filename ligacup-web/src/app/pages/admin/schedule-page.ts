@@ -8,7 +8,7 @@ import { Conditions, conditionLabel, conditionText } from '../../core/playing-co
 import { Match } from '../../core/models';
 import { WorkspaceEvent } from '../../core/admin.guard';
 import { CommonModule } from '@angular/common';
-import { Component, computed, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faFloppyDisk, faTrashCan } from '@fortawesome/free-solid-svg-icons';
@@ -27,6 +27,7 @@ interface PitchPlan {pitches:string[];conditions:Conditions[];facilities:(Pick<P
 @Component({
   imports: [RouterLink, CommonModule, FormsModule, SelectField, DateTimePicker, FontAwesomeModule],
   styles: `@use './schedule-page';`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
 @if (workspace.detail(); as data) {
         <details class="card"><summary>{{ t().setup.fixtureDisplay }}</summary><div class="stack">

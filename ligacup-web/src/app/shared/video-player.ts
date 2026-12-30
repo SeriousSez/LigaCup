@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -19,6 +19,7 @@ import { I18nService } from '../core/i18n/i18n.service';
       <fa-icon [icon]="playing() ? pauseIcon : playIcon" aria-hidden="true" />
     </button>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { display: block; position: relative; aspect-ratio: 16/9; background: var(--forest); }
     :host(.montage) { position: absolute; inset: 0; aspect-ratio: auto; background: transparent; }

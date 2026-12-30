@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, HostListener, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, ViewChild, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -37,7 +37,8 @@ const repeatGuardMs=450;
 
 @Component({
   selector:'app-day', imports:[GuideButton,FormsModule,DatePipe,RouterLink,LanguageButton],providers:[LiveService],
-  templateUrl:'./day.html', styleUrl:'./day.scss'
+  templateUrl:'./day.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrl:'./day.scss'
 })
 export class Day {
   readonly i=inject(I18nService);

@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -31,6 +31,7 @@ import { rememberGuest, takeCheckoutLink } from '../core/checkout-access';
     @if(error()){<p role="alert">{{error()}}</p>}
     <a routerLink="/account" [queryParams]="{view:'registrations'}">{{t('Se mine tilmeldinger','View my registrations')}}</a>
   </section>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles:`section{max-width:32rem;margin:clamp(1rem,6vw,5rem) auto;padding:1.25rem;display:grid;gap:1.3rem}
     h1,p{margin:0}form,label{display:grid;gap:.55rem;min-width:0}form{gap:1.2rem}input{width:100%;min-width:0}
     p{line-height:1.6}label{font-weight:600}h1{font-size:clamp(1.7rem,5vw,2.4rem);color:var(--forest)}`

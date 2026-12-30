@@ -3,7 +3,7 @@ import { requestError } from '../../core/request-error';
 import { Confirmation } from '../../shared/confirmation';
 import { EditDrafts } from '../../core/edit-drafts';
 import { DatePipe } from '@angular/common';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { StatusToast } from '../../shared/status-toast';
 import { PasswordControl, PasswordInput } from '../../shared/password-input';
@@ -153,6 +153,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
     />
     </fieldset>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .users-page {
       max-width: 980px;

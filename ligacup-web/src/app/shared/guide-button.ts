@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injectable, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injectable, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 
 @Injectable({providedIn: 'root'})
@@ -13,6 +13,7 @@ export class GuideLauncher {
     '[attr.aria-label]': 'label()', '[title]': 'label()', '(click)': 'open()'
   },
   template: '?',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { width:44px; height:44px; padding:0; flex:none; border-radius:50%;
       color:var(--forest); background:white; font-size:1.15rem; font-weight:750;

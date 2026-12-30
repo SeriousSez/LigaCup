@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { NotificationSettings } from "./notification-settings";
-import { viewChild, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { viewChild, Component, HostListener, computed, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { OrganizationContact, Purpose } from '../../core/commercial';
@@ -25,6 +25,7 @@ import { StatusToast } from '../../shared/status-toast';
  @if(!embedded() && !draft()){<app-notification-settings/>}
  @if(error()){<p role="alert">{{ error() }} <button class="outlined" (click)="reload()">{{ t().editing.reload }}</button></p>}
  @if(saved()){<app-status-toast [message]="t().common.saved" (dismissed)="saved.set(false)" />}`,
+ changeDetection: ChangeDetectionStrategy.Eager,
  styles:`.contact{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--surface-line);overflow-wrap:anywhere}.row input{width:auto}.panel{margin-block:1rem}`
 })
 export class ContactEmails {

@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, inject, input, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, input, viewChild, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
   selector: 'app-action-menu',
@@ -8,6 +8,7 @@ import { Component, ElementRef, HostListener, inject, input, viewChild } from '@
       <div class="items" (click)="close(true)"><ng-content /></div>
     </details>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { position:relative; display:inline-block; }
     :host(.work-account) { min-width:0; }

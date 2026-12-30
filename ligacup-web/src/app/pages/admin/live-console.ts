@@ -1,6 +1,6 @@
 import { requestError } from '../../core/request-error';
 import { Confirmation } from '../../shared/confirmation';
-import { Component, HostListener, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -284,6 +284,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
     />
     </fieldset>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .heading {
       margin-bottom: 1rem;

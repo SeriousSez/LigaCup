@@ -88,7 +88,7 @@
       <ng-template #card let-g let-compact="compact" let-featured="featured">
         <app-match-card [attr.data-guide-match]="g.match.id" [match]="g.match" [tournament]="g.data.tournament"
           [category]="g.label" [compact]="!!compact" [stale]="stale()" [featured]="!!featured"
-          [selected]="!!team() && involves(g.match,teamId())" [returnId]="!privatePreview ? event.id : undefined" [returnView]="tab()" [returnCategory]="category()?.data?.tournament?.id"
+          [selected]="!!team() && involves(g.match,teamId())" [returnId]="!privatePreview ? event.id : undefined" [returnView]="tab()" [returnCategory]="$safeNavigationMigration(category()?.data?.tournament?.id)"
           [timeOnly]="tab() === 'fixtures' && !byRound()"
           [venue]="g.venue !== event.venue && g.venue !== event.address ? g.venue : ''" />
       </ng-template>

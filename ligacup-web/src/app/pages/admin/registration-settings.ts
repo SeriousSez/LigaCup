@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -16,6 +16,7 @@ type Provider = 'simulation' | 'stripe' | 'vipps';
   selector: 'app-registration-settings',
   imports: [FormsModule],
   templateUrl: './registration-settings.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './registration-settings.scss',
 })
 export class RegistrationSettings implements OnInit {

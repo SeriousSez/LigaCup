@@ -1,7 +1,7 @@
 import { RouterLink } from '@angular/router';
 import { ColourPicker } from '../../shared/colour-picker';
 import { Team } from '../../core/models';
-import { Component, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, inject, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SelectField } from '../../shared/select-field';
 import { AdminSetup } from './admin-setup';
@@ -30,6 +30,7 @@ import { AdminSetup } from './admin-setup';
     @media(max-width:700px) { .roster-layout {grid-template-columns:minmax(0,1fr);} .team-detail,.mobile-detail .team-directory {display:none;}
       .mobile-detail .team-detail,.back-teams {display:block;} }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
 @if (workspace.detail(); as data) {
         <section class="panel stack">
@@ -48,7 +49,7 @@ import { AdminSetup } from './admin-setup';
             <button type="button" class="secondary" [attr.aria-expanded]="entry()==='bulk'" (click)="toggle('bulk')">{{ tr('Tilføj flere hold','Add multiple teams') }}</button>
             @let importLabel = tr('Hent fra tilmeldinger','Import from registrations');
             @if (workspace.plan()?.preparation?.manual && workspace.category(); as category) {
-              <a class="action outlined" [routerLink]="['/admin/tournaments',workspace.plan()?.preview?.slug,'registrations']" [queryParams]="{convert:category.id}">{{ importLabel }}</a>
+              <a class="action outlined" [routerLink]="['/admin/tournaments',$safeNavigationMigration(workspace.plan()?.preview?.slug),'registrations']" [queryParams]="{convert:category.id}">{{ importLabel }}</a>
             } @else {
               <button type="button" class="outlined" disabled [title]="tr('Kræver en række med adgang til tilmeldinger','Requires a category with registration management enabled')">{{ importLabel }}</button>
             }
@@ -280,6 +281,7 @@ export class TeamsPage {
     .allocation span {padding-block:.6rem;}
     .group-card {border:1px solid var(--surface-line);border-radius:var(--radius);padding:.8rem;min-width:0;}
     .group-team {display:grid;grid-template-columns:1fr minmax(0,1fr);gap:.5rem;align-items:center;border-top:1px solid var(--surface-line);padding-block:.3rem;}`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
 @if (workspace.detail(); as data) {
         <section class="card stack" data-guide-target="admin-structure">

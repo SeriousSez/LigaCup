@@ -1,4 +1,4 @@
-import { Component, inject, signal, HostListener } from '@angular/core';
+import { Component, inject, signal, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -30,7 +30,8 @@ import { faLocationDot } from '@fortawesome/free-solid-svg-icons';
     </article>} @empty{<p>{{ tr('Ingen spillesteder','No venues') }}</p>}
   </section>
   @if(draft();as v){<app-venue-dialog [venue]="v" (saved)="done()" (cancel)="draft.set(null)" />}
-  @if(message()){<p role="status">{{ message() }}</p>}`,styles:`
+  @if(message()){<p role="status">{{ message() }}</p>}`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:`
   .venue-directory{max-width:65rem}.venue-filters,article{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .venue-filters{margin-bottom:1rem}.venue-filters>label:first-child{width:min(100%,26rem)}.checkbox{display:inline-flex;align-items:center;gap:.55rem}
   article{padding:1rem 0;border-top:1px solid var(--surface-line)}.venue-main{display:flex;align-items:flex-start;gap:.8rem}

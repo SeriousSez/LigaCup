@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faArrowRight, faPen, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
@@ -56,6 +56,7 @@ import { SelectField } from '../shared/select-field';
     <app-confirm-dialog [open]="dialog()" [title]="tr('Fjern række', 'Remove category')" [message]="tr('Fjern U12?', 'Remove U12?')"
       [cancelLabel]="tr('Annuller', 'Cancel')" [confirmLabel]="tr('Fjern', 'Remove')" (confirmed)="dialog.set(false)" (cancelled)="dialog.set(false)" />
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './interaction-showcase.scss',
 })
 export class InteractionShowcase {

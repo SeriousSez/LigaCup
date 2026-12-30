@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +19,7 @@ interface Offer { organization:string; tournament:string; expiresUtc:string; exi
 @Component({
   imports:[GuideButton,RouterLink,FormsModule,LanguageButton,NewPassword,DatePipe],
   styleUrl:'./day.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template:`
   <main id="content" tabindex="-1" class="invite">
     <header>

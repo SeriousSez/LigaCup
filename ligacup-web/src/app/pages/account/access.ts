@@ -1,7 +1,7 @@
 import { AccountMailNotice } from './staging-mail';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeAccountLink } from '../../core/account-link';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { classification, Accounts, newProfile, validEmail } from '../../core/accounts';
@@ -14,7 +14,8 @@ import { NewPassword, PersonFields, TeamFields } from './fields';
 
 @Component({
   imports:[AccountMailNotice,RouterLink,FormsModule,WizardSteps,PasswordControl,PasswordInput,NewPassword,PersonFields,TeamFields],
-  templateUrl:'./access.html',styleUrls:['./forms.scss','./access.scss']
+  templateUrl:'./access.html',changeDetection: ChangeDetectionStrategy.Eager,
+styleUrls:['./forms.scss','./access.scss']
 })
 export class Access {
   readonly classification=classification;

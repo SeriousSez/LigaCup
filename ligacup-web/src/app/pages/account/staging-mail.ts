@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Accounts } from '../../core/accounts';
 import { privateTestmail, requestNotice, type Purpose } from '../../core/account-mail';
@@ -27,6 +27,7 @@ const routes = { Verify: 'verify', Reset: 'reset', ChangeEmail: 'confirm-email' 
         @if (problem()) { <p role="status">{{problem()}}</p> }
       }
     </section>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: ['section { overflow-wrap:anywhere; background:#edf5eb; color:var(--forest); padding:1rem; border-radius:var(--control-radius); }']
 })
 export class StagingMail {
@@ -70,6 +71,7 @@ export class StagingMail {
   selector:'app-account-mail',
   imports:[StagingMail],
   styles:[':host{display:block}.note{background:#edf5eb;color:var(--forest);padding:1rem;border-radius:var(--control-radius)}p{margin:0}'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template:`
     @if(privateTestmail(accounts.staging(),address())){
       <app-staging-mail [address]="address()" [purpose]="purpose()" [returnUrl]="returnUrl()"/>

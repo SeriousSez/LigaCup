@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -21,6 +21,7 @@ interface Detail extends Summary {
   selector: 'app-enquiry-inbox',
   imports: [DatePipe, FormsModule, SelectField],
   templateUrl: './enquiry-inbox.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './enquiry-inbox.scss',
 })
 export class EnquiryInbox {

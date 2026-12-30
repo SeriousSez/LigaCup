@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Allocation, Fee } from '../../core/registration';
 import { price } from '../../core/commercial';
@@ -18,6 +18,7 @@ import { registrationText } from '../../core/i18n/registration';
       <p>{{ da()?'Der er intet gebyr nu. Gebyret gælder først, hvis I accepterer en tilbudt plads.':'No fee is due now. The fee applies only if you accept an offered place.' }}</p>
     }
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles:':host{display:block;border-block:1px solid var(--surface-line);padding:.55rem 0}div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.45rem;padding:.45rem 0}span{display:grid;text-align:end;margin-inline-start:auto}p{margin:.5rem 0;line-height:1.55}.total{font-weight:700}'
 })
 export class RegistrationFees {

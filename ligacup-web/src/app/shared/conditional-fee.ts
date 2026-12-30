@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { price } from '../core/commercial';
 import { capacityText } from '../core/i18n/capacity';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -9,6 +9,7 @@ import { I18nService } from '../core/i18n/i18n.service';
     @if (showCurrent()) { <strong>{{ text().noDue }}</strong> }
     @if (amount(); as fee) { <small>{{ text().potential }}: {{ fee }}</small> }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host{display:block;min-width:0;line-height:1.45;overflow-wrap:anywhere}
     small{display:block;color:#44594f;font-size:.9rem}`,
 })

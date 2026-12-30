@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faCircleCheck, faClock, faHourglassHalf, faCircleExclamation, faCircleXmark, faBan } from '@fortawesome/free-solid-svg-icons';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -21,6 +21,7 @@ const states = {
   template: `<strong [attr.data-state]="state()">
     <fa-icon [icon]="details()[0]" aria-hidden="true"/>{{details()[i.language()==='da'?1:2]}}
   </strong>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host{display:block;max-width:100%}
     strong{display:inline-flex;align-items:center;gap:.45rem;background:#edf0ef;color:#46524e;

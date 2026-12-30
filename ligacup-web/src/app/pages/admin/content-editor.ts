@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ImageUpload } from '../../shared/image-upload';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
@@ -11,6 +11,7 @@ type RichTextEditor = 'rules' | 'parking';
 type RichTextImageSize = 'small' | 'medium' | 'large' | 'full';
 @Component({
   imports: [FontAwesomeModule, ImageUpload],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
 @if (kind() === 'rules') {
         <section class="card stack rules-section" data-guide-target="admin-rules">

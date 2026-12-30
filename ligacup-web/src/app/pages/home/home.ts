@@ -1,6 +1,6 @@
 import { enquiries } from '../../core/enquiries';
 import { environment } from '../../../environments/environment';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { editorialPaths } from '../../core/editorial-pages';
 import { approvedMedia, EditorialMedia } from './editorial-media';
 import { GeneralContacts } from './general-contacts';
@@ -52,6 +52,7 @@ import { TournamentList } from './tournament-list';
       </section>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.scss',
 })
 export class Home {

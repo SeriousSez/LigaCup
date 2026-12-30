@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TournamentStore } from '../core/tournament.store';
 
@@ -13,6 +13,7 @@ import { TournamentStore } from '../core/tournament.store';
       <span>{{ labels.last }} {{ at | date:'d MMM HH:mm:ss':undefined:i.locale() }}</span>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host {display:flex;flex-wrap:wrap;gap:.2rem .7rem;align-items:center;color:var(--text-muted);font-size:.81rem}
     .fresh {color:var(--success);font-weight:650}

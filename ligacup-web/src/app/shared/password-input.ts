@@ -1,4 +1,4 @@
-import { Component, Directive, ElementRef, contentChild, inject, signal } from '@angular/core';
+import { Component, Directive, ElementRef, contentChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -23,6 +23,7 @@ export class PasswordControl {
       <fa-icon aria-hidden="true" [icon]="control().visible() ? eyeSlash : eye" />
     </button>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { display: grid; min-width: 0; align-items: stretch; }
     .reveal { grid-area: 1 / 1; justify-self: end; align-self: stretch; width: var(--tap);

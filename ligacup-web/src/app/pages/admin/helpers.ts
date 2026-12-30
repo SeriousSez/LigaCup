@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -26,6 +26,7 @@ const blank=():Duty=>({id:0,version:0,email:'',name:null,entire:true,pitches:[],
 @Component({
   selector:'app-helpers',imports:[DatePipe,FormsModule,RouterLink],
   templateUrl:'./helpers.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles:`
     :host {display:block;min-width:0;overflow-wrap:anywhere}
     .bar,.person,.fixture,.actions {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;justify-content:space-between}

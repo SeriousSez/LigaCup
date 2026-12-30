@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { listingConditions } from '../../core/playing-conditions';
 import { Listing, dateRange, offeringSummary } from '../../core/commercial';
@@ -43,6 +43,7 @@ import { environment } from '../../../environments/environment';
         <a class="detail" [routerLink]="['/',event.slug]">{{ event.resultsOnly ? c().results : c().view }} <span aria-hidden="true">→</span></a>
       </div>
     </article>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host,.listing,.body {display:grid;grid-template-rows:subgrid;grid-row:span 7;row-gap:0;min-width:0}
     :host {width:100%;max-width:27rem}

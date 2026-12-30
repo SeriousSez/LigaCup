@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { VenueDetails } from '../../core/organizer';
 import { addressFields, displayMarker, googleMaps, GooglePlace, Point } from '../../shared/google-location';
@@ -15,7 +15,8 @@ import { addressFields, displayMarker, googleMaps, GooglePlace, Point } from '..
   @if(mode()!=='idle' || confirmAddress()){<small>Google Maps · <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">{{ da()?'Vilkår':'Terms' }}</a> ·
     <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">{{ da()?'Privatliv':'Privacy' }}</a></small>}
   @if(failed()){<p role="status">{{ da()?'Kortet er utilgængeligt. Indtast spillestedet nedenfor.':'Map unavailable. Enter the venue details below.' }}</p>}
-  `,styles:'.actions{display:flex;flex-wrap:wrap;gap:.5rem}.map{height:clamp(15rem,38vh,24rem);margin-block:.6rem} [hidden]{display:none}'})
+  `,changeDetection: ChangeDetectionStrategy.Eager,
+styles:'.actions{display:flex;flex-wrap:wrap;gap:.5rem}.map{height:clamp(15rem,38vh,24rem);margin-block:.6rem} [hidden]{display:none}'})
 export class VenueMap implements OnDestroy {
   readonly i=inject(I18nService);da(){return this.i.language()==='da';}
   readonly details=input.required<VenueDetails>();readonly confirmAddress=input(false);

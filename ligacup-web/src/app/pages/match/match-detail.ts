@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, untracked, computed, inject, input } from '@angular/core';
+import { Component, effect, untracked, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { LiveService } from '../../core/live.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -157,6 +157,7 @@ import { UpdateStatus } from '../../shared/update-status';
       }
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host {overflow-wrap:anywhere}
     .page-actions {flex-wrap:wrap;

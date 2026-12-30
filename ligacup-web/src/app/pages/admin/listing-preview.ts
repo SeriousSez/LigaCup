@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, startWith, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -8,7 +8,8 @@ import { Editor } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ListingDetail } from '../tournament/listing-detail';
 
-@Component({imports:[ListingDetail], template:`
+@Component({imports:[ListingDetail], changeDetection: ChangeDetectionStrategy.Eager,
+ template:`
   <h2>{{ t().commercial.preview }}</h2>
   @if(state();as d){<app-listing-detail [listing]="d.preview" />}
   @else if(state()===null){<p role="alert">{{ t().organization.listFailed }}</p>}

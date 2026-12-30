@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, OnDestroy, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, effect, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { price } from '../core/commercial';
@@ -40,7 +40,8 @@ interface Summary {
 
 @Component({
   selector: 'app-payment-panel', imports: [DatePipe,RouterLink,RegistrationStatus,ConditionalFee,FontAwesomeModule],
-  templateUrl: './payment-panel.html', styleUrl: './payment-panel.scss',
+  templateUrl: './payment-panel.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrl: './payment-panel.scss',
 })
 export class PaymentPanel implements OnInit, OnDestroy {
   readonly reference = input.required<string>();

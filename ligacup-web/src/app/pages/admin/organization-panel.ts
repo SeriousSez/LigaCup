@@ -4,7 +4,7 @@ import { SelectField } from '../../shared/select-field';
 import { PasswordControl, PasswordInput } from '../../shared/password-input';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, Input, OnChanges, SimpleChanges, inject, signal, viewChild } from '@angular/core';
+import { Component, HostListener, Input, OnChanges, SimpleChanges, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -35,6 +35,7 @@ interface Member {
     .access-edit input[type=checkbox] {width:24px; height:24px}
     @media(max-width:720px) {.staff {grid-template-columns:1fr; justify-items:start}}
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <header class="page-head"><h1>{{ t().organization.members }}</h1></header>
     <p class="muted">{{ da() ? 'Her styrer du medarbejdernes adgang til organisationen.' : 'Manage staff access to the organization here.' }}</p>
@@ -199,6 +200,7 @@ export class OrganizationPanel implements OnChanges {
 
 @Component({
   imports: [OrganizationPanel],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `@if (auth.canManageMembers() && auth.organization(); as org) { <app-organization-panel [organization]="org" /> }`,
 })
 export class MembersPage {

@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, inject, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ExternalContentConsent } from '../core/external-content-consent';
 import { I18nService } from '../core/i18n/i18n.service';
 import { displayMarker, MapLocation } from './google-location';
@@ -23,6 +23,7 @@ import { displayMarker, MapLocation } from './google-location';
     <button class="withdraw" type="button" (click)="consent.setAllowed('googleMaps',false)">
       {{ da()?'Træk samtykke til Google Maps tilbage':'Withdraw Google Maps consent' }}</button>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles:`:host{display:block}.placeholder{display:flex;align-items:center;justify-content:space-between;gap:.65rem 1rem;flex-wrap:wrap;
     background:var(--surface);border:1px solid var(--surface-line);border-radius:.5rem;padding:.65rem .9rem}
     .placeholder a{display:inline-block;min-height:1.75rem;text-decoration:underline}.placeholder p,.panel p{margin:0}.placeholder p{flex:1 1 24rem}.panel{position:relative}

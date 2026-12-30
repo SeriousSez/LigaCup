@@ -1,5 +1,5 @@
 import { Confirmation } from '../../shared/confirmation';
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -9,6 +9,7 @@ import { environment } from '../../../environments/environment';
 
 @Component({
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<header class="page-head"><h1>{{ t().organization.settings }}</h1></header>
     @if (auth.organization(); as org) {
       <form class="panel" (ngSubmit)="save()"><fieldset class="stack" [disabled]="busy()">

@@ -1,6 +1,6 @@
 import { TournamentCard } from './tournament-card';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, effect, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, linkedSignal, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -54,7 +54,8 @@ interface DiscoveryResult {
 @Component({
   selector:'app-tournament-list',
   imports:[TournamentCard,FormsModule,SelectField,DateTimePicker,CardListSkeleton,ClubLocationField,Drawer,FontAwesomeModule],
-  templateUrl:'./tournament-list.html',styleUrl:'./tournament-list.scss'
+  templateUrl:'./tournament-list.html',changeDetection: ChangeDetectionStrategy.Eager,
+styleUrl:'./tournament-list.scss'
 })
 export class TournamentList implements OnInit {
   readonly upcoming=input(false);

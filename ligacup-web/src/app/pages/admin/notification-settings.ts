@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -90,6 +90,7 @@ const labels:Record<string,[string,string]>={
     </div>
   } @empty { <p>{{tr('Ingen beskeder endnu.','No notifications yet.')}}</p> }
  </section>`,
+ changeDetection: ChangeDetectionStrategy.Eager,
  styles:`
  .panel{margin:1rem 0;overflow-wrap:anywhere}p,h2{margin:0}fieldset{border:0;min-width:0;padding:0}
  .scope,.bar,.contact,.check{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}

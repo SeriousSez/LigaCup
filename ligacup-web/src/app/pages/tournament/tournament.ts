@@ -1,5 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -27,6 +27,7 @@ type Tab = 'overview' | 'fixtures' | 'pitches' | 'tables' | 'bracket' | 'scorers
   imports: [DatePipe, NgTemplateOutlet, RouterLink, ListingDetail, StandingsTable, MatchCard,
     HeadingSkeleton, StandingsSkeleton, TournamentShare, UpdateStatus],
   templateUrl: './tournament.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './tournament.scss'
 })
 export class Tournament {

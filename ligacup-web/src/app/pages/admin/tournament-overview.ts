@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 import { listingConditions } from '../../core/playing-conditions';
 import { PlanEditor } from '../../core/organizer';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminSetup } from './admin-setup';
 
@@ -75,6 +75,7 @@ import { AdminSetup } from './admin-setup';
         </section> }
     </div></div>}
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.daily p,.daily h2 {margin:0}.daily {gap:.85rem} .overview-grid {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);gap:1rem;align-items:start;} @media(max-width:1000px){.overview-grid{display:block;}}`,
 })
 export class TournamentOverview {

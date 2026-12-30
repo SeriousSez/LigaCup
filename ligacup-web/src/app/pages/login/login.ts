@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Accounts } from '../../core/accounts';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -52,6 +52,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
       }</div>
     </section>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     .login-layout { display: grid; grid-template-columns: minmax(0,.95fr) minmax(0,1fr); max-width: 56rem; margin: clamp(.5rem,5vw,5rem) auto; background: white; border: 1px solid var(--surface-line); border-radius: var(--radius); overflow: hidden; }
     .login-art { container-type: inline-size; position: relative; overflow: hidden; display: flex; align-items: flex-end; background: var(--brand-gradient); padding: 2rem; }

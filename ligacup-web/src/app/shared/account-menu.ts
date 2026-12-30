@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -22,6 +22,7 @@ export function identity(profile: Account | null, username: string, fallback: st
   selector: 'app-account-menu',
   imports: [ActionMenu, FontAwesomeModule, RouterLink, RouterLinkActive],
   templateUrl: './account-menu.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './account-menu.scss'
 })
 export class AccountMenu {

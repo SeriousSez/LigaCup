@@ -1,5 +1,5 @@
 import { destinations } from '../core/i18n/guides';
-import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -22,6 +22,7 @@ const audienceIcons = { organizer: faBullhorn, participant: faUsers, helper: faF
   selector: 'app-admin-guide',
   imports: [FontAwesomeModule],
   templateUrl: './admin-guide.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-guide.scss',
 })
 export class AdminGuide {

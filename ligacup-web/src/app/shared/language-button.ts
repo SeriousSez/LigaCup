@@ -1,6 +1,6 @@
 import { Router } from '@angular/router';
 import { editorialPaths, type EditorialPage } from '../core/editorial-pages';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 
 @Component({
@@ -8,6 +8,7 @@ import { I18nService } from '../core/i18n/i18n.service';
   host: { type:'button', '[disabled]':'router.currentNavigation() !== null', '[attr.aria-label]':'i18n.t().nav.languageLabel', '(click)':'switchLanguage()' },
   template: `<span lang="da" [class.current]="i18n.language() === 'da'">DA</span> /
     <span lang="en" [class.current]="i18n.language() === 'en'">EN</span>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.current { text-decoration:underline; text-underline-offset:.25em; font-weight:700; }`,
 })
 export class LanguageButton {

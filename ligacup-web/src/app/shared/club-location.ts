@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import type { ClubLocation } from '../core/accounts';
 import { ExternalContentConsent } from '../core/external-content-consent';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -54,6 +54,7 @@ interface Suggestion { label:string; city?:City; prediction?:Prediction }
 @Component({
   selector:'app-club-location',
   templateUrl:'./club-location.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl:'./club-location.scss'
 })
 export class ClubLocationField implements OnDestroy {

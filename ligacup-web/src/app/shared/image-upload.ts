@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 
 @Component({selector:'app-image-upload',template:`
@@ -9,7 +9,8 @@ import { I18nService } from '../core/i18n/i18n.service';
     @if(src()){<button class="danger" type="button" [disabled]="busy()" (click)="remove.emit()">{{ t().commercial.remove }}</button>}</div>
     @if(busy()){<progress [attr.aria-label]="label()"></progress>}
     @if(error()){<p role="alert">{{ error() }}</p>}
-  </div>`,styles:'img{max-width:100%;max-height:12rem;object-fit:contain;justify-self:start}'})
+  </div>`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:'img{max-width:100%;max-height:12rem;object-fit:contain;justify-self:start}'})
 export class ImageUpload {
   readonly label=input.required<string>(); readonly src=input<string|null>(null); readonly busy=input(false);
   readonly selected=output<File>(); readonly remove=output<void>(); readonly error=signal('');

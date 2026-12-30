@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { Contact } from '../../core/commercial';
 import { I18nService } from '../../core/i18n/i18n.service';
 
@@ -10,6 +10,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
       <a [href]="'mailto:' + contact.email">{{ contact.label || contact.email }} @if(contact.label){ · {{ contact.email }} }</a>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host{display:block;padding-block:1rem;border-block:1px solid var(--surface-line);margin-bottom:2rem}
     a{display:block;min-height:44px;overflow-wrap:anywhere}`
 })

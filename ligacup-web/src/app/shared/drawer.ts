@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild, input, output } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 
@@ -32,6 +32,7 @@ let nextDrawer = 0;
       </div>
     </dialog>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     dialog {
       margin:0 0 0 auto; padding:0; border:0; width:min(var(--width),100%);

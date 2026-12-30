@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { GroupTable } from '../core/models';
 
@@ -63,6 +63,7 @@ import { GroupTable } from '../core/models';
       </table></div>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { display: block; min-width: 0; }
     h3 { margin: 0; }

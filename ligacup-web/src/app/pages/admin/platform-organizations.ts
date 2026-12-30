@@ -2,7 +2,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { SelectField } from '../../shared/select-field';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { HttpClient } from '@angular/common/http';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -15,6 +15,7 @@ interface Organization { id: number; slug: string; name: string; isActive: boole
 @Component({
   selector: 'app-platform-organizations',
   imports: [FormsModule, SelectField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <header class="page-head"><h1>{{ t().workspace.organizations }}</h1></header>
     <section class="panel">

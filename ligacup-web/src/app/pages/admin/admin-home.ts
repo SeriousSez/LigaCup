@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -7,6 +7,7 @@ import { OrganizationTournaments } from './organization-tournaments';
 
 @Component({
   selector: 'app-admin-home', providers: [OrganizationTournaments], imports: [RouterLink, DatePipe],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <header data-guide-target="workspace-home" class="page-head"><div><small>{{ auth.organization()?.name }}</small><h1>{{ t().workspace.overview }}</h1></div>
       @if (auth.canCreateTournament()) { <a class="action primary" routerLink="/admin/org/create">+ {{ t().workspace.create }}</a> }

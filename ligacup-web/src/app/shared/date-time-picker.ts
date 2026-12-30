@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, forwardRef, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, forwardRef, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { I18nService } from '../core/i18n/i18n.service';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -43,6 +43,7 @@ import { localDateTime, utcDateTime } from '../core/date-time';
       }
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { display: block; position: relative; width: 100%; align-self: end; }
     .picker { width: 100%; }

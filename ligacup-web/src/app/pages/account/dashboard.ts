@@ -1,5 +1,5 @@
 import { AccountMailNotice, type Purpose } from './staging-mail';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ConditionalFee } from '../../shared/conditional-fee';
@@ -21,7 +21,8 @@ import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
   imports:[ConditionalFee,AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
-  templateUrl:'./dashboard.html',styleUrls:['./forms.scss','./dashboard.scss']
+  templateUrl:'./dashboard.html',changeDetection: ChangeDetectionStrategy.Eager,
+styleUrls:['./forms.scss','./dashboard.scss']
 })
 export class Dashboard {
   readonly classification=classification;

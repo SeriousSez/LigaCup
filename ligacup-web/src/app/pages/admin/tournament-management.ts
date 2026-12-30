@@ -2,7 +2,7 @@ import { ActionMenu } from '../../shared/action-menu';
 import { SelectField } from '../../shared/select-field';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -50,6 +50,7 @@ import { OrganizationTournaments } from './organization-tournaments';
     </section>
     <app-confirm-dialog [open]="!!pending()" [title]="t().adminHome.delete" [message]="t().adminHome.deleteConfirm + ' ' + (pending()?.name ?? '')" [confirmLabel]="t().adminHome.delete" [cancelLabel]="t().common.cancel" (confirmed)="remove()" (cancelled)="pending.set(null)" />
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.filters { display:grid; grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); gap:.8rem; }
     .cup-list { list-style:none; padding:0; margin-bottom:0; } li { display:grid; align-items:center; grid-template-columns:minmax(0,2fr) minmax(5rem,1fr) auto; gap:1rem; border-top:1px solid var(--surface-line); padding:1rem 0; }
     li h2 { margin:.4rem 0; } .numbers,li span { color:var(--text-muted); } .actions { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .85rem; } .actions a { display:inline-grid; align-items:center; min-height:44px; }

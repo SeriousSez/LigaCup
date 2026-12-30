@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, afterRenderEffect, viewChild, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, ElementRef, OnDestroy, afterRenderEffect, viewChild, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -23,7 +23,8 @@ import { PaymentPanel } from '../../shared/payment-panel';
 type Panel = 'detail'|'correct'|'transfer'|'convert'|'policy'|'decision';
 @Component({
   imports:[ConditionalFee,PaymentPanel,DatePipe, FormsModule, RouterLink, SelectField, AdultFields],
-  templateUrl:'./registration-list.html', styleUrl:'./registration-list.scss'
+  templateUrl:'./registration-list.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrl:'./registration-list.scss'
 })
 export class RegistrationList implements OnDestroy {
   readonly workspace=inject(AdminSetup);

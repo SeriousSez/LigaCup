@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiService } from '../core/api.service';
@@ -44,6 +44,7 @@ import { publicLink } from '../core/public-link';
       <div role="status">{{ message() }}</div>
     </dialog>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host {display:inline-block;max-width:100%}
     dialog{border:0;border-radius:1rem;color:var(--text);padding:1rem;width:min(30rem,96vw);max-width:96vw;

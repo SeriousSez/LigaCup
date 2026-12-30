@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, ViewChild, input, output } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, input, output, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
     selector: 'app-confirm-dialog',
@@ -17,6 +17,7 @@ import { Component, ElementRef, HostListener, ViewChild, input, output } from '@
       </dialog>
     }
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: `
     :host {
       position: relative;
