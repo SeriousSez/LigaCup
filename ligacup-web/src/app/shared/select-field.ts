@@ -264,6 +264,8 @@ export class SelectField<T = unknown> implements ControlValueAccessor {
   }
 
   protected toggle(): void {
+    // WebKit can leave pointer focus on the parent dialog. Escape belongs to the open list.
+    this.trigger()?.focus({ preventScroll: true });
     this.open() ? this.close() : this.openList();
   }
 

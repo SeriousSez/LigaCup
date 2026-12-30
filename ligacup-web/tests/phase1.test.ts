@@ -15,6 +15,7 @@ import { of } from 'rxjs';
 // No resources or scripts are enabled; hostile markup is inspected, never executed.
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document,
+  HTMLInputElement: dom.window.HTMLInputElement,
   HTMLElement: dom.window.HTMLElement, HTMLImageElement: dom.window.HTMLImageElement,
   Node: dom.window.Node, Event: dom.window.Event });
 const { sanitizeRichHtml } = await import('../src/app/core/rich-html');
@@ -144,6 +145,39 @@ test('rendered editor waits for settings, loads saved rules/parking and preserve
   assert.deepEqual(calls, [[10, 11, 12]]);
   fixture.destroy();
   TestBed.resetTestingModule();
+});
+
+test('a selector click without native button focus keeps the first Escape inside the list', async (t) => {
+  const { SelectField } = await import('../src/app/shared/select-field');
+  TestBed.configureTestingModule({ providers: [
+    { provide: I18nService, useValue: { t: signal(english) } },
+  ] });
+  t.after(() => TestBed.resetTestingModule());
+  // jsdom, like a WebKit pointer click, does not focus a button when click() runs.
+  const frame = globalThis.requestAnimationFrame;
+  Object.assign(globalThis, { requestAnimationFrame: (cb: FrameRequestCallback) => setImmediate(cb, 0) });
+  t.after(() => Object.assign(globalThis, { requestAnimationFrame: frame }));
+  const fixture = TestBed.createComponent(SelectField);
+  fixture.componentRef.setInput('options', [{ value: 1, label: 'Grass' }]);
+  fixture.detectChanges();
+  const host: HTMLElement = fixture.nativeElement;
+  const trigger = host.querySelector('button')!;
+  let escaped = 0;
+  host.addEventListener('keydown', () => escaped++);
+  trigger.click();
+  fixture.detectChanges();
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+  assert.equal(document.activeElement, trigger);
+  const escape = () => document.activeElement!.dispatchEvent(
+    new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+  );
+  assert.equal(escape(), false);
+  fixture.detectChanges();
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.activeElement, trigger);
+  assert.equal(escaped, 0);
+  assert.equal(escape(), true);
+  assert.equal(escaped, 1);
 });
 
 test('release transfers require explicit TLS on the control and data channels', async () => {
