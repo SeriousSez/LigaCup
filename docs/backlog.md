@@ -1,12 +1,20 @@
 # Product backlog
 
-## THEME1 · Local visual review
+## ANGULAR22 · Local owner review
 
-The owner accepted POLISH1 and ACCESS1 locally. [Compare the application before and after THEME1](reviews/THEME1-gallery/index.html) and review the [palette, checks and limitations](reviews/THEME1.md). The owner and brother still need to accept the visual changes. Staging continues to run the earlier release according to the last installation record.
+The [Angular 22 review](reviews/ANGULAR22.md) records the [visual comparison](reviews/ANGULAR22-gallery/index.html), regression results and separate [installer risk](reviews/ANGULAR22-evidence/installer.md). The application passes the existing audit gate without SECURITY1-R1. npm still bundles vulnerable tar and the stable build chain resolves eight prerelease entries. Full acceptance is open.
+
+### ANGULAR22-INT · Proposed after owner review
+
+Follow the [integration proposal](reviews/ANGULAR22.md#angular22-int-proposal). Resolve the tooling findings, preserve intervening fixes and reconcile the roadmap without carrying forward a temporary exception. Revalidate the exact revision and recompute the protected plan from the actual installed pair. This local branch grants no deployment authorization.
+
+## THEME1 · Accepted locally for integration
+
+The owner accepted POLISH1, ACCESS1 and THEME1 locally for integration. [Compare the application before and after THEME1](reviews/THEME1-gallery/index.html) and review the [palette, checks and limitations](reviews/THEME1.md). Practical review by the owner and brother remains separate. Consult the current integration branch for deployment status.
 
 ### POLISH1 + ACCESS1 + THEME1-INT · Combined Protected Staging Integration
 
-After visual acceptance, seek explicit authorization for the exact revision and maintenance window. Follow the [combined handoff](reviews/THEME1.md#combined-staging-handoff). Run the full MySQL application suite, authorization and privacy checks and fresh authorized audits on that release. Recalculate the plan from the actual installed pair. Preserve business data, uploads, migration history and recovery evidence. Qualify the gated ASPX response, QR recovery, permissions, theme and guide resizing on the host. Keep production qualification separate.
+Verify the current authorization for the exact revision and maintenance window before any hosted work. Follow the [combined handoff](reviews/THEME1.md#combined-staging-handoff). Run the full MySQL application suite, authorization and privacy checks and fresh authorized audits on that release. Recalculate the plan from the actual installed pair. Preserve business data, uploads, migration history and recovery evidence. Qualify the gated ASPX response, QR recovery, permissions, theme and guide resizing on the host. Keep production qualification separate.
 
 ## ACCESS1 · Accepted locally, awaiting integration
 

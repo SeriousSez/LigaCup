@@ -1,0 +1,3383 @@
+{
+  "milestone": "ANGULAR22",
+  "owner": "LigaCup development maintainer",
+  "state": "pending",
+  "accepted_on": null,
+  "approval_reference": null,
+  "baseline_bytes": 20079038,
+  "summary": "docs/reviews/ANGULAR22.md",
+  "gallery": "docs/reviews/ANGULAR22-gallery/index.html",
+  "outputs": [
+    {
+      "path": "artifacts/environments/ANGULAR22/installer",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Isolated npm 11.21.3 for package-manager qualification",
+      "dependencies": [
+        "Active ANGULAR22 qualification",
+        "Owner review"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/environments/ANGULAR22/firefox",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Firefox 162.0.1 regression engine",
+      "dependencies": [
+        "Active ANGULAR22 qualification",
+        "Owner review"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/environments/ANGULAR22/webkit",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "WebKit 27.2 for native pointer focus and keyboard checks",
+      "dependencies": [
+        "Active ANGULAR22 qualification",
+        "Owner review"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/research/ANGULAR22/lock",
+      "kind": "test-env",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Lock-only peer resolution and audit preflight",
+      "dependencies": [
+        "Reproduce supported version selection"
+      ],
+      "event": "validated",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/@angular-build.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · @angular-build.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/@angular-cli.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · @angular-cli.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/@angular-compiler-cli.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · @angular-compiler-cli.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/@angular-core.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · @angular-core.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/@fortawesome-angular-fontawesome.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · @fortawesome-angular-fontawesome.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/after-audit.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · after-audit.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/after-explain.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · after-explain.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/after-prod-audit.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · after-prod-audit.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/after-prod.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · after-prod.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/after-tar.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · after-tar.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/after.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · after.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/alltar.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · alltar.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/angular-changes.md",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · angular-changes.md",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/angular-cli-changes.md",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · angular-cli-changes.md",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/automatic.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · automatic.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before-audit.json",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Installer and archive exposure · before-audit.json",
+      "dependencies": [
+        "Installer advisory review remains open"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before-build.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · before-build.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before-explain.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · before-explain.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before-prod",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Accepted Angular 21 optimized comparison · before-prod",
+      "dependencies": [
+        "Exact release or comparison inputs",
+        "Browser rehearsal and packaging"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before-tar.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · before-tar.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before-test.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · before-test.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/before.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · before.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/bundled-11.16.0.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · bundled-11.16.0.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/bundled-11.19.1.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · bundled-11.19.1.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/bundled-11.21.3.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · bundled-11.21.3.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/bundled-12.2.3.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · bundled-12.2.3.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial Angular 22 validation and focus investigation · candidate",
+      "dependencies": [
+        "Exact release or comparison inputs",
+        "Browser rehearsal and packaging"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/candidate.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · candidate.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/check-gallery.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · check-gallery.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/chunk-before.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · chunk-before.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/chunk.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · chunk.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/ci.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · ci.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/comparator.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · comparator.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/cross-installed.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · cross-installed.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/cross-old.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · cross-old.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/cross-webkit.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · cross-webkit.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/cross.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · cross.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/direct.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · direct.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/dotnet.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · dotnet.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/evidence.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · evidence.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/after-audit.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/after-audit.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/after-explain.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/after-explain.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/after-prod-audit.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/after-prod-audit.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/after-prod.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/after-prod.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/after-tar.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/after-tar.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/after.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/after.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/candidate",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Corrected Angular 22 · final/candidate",
+      "dependencies": [
+        "Exact release or comparison inputs",
+        "Browser rehearsal and packaging"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/candidate.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/candidate.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/chromium.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/chromium.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/comparator.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/comparator.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/direct.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/direct.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/edge.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/edge.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/extra.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/extra.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/firefox.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/firefox.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/graph.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/graph.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/heap.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/heap.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/heap2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/heap2.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/cases.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/cases.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/entry-points/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/entry-points/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/entry-points/entry-points.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/entry-points/entry-points.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/extra/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/extra/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5-accounts.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5-discovery.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5-r2b.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5-verification.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5a.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5b.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5c-r1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/5c.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/6a.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/6b1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/6b1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/6b2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/6b2.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/6b3.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/6b3.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/6c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/6c.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/6e.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/6e.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/8.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/9.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/9.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/access1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/access1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/guide-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/guide-all.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/guide-entry-points.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/guide-entry-points.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/guide-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/guide-queue.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/guide-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/guide-sequence.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/polish1-recovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/polish1-recovery.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/polish1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/polish1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/log/theme1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/log/theme1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/metrics/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/metrics/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/ops/browser.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final/new/ops/browser.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/ops/current-manifest.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release verification · final/new/ops/current-manifest.json",
+      "dependencies": [
+        "Local receipt, revision and compatibility history"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/ops/current-plan.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release verification · final/new/ops/current-plan.json",
+      "dependencies": [
+        "Local receipt, revision and compatibility history"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/ops/extra.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final/new/ops/extra.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/ops/final-release.log",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release verification · final/new/ops/final-release.log",
+      "dependencies": [
+        "Local receipt, revision and compatibility history"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/ops/package.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final/new/ops/package.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/public/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/public/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/recovery/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/recovery/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/shots",
+      "kind": "screens",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Raw final\\new comparison captures",
+      "dependencies": [
+        "Canonical ANGULAR22 gallery hashes",
+        "Owner acceptance"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/new/theme/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/new/theme/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/package.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/planner.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/planner.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Corrected Angular 22 · final/production",
+      "dependencies": [
+        "Exact release or comparison inputs",
+        "Browser rehearsal and packaging"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/production.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/production.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/public.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/public.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/runs.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/runs.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/signatures.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/signatures.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/stable.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/stable.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/test.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/test.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/transitive.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/transitive.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final/webkit.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · final/webkit.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-cross.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-cross.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-edge.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-edge.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-firefox.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-firefox.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-graph.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-graph.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-perf.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-perf.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-prepare.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-prepare.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-public.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-public.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/final-webkit.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · final-webkit.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/finalsuite.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · finalsuite.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/firefox.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · firefox.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/focus.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · focus.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/gallery.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · gallery.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/graph-verified.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · graph-verified.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/graph.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · graph.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/graph.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · graph.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/guide.ts",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · guide.ts",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/heap.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · heap.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/installer-audit.json",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Installer and archive exposure · installer-audit.json",
+      "dependencies": [
+        "Installer advisory review remains open"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/LigaCupContext-release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · LigaCupContext-release.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/LigaCupContext.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · LigaCupContext.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/manual.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · manual.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/metadata.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · metadata.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/mysql.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · mysql.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/mysql.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · mysql.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/MySqlLigaCupContext-release.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · MySqlLigaCupContext-release.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/MySqlLigaCupContext.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · MySqlLigaCupContext.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/cases.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/cases.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/entry-points/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/entry-points/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/entry-points/entry-points.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/entry-points/entry-points.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/extra/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/extra/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5-accounts.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5-accounts.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5-discovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5-discovery.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5-r2b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5-r2b.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5-verification.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5-verification.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5a.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5b.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5b.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5c-r1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5c-r1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/5c.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/5c.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/9.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/9.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/access1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/access1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/chromium-2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/chromium-2.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/chromium.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · new/log/chromium.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/extra.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/extra.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/firefox.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/firefox.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/guide-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/guide-all.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/guide-entry-points.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/guide-entry-points.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/guide-queue.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/guide-queue.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/guide-sequence.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/guide-sequence.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/heap.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/heap.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/polish1-recovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/polish1-recovery.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/polish1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/polish1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/public.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/public.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/startup.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/startup.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/theme1.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/log/theme1.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/webkit-2.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · new/log/webkit-2.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/webkit-3.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · new/log/webkit-3.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/log/webkit.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · new/log/webkit.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/metrics/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/metrics/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/ops/browser.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · new/ops/browser.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/ops/current-manifest.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release verification · new/ops/current-manifest.json",
+      "dependencies": [
+        "Local receipt, revision and compatibility history"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/ops/current-plan.json",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release verification · new/ops/current-plan.json",
+      "dependencies": [
+        "Local receipt, revision and compatibility history"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/ops/extra.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · new/ops/extra.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/ops/final-release.log",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local release verification · new/ops/final-release.log",
+      "dependencies": [
+        "Local receipt, revision and compatibility history"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/ops/package.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · new/ops/package.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/public/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/public/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/recovery/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/recovery/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/shots",
+      "kind": "screens",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Raw new comparison captures",
+      "dependencies": [
+        "Canonical ANGULAR22 gallery hashes",
+        "Owner acceptance"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/new/theme/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · new/theme/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/notes.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · notes.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/npm-installed.txt",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Installer and archive exposure · npm-installed.txt",
+      "dependencies": [
+        "Installer advisory review remains open"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/npm-selected.txt",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Installer and archive exposure · npm-selected.txt",
+      "dependencies": [
+        "Installer advisory review remains open"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/npm.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · npm.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/npmversions.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · npmversions.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/nuget-signatures.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · nuget-signatures.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/official.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · official.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/6a.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/6a.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/8.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/8.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/9-2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/9-2.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/9.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · old/log/9.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/access1-2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/access1-2.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/access1.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · old/log/access1.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/guide-all.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/guide-all.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/polish1-recovery.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/polish1-recovery.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/public.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · old/log/public.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/public2.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/log/public2.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/log/webkit.log",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Resolved diagnostic retained for comparison · old/log/webkit.log",
+      "dependencies": [
+        "Corrected run evidence"
+      ],
+      "event": "resolved",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-29",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/ops/browser.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · old/ops/browser.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/public/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/public/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/recovery/browser-api.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · old/recovery/browser-api.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/old/shots",
+      "kind": "screens",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Raw old comparison captures",
+      "dependencies": [
+        "Canonical ANGULAR22 gallery hashes",
+        "Owner acceptance"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/package.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · package.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/perf.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · perf.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/pixels.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · pixels.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/pixels.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · pixels.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/planner.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · planner.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/portable.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · portable.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/prepare.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · prepare.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/production",
+      "kind": "build",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Initial Angular 22 validation and focus investigation · production",
+      "dependencies": [
+        "Exact release or comparison inputs",
+        "Browser rehearsal and packaging"
+      ],
+      "event": "accepted",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/production.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · production.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/public.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · public.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/rejected-chunks.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · rejected-chunks.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/resolution-audit.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · resolution-audit.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/resolution.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · resolution.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/restore.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · restore.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/retention.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · retention.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/runs.txt",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · runs.txt",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/security.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · security.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/signatures.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · signatures.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/size.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · size.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/start2.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · start2.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/suite.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · suite.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tar-advisories.json",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Installer and archive exposure · tar-advisories.json",
+      "dependencies": [
+        "Installer advisory review remains open"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tar.cjs",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · tar.cjs",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tar.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · tar.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tar.md",
+      "kind": "failed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Installer and archive exposure · tar.md",
+      "dependencies": [
+        "Installer advisory review remains open"
+      ],
+      "event": "resolved",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tar.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · tar.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/test.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · test.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tool-install.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · tool-install.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/tool-signatures.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · tool-signatures.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/traces.py",
+      "kind": "permanent",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Local reproduction or source reference · traces.py",
+      "dependencies": [
+        "Retain with source and test inputs"
+      ],
+      "event": "permanent",
+      "event_on": null,
+      "expires": null,
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/transitive.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · transitive.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/typescript.json",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · typescript.json",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/update.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · update.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    },
+    {
+      "path": "artifacts/transient/ANGULAR22/webkit.log",
+      "kind": "passed-trace",
+      "owner": "LigaCup development maintainer",
+      "purpose": "Qualification input or trace · webkit.log",
+      "dependencies": [
+        "ANGULAR22 reproducibility"
+      ],
+      "event": "completed",
+      "event_on": "2026-12-30",
+      "expires": "2027-01-06",
+      "superseded": false,
+      "hold": true
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "commit": "2606381a9d145ab32716ac1804319e249172ac23",
+  "lockBlob": "a0eba1804f21e96f8541619d5226dffc05a2242c",
+  "lockSha256": "5cf98ab79bb15fae0d5da93c868bb382c1a74fc5f8f6e138091392427f00104c",
+  "auditComparatorBlob": "13c54133f3d348525f1cab2a4b92b43368f9a43e",
+  "baselineBlob": "8e8582dc1efeaa3b269af9075aa15767d0554f43",
+  "npm": {
+    "version": "11.21.3",
+    "prod": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "full": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "comparator": "passed",
+    "verifiedSignatures": 313,
+    "verifiedAttestations": 156,
+    "tarPaths": [],
+    "prereleaseTransitives": {
+      "node_modules/@angular/build/node_modules/@jridgewell/gen-mapping": "0.4.0-beta.0",
+      "node_modules/@angular/compiler-cli/node_modules/@jridgewell/gen-mapping": "0.4.0-beta.0",
+      "node_modules/@emnapi/core": "2.0.0-beta.2",
+      "node_modules/@emnapi/runtime": "2.0.0-beta.2",
+      "node_modules/@oxc-parser/binding-wasm32-wasi/node_modules/@emnapi/core": "2.0.0-alpha.6",
+      "node_modules/@oxc-parser/binding-wasm32-wasi/node_modules/@emnapi/runtime": "2.0.0-alpha.6",
+      "node_modules/gensync": "1.0.0-beta.2",
+      "node_modules/get-tsconfig": "5.0.0-beta.6"
+    },
+    "lockEntries": 459,
+    "productionEntries": 37,
+    "cliInstallerSeparateAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 19,
+      "high": 4,
+      "critical": 0,
+      "total": 23
+    }
+  },
+  "nuget": {
+    "projects": 7,
+    "direct": 0,
+    "transitive": 0,
+    "signedArchives": 107
+  },
+  "localPackage": {
+    "manifestSha256": "88522b6c73f1998af6f2d081969fdf6ea3268154cf06c45f42e6337e85b68f96",
+    "mode": "full",
+    "pending": [],
+    "contract": "ea08570add0d7aec89a4227f43bed53e0255deaf3dca2f1c713ea17c83a19f4a",
+    "release": "2606381a9d145ab32716ac1804319e249172ac23-9023-1",
+    "runtime": {
+      "Microsoft.NETCore.App": "10.0.16",
+      "Microsoft.AspNetCore.App": "10.0.16"
+    },
+    "archives": {
+      "api": "1da165d07932af592103f82631de16eba813f8a5fa2d09603a8b13c88429b854",
+      "web": "fb1d35a7b7d36bfea0c8f1e7dc70613d7bc0301ec1faaae6c2f92412b1afe9a5",
+      "db": "c1f29651f4d15b19860550bf7d14f710e70228c104d068f35e2b79b5403397e5"
+    },
+    "migrations": [
+      "20261211222458_InitialMySql",
+      "20261212025453_OrganizationFoundation",
+      "20261212064836_CommercialFoundation",
+      "20261212184734_OrganizerPlanning",
+      "20261212204102_TournamentVenueMap",
+      "20261213003352_IndependentTournamentContacts",
+      "20261213021155_PublicTeamRegistration",
+      "20261213031016_CategoryAllocation",
+      "20261213034310_OrganizerRegistrationManagement",
+      "20261215121836_FlexibleParticipation",
+      "20261215133607_PlayingConditions",
+      "20261217010747_ParticipantAccounts",
+      "20261217052333_TeamDiscovery",
+      "20261223152020_SharedPayments",
+      "20261227153946_UnifiedCheckout",
+      "20261228074949_TransactionalMail",
+      "20261228124200_ClubEnquiries",
+      "20261229093616_MatchDuties"
+    ]
+  }
+}
