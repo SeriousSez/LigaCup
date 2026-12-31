@@ -12,7 +12,7 @@ spec = importlib.util.spec_from_file_location('fixture8', Path(__file__).with_na
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 base = fixture.base
-base.OUT = base.ROOT/'artifacts/transient/LIGA9-R1'
+base.OUT = Path(os.environ.get('LIGACUP_REVIEW_OUTPUT',base.ROOT/'artifacts/transient/LIGA9-R1'))
 base.OUT.mkdir(exist_ok=True, parents=True)
 interactive = '--owner-review' in sys.argv
 verify = '--capture-r1' not in sys.argv or '--verify' in sys.argv or interactive or '--baseline' in sys.argv
@@ -84,7 +84,7 @@ def check(p, root, width):
 
 def locale(p,lang):
     if p.locator('html').get_attribute('lang')!=lang:
-        p.locator('app-day button[appLanguage]').click()
+        p.locator('header button[appLanguage]').click()
     expect(p.locator('html')).to_have_attribute('lang',lang)
 
 
@@ -435,21 +435,21 @@ def run(pw,password,site,restart):
         unavailable(one,'.goal,.correct,.finish,.pause')
         one.locator('.top button').focus()
         one.keyboard.press('Tab')
-        expect(one.locator('summary')).to_be_focused()
+        expect(one.locator('.control summary')).to_be_focused()
         one.evaluate('scrollTo(0,0)')
         box=one.locator('.goal').first.bounding_box()
         one.mouse.click(box['x']+10,box['y']+10)
         expect(one.locator('.retry')).to_have_count(0)
-        one.locator('summary').blur()
+        one.locator('.control summary').blur()
         shot(one,'offline')
-        one.locator('summary').focus()
+        one.locator('.control summary').focus()
         one.keyboard.press('Space')
         expect(one.locator('.event')).to_have_count(1)
-        unavailable(one,'details button,details select')
+        unavailable(one,'.control details button,.control details select')
         one.locator('.event').scroll_into_view_if_needed()
         shot(one,'events')
-        one.locator('summary').click()
-        one.locator('summary').blur()
+        one.locator('.control summary').click()
+        one.locator('.control summary').blur()
         one.evaluate('scrollTo(0,0)')
         restart()
         start=time.perf_counter()
@@ -526,7 +526,7 @@ def run(pw,password,site,restart):
         expect(one.locator('.game').first).to_contain_text('Bane 2')
         expect(one.locator('[role=alert]')).to_be_visible()
         edit(0,'revoke')
-        expect(one.locator('app-day main')).to_contain_text('ingen kampe')
+        expect(one.locator('app-day')).to_contain_text('ingen kampe')
         expect(one.locator('[role=alert]')).to_contain_text('ikke længere adgang')
         shot(one,'revoked')
         assert api.get(base.API+path,headers=h1).status==403
@@ -619,14 +619,15 @@ def run(pw,password,site,restart):
         if not interactive:
             # Exercise the helper-only login destination, a second invitation with an
             # existing account and the tournament selector without retaining another gallery.
-            two.locator('app-day footer button').click()
+            two.locator('.work-account summary').click()
+            two.locator('.work-account .logout').click()
             two.wait_for_url(base.WEB+'/')
             two.goto(base.WEB+'/login')
             two.locator('input[name=username]').fill('south@example.test')
             two.locator('input[name=password]').fill(password)
             two.locator('app-login button[type=submit]').click()
             two.locator('app-day .game').first.wait_for()
-            expect(two.locator('app-day a[href="/admin"]')).to_have_count(0)
+            expect(two.locator('.work-account a[href="/admin"]')).to_have_count(0)
             previous=set((site/'App_Data/account-mail').glob('*.json'))
             call('/api/admin/helpers/'+str(b),dict(action='invite',email='south@example.test',language='en',entire=True))
             link=mail(browser,site,'south@example.test','en',previous)
@@ -635,9 +636,10 @@ def run(pw,password,site,restart):
             assert '#' not in two.url
             expect(two.locator('input[autocomplete=given-name]')).to_have_count(0)
             two.locator('.accept').click()
-            selector=two.locator('app-day select').first
-            expect(selector.locator('option')).to_have_count(2)
-            selector.select_option(index=1)
+            selector=two.locator('app-day .tournament')
+            selector.get_by_role('combobox').click()
+            expect(selector.get_by_role('option')).to_have_count(2)
+            selector.get_by_role('option').nth(1).click()
             expect(two.locator('app-day .game')).to_have_count(36)
             two.reload()
             expect(two.locator('app-day .game')).to_have_count(36)

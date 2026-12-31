@@ -59,6 +59,27 @@ async function setup(t:TestContext) {
   return {day,match,state,writes,params,cups,language,http,data,arm:()=>arm(),expire:()=>expire(),failReads:()=>failRead=true};
 }
 
+test('match statistics use the selected pitch and keep saved live and finished filter IDs',async t=>{
+  const {day, language}=await setup(t);
+  const sheet=day.sheet()!;
+  const games=sheet.matches[0];
+  const states=['Live','Paused','HalfTime','Scheduled','Finished','Postponed','Abandoned'] as const;
+  day.sheet.set({...sheet,matches:states.map((status,id)=>({...games,id:id+1,status,pitch:id===1?'N:2':'N:1'}))});
+  const counts=()=>day.filters().map(f=>[f.id,f.games.length]);
+  assert.deepEqual(counts(),[[0,7],[1,3],[3,1],[2,1]]);
+  day.pos.set({cup:1,match:0,pitch:'N:1',filter:1});
+  assert.deepEqual(counts(),[[0,6],[1,2],[3,1],[2,1]]);
+  assert.deepEqual(day.visible().map(g=>g.status),['Live','HalfTime']);
+  day.pos.update(p=>({...p,filter:2}));
+  assert.deepEqual(day.visible().map(g=>g.status),['Finished']);
+  language.set('en');
+  assert.equal(day.filters()[2].label,'Upcoming');
+  day.pos.update(p=>({...p,filter:3,pitch:'N:2'}));
+  assert.deepEqual(day.visible(),[]);
+  day.sheet.set(null);
+  assert.deepEqual(counts(),[[0,0],[1,0],[3,0],[2,0]]);
+});
+
 test('one goal waits for a matching authoritative snapshot, announces briefly and never replays on return',async t=>{
   const {day,match,writes,expire,params,language}=await setup(t);
   assert.equal(day.clock(),'124:59');

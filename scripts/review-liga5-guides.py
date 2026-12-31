@@ -69,7 +69,7 @@ def entry(p, name, first, role='public'):
             expect(button).to_have_attribute('aria-haspopup','dialog')
             expect(button).to_be_enabled()
             expect(p.locator('.guide-dialog')).to_have_count(0)
-            floating = w == 1366 and name not in ('checkout','duties','controller','live')
+            floating = w == 1366 and name not in ('checkout','live')
             position = button.evaluate("""async b => {
                 await document.fonts.ready;
                 await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));

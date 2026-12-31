@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, HostListener, ViewChild, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,9 +10,9 @@ import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LiveService } from '../../core/live.service';
 import { MatchEventType, MatchStage, MatchStatus } from '../../core/models';
-import { GuideButton } from '../../shared/guide-button';
-import { AccountMenu } from '../../shared/account-menu';
-import { LanguageButton } from '../../shared/language-button';
+import { SelectField } from '../../shared/select-field';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { faFutbol, faCalendarDays, faChevronRight, faClock, faCircleCheck, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 
 interface Game {
   id:number; home:string|null; away:string|null; homeScore:number; awayScore:number;
@@ -37,9 +37,9 @@ const empty:Position={cup:0,match:0,pitch:'',filter:0};
 const repeatGuardMs=450;
 
 @Component({
-  selector:'app-day', imports:[AccountMenu,GuideButton,FormsModule,DatePipe,RouterLink,LanguageButton],providers:[LiveService],
+  selector:'app-day', imports:[SelectField,FontAwesomeModule,FormsModule,DatePipe,RouterLink],providers:[LiveService],
   templateUrl:'./day.html', changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl:'./day.scss'
+  styleUrls:['./day.scss','./fixtures.scss']
 })
 export class Day {
   readonly i=inject(I18nService);
@@ -68,7 +68,22 @@ export class Day {
   readonly active=active;
   readonly list=computed(()=>this.sheet()?.matches.filter(m=>!this.pos().pitch || m.pitch===this.pos().pitch)
     .sort((a,b)=>rank(a)-rank(b)||order(a)-order(b)||a.id-b.id)??[]);
-  readonly visible=computed(()=>this.list().filter(m=>!this.pos().filter || (this.pos().filter===1?active(m):m.status==='Finished')));
+  readonly icons={ball:faFutbol,calendar:faCalendarDays,arrow:faChevronRight,pitch:faLocationDot};
+  readonly filters=computed(()=>{
+    const all=this.list();
+    return [
+      {id:0,label:this.tr('Alle','All'),icon:faFutbol,games:all},
+      {id:1,label:this.tr('I gang','In progress'),icon:faClock,games:all.filter(active)},
+      {id:3,label:this.tr('Kommende','Upcoming'),icon:faCalendarDays,games:all.filter(m=>m.status==='Scheduled')},
+      {id:2,label:this.tr('Afsluttede','Completed'),icon:faCircleCheck,games:all.filter(m=>m.status==='Finished')},
+    ];
+  });
+  readonly visible=computed(()=>this.filters().find(f=>f.id===this.pos().filter)?.games??this.list());
+  readonly tournaments=computed(()=>this.cups().map(c=>({
+    value:c.id,label:c.name+(c.tournamentDateUtc?' · '+formatDate(c.tournamentDateUtc,'d MMM y',this.i.locale()):'')
+  })));
+  readonly pitchOptions=computed(()=>[{value:'',label:this.tr('Alle baner','All pitches')},
+    ...this.pitches().map(p=>({value:p,label:this.pitch(p)}))]);
   readonly next=computed(()=>this.list().find(m=>m.id!==this.current()?.id && (active(m)||m.status==='Scheduled')&&m.home&&m.away));
   readonly pitches=computed(()=>[...new Set([...(this.sheet()?.pitches??[]),...this.sheet()?.matches.map(m=>m.pitch)??[]])]
     .filter((p):p is string=>!!p).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})));
@@ -167,6 +182,7 @@ export class Day {
       const p:Position=q.has('cup') ? {cup:Number(q.get('cup')), match:Number(q.get('match')), pitch:q.get('pitch')??'', filter:Number(q.get('filter'))}
         : (this.firstRoute?this.restore(''):null)??empty;
       this.firstRoute=false;
+      if(![0,1,2,3].includes(p.filter))p.filter=0;
       this.pos.set(p);
       if(previous.match!==p.match || previous.cup!==p.cup){
         window.scrollTo({top:0,behavior:'instant'});

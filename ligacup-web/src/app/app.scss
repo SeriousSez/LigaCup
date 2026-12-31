@@ -25,6 +25,15 @@ nav a.action { color: var(--action-ink); padding-inline: 1rem; }
   .bar .brand { min-width:44px; }
 }
 .public-main { flex: 1; padding-block: var(--space-page); }
+:host:has(app-day) { background:#fafaf7; }
+.public-main.container:has(app-day) { padding-block:clamp(.65rem,2.4vw,2.25rem) 2rem; }
+@media (max-height:680px) {
+  :host:has(app-day) .site-header { position:relative; }
+}
+@media (max-height:520px) {
+  :host:has(app-day) { --header-h:3.25rem; }
+  .public-main.container:has(app-day) { padding-top:.2rem; }
+}
 .public-main:focus { outline: none; }
 footer { background: var(--forest); color: var(--muted-on-forest); }
 footer :focus-visible { outline-color: white; }

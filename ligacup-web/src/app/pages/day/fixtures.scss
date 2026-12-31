@@ -1,0 +1,83 @@
+.day {overflow-wrap:anywhere}
+.top {margin:0 0 1.1rem}
+.top h1 {font-size:clamp(1.7rem,3.8vw,2.55rem);margin:0}
+.sync {display:inline-flex;align-items:center;gap:.45rem}
+.sync:not(.saved)::before {content:'';border-radius:50%;width:.55rem;height:.55rem;background:currentColor}
+.choices {display:grid;grid-template-columns:minmax(0,2fr) minmax(12rem,1fr);align-items:end;gap:1rem}
+.field {display:grid;gap:.35rem;min-width:0;font-size:.92rem;font-weight:650}
+.single {display:flex;align-items:center;gap:.65rem;min-height:44px;font-size:1.15rem;font-weight:680}
+.single fa-icon {color:var(--accent)}
+.filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:1.25rem 0 1.4rem}
+.filters button {display:flex;gap:.7rem;align-items:center;min-height:4.7rem;background:#fff;border:1px solid #d5ded6;color:var(--forest);font-size:.96rem;font-weight:650;border-radius:var(--radius);padding:.75rem}
+.filters button b {font-size:1.55rem;letter-spacing:-.03em}
+.filters fa-icon {font-size:1.12rem;color:var(--accent)}
+.filters button[aria-pressed=true] {background:var(--forest);border-color:var(--forest);color:white}
+.filters button[aria-pressed=true] fa-icon {color:var(--lime)}
+.cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.game {width:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.85rem;padding:1.1rem 1.2rem .9rem;text-align:left;background:white;color:var(--forest);border:1px solid #d4dfd6;border-radius:12px;box-shadow:0 2px 6px #102b2006}
+.game.playing {border-color:#6a9979;box-shadow:inset 4px 0 var(--accent)}
+.game:hover,.filters button:hover {border-color:var(--forest);box-shadow:var(--shadow)}
+.game-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.time {font-size:1.1rem;font-weight:760;font-variant-numeric:tabular-nums}
+.time small,.sub,.game-foot {font-size:.84rem;font-weight:550;line-height:1.4;color:var(--text-muted)}
+.time small {margin-inline-start:.25rem}
+.sides {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:.45rem .75rem}
+.sides b {font-size:1.1rem;font-weight:700}
+.sides b:nth-child(even) {font-size:1.27rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.game-foot {display:flex;align-items:center;gap:.6rem;margin-top:auto;padding-top:.7rem;border-top:1px solid #e6ece7}
+.game-foot span:first-child {color:var(--forest);font-weight:680;flex-shrink:0;max-width:45%}
+.game-foot fa-icon {color:var(--accent);font-size:.78rem}
+.game-foot>fa-icon {margin-left:auto}
+.blank {grid-column:1/-1;text-align:center;background:white;border-radius:1rem;border:1px solid var(--surface-line);padding:clamp(1.5rem,5vw,4rem) 1rem}
+.blank fa-icon {font-size:2rem;color:var(--accent)}
+.blank p {max-width:48ch;color:var(--text-muted);margin:.6rem auto 1.1rem}
+.blank a {margin-inline:1rem;font-weight:650;text-decoration:underline}
+.compact-name {display:none}
+.scoring {max-width:68rem;margin:auto}
+@media(min-width:850px), (min-width:660px) and (max-height:520px) {
+  .control {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(1rem,3vw,2.5rem);padding:clamp(1rem,3vw,2rem)}
+  .board {align-self:start;position:sticky;top:calc(var(--header-h) + 1rem)}
+  .operations {align-self:center}
+}
+@media(max-width:1099px) {
+  .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .filters button {gap:.4rem;font-size:.91rem;padding:.5rem}
+  .filters fa-icon {display:none}
+}
+@media(max-width:740px) {
+  .top {margin-bottom:.55rem}
+  .filters {gap:.35rem;margin:.75rem 0}
+  .filters button {flex-direction:column;justify-content:center;gap:.2rem;min-height:3.85rem;font-size:clamp(.72rem,3.1vw,.87rem);padding:.3rem .1rem}
+  .filters button b {font-size:1.22rem}
+  .game {gap:.6rem;padding:.8rem .9rem}
+  .choices {gap:.6rem;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+  .field {gap:.15rem;font-size:.82rem}
+  .single {font-size:1rem}
+  .cards {gap:.7rem}
+}
+@media(max-width:655px) {
+  .cards,.choices {grid-template-columns:minmax(0,1fr)}
+  .choices:has(.single) {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+  .single:only-child {grid-column:1/-1}
+  .scoring .top {margin-bottom:0}
+}
+@media(max-height:520px) {
+  .top {margin:0 0 .25rem}
+  .top h1 {font-size:1.45rem}
+  .field {gap:0;font-size:.8rem}
+  .filters {margin-block:.45rem}
+  .filters button {min-height:44px;flex-direction:row;padding:.25rem}
+  .filters button b {font-size:1.1rem}
+  .control {padding:.55rem;margin:0}
+  .board {position:static}
+  .clock {font-size:1.9rem;line-height:1.1;margin-top:.15rem}
+  .teams {font-size:1rem;margin:.25rem 0}
+  .score {font-size:3rem;margin-bottom:.3rem}
+  .goal {min-height:4rem;font-size:1.2rem}
+  .cup {display:none}
+  .compact-name {display:inline;font-weight:650;max-width:45%}
+  .operations {align-self:start}
+  .correct {margin:0}
+  .big {min-height:2.9rem}
+  details {margin-top:.1rem;padding:0}
+}

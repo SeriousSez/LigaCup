@@ -47,7 +47,7 @@ import { AdminGuide } from './shared/admin-guide';
     </header>
     }
     <main [attr.id]="workspace() ? null : 'content'" [attr.role]="workspace() ? 'presentation' : null" [class.public-main]="!workspace()" [class.container]="!workspace()" tabindex="-1"><router-outlet /></main>
-    @if (!workspace()) {
+    @if (!workspace() && routePath() !== '/match-day/matches') {
     <footer><div class="container footer-inner">
       <a routerLink="/" class="wordmark">LIGA <i>CUP</i></a>
       <span>{{ t().brand.slogan }}</span>
@@ -79,8 +79,8 @@ export class App {
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
 
-  private readonly routePath = signal(window.location.pathname);
-  protected readonly workspace = computed(() => /^\/(?:match-day\/|admin(?:\/|$))/.test(this.routePath()));
+  protected readonly routePath = signal(window.location.pathname);
+  protected readonly workspace = computed(() => /^\/(?:match-day\/invitation|admin(?:\/|$))/.test(this.routePath()));
   private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
 
   constructor() {
