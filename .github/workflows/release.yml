@@ -109,11 +109,6 @@ jobs:
           MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_STAGING_API_KEY || secrets.GOOGLE_MAPS_API_KEY }}
           STAGING_REVIEW_MEDIA_ROOT: ${{ vars.STAGING_REVIEW_MEDIA_ROOT }}
           STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
-          Email__Mode: StagingSmtp
-          Email__Password: ${{ secrets.SMTP_PASSWORD_STAGING }}
-          MailKeys__Current: ${{ secrets.MAIL_PROOF_KEY_STAGING }}
-          MailKeys__Previous: ${{ secrets.MAIL_PREVIOUS_KEY_STAGING }}
-          Notifications__TriggerKey: ${{ secrets.NOTIFICATION_TRIGGER_KEY_STAGING }}
         run: python -B -u scripts/release/resume_account_nav1.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

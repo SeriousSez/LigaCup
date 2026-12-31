@@ -122,31 +122,34 @@ def originals(binding, plan):
     return previous
 
 
-def sealed_mail(env, tree, current, previous):
+def sealed_mail(env, tree, current, previous, prior_release):
+    # Keep the protected configuration on the runner. Authenticate the existing
+    # envelope, rebinding only an exact predecessor to the new release identity.
     path = tree / "api" / MAIL
-    secret = {k: v for k, v in env.items() if v and k.startswith(("Email__", "MailKeys__", "Notifications__"))
-              or k in {"JWT_KEY", "PATH", "HOME", "DOTNET_ROOT"}}
-    subprocess.run(["dotnet", str(tree / "db/LigaCup.ReleaseDb.dll"), "seal-staging-mail", RELEASE,
-                    str(path)], env=secret, check=True, capture_output=True)
-    if sha(current) != previous:
-        # Only accept an existing candidate-bound envelope with the same protected settings.
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            (root / "current").write_bytes(current)
-            shutil.copyfile("LigaCup.Infrastructure/Configuration/StagingMailSettings.cs", root / "Settings.cs")
-            (root / "check.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
-                '<TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings>'
-                '<Nullable>enable</Nullable><OutputType>Exe</OutputType></PropertyGroup></Project>')
-            (root / "Program.cs").write_text("""
+    secret = {k: v for k, v in env.items() if k in {"JWT_KEY", "PATH", "HOME", "DOTNET_ROOT"}}
+    source = prior_release if sha(current) == previous else RELEASE
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / "current").write_bytes(current)
+        shutil.copyfile("LigaCup.Infrastructure/Configuration/StagingMailSettings.cs", root / "Settings.cs")
+        (root / "check.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
+            '<TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings>'
+            '<Nullable>enable</Nullable><OutputType>Exe</OutputType></PropertyGroup></Project>')
+        (root / "Program.cs").write_text("""
 using LigaCup.Infrastructure.Configuration;
 using System.Text.Json;
-string Read(string file) => JsonSerializer.Serialize(StagingMailSettings.Open(
-    File.ReadAllBytes(file), Environment.GetEnvironmentVariable("JWT_KEY")!, args[1]));
-return Read("current") == Read(args[0]) ? 0 : 1;
+var key = Environment.GetEnvironmentVariable("JWT_KEY")!;
+var current = File.ReadAllBytes("current");
+var settings = StagingMailSettings.Open(current, key, args[1]);
+if (settings.Mode != "StagingSmtp" || settings.ExternalOnly) return 1;
+var result = args[1] == args[2] ? current : settings.Seal(key, args[2]);
+var check = StagingMailSettings.Open(result, key, args[2]);
+if (JsonSerializer.Serialize(check) != JsonSerializer.Serialize(settings)) return 1;
+File.WriteAllBytes(args[0], result);
+return 0;
 """)
-            subprocess.run(["dotnet", "run", "--", str(path.resolve()), RELEASE], cwd=temp,
-                           env=secret, check=True, capture_output=True)
-        path.write_bytes(current)
+        subprocess.run(["dotnet", "run", "--", str(path.resolve()), source, RELEASE], cwd=temp,
+                       env=secret, check=True, capture_output=True)
 
 
 def admissible(part, name, actual, previous, desired, retained):
@@ -228,12 +231,13 @@ def resume(env, tree):
         prior = installed.decode(dirs["web"].read(RECEIPT), env)
         require(prior["components"] == plan["previous"] and prior["retained"] == plan["retained"]
                 and prior["history"] == rr.HISTORY, "Signed predecessor changed")
-        require(dirs["api"].kind("appsettings.Staging.json") is None, "Unexpected configuration")
+        require(dirs["api"].entry(dirs["api"].root, "appsettings.Staging.json") is None, "Unexpected configuration")
         maintenance.probe(TARGET, gate, RELEASE)
-        rollout.stop(dirs["api"], TARGET, MARKER)
+        code, body, _ = deploy.get(TARGET.api, "/api/ready")
+        require(code == 503 and MARKER in body, "Unexpected API maintenance response")
         proof = frozen_receipt(dirs, env, plan, manifest, tree)
         current_mail = dirs["api"].read(MAIL)
-        sealed_mail(env, tree, current_mail, old["api"][MAIL])
+        sealed_mail(env, tree, current_mail, old["api"][MAIL], plan["previous"]["api"]["release"])
         records, desired = {}, {}
         for p in PARTS:
             config = dirs[p].read("web.config")
