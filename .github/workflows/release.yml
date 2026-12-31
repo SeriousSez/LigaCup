@@ -7,7 +7,7 @@ on:
         required: true
         type: choice
         default: prepare
-        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, registration-maintenance, mail-headers-staging]
+        options: [prepare, inspect-staging, inventory-staging, mark-staging, staging, registration-maintenance, mail-headers-staging, resume-account-nav1]
       mail_ids:
         description: Up to three staging submission review IDs, separated by commas
         type: string
@@ -47,6 +47,81 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  resume-account-nav1:
+    name: Verify and finish frozen staging run 53023357055
+    if: >-
+      github.repository == 'SeriousSez/LigaCup' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/feature/ligacup-2.0' && inputs.target == 'resume-account-nav1' &&
+      inputs.installed_release == '1254b29b7050445572a4f75e7b989bacffbf7453-53023357055-1' &&
+      github.run_attempt == '1' && vars.STAGING_ENABLED == 'true' && vars.PRODUCTION_ENABLED == 'false'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require both the original package pin and the exact recovery control
+        env:
+          PACKAGE: ${{ vars.APPROVED_STAGING_COMMIT }}
+          RESUME_BINDING: ${{ vars.STAGING_RESUME_53023357055 }}
+        run: |
+          test "$PACKAGE" = "1254b29b7050445572a4f75e7b989bacffbf7453"
+          python -c "import json,os,sys; sys.exit(json.loads(os.environ['RESUME_BINDING'])['control'] != os.environ['GITHUB_SHA'])"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53023357055
+          artifact-ids: '18354834357'
+          merge-multiple: true
+          path: candidate
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53023357055
+          artifact-ids: '18355298133,18356576478'
+          merge-multiple: true
+          path: incident
+      - name: Reconcile staging under its original lock without applying migrations
+        env:
+          STAGING_ENABLED: ${{ vars.STAGING_ENABLED }}
+          PRODUCTION_ENABLED: ${{ vars.PRODUCTION_ENABLED }}
+          REQUESTED: ${{ inputs.installed_release }}
+          RESUME_BINDING: ${{ vars.STAGING_RESUME_53023357055 }}
+          APPROVED_STAGING_COMMIT: ${{ vars.APPROVED_STAGING_COMMIT }}
+          APPROVED_MIGRATION: ${{ vars.APPROVED_MIGRATION }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          CONFIRMED_FTP_HOST: ${{ vars.CONFIRMED_FTP_HOST }}
+          AGE_RECIPIENT: ${{ vars.RECOVERY_AGE_RECIPIENT }}
+          DB_CONNECTION: ${{ secrets.__MYSQL_CONNECTION_STRING__STAGING__ }}
+          JWT_KEY: ${{ secrets.JWT_KEY_STAGING }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME_STAGING }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL_STAGING }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD_STAGING }}
+          MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_STAGING_API_KEY || secrets.GOOGLE_MAPS_API_KEY }}
+          STAGING_REVIEW_MEDIA_ROOT: ${{ vars.STAGING_REVIEW_MEDIA_ROOT }}
+          STAGING_GATE_KEY: ${{ secrets.STAGING_GATE_KEY }}
+          Email__Mode: StagingSmtp
+          Email__Password: ${{ secrets.SMTP_PASSWORD_STAGING }}
+          MailKeys__Current: ${{ secrets.MAIL_PROOF_KEY_STAGING }}
+          MailKeys__Previous: ${{ secrets.MAIL_PREVIOUS_KEY_STAGING }}
+          Notifications__TriggerKey: ${{ secrets.NOTIFICATION_TRIGGER_KEY_STAGING }}
+        run: python -B -u scripts/release/resume_account_nav1.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-staging-resume-${{ github.run_id }}
+          path: verified.json
+          if-no-files-found: error
+          retention-days: 90
+
   mail-headers-staging:
     if: >-
       github.repository == 'SeriousSez/LigaCup' && github.event_name == 'workflow_dispatch' &&
