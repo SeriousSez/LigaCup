@@ -207,6 +207,8 @@ internal static class ManagedTeams
                     .Select(t => t.Slug).FirstOrDefault(),
                 competition = db.PublishedTournaments.Where(t => t.Teams.Any(team => team.Id == e.SportingTeamId))
                     .Select(t => t.Slug).FirstOrDefault() }).ToListAsync(ct);
+        var positions = await db.RegisteredTeams.WaitingPositions(rows.Where(r => r.entry.Allocation == AllocationStatus.Waiting)
+            .Select(r => (r.entry.Id, r.entry.OfferingId)), ct);
         return Results.Ok(rows.Select(r =>
         {
             var e = r.entry;
@@ -217,6 +219,7 @@ internal static class ManagedTeams
             return new { e.Id, e.ManagedTeamId, e.Name, e.Category, e.Currency, feeMinor = e.CurrentFeeMinor, paymentEnabled = r.paymentEnabled && payments.ContainsKey(e.Id), payment = payments.GetValueOrDefault(e.Id),
                 e.CurrentPlayers, status, e.ExpiresUtc, r.Reference, r.CreatedUtc, info.Title, info.TournamentDateUtc, info.EndsUtc,
                 r.TournamentId, r.slug, r.competition, r.schedule,
+                waitingPosition = positions.TryGetValue(e.Id, out var position) ? position : (int?)null,
                 canCancel = allowed && e.SportingTeamId == null && status is AllocationStatus.Submitted or AllocationStatus.Waiting or AllocationStatus.Accepted,
                 canDecide = allowed && launch.OffersEnabled && r.slug != null && status == AllocationStatus.Offered };
         }));

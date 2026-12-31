@@ -53,7 +53,7 @@ export class AccountMenu {
       if (role) return this.t().organization[role];
       if (this.auth.isAdmin() && !this.auth.organizations().length)
         return this.da() ? 'Platformadministrator' : 'Platform administrator';
-    } else if (this.auth.helperOnly() && !this.auth.canAdminister()) {
+    } else if (this.auth.assigned() && (path === '/match-day/matches' || !this.auth.participant() && !this.auth.canAdminister())) {
       return this.da() ? 'Stævnehjælper' : 'Tournament helper';
     } else if (this.auth.participant() && (path === '/account' || !this.auth.canAdminister())) {
       return this.da() ? 'Deltager' : 'Participant';

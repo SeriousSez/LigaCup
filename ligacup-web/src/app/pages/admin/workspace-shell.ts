@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { Confirmation } from '../../shared/confirmation';
 import { FormsModule } from '@angular/forms';
 import { SelectField } from '../../shared/select-field';
-import { Component, ElementRef, HostListener, ViewEncapsulation, computed, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewEncapsulation, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +17,7 @@ import { filter } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faChevronDown, faArrowUpRightFromSquare, faCircleInfo, faLayerGroup, faLocationDot, faClipboardList, faAddressBook, faSliders, faTableCells, faStopwatch, faEye, faGlobe, faBars, faBuilding, faCalendarDays, faChartSimple, faGear, faUsers, faUserShield, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { AuthService } from '../../core/auth.service';
+import { defaultDestination, loginDestination } from '../../core/login-destination';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
@@ -114,6 +115,12 @@ export class WorkspaceShell {
   protected readonly icons = { inbox:faInbox, expand:faChevronDown, external:faArrowUpRightFromSquare, menu: faBars, close: faXmark, overview: faChartSimple, cups: faCalendarDays, users: faUsers, members: faAddressBook, settings: faGear, org: faBuilding, accounts: faUserShield };
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
   constructor() {
+    // Context refreshes can revoke the last grant while the parent route is still mounted.
+    effect(() => {
+      if (this.auth.isLoggedIn() && !this.auth.contextFailed() && !this.auth.canAdminister()) {
+        void this.router.navigateByUrl(defaultDestination(this.auth.destinations()), {replaceUrl:true});
+      }
+    });
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       if (this.drawer()?.nativeElement.open) { this.drawer()!.nativeElement.close(); document.getElementById('content')?.focus(); }
       this.foldedHere.set(null);
@@ -182,10 +189,16 @@ export class WorkspaceShell {
     return ['/admin/org/tournaments', '/admin/tournaments/', '/admin/org/create'].some(path => this.router.url.startsWith(path));
   }
   protected async switchOrganization(id: number, select: SelectField<number>): Promise<void> {
+    const current = this.router.parseUrl(this.router.url);
+    const requested = !this.auth.organization() && current.root.children['primary']?.segments.length === 1
+      ? current.queryParamMap.get('returnUrl') : null;
     select.writeValue(this.auth.organization()?.id ?? null);
     this.drawer()!.nativeElement.close();
     if (this.router.url !== '/admin' && !await this.router.navigateByUrl('/admin')) return;
     this.auth.selectOrganization(id);
     select.writeValue(this.auth.organization()?.id ?? null);
+    if (requested?.startsWith('/admin/') && this.auth.organization()?.id === id) {
+      await this.router.navigateByUrl(loginDestination(requested, this.auth.destinations()));
+    }
   }
 }

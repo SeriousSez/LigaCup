@@ -35,21 +35,31 @@ function setup() {
   return { injector, auth: injector.get(AuthService), organizations, writes };
 }
 
-test('membership context selects a sole organization, requires a choice for multiple and clears a revoked selection', async () => {
+test('editing scope takes precedence over a viewer selection and is cleared on revocation', async () => {
   const x = setup();
   await x.auth.loadOrganizations();
   assert.equal(x.auth.organization()?.id, 8);
   assert.equal(x.auth.canEdit(), false);
+  assert.equal(x.auth.canAdminister(), false);
+  x.auth.selectOrganization(8);
   x.organizations.push({ id: 9, name: 'Club', role: 'TournamentManager', revision: 'o2' });
   await x.auth.loadOrganizations();
+  assert.equal(x.auth.organization()?.id,9);
+  x.organizations.push({ id: 10, name: 'Site', role: 'Owner', revision: 'o3' });
+  await x.auth.loadOrganizations();
   assert.equal(x.auth.organization(), null);
+  Object.assign(x.organizations[2],{isWebsite:true});
+  await x.auth.loadOrganizations();
+  assert.equal(x.auth.organization()?.id,10);
   x.auth.selectOrganization(9);
   await x.auth.loadOrganizations();
   assert.equal(x.auth.organization()?.name, 'Club');
   assert.equal(x.auth.canEdit(), true);
   x.organizations.pop();
+  x.organizations.pop();
   await x.auth.loadOrganizations();
   assert.equal(x.auth.organization()?.role, 'Viewer');
+  assert.equal(x.auth.canAdminister(), false);
 });
 
 test('administration guard checks current editing permissions and tournament scope', async () => {

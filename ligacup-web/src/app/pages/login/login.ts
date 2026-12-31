@@ -4,7 +4,7 @@ import { Accounts } from '../../core/accounts';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PasswordControl, PasswordInput } from '../../shared/password-input';
 import { AuthService } from '../../core/auth.service';
-import { loginDestination } from '../../core/login-destination';
+import { loginDestination, safeReturnUrl } from '../../core/login-destination';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
@@ -47,8 +47,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
         <button class="outlined" (click)="accounts.retry()">{{t().brand.retry}}</button>
       }
       @if(accounts.enabled()){
-        <div class="spread"><a routerLink="/account/forgot">{{accounts.da()?'Glemt adgangskode?':'Forgot your password?'}}</a>
-          <a routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a></div>
+        <div class="spread"><a routerLink="/account/forgot" [queryParams]="continuation">{{accounts.da()?'Glemt adgangskode?':'Forgot your password?'}}</a>
+          <a routerLink="/signup" [queryParams]="continuation">{{accounts.da()?'Opret konto':'Create account'}}</a></div>
       }</div>
     </section>
   `,
@@ -89,6 +89,7 @@ export class Login {
     protected readonly auth = inject(AuthService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
+    protected get continuation() { return {returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'))}; }
 
     protected readonly t = inject(I18nService).t;
     protected username = '';
@@ -116,10 +117,10 @@ export class Login {
     async finish() {
         this.busy.set(true);
         try {
-            if (!await this.auth.loadOrganizations()) return;
-            const requested = this.route.snapshot.queryParamMap.get('returnUrl');
-            await this.auth.loadDuties();
-            await this.router.navigateByUrl(loginDestination(requested, this.auth.canAdminister(), this.auth.helperOnly()));
+            const [loaded] = await Promise.all([this.auth.loadOrganizations(), this.auth.loadDuties()]);
+            if (!loaded || !this.auth.isLoggedIn()) return;
+            await this.router.navigateByUrl(loginDestination(this.continuation.returnUrl ?? null, this.auth.destinations()),
+                {replaceUrl:true});
         } finally { this.busy.set(false); }
     }
 }

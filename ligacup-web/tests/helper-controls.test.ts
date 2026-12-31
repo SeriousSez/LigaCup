@@ -31,12 +31,12 @@ async function setup(t:TestContext) {
   const match={id:7,home:'Æbleby',away:'Fjord',homeScore:1,awayScore:0,revision:'a',status:'Live',
     stage:'Group',clock:{period:1,elapsedSeconds:7499,isRunning:true}};
   const data={matches:[match],id:1};
-  const cups=[{id:1}];
+  const cups=[{id:1,assigned:true}];
   const writes:{body:unknown;key:string;response:Subject<{revision:string}>}[]=[];
   let failRead=false;
   const http={
     get:(url:string):Observable<unknown>=>failRead?throwError(()=>new HttpErrorResponse({status:503}))
-      :of(structuredClone(url.endsWith('/1')?data:{cups})),
+      :of(structuredClone(url.endsWith('/1')?data:{cups,participant:false})),
     post:(_:string,body:unknown,options:{headers:Record<string,string>})=>{
       const response=new Subject<{revision:string}>();
       writes.push({body,key:options.headers['Idempotency-Key'],response});
@@ -47,7 +47,7 @@ async function setup(t:TestContext) {
     {provide:HttpClient,useValue:http},
     {provide:Router,useValue:{navigate(){}}},
     {provide:ActivatedRoute,useValue:{queryParamMap:params,snapshot:{queryParamMap:route}}},
-    {provide:AuthService,useValue:{user:()=>({username:'fixture'}),matchDay:signal(true)}},
+    {provide:AuthService,useValue:{user:()=>({username:'fixture'}),setDuties:()=>{}}},
     {provide:I18nService,useValue:{language}},
     {provide:LiveService,useValue:{state,watch:async()=>{}}}
   ]});

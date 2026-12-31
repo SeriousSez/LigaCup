@@ -474,6 +474,39 @@ public partial class RegistrationTests
     }
 
     [Fact]
+    public async Task TeamManagerCanEditSharedTeamWithoutOrganizationOrPaymentAuthority()
+    {
+        var mail = new Capture();
+        using var f = new Phase1ApiFactory { AccountCapture = mail };
+        await Seed(f);
+        using var player = f.CreateClient();
+        using var manager = f.CreateClient();
+        await Join(player, mail);
+        await Join(manager, mail, "manager@example.test");
+        var team = (int)(await player.GetFromJsonAsync<JsonArray>(Account + "/teams"))![0]!["id"]!;
+        (await Linked(player, team, 92, await Quote(player, 92), Guid.NewGuid())).EnsureSuccessStatusCode();
+        await f.InDb(async db =>
+        {
+            db.TeamMemberships.Add(new() { User = await db.Users.SingleAsync(u => u.EmailKey == "manager@example.test"),
+                ManagedTeamId = team, Role = TeamRole.Manager, JoinedUtc = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        (await manager.PutAsJsonAsync(Account + "/teams/" + team, Profile with { Version = 1, Name = "Updated" })).EnsureSuccessStatusCode();
+        var entry = Assert.Single((await manager.GetFromJsonAsync<JsonArray>(Account + "/entries"))!)!;
+        Assert.False((bool)entry["paymentEnabled"]!);
+        Assert.Null(entry["payment"]);
+        foreach (var actor in new[] { player, manager })
+        {
+            actor.DefaultRequestHeaders.Add("X-Organization-Id", "1");
+            Assert.Empty((await actor.GetFromJsonAsync<JsonArray>(Organization + "/context"))!);
+            foreach (var path in new[] { "/api/admin/tournaments", Organization + "/members", "/api/admin/users", "/api/match-day/10" })
+                Assert.Equal(HttpStatusCode.Forbidden, (await actor.GetAsync(path)).StatusCode);
+            foreach (var path in new[] { DirectorySearch, CreateEvent, Organization + "/staff", "/api/admin/tournaments" })
+                Assert.Equal(HttpStatusCode.Forbidden, (await actor.PostAsJsonAsync(path, new { role = "Owner" })).StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task MatchingGuestContactDoesNotClaimHistoryAndParticipantCanAcceptThenCancel()
     {
         var mail=new Capture();
@@ -494,8 +527,20 @@ public partial class RegistrationTests
         Assert.Empty((await waiting.Content.ReadFromJsonAsync<JsonObject>())!["totals"]!.AsArray());
         var row=Assert.Single((await c.GetFromJsonAsync<JsonArray>(Account+"/entries"))!)!;
         Assert.Equal("Waiting",(string?)row["status"]);
+        Assert.Equal(1, (int)row["waitingPosition"]!);
         Assert.Equal(2500,(int)row["feeMinor"]!);
+        using var next = f.CreateClient();
+        await Join(next, mail, "next@example.test");
+        var team = (int)(await next.GetFromJsonAsync<JsonArray>(Account + "/teams"))![0]!["id"]!;
+        (await Linked(next,team,91,await Quote(next,91),Guid.NewGuid())).EnsureSuccessStatusCode();
+        async Task<JsonNode> OnlyEntry(HttpClient actor) =>
+            Assert.Single((await actor.GetFromJsonAsync<JsonArray>(Account + "/entries"))!)!;
+        var second = await OnlyEntry(next);
+        Assert.Equal(2, (int)second["waitingPosition"]!);
+        Assert.NotEqual((string?)row["reference"], (string?)second["reference"]);
         (await org.PostAsync(Admin+"/"+reference+"/cancel",null)).EnsureSuccessStatusCode();
+        Assert.Null((await OnlyEntry(c))["waitingPosition"]);
+        Assert.Equal(1, (int)(await OnlyEntry(next))["waitingPosition"]!);
         string url=Account+"/entries/"+(int)row["id"]!;
         (await c.PostAsJsonAsync(url,new {action="accept",expected="Offered"})).EnsureSuccessStatusCode();
         (await c.PostAsJsonAsync(url,new {action="cancel",expected="Accepted"})).EnsureSuccessStatusCode();

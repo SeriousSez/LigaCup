@@ -19,9 +19,9 @@ export function authorized(guide: Guide, user: GuideAccess): boolean {
     case 'invitation': return user.invitation;
     case 'helper': return user.helper;
     case 'participant': return user.participant;
-    case 'member': return !!user.role;
     case 'create': return user.create === true;
     case 'website': return user.website === true;
+    case 'member':
     case 'edit': return ['Owner', 'Administrator', 'TournamentManager'].includes(user.role ?? '');
     case 'owner': return user.role === 'Owner' && (guide.id !== 'enquiries' || user.enquiries);
     case 'platform': return user.platform;
@@ -58,8 +58,8 @@ export function recommended(guide: Guide, path: string, view: string, event?: st
     case 'discover': return path === '/' || path === destinations.directory;
     case 'create': return [destinations.admin, destinations.cups, destinations.create].some(p => p === path) ||
       /^\/admin\/org\/plan\/[^/]+$/.test(path);
-    case 'my-entries': return path === '/account' && ['registrations','tournaments'].includes(view);
-    case 'account': return path === '/account' && !['registrations','tournaments'].includes(view);
+    case 'my-entries': return path === '/account' && ['registrations','tournaments','payments'].includes(view);
+    case 'account': return path === '/account' && !['registrations','tournaments','payments'].includes(view);
     case 'overview': return !view || view === 'overview';
     case 'knockout': return ['tables','bracket'].includes(view);
     case 'fixtures': return ['fixtures','pitches'].includes(view);

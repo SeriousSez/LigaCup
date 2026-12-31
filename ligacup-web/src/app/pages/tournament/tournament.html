@@ -9,10 +9,10 @@
     @let cup = data.tournament;
     @let sports = all().length > 0 || event.resultsOnly || pitches().length > 0;
     @if (privatePreview) {
-      <aside class="card"><strong>{{ t().commercial.preview }}</strong> ·
-        <a [routerLink]="auth.canEdit()?['/admin/org/plan',cup.slug]:['/admin/org/tournaments']">
-          {{ auth.canEdit()?t().workspace.workspace:t().workspace.tournaments }}
-        </a>
+      <aside class="card"><strong>{{ t().commercial.preview }}</strong>
+        @if (auth.canEdit()) {
+          · <a [routerLink]="['/admin/org/plan',cup.slug]">{{ t().workspace.workspace }}</a>
+        }
       </aside>
     }
     <div class="top spread" data-guide-target="public-page">

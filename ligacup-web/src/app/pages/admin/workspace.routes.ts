@@ -2,15 +2,15 @@ import { inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { adminGuard, administratorGuard, tournamentAdminGuard } from '../../core/admin.guard';
+import { adminGuard, administratorGuard, organizationPicker, tournamentAdminGuard } from '../../core/admin.guard';
 import { unsavedChangesGuard } from '../../core/unsaved-changes.guard';
 import type { Strings } from '../../core/i18n/strings';
 
-const membership = (allowed: (auth: AuthService) => boolean): CanActivateFn => async () => {
+const membership = (allowed: (auth: AuthService) => boolean): CanActivateFn => async (_, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   await auth.loadOrganizations();
-  return allowed(auth) || router.createUrlTree(['/admin']);
+  return allowed(auth) || organizationPicker(auth, router, state.url);
 };
 const tournamentSection: CanActivateFn = async () => {
   const auth = inject(AuthService);

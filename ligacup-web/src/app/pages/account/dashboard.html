@@ -6,7 +6,7 @@
     <nav data-guide-target="account" [attr.data-verified]="!!user.verifiedUtc" [attr.aria-label]="da()?'Min konto':'My account'">
       <div class="identity"><b>{{name()}}</b><small>{{da()?'Min konto':'My account'}}</small></div>
       @for(tab of tabs();track $index){
-        <button [attr.data-guide-target]="guideTabs[$index]" [disabled]="busy() || (!user.verifiedUtc && $index!==4)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">
+        <button [attr.data-guide-target]="guideTabs[$index]" [disabled]="busy() || (!user.verifiedUtc && $index!==settingsPanel)" [attr.aria-current]="panel()===$index?'page':null" (click)="show($index)">
           <fa-icon aria-hidden="true" [icon]="icons[$index]"/>{{tab}}</button>
       }
     </nav>
@@ -23,7 +23,7 @@
         @case(0){
           <div class="numbers">
             @for(metric of [upcoming(),pending(),waiting()];track $index){
-              <button class="card" (click)="show($index===0?3:2)"><b>{{$index===0?eventCount():metric.length}}</b>
+              <button class="card" (click)="$index===0?show(3):show(2,$index===1?'Submitted':'Waiting')"><b>{{$index===0?eventCount():metric.length}}</b>
                 {{(da()?['Kommende stævner','Afventer bekræftelse','På venteliste']:['Upcoming events','Pending confirmation','On waiting list'])[$index]}}</button>
             }
           </div>
@@ -79,7 +79,7 @@
           }
         }
         @case(2){
-          @if(filter()){<button class="outlined" (click)="show(2)">{{da()?'Vis alle hold':'Show all teams'}}</button>}
+          @if(filter()){<button class="outlined" (click)="show(2)">{{da()?'Vis alle tilmeldinger':'Show all registrations'}}</button>}
           <ng-container *ngTemplateOutlet="rows;context:{$implicit:filtered()}"/>
         }
         @case(3){
@@ -87,6 +87,13 @@
           <h2>{{da()?'Tidligere':'Past'}}</h2><ng-container *ngTemplateOutlet="rows;context:{$implicit:previous()}"/>
         }
         @case(4){
+          @if(payments().length){
+            <ng-container *ngTemplateOutlet="rows;context:{$implicit:payments()}"/>
+          }@else{
+            <p class="card muted">{{da()?'Her finder du betalinger og kvitteringer for tilmeldinger, du selv har sendt.':'Payments and receipts for registrations you submit will appear here.'}}</p>
+          }
+        }
+        @case(5){
           <div class="card stack">
             <div class="spread"><h2>{{user.email || name()}}</h2>
               <strong>{{user.verifiedUtc?(da()?'Bekræftet':'Verified'):(da()?'Ikke bekræftet':'Unverified')}}</strong></div>
@@ -134,7 +141,10 @@
       @if(e.status==='Offered' && e.expiresUtc){
         <strong class="deadline">{{cap().expiry}} {{e.expiresUtc|date:'mediumDate':undefined:a.i.locale()}} · {{e.expiresUtc|date:'shortTime':undefined:a.i.locale()}}</strong>
       }
-      @if(panel()===2 || e.canDecide){
+      @if(e.status==='Waiting' && e.waitingPosition){
+        <strong class="deadline">{{da()?'Plads på ventelisten':'Waiting list position'}} · {{e.waitingPosition}}</strong>
+      }
+      @if(panel()===2 || panel()===4 || e.canDecide){
         <small>{{e.reference}} · {{da()?'Tilmeldt':'Registered'}} {{e.createdUtc|date:'mediumDate':undefined:a.i.locale()}}</small>
         @let conditional = e.status==='Waiting' || e.status==='Offered';
         @if(e.payment;as p){
@@ -146,7 +156,8 @@
             @if(e.paymentEnabled && p.canPay){
               <a class="action primary" [routerLink]="['/checkout',e.reference]">{{p.state==='Pending'?(da()?'Fortsæt betaling':'Continue payment'):(da()?'Gå til betaling':'Go to checkout')}}</a>
             } @else if(e.paymentEnabled && p.state!=='Free'){
-              <a [routerLink]="['/checkout',e.reference]">{{da()?'Se betaling':'Payment details'}}</a>
+              <a [routerLink]="['/checkout',e.reference]">{{p.capturedMinor || p.refundedMinor
+                ? (da()?'Se betaling og kvittering':'View payment and receipt') : (da()?'Se betaling':'Payment details')}}</a>
             }
           </div>
           @if(p.state==='ReconciliationRequired' || p.state==='Pending'){

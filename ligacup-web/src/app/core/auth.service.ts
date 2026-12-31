@@ -26,8 +26,15 @@ export interface OrganizationContext {
     revision: string;
 }
 
+// Mirrors OrganizationRole.CanEdit. A team Owner/Manager and a read-only
+// organization Viewer have no administration responsibilities.
+export function administrativeRole(role?: OrganizationRole): boolean {
+    return role === 'Owner' || role === 'Administrator' || role === 'TournamentManager';
+}
+
 export function selectOrganization(choices: OrganizationContext[], preferred: number): OrganizationContext | null {
-    return choices.find(o => o.id === preferred) ?? (choices.length === 1 ? choices[0] : null);
+    return choices.find(o => o.id === preferred) ?? choices.find(o => o.isWebsite) ??
+        (choices.length === 1 ? choices[0] : null);
 }
 
 const STORAGE_KEY = 'ligacup.auth';
@@ -78,20 +85,34 @@ export class AuthService {
     readonly isLoggedIn = computed(() => this.session() !== null);
     readonly isAdmin = computed(() => this.session()?.role === 'Admin');
     readonly expired = signal(false);
-    readonly canAdminister = computed(() => this.isAdmin() || this.organizations().length > 0);
-    readonly matchDay = signal(false);
-    readonly participant = signal(false);
-    readonly helperOnly = signal(false);
+    readonly canAdminister = computed(() => !this.contextFailed() &&
+        (this.isAdmin() || this.organizations().some(o => administrativeRole(o.role))));
+    private readonly duties = signal({matches:false, participant:false, assigned:false});
+    readonly matchDay = computed(() => this.duties().matches);
+    readonly participant = computed(() => this.duties().participant);
+    readonly assigned = computed(() => this.duties().assigned);
+    readonly destinations = computed(() => ({
+        administration: this.canAdminister(),
+        // An existing grant elsewhere can still open its scoped workspace explicitly.
+        internal: this.isAdmin() || this.organizations().some(o => o.isWebsite && administrativeRole(o.role)),
+        preview: !this.contextFailed() && !!this.organization(),
+        assigned: this.assigned(),
+        matches: this.matchDay(),
+    }));
+    private dutyRequest = 0;
+    setDuties(data: {cups: {assigned:boolean}[]; participant:boolean}) {
+        this.dutyRequest++;
+        this.duties.set({matches:data.cups.length > 0, participant:data.participant, assigned:data.cups.some(c => c.assigned)});
+    }
     async loadDuties() {
         const name = this.user()?.username;
         if (!name) return false;
+        const request = ++this.dutyRequest;
         try {
             const data = await firstValueFrom(this.http.get<{cups:{assigned:boolean}[],participant:boolean}>(
                 environment.apiBaseUrl+'/api/match-day'));
-            if (name !== this.user()?.username) return false;
-            this.matchDay.set(data.cups.length > 0);
-            this.participant.set(data.participant);
-            this.helperOnly.set(!data.participant && data.cups.some(c=>c.assigned));
+            if (request !== this.dutyRequest || name !== this.user()?.username) return false;
+            this.setDuties(data);
             return true;
         } catch { /* Keep navigation during a brief outage, but withhold private guides. */ return false; }
     }
@@ -103,7 +124,7 @@ export class AuthService {
     readonly canViewWebsiteUsers = computed(() => !this.contextFailed() &&
         (this.organization()?.canViewWebsiteUsers === true ||
             this.isAdmin() && (!this.organization() || this.organization()?.isWebsite === true)));
-    readonly canEdit = computed(() => !!this.organization() && this.organization()?.role !== 'Viewer');
+    readonly canEdit = computed(() => administrativeRole(this.organization()?.role));
     readonly canManageMembers = computed(() => ['Owner', 'Administrator'].includes(this.organization()?.role ?? ''));
 
     private contextRequest = 0;
@@ -113,8 +134,11 @@ export class AuthService {
         const account = this.user()?.username;
         if (!account) return false;
         try {
-            const choices = await firstValueFrom(this.http.get<OrganizationContext[]>(`${environment.apiBaseUrl}/api/admin/organization/context`));
+            const memberships = await firstValueFrom(this.http.get<OrganizationContext[]>(`${environment.apiBaseUrl}/api/admin/organization/context`));
             if (request !== this.contextRequest || account !== this.user()?.username) return false;
+            const editors = memberships.filter(o => administrativeRole(o.role));
+            // Preserve a scoped read-only preview when the account has no editing scope.
+            const choices = editors.length ? editors : memberships.filter(o => o.role === 'Viewer');
             this.contextFailed.set(false);
             this.organizations.set(choices);
             this.organization.set(selectOrganization(choices, Number(sessionStorage.getItem('ligacup.org.' + account))));
@@ -223,7 +247,7 @@ export class AuthService {
             this.contextRequest++;
             this.contextFailed.set(false);
             this.inFlightRefresh = null;
-            this.matchDay.set(false); this.helperOnly.set(false); this.participant.set(false);
+            this.setDuties({cups:[], participant:false});
             this.organization.set(null);
             this.organizations.set([]);
         }
@@ -237,8 +261,7 @@ export class AuthService {
         this.expired.set(expired);
         this.contextFailed.set(false);
         this.session.set(null);
-        this.matchDay.set(false); this.helperOnly.set(false);
-        this.participant.set(false);
+        this.setDuties({cups:[], participant:false});
         this.organization.set(null);
         this.organizations.set([]);
         localStorage.removeItem(STORAGE_KEY);

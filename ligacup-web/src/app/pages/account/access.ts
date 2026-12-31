@@ -7,6 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { classification, Accounts, newProfile, validEmail } from '../../core/accounts';
 import { validPassword } from '../../core/password-policy';
 import { AuthService } from '../../core/auth.service';
+import { safeReturnUrl } from '../../core/login-destination';
 import { countryName } from '../../core/countries';
 import { PasswordInput, PasswordControl } from '../../shared/password-input';
 import { WizardSteps } from '../../shared/wizard-steps';
@@ -23,7 +24,7 @@ export class Access {
   readonly auth=inject(AuthService);
   readonly da=this.a.da;
   readonly action=inject(ActivatedRoute).snapshot.data['action'] as 'signup'|'verify'|'forgot'|'reset'|'confirm-email';
-  readonly returnUrl=inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl');
+  readonly returnUrl=safeReturnUrl(inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl'));
   private token='';
   readonly invalidLink=signal(false);
   readonly signInFirst=signal(false);

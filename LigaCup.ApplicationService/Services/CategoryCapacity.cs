@@ -61,6 +61,25 @@ public static class CategoryCapacity
         entries.OrderBy(e => e.QueueTicket.HasValue).ThenBy(e => e.QueueTicket)
             .ThenBy(e => e.Registration.CreatedUtc).ThenBy(e => e.Id);
 
+    // Rank against the whole offering, but return positions only for the caller's visible entries.
+    public static async Task<Dictionary<int, int>> WaitingPositions(this IQueryable<RegisteredTeam> entries,
+        IEnumerable<(int Id, int? OfferingId)> visible, CancellationToken ct)
+    {
+        var waiting = visible.Where(e => e.OfferingId.HasValue).ToArray();
+        if (waiting.Length == 0) return [];
+        var ids = waiting.Select(e => e.Id).ToHashSet();
+        var categories = waiting.Select(e => e.OfferingId!.Value).Distinct().ToArray();
+        var queue = await entries.Where(e => e.OfferingId.HasValue && categories.Contains(e.OfferingId.Value)
+                && e.Allocation == AllocationStatus.Waiting &&
+                (e.Registration.Status == RegistrationStatus.Submitted || e.Registration.Status == RegistrationStatus.Accepted))
+            .QueueOrder().Select(e => new { e.Id, e.OfferingId }).ToArrayAsync(ct);
+        var positions = new Dictionary<int, int>();
+        foreach (var group in queue.GroupBy(e => e.OfferingId))
+            foreach (var (index, entry) in group.Index())
+                if (ids.Contains(entry.Id)) positions[entry.Id] = index + 1;
+        return positions;
+    }
+
     public static async Task<long> NextTicket(LigaCupContext db, CancellationToken ct) =>
         checked((await db.RegisteredTeams.MaxAsync(e => e.QueueTicket, ct) ?? 0) + 1);
 

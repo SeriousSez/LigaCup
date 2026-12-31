@@ -11,6 +11,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { LiveService } from '../../core/live.service';
 import { MatchEventType, MatchStage, MatchStatus } from '../../core/models';
 import { GuideButton } from '../../shared/guide-button';
+import { AccountMenu } from '../../shared/account-menu';
 import { LanguageButton } from '../../shared/language-button';
 
 interface Game {
@@ -20,7 +21,7 @@ interface Game {
   clock:{period:number; elapsedSeconds:number; isRunning:boolean};
   events:{id:number;home:boolean;type:MatchEventType;minute:number}[];
 }
-interface Cup {id:number; name:string; tournamentDateUtc:string|null;}
+interface Cup {id:number; name:string; tournamentDateUtc:string|null; assigned:boolean;}
 interface Sheet {
   id:number; name:string; category:string; periodDurationMinutes:number; periodCount:number;
   trackMatchClock:boolean; trackCards:boolean; allowTimeouts:boolean; matches:Game[]; pitches:string[]|null;
@@ -36,9 +37,9 @@ const empty:Position={cup:0,match:0,pitch:'',filter:0};
 const repeatGuardMs=450;
 
 @Component({
-  selector:'app-day', imports:[GuideButton,FormsModule,DatePipe,RouterLink,LanguageButton],providers:[LiveService],
+  selector:'app-day', imports:[AccountMenu,GuideButton,FormsModule,DatePipe,RouterLink,LanguageButton],providers:[LiveService],
   templateUrl:'./day.html', changeDetection: ChangeDetectionStrategy.Eager,
- styleUrl:'./day.scss'
+  styleUrl:'./day.scss'
 })
 export class Day {
   readonly i=inject(I18nService);
@@ -216,9 +217,9 @@ export class Day {
     const generation=++this.generation;
     try{
       if(choices || !this.cups().length){
-        const {cups}=await firstValueFrom(this.http.get<{cups:Cup[]}>(this.url).pipe(timeout(10000)));
+        const choices=await firstValueFrom(this.http.get<{cups:Cup[];participant:boolean}>(this.url).pipe(timeout(10000)));
         if(generation!==this.generation)return;
-        this.cups.set(cups);this.auth.matchDay.set(!!cups.length);
+        this.cups.set(choices.cups);this.auth.setDuties(choices);
       }
       let pos=this.pos();
       if(!this.cups().some(c=>c.id===pos.cup)){
@@ -250,7 +251,7 @@ export class Day {
       this.stale.set(true);this.clearFeedback();
       if(e instanceof HttpErrorResponse && [401,403,404].includes(e.status)){
         this.sheet.set(null);this.cups.set([]);this.changed('revoked');
-        if(e.status===401)void this.router.navigate(['/login'],{queryParams:{returnUrl:'/match-day/matches'}});
+        if(e.status===401)void this.router.navigate(['/login'],{queryParams:{returnUrl:this.router.url}});
       }
     }
   }

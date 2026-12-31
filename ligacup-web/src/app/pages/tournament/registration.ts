@@ -144,7 +144,11 @@ export class Registration {
   readonly accounts=inject(Accounts);
   private readonly auth=inject(AuthService);
   readonly identity=this.auth.user()?.username;
-  readonly returnUrl='/'+this.slug+'/registration'+(this.teams[0].offeringId>0?'?category='+this.teams[0].offeringId:'');
+  get returnUrl(){
+    const category=this.teams[0]?.offeringId;
+    return this.router.createUrlTree([], {relativeTo:this.route,queryParamsHandling:'merge',
+      queryParams:{category:category>0?category:null}}).toString();
+  }
   readonly mode=signal<'loading'|'guest'|'manual'|'unverified'|'managed'|'expired'|'unavailable'|'profileError'|'teamsError'>(
     this.manual?'manual':this.identity?'loading':this.auth.expired()?'expired':'guest');
   readonly managed=signal<ManagedTeam[]>([]);

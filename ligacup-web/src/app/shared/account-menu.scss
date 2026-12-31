@@ -1,4 +1,6 @@
 :host { display:flex; min-width:0; color:var(--forest); }
+:host(.compact) { background:var(--forest); border-radius:2rem; }
+:host(.compact) .account-name { display:none; }
 .avatar {
   display:grid; place-items:center; flex:none; width:2.1rem; height:2.1rem;
   background:var(--lime); color:var(--forest); border-radius:50%; font-size:.84rem; font-weight:800;

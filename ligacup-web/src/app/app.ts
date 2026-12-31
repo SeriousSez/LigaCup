@@ -39,7 +39,7 @@ import { AdminGuide } from './shared/admin-guide';
           <a [routerLink]="paths[i18n.language()].contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.contact }}</a>
           @if (!auth.isLoggedIn()) {
             <a class="action secondary login-link" routerLink="/login" [queryParams]="registrationReturn()" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
-            @if(accounts.enabled()){<a class="action primary" routerLink="/signup">{{accounts.da()?'Opret konto':'Create account'}}</a>}
+            @if(accounts.enabled()){<a class="action primary" routerLink="/signup" [queryParams]="registrationReturn()">{{accounts.da()?'Opret konto':'Create account'}}</a>}
           }
         </nav>
         @if (auth.isLoggedIn()) { <app-account-menu (click)="open.set(false)" /> }
@@ -84,7 +84,7 @@ export class App {
   private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
 
   constructor() {
-    if(this.auth.isLoggedIn() && !location.pathname.startsWith('/admin')) void this.auth.loadOrganizations();
+    if(this.auth.isLoggedIn() && !/^\/(admin|preview)(\/|$)/.test(location.pathname)) void this.auth.loadOrganizations();
     if(this.auth.isLoggedIn()) void this.auth.loadDuties();
     const metadata = inject(Meta);
     const publicPage = inject(PublicPage);

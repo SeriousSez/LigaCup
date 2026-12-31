@@ -3,6 +3,9 @@ main {max-width:38rem;margin:auto;padding:0 clamp(.65rem,3vw,1.25rem) 2rem;overf
 .invite {max-width:31rem}
 header,.top,footer,.event,.mark {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 header {min-height:3.75rem;border-bottom:1px solid var(--surface-line)}
+header:has(app-account-menu) {justify-content:flex-end;gap:.3rem}
+header:has(app-account-menu) .mark {margin-right:auto}
+@media(max-width:370px){header:has(app-account-menu) .mark span {display:none}}
 .mark {font:italic 900 1.42rem/.95 Arial,sans-serif;letter-spacing:-.08em;text-decoration:none}
 .mark i {color:var(--accent)}
 .mark small {display:block;margin-top:.22rem;font:700 .56rem/1 system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase}

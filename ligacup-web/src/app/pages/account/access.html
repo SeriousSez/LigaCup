@@ -15,7 +15,7 @@
             <div class="actions"><a class="action primary" routerLink="/account">{{da()?'Min konto':'My account'}}</a></div>
           }@else{
             <p>{{da()?'Log ind på den bekræftede konto i denne browser første gang.':'Use this browser the first time you sign in to the verified account.'}}</p>
-            <div class="actions"><a class="action primary" routerLink="/login" [queryParams]="{returnUrl:'/account'}">{{a.i.t().nav.signIn}}</a></div>
+            <div class="actions"><a class="action primary" routerLink="/login" [queryParams]="{returnUrl}">{{a.i.t().nav.signIn}}</a></div>
           }
         }@else if(invalidLink() || signInFirst()){
           @if(signInFirst()){
@@ -28,7 +28,7 @@
             @if(auth.isLoggedIn() && !signInFirst()){
               <a class="action primary" routerLink="/account" [queryParams]="{view:'settings'}">{{da()?'Kontoindstillinger':'Account settings'}}</a>
             }@else{
-              <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a>
+              <a class="action primary" routerLink="/login" [queryParams]="{returnUrl}">{{a.i.t().nav.signIn}}</a>
             }
           </div>
         }@else{
@@ -43,7 +43,7 @@
     <form class="stack" (ngSubmit)="submit()" novalidate>
       @if(done()){
         @if(action==='forgot'){
-          @if(!busy()){<app-account-mail [address]="person.email" purpose="Reset" [resent]="resent()" />}
+          @if(!busy()){<app-account-mail [address]="person.email" purpose="Reset" [resent]="resent()" [returnUrl]="returnUrl"/>}
           <button type="button" class="outlined" [disabled]="busy()" (click)="submit(true)">{{da()?'Send igen':'Resend'}}</button>
         }@else{
           <p role="status">{{action==='reset' ? (da()?'Din adgangskode er ændret. Log ind igen.':'Password updated. Sign in again.') :
@@ -56,7 +56,7 @@
             <app-person-fields [person]="person" [signup]="true"/>
             <app-new-password [values]="passwords"/>
             <div class="spread">
-              <a routerLink="/login">{{da()?'Har du en konto? Log ind':'Already have an account? Sign in'}}</a>
+              <a routerLink="/login" [queryParams]="{returnUrl}">{{da()?'Har du en konto? Log ind':'Already have an account? Sign in'}}</a>
               <button class="primary">{{da()?'Næste':'Next'}} →</button>
             </div>
           }
@@ -73,10 +73,10 @@
                 @if(team.squadSize){<p>{{team.squadSize}} {{da()?'spillere':'players'}}</p>}</div>
           }
           @case(4){
-            @if(!busy()){<app-account-mail [address]="person.email" purpose="Verify" [resent]="resent()"/>}
+            @if(!busy()){<app-account-mail [address]="person.email" purpose="Verify" [resent]="resent()" [returnUrl]="returnUrl"/>}
             <p>{{da()?'Bekræft din e-mail for at få adgang til dine hold og tilmeldinger. Har du allerede en konto, kan du logge ind.':'Verify your email to access teams and registrations. If you already have an account, sign in.'}}</p>
             <div class="actions"><button type="button" class="outlined" [disabled]="busy()" (click)="submit(true)">{{da()?'Send igen':'Resend'}}</button>
-            <a class="action primary" routerLink="/login">{{a.i.t().nav.signIn}}</a></div>
+            <a class="action primary" routerLink="/login" [queryParams]="{returnUrl}">{{a.i.t().nav.signIn}}</a></div>
           }
         }
         @if(step()===2 || step()===3){
@@ -93,7 +93,7 @@
           <app-password-input><input id="proof" appPassword type="password" name="proof" autocomplete="current-password" [(ngModel)]="passwords.password"/></app-password-input>
         }
         <div class="actions">
-          <a routerLink="/login">{{a.i.t().nav.signIn}}</a>
+          <a routerLink="/login" [queryParams]="{returnUrl}">{{a.i.t().nav.signIn}}</a>
           <button class="primary" [disabled]="busy()">{{action==='forgot'?(da()?'Send link':'Send link'):title()}}</button>
         </div>
       }

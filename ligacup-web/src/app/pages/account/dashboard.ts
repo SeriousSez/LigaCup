@@ -6,7 +6,7 @@ import { ConditionalFee } from '../../shared/conditional-fee';
 import { RegistrationStatus } from '../../shared/registration-status';
 import { paymentLabel } from '../../core/payment';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear } from '@fortawesome/free-solid-svg-icons';
+import { faChartSimple, faUsers, faClipboardList, faCalendarDays, faReceipt, faGear } from '@fortawesome/free-solid-svg-icons';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { classification, Account, Accounts, displayName, Entry, ManagedTeam, newProfile, Profile, validEmail } from '../../core/accounts';
 import { validPassword } from '../../core/password-policy';
@@ -45,14 +45,23 @@ export class Dashboard {
       .sort((a,b)=>(a.tournamentDateUtc??'~').localeCompare(b.tournamentDateUtc??'~')));
   readonly eventCount=computed(()=>new Set(this.upcoming().map(e=>e.tournamentId)).size);
   readonly previous=computed(()=>this.current().filter(e=>this.past(e)&&e.status==='Accepted'));
-  readonly filter=signal<number|null>(null);
-  readonly filtered=computed(()=>this.entries().filter(e=>!this.filter()||e.managedTeamId===this.filter()));
-  readonly icons=[faChartSimple, faUsers, faClipboardList, faCalendarDays, faGear];
+  readonly filter=signal<number|'Waiting'|'Submitted'|null>(null);
+  readonly filtered=computed(()=>{
+    const filter=this.filter();
+    if(filter==='Waiting')return this.waiting();
+    if(filter==='Submitted')return this.pending();
+    return this.entries().filter(e=>!filter||e.managedTeamId===filter);
+  });
+  readonly payments=computed(()=>this.entries().filter(e=>e.paymentEnabled && e.payment &&
+    (e.payment.canPay || e.payment.capturedMinor || e.payment.refundedMinor ||
+      !['Free','NothingDue','Unavailable'].includes(e.payment.state))));
+  readonly icons=[faChartSimple, faUsers, faClipboardList, faCalendarDays, faReceipt, faGear];
   private readonly route=inject(ActivatedRoute);
-  readonly guideTabs=['overview','teams','registrations','tournaments','settings'];
+  readonly guideTabs=['overview','teams','registrations','tournaments','payments','settings'];
+  readonly settingsPanel=this.guideTabs.indexOf('settings');
   readonly panel=signal(0);
-  readonly tabs=computed(()=>this.da()?['Overblik','Mine hold','Mine tilmeldinger','Mine stævner','Kontoindstillinger']:
-    ['Overview','My teams','My registrations','My tournaments','Account settings']);
+  readonly tabs=computed(()=>this.da()?['Overblik','Mine hold','Mine tilmeldinger','Mine stævner','Betalinger og kvitteringer','Kontoindstillinger']:
+    ['Overview','My teams','My registrations','My tournaments','Payments and receipts','Account settings']);
   readonly edit=signal<Profile|null>(null);
   private editId=0;
   private key=crypto.randomUUID();
@@ -83,7 +92,9 @@ export class Dashboard {
     });
     this.route.queryParamMap.subscribe(params=>{
       const requested=Math.max(0,this.guideTabs.indexOf(params.get('view')??''));
-      this.panel.set(this.account()?.verifiedUtc===null?4:requested);
+      this.panel.set(this.account()?.verifiedUtc===null?this.settingsPanel:requested);
+      const filter=params.get('filter');
+      this.filter.set(requested!==2?null:filter==='Waiting'||filter==='Submitted'?filter:Number(filter)||null);
       if(!requested)this.edit.set(null);
     });
     void this.reload();
@@ -113,7 +124,7 @@ export class Dashboard {
       const [teams,entries]=await Promise.all([this.a.get<ManagedTeam[]>('/teams'),this.a.get<Entry[]>('/entries')]);
       if(this.identity!==this.auth.user()?.username)return;
       this.teams.set(teams);this.entries.set(entries);
-    }else this.panel.set(4);
+    }else this.panel.set(this.settingsPanel);
     this.account.set(profile);
   }
   private async run(task:()=>Promise<void>){
@@ -122,10 +133,10 @@ export class Dashboard {
     try{await task();}catch(e){this.error.set(this.a.failure(e));}
     finally{this.busy.set(false);}
   }
-  show(n:number,id:number|null=null){
-    void this.router.navigate([], {relativeTo:this.route,queryParams:n?{view:this.guideTabs[n]}:{},replaceUrl:true});
+  show(n:number,filter:number|'Waiting'|'Submitted'|null=null){
+    void this.router.navigate([], {relativeTo:this.route,queryParams:n?{view:this.guideTabs[n],filter}:{},replaceUrl:true});
     this.mail.set(null);
-    this.panel.set(n);this.filter.set(id);this.edit.set(null);this.feedback.set('');this.error.set('');
+    this.panel.set(n);this.filter.set(filter);this.edit.set(null);this.feedback.set('');this.error.set('');
     this.currentPassword=this.emailPassword=this.passwords.password=this.passwords.confirmation='';
     window.scrollTo(0,0);
     setTimeout(()=>document.getElementById('participant-title')?.focus({preventScroll:true}));

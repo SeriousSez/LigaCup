@@ -34,6 +34,10 @@ The catalogue now contains **43 guides and 98 bilingual steps**. Existing IDs, r
 
 Refresh the organization capabilities before showing private guides. Neither sign-in, a team nor helper assignment grants organizer lessons. The creation lesson requires the server's create capability. An unrelated organization cannot receive the website lesson. Participant guidance covers joining upcoming events. Verify the list, status filters and permission loss with the [local review](reviews/ACCESS1.md). Run `scripts/review-access1.py` for staff and participant access using the same build.
 
+## ACCOUNT-NAV1 participant navigation
+
+The catalogue has 43 guides and 99 bilingual steps. Revision 2 of `my-entries` covers the waiting-list position and adds the `payments` target for payments and receipts. Other lesson revisions and historical evidence are unchanged. Read-only viewers retain authorized preview links and no longer receive administration lessons.
+
 ## Organizer learning sequence
 
 The ordered list in `organizerSequence` points to canonical IDs. Filter it with the same `authorized` predicate as the catalogue before displaying names or calculating progress. Do not copy lesson content, create another completion key or unlock by position. In LIGA CUP the owner gets twelve lessons. Administrators get eleven because confirmation settings require ownership. Tournament managers get ten because creation is separate. Viewers do not get the sequence. A missing event, publication or fixture keeps the visible prerequisite and disables the same button as in the main catalogue. Search always returns to the complete authorized catalogue.

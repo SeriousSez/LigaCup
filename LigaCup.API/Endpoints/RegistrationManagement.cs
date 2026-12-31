@@ -117,17 +117,8 @@ internal static partial class RegistrationManagement
             _ => throw new RequestValidationException("sort", "invalid")
         };
         var items = await ordered.ThenBy(e => e.Id).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
-        var waiting = items.Where(e => e.allocation == AllocationStatus.Waiting).Select(e => e.Id).ToHashSet();
-        var categories = items.Where(e => waiting.Contains(e.Id)).Select(e => e.OfferingId).Distinct().ToArray();
-        var positions = new Dictionary<int, int>();
-        if (waiting.Count > 0)
-        {
-            var queue = await Entries(db, tid).Where(e => categories.Contains(e.OfferingId) && e.Allocation == AllocationStatus.Waiting)
-                .QueueOrder().Select(e => new { e.Id, e.OfferingId }).ToArrayAsync(ct);
-            foreach (var group in queue.GroupBy(e => e.OfferingId))
-                foreach (var (index, entry) in group.Index())
-                    if (waiting.Contains(entry.Id)) positions[entry.Id] = index + 1;
-        }
+        var positions = await Entries(db, tid).WaitingPositions(items.Where(e => e.allocation == AllocationStatus.Waiting)
+            .Select(e => (e.Id, e.OfferingId)), ct);
         Dictionary<int, EntryPayment>? payments = null;
         if (owner)
         {

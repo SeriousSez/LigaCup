@@ -17,7 +17,7 @@
       </a>
     }
     @if (auth.matchDay()) {
-      <a routerLink="/match-day/matches"><fa-icon [icon]="icons.matches" aria-hidden="true" />{{ da() ? 'Mine kampe' : 'My matches' }}</a>
+      <a routerLink="/match-day/matches" routerLinkActive="current" ariaCurrentWhenActive="page"><fa-icon [icon]="icons.matches" aria-hidden="true" />{{ da() ? 'Mine kampe' : 'My matches' }}</a>
     }
     @if (auth.canAdminister()) {
       <a routerLink="/admin" routerLinkActive="current" [ariaCurrentWhenActive]="true">

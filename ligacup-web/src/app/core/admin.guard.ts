@@ -3,6 +3,7 @@ import { ApiService } from './api.service';
 import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
+import { defaultDestination } from './login-destination';
 import type { TournamentSummary } from './models';
 
 @Injectable({providedIn:'root'})
@@ -18,8 +19,17 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
     if (!auth.isLoggedIn() || !await auth.loadOrganizations()) {
         return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
     }
-    return auth.canAdminister() || router.createUrlTree(['/account']);
+    const access = auth.destinations();
+    const allowed = state.url.startsWith('/preview/') ? access.preview : access.administration;
+    return allowed || router.createUrlTree([defaultDestination(access)]);
 };
+
+// Keep a protected link through an explicit choice between multiple editing scopes.
+export function organizationPicker(auth: AuthService, router: Router, url: string) {
+    return auth.canAdminister() && !auth.organization() && auth.organizations().length > 1
+        ? router.createUrlTree(['/admin'], {queryParams: {returnUrl: url}})
+        : router.createUrlTree(['/admin']);
+}
 
 /** Account management is limited to administrators. */
 export const administratorGuard: CanActivateFn = async (_route, state) => {
@@ -51,5 +61,5 @@ export const tournamentAdminGuard: CanActivateFn = async (route, state) => {
             }
         } catch { /* The administration index can refresh available organizations. */ }
     }
-    return router.createUrlTree(['/admin']);
+    return organizationPicker(auth, router, state.url);
 };

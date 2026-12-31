@@ -379,11 +379,11 @@ def run(pw,password,site):
                 visit(p,'/account','[data-guide-target=account]')
                 p.on('request',watch)
                 if entry_only:
-                    for tab in ['overview','teams','registrations','tournaments','settings']:
+                    for tab in ['overview','teams','registrations','tournaments','payments','settings']:
                         control=p.locator('[data-guide-target='+tab+']')
                         if tab!='overview': control.click()
                         expect(control).to_have_attribute('aria-current','page')
-                        entry(p,tab,'my-entries' if tab in ('registrations','tournaments') else 'account','participant')
+                        entry(p,tab,'my-entries' if tab in ('registrations','tournaments','payments') else 'account','participant')
                     visit(p,'/'+fixture.slug+'/registration','.registration .create-team')
                     entry(p,'managed-registration','register','participant')
                     p.close()
@@ -457,9 +457,9 @@ def run(pw,password,site):
                 response=api.post(base.API+'/api/auth/login',data=dict(username=name,password=password))
                 assert response.ok
                 p=page(response.json(),'en')
-                visit(p,'/admin','[data-guide-target=workspace-home]')
+                visit(p,'/admin','[data-guide-target=account]' if role=='Viewer' else '[data-guide-target=workspace-home]')
                 library(p)
-                expect(p.locator('[data-guide=workspace]')).to_be_visible()
+                expect(p.locator('[data-guide=workspace]')).to_have_count(0 if role=='Viewer' else 1)
                 expect(p.locator('[data-guide=users],[data-guide=payments],[data-guide=mail],[data-guide=enquiries]')).to_have_count(0)
                 expect(p.locator('[data-guide=create]')).to_have_count(1 if role=='Administrator' else 0)
                 if role=='Viewer':
@@ -492,8 +492,9 @@ def run(pw,password,site):
                     membership=next(m for m in call(members,method='GET') if m['username']==name)
                     call(members,dict(membership,role='Viewer'),'PUT')
                     expect(p.locator('.guide-dialog')).to_have_count(0,timeout=40000)
+                    expect(p.locator('[data-guide-target=account]')).to_be_visible()
                     library(p)
-                    expect(p.locator('[data-guide=workspace]')).to_be_visible()
+                    expect(p.locator('[data-guide=workspace]')).to_have_count(0)
                     expect(p.locator('[data-guide=create]')).to_have_count(0)
                     assert not writes,writes
                     print('Shared-profile isolation and live role downgrade passed',flush=True)

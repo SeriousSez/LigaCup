@@ -6,6 +6,7 @@
     </a>
     <button appGuide></button>
     <button appLanguage></button>
+    <app-account-menu class="compact" />
   </header>
   <div data-guide-target="duty" class="top">
     @if(current()){
@@ -175,8 +176,6 @@
     }
   }
   <footer>
-    <a routerLink="/account">{{tr('Min konto','My account')}}</a>
-    @if(auth.canAdminister()){<a routerLink="/admin">{{t().nav.admin}}</a>}
     <button class="back" (click)="auth.logout()">{{t().nav.signOut}}</button>
   </footer>
 </main>

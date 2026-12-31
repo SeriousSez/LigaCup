@@ -29,6 +29,7 @@ export interface ManagedTeam extends Profile {
   members:{name:string; userId:number; role:'Owner'|'Manager'}[];
 }
 export interface Entry extends Fee {
+  waitingPosition:number|null;
   paymentEnabled?: boolean;
   payment?:import('./payment').EntryPayment;
   id:number; tournamentId:number; managedTeamId:number; name:string; category:string; title:string; reference:string;
