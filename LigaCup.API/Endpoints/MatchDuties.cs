@@ -22,7 +22,7 @@ internal static class MatchDuties
         source.Include(d => d.Pitches).Include(d => d.Fixtures).AsSplitQuery();
 
     internal static IQueryable<MatchDuty> ActiveDuties(this LigaCupContext db) =>
-        db.Duties.Where(d => d.AcceptedUtc != null && d.RevokedUtc == null && d.User!.IsActive &&
+        db.Duties.Where(d => d.AcceptedUtc != null && d.RevokedUtc == null && db.AvailableUsers.Any(u => u.Id == d.UserId) &&
             d.Tournament.Status != TournamentStatus.Archived && d.Tournament.Status != TournamentStatus.Completed &&
             db.Organizations.Any(o => o.Id == d.Tournament.OrganizationId && o.IsActive));
 

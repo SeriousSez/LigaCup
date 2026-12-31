@@ -77,6 +77,7 @@ builder.Services.AddSingleton<NotificationJobs>();
 builder.Services.AddHostedService<NotificationPump>();
 builder.Services.AddSingleton<NewRegistrationReference>(RegistrationReference.Create);
 builder.Services.AddSingleton<NewEnquiryReference>(RegistrationReference.CreateEnquiry);
+builder.Services.AddSingleton<AccountConnections>();
 builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -259,7 +260,7 @@ app.MapLiveEndpoints();
 app.MapUserEndpoints();
 app.MapOrganizationEndpoints();
 app.MapWebsiteUsers();
-app.MapHub<LiveHub>("/hubs/live");
+app.MapHub<LiveHub>("/hubs/live", options => options.CloseOnAuthenticationExpiration = true);
 
 await InitializeDatabaseAsync(app, hosted);
 

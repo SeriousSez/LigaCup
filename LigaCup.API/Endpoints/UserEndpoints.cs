@@ -51,12 +51,13 @@ public static class UserEndpoints
         users.MapPut("/{id:int}/password", async (
             int id,
             ResetPasswordRequest request,
+            ClaimsPrincipal principal,
             UserService service,
             CancellationToken cancellationToken) =>
         {
             try
             {
-                await service.ResetPasswordAsync(id, request.Password, cancellationToken);
+                await service.ResetPasswordAsync(id, principal.GetUserId(), request.Password, cancellationToken);
                 return Results.NoContent();
             }
             catch (KeyNotFoundException)

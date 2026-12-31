@@ -74,11 +74,22 @@ public class LigaCupContext : DbContext
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
     public DbSet<ProfileRevision> ProfileRevisions => Set<ProfileRevision>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<AccountAction> AccountActions => Set<AccountAction>();
+    public IQueryable<User> AvailableUsers
+    {
+        get
+        {
+            var now = CapacityClock.GetUtcNow().UtcDateTime;
+            return Users.Where(u => u.IsActive && u.BannedUtc == null && u.ClosedUtc == null &&
+                (u.SuspendedUntilUtc == null || u.SuspendedUntilUtc <= now));
+        }
+    }
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CommercialModel.Configure(modelBuilder);
+        modelBuilder.Entity<AccountAction>().HasIndex(a => new { a.UserId, a.Id });
         var duty = modelBuilder.Entity<MatchDuty>();
         duty.HasIndex(d => new { d.TournamentId, d.Email }).IsUnique();
         duty.HasIndex(d => new { d.UserId, d.TournamentId }).IsUnique();

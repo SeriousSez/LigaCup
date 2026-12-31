@@ -41,7 +41,8 @@ public class OrganizationMigrationTests
         }
         foreach (var (index, role) in Enum.GetValues<UserRole>().Index())
             await Insert(new User { Id = index + 10, Username = "user" + index, Role = role, PasswordHash = "preserved-hash" },
-                "EmailKey", "VerifiedUtc", "FirstName", "LastName", "Phone");
+                "EmailKey", "VerifiedUtc", "FirstName", "LastName", "Phone",
+                "ClosedUtc", "BannedUtc", "SuspendedUntilUtc", "ManagementVersion");
         await Insert(new Tournament { Id = 40, Slug = "classic", Name = "Classic", Rules = "<p>Public rules</p>",
             FirstHomeTeamId = 50, Parking = "<img src='/uploads/rules/map.png'>" }, "OrganizationId");
         await Insert(new TournamentGroup { Id = 20, TournamentId = 40, Name = "A" });

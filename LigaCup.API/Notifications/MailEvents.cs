@@ -192,7 +192,7 @@ internal sealed class MailEvents(IHttpContextAccessor accessor, AccountLaunch ac
             var u = user.Entity;
             var password = user.Property(x => x.PasswordHash);
             var email = user.Property(x => x.Email);
-            if (user.Property(x => x.VerifiedUtc).OriginalValue == null || email.OriginalValue == null ||
+            if (u.ClosedUtc != null || user.Property(x => x.VerifiedUtc).OriginalValue == null || email.OriginalValue == null ||
                 (password.OriginalValue == password.CurrentValue && email.OriginalValue == email.CurrentValue)) continue;
             var language = await db.Set<Notification>().Where(n => n.UserId == u.Id)
                 .OrderByDescending(n => n.CreatedUtc).Select(n => n.Language).FirstOrDefaultAsync(ct);

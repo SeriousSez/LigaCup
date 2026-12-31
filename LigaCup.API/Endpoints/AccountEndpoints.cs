@@ -57,7 +57,8 @@ public static class AccountEndpoints
             {
                 if (write && !await http.RequestServices.GetRequiredService<AuthService>().IsSessionValidAsync(http.User, ct))
                     return Results.Unauthorized();
-                var user = await db.Users.SingleAsync(u => u.Id == http.AccountId() && u.IsActive, ct);
+                var user = await db.AvailableUsers.SingleOrDefaultAsync(u => u.Id == http.AccountId(), ct);
+                if (user == null) return Results.Unauthorized();
                 http.Items[typeof(User)] = user;
             }
             var result = await next(invocation);
@@ -65,6 +66,8 @@ public static class AccountEndpoints
             {
                 await db.SaveChangesAsync(ct);
                 await tx.CommitOwnedAsync(ct);
+                if (http.Items[typeof(StagingCapture)] is User secured)
+                    http.RequestServices.GetRequiredService<Hubs.AccountConnections>().Disconnect(secured.Id);
                 // Always issue the same opaque correlation header, including unknown and throttled requests.
                 var mail = http.Items[typeof(Notification)] as Notification;
                 if (capture != null && result is IStatusCodeHttpResult { StatusCode: 202 })
@@ -188,7 +191,7 @@ public static class AccountEndpoints
     private static async Task<IResult> Request(MailRequest input, AccountPurpose purpose, HttpContext h, LigaCupContext db)
     {
         var email = Email(input.Email);
-        var candidates = await db.Users.Where(u => u.IsActive && u.Email != null && u.Email.ToLower() == email)
+        var candidates = await db.AvailableUsers.Where(u => u.Email != null && u.Email.ToLower() == email)
             .Take(2).ToListAsync(h.RequestAborted);
         if (candidates is [var user] && (user.VerifiedUtc == null) == (purpose == AccountPurpose.Verify)
             && !await Taken(db, email, user.Id))
@@ -204,7 +207,7 @@ public static class AccountEndpoints
     private static string Digest(AccountPurpose purpose, string token) =>
         RefreshTokenGenerator.Hash($"LigaCup/account/v1/{purpose}/{token}");
 
-    private static async Task Issue(User user, string address, AccountPurpose purpose, string language, HttpContext h, LigaCupContext db)
+    internal static async Task Issue(User user, string address, AccountPurpose purpose, string language, HttpContext h, LigaCupContext db)
     {
         var settings = h.RequestServices.GetRequiredService<AccountLaunch>();
         var now = db.Now();
@@ -227,7 +230,7 @@ public static class AccountEndpoints
         if (token is not { Length: 64 }) throw Invalid("token");
         var hash = Digest(purpose, token);
         var proof = await db.AccountTokens.Include(t => t.User).SingleOrDefaultAsync(t =>
-            t.Digest == hash && t.Purpose == purpose && t.User.IsActive, h.RequestAborted);
+            t.Digest == hash && t.Purpose == purpose && db.AvailableUsers.Any(u => u.Id == t.UserId), h.RequestAborted);
         if (proof == null || proof.ExpiresUtc <= db.Now() || await Taken(db, proof.Address, proof.UserId)) throw Invalid("token");
         if (purpose != AccountPurpose.ChangeEmail && proof.Address != proof.User.Email?.ToLowerInvariant()) throw Invalid("token");
         return proof;

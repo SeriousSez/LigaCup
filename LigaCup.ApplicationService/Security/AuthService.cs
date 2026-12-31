@@ -38,7 +38,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
         // Accepts the username or the email address, since people rarely remember which they registered with.
         var identifier = (request.Username ?? string.Empty).Trim().ToLower();
 
-        var user = await dbContext.Users.FirstOrDefaultAsync(
+        var user = await dbContext.AvailableUsers.FirstOrDefaultAsync(
             candidate => candidate.IsActive
                 && (candidate.Username.ToLower() == identifier
                     || (candidate.Email != null && candidate.Email.ToLower() == identifier)),
@@ -100,7 +100,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
             .Include(token => token.User)
             .FirstOrDefaultAsync(token => token.TokenHash == hash, cancellationToken);
 
-        if (stored?.User is null || !stored.IsActive(now) || !stored.User.IsActive)
+        if (stored?.User is null || !stored.IsActive(now) || !stored.User.CanSignIn(dbContext.CapacityClock.GetUtcNow().UtcDateTime))
         {
             logger.LogWarning("Rejected a refresh token that was expired, revoked or unknown.");
             return null;
@@ -140,7 +140,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
         var now = DateTime.UtcNow;
         return dbContext.RefreshTokens.AsNoTracking().AnyAsync(token => token.UserId == id
             && token.TokenHash == sessionHash && token.RevokedUtc == null && token.ExpiresUtc > now
-            && token.User != null && token.User.IsActive && token.User.Role == role, cancellationToken);
+            && dbContext.AvailableUsers.Any(u => u.Id == token.UserId && u.Role == role), cancellationToken);
     }
 
     private async Task<string> IssueRefreshTokenAsync(User user, CancellationToken cancellationToken)

@@ -20,7 +20,7 @@ public record UserDto(
     UserRole Role,
     bool IsActive,
     DateTime CreatedUtc,
-    DateTime? LastLoginUtc) { public string Revision { get; init; } = ""; }
+    DateTime? LastLoginUtc) { public bool Restricted { get; init; } public string Revision { get; init; } = ""; }
 
 public record CreateUserRequest(string Username, string? Email, string Password, UserRole Role);
 

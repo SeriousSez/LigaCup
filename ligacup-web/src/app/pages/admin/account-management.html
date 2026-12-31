@@ -1,0 +1,76 @@
+<section class="panel manage" aria-labelledby="manage-heading">
+  <div class="manage-head">
+    <h2 tabindex="-1" id="manage-heading">{{tr('Kontostyring','Account management')}}</h2>
+    @if (actions().length) {
+      <app-action-menu [label]="tr('Handlinger','Actions')">
+        @for (a of actions(); track a) {
+          <button type="button" [attr.data-action]="a" [disabled]="busy()" (click)="ask(a)" aria-haspopup="dialog">
+            {{labels()[a]}}
+          </button>
+        }
+      </app-action-menu>
+    }
+  </div>
+  @if (notice()) { <p class="feedback" role="status">{{notice()}}</p> }
+  @if (error()) { <p role="alert">{{error()}} <button class="outlined" (click)="load()">{{tr('Genindlæs','Reload')}}</button></p> }
+  @if (data(); as d) {
+    <p><strong>{{status(d)}}</strong>
+      @if (d.status==='suspended') { {{tr('indtil','until')}} {{d.suspendedUntilUtc | date:'short':undefined:i.locale()}} }
+      · {{tr('Bruger','User')}} #{{id()}}
+    </p>
+    @if (d.self) { <p>{{tr('En anden administrator skal ændre din adgang.','Another administrator must change your access.')}}</p> }
+    @else if (d.status==='closed') { <p>{{tr('Kontoen kan ikke genåbnes.','This account cannot be reopened.')}}</p> }
+    @else if (d.requiredOwner) { <p>{{tr('Tildel en anden aktiv administrator eller ejer først.','Assign another active administrator or owner first.')}}</p> }
+    @if (!d.self && !d.mail && d.status==='active') { <p class="muted">{{tr('E-mailhandlinger er ikke tilgængelige for denne adresse.','Email actions are unavailable for this address.')}}</p> }
+    <h3>{{tr('Administrativ historik','Administrative history')}}</h3>
+    @for (a of d.history; track a.id) {
+      <article>
+        <div><strong>{{labels()[a.action]}}</strong>
+          @if (a.untilUtc) { · {{tr('indtil','until')}} {{a.untilUtc | date:'short':undefined:i.locale()}} }
+          @if (a.reason) { <div>{{a.reason}}</div> }
+        </div>
+        <small>{{a.atUtc | date:'short':undefined:i.locale()}} · Admin #{{a.actorId}}</small>
+      </article>
+    } @empty { <p class="muted">{{tr('Ingen handlinger registreret endnu.','No actions recorded yet.')}}</p> }
+    @if (d.more) { <button class="outlined" [disabled]="busy()" (click)="load(true)">{{tr('Vis ældre','Show older')}}</button> }
+  } @else if (busy()) { <p role="status">{{i.t().common.loading}}</p> }
+</section>
+<dialog #panel aria-labelledby="management-title" (cancel)="busy() && $event.preventDefault()">
+  <form (ngSubmit)="apply()">
+    <h2 id="management-title">{{labels()[action()]}}</h2>
+    <strong>{{name()}} · #{{id()}}</strong>
+    @switch (action()) {
+      @case ('close') {
+        <p>{{tr('Login og personlige profiloplysninger fjernes permanent. Tilmeldinger, betalingsoplysninger og kamphistorik bevares. Hold uden anden ejer arkiveres.',
+          'Sign-in and personal profile details will be permanently removed. Registration, payment and match records remain. Teams without another owner will be archived.')}}</p>
+        <strong>{{tr('Hold, der arkiveres','Teams to archive')}} · {{data()?.archiveCount}}</strong>
+        <label>{{tr('Skriv brugernummeret for at bekræfte','Enter the user number to confirm')}} ({{id()}})
+          <input name="confirmId" autocomplete="off" inputmode="numeric" [(ngModel)]="confirmId" required>
+        </label>
+      }
+      @case ('reactivate') { <p>{{tr('Brugeren kan logge ind igen. Tidligere sessioner forbliver lukket.','The user can sign in again. Previous sessions remain closed.')}}</p> }
+      @case ('revoke') { <p>{{tr('Alle sessioner og links til bekræftelse eller nulstilling bliver ugyldige. Kontostatus ændres ikke.','All sessions and pending verification or reset links will expire. Account status stays the same.')}}</p> }
+      @case ('verify') { <p>{{tr('Send et nyt link til den registrerede adresse.','Send a new link to the address on file.')}}</p> }
+      @case ('reset') { <p>{{tr('Send et link til den bekræftede adresse. Adgangskoden ændres først, når brugeren vælger en ny.','Send a link to the verified address. The password only changes when the user chooses a new one.')}}</p> }
+      @default {
+        <p>{{tr('Alle sessioner lukkes. Tilmeldinger, betalinger og kamphistorik ændres ikke.',
+          'All sessions will end. Registrations, payments and match history stay unchanged.')}}</p>
+        @if (action()==='suspend') {
+          <label>{{tr('Slutdato og tidspunkt (lokal tid)','End date and time (local time)')}}
+            <input name="until" type="datetime-local" [(ngModel)]="until" required>
+          </label>
+        }
+      }
+    }
+    @if (disciplinary()) {
+      <label>{{tr('Begrundelse','Reason')}}
+        <input name="reason" [(ngModel)]="reason" maxlength="400" autocomplete="off" required>
+        <small>{{tr('Gemmes i historikken. Undlad følsomme oplysninger.','Saved in the history. Leave out sensitive information.')}}</small>
+      </label>
+    }
+    <div class="buttons">
+      <button type="button" class="outlined" [disabled]="busy()" (click)="cancel()">{{tr('Annullér','Cancel')}}</button>
+      <button type="submit" [class]="disciplinary()?'danger':'primary'" [disabled]="!valid()">{{labels()[action()]}}</button>
+    </div>
+  </form>
+</dialog>

@@ -1,3 +1,5 @@
+import { ActionMenu } from '../../shared/action-menu';
+import { AccountManagement } from './account-management';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
@@ -19,6 +21,9 @@ interface Person {
   email?: string;
   verified: boolean;
   isActive: boolean;
+  suspended: boolean;
+  bannedUtc?: string;
+  closedUtc?: string;
   createdUtc: string;
 }
 interface Directory {
@@ -42,7 +47,7 @@ interface Detail {
 }
 
 @Component({
-  imports: [DatePipe, FormsModule, RouterLink, SelectField],
+  imports: [ActionMenu, AccountManagement, DatePipe, FormsModule, RouterLink, SelectField],
   templateUrl: './website-users.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './website-users.scss',
@@ -69,7 +74,10 @@ export class WebsiteUsers {
     {value:'verified', label:this.tr('Bekræftet e-mail','Verified email')},
     {value:'unverified', label:this.tr('Ubekræftet e-mail','Unverified email')},
     {value:'active', label:this.tr('Aktive','Active')},
-    {value:'inactive', label:this.tr('Deaktiverede','Deactivated')},
+    {value:'inactive', label:this.tr('Inaktive','Inactive')},
+    {value:'suspended', label:this.tr('Suspenderede','Suspended')},
+    {value:'banned', label:this.tr('Udelukkede','Banned')},
+    {value:'closed', label:this.tr('Lukkede','Closed')},
   ]);
   readonly allocation = computed(() => ({
     Accepted:this.tr('Plads bekræftet','Place confirmed'), Submitted:this.tr('Afventer bekræftelse','Awaiting confirmation'),
@@ -82,8 +90,12 @@ export class WebsiteUsers {
 
   tr(da: string, en: string) { return this.i.language() === 'da' ? da : en; }
   name(u: Person) { return [u.firstName, u.lastName].filter(Boolean).join(' ') || this.tr('Bruger','User') + ' #' + u.id; }
-  status(u: Person) { return u.isActive ? this.tr('Aktiv','Active') : this.tr('Deaktiveret','Deactivated'); }
-  verified(u: Person) { return this.filters()[u.verified ? 1 : 2].label; }
+  status(u: Person) {
+    if (u.closedUtc) return this.tr('Lukket','Closed');
+    if (u.bannedUtc) return this.tr('Udelukket','Banned');
+    if (u.suspended) return this.tr('Suspenderet','Suspended');
+    return u.isActive ? this.tr('Aktiv','Active') : this.tr('Deaktiveret','Deactivated'); }
+  verified(u: Person) { return u.closedUtc ? '—' : this.filters()[u.verified ? 1 : 2].label; }
 
   async search(page?: number) {
     if (this.busy()) return;
@@ -96,18 +108,24 @@ export class WebsiteUsers {
     if (page !== undefined) this.focus('website-count');
   }
 
-  async open(id: number, page = 1) {
+  async open(id: number, page = 1, heading='website-heading') {
     if (this.busy()) return;
     this.detailPage = page;
     await this.load(async () => {
       this.detail.set(await firstValueFrom(this.http.get<Detail>(this.base + '/' + id, {params:{page}})));
     });
-    this.focus('website-heading');
+    this.focus(heading);
   }
 
-  back() {
+  async changed(id:number) {
+    this.result.set(null);
+    await this.open(id, this.detailPage);
+  }
+
+  async back() {
     const id = this.detail()?.user.id;
     this.detail.set(null);
+    if (!this.result()) await this.search(this.page);
     this.focus('person-' + id);
   }
 

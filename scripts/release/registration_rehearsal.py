@@ -18,9 +18,9 @@ KNOWN_BEFORE_MAIL = [
     "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
     "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout",
 ]
-PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail", "20261228124200_ClubEnquiries"]
+PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail", "20261228124200_ClubEnquiries", "20261229093616_MatchDuties"]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261229093616_MatchDuties"]
+MIGRATIONS = ["20261231184403_AccountManagement"]
 MAIL_TABLES = {
     "Notification": set("Id EventKey Kind TemplateVersion OrganizationId TournamentId RegistrationId EntryId ContactId UserId Receipt Recipient Language ClientTag ProofDigest SealedProof CreatedUtc NextUtc ExpiresUtc State Attempts LastUtc AcceptedUtc Failure Lease LeaseUntilUtc Submitting Retried".split()),
     "DeliveryAttempt": set("Id NotificationId StartedUtc EndedUtc Outcome".split()),
@@ -39,7 +39,9 @@ ENQUIRY_COLUMNS = {
 }
 NULLABLE = set("Club Phone Area PreferredDate Teams Ages Format Message UpdatedById UpdatedUtc".split())
 MAIL_TABLES["Notification"].add("EnquiryReference")
-NEW_TABLES = {
+ACCOUNT_COLUMNS = {"BannedUtc", "ClosedUtc", "SuspendedUntilUtc", "ManagementVersion"}
+NEW_TABLES = {"AccountActions": set("Id UserId ActorId Action Reason AtUtc UntilUtc".split())}
+DUTY_TABLES = {
     "Duties": set("Id TournamentId Email UserId Digest ExpiresUtc RevokedUtc AcceptedUtc Version Entire Language".split()),
     "DutyPitch": set("MatchDutyId Code".split()),
     "DutyFixture": set("MatchDutyId MatchId TournamentId".split()),
@@ -109,6 +111,8 @@ def validate_plan(plan):
 
 
 DUTY_INDEXES = """
+AccountActions PK Id
+AccountActions IX UserId,Id
 Duties PK Id
 Duties UQ Id,TournamentId
 Duties UQ Digest
@@ -131,7 +135,7 @@ DutyPitch MatchDutyId Duties Id CASCADE
 
 
 def check_duty_schema(query):
-    names = ",".join(f"'{n}'" for n in sorted(NEW_TABLES))
+    names = ",".join(f"'{n}'" for n in sorted(DUTY_TABLES.keys() | NEW_TABLES.keys()))
     indexes = query(f"""
         SELECT TABLE_NAME, IF(INDEX_NAME='PRIMARY','PK',IF(NON_UNIQUE,'IX','UQ')),
                GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
@@ -165,7 +169,10 @@ def check_upgrade(query):
     require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
                   "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Notification' AND COLUMN_NAME='EnquiryReference'").strip()
             == b"varchar(24)\tYES\tutf8mb4_0900_bin", "Wrong notification enquiry reference")
-    # The source already contains enquiries. Preserve every link via the full before/after inventory.
+    # Existing duties and all historical columns must survive unchanged. Only the audit starts empty.
+    require(query("SELECT COUNT(*) FROM `Users` WHERE BannedUtc IS NOT NULL OR ClosedUtc IS NOT NULL "
+                  "OR SuspendedUntilUtc IS NOT NULL OR ManagementVersion IS NULL OR ManagementVersion <> 0").strip() == b"0",
+            "Migration altered existing account access")
     check_duty_schema(query)
     for table in sorted(NEW_TABLES):
         require(query(f"SELECT COUNT(*) FROM `{table}`").strip() == b"0",
@@ -336,7 +343,10 @@ def rehearse(name, base, env, database, folder, executable):
     check_upgrade(query)
     upgraded = catalog(query)
     expected = {name: set(columns) for name, columns in tables.items()}
-    require(not set(expected).intersection(NEW_TABLES), "Unexpected source match duty schema")
+    require(not set(expected).intersection(NEW_TABLES) and not expected["Users"].intersection(ACCOUNT_COLUMNS),
+            "Unexpected account management baseline")
+    require(all(expected.get(k) == v for k, v in DUTY_TABLES.items()), "Unexpected baseline duty schema")
+    expected["Users"].update(ACCOUNT_COLUMNS)
     require(all(expected.get(k) == v for k, v in FINANCE_TABLES.items()), "Unexpected baseline payment schema")
     require(all(expected.get(k) == v for k, v in MAIL_TABLES.items()), "Unexpected baseline mail schema")
     require("Language" in expected["Registrations"], "Missing registration language baseline")

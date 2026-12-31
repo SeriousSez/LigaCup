@@ -149,6 +149,10 @@ public static class EditingCommands
                 await db.SaveChangesAsync(context.RequestAborted);
                 await transaction!.CommitAsync(context.RequestAborted);
                 var notifications = context.RequestServices.GetRequiredService<PendingNotifications>();
+                if (policy.Permission == Permission.Platform && path.StartsWith("/api/admin/users/") &&
+                    context.Request.Method is "DELETE" or "PUT" &&
+                    int.TryParse(context.Request.RouteValues["id"]?.ToString(), out var accountId))
+                    notifications.Disconnect.Add(accountId);
                 if (path.StartsWith("/api/admin/") && int.TryParse(context.Request.RouteValues["id"]?.ToString(), out var changed)
                     && (path.StartsWith("/api/admin/tournaments/") || path.StartsWith("/api/admin/organizer/events/")))
                     notifications.ChangedTournament = changed;

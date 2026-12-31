@@ -284,6 +284,12 @@ public class User
     public string PasswordHash { get; set; } = string.Empty;
     public UserRole Role { get; set; } = UserRole.Viewer;
     public bool IsActive { get; set; } = true;
+    // A timed hold expires without a job. Bans and closure also set the existing deactivation flag.
+    public DateTime? SuspendedUntilUtc { get; set; }
+    public DateTime? BannedUtc { get; set; }
+    public DateTime? ClosedUtc { get; set; }
+    public int ManagementVersion { get; set; }
+    public bool CanSignIn(DateTime now) => IsActive && BannedUtc == null && ClosedUtc == null && !(SuspendedUntilUtc > now);
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginUtc { get; set; }
 

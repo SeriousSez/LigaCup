@@ -2,12 +2,13 @@
   <button class="outlined" [disabled]="busy()" (click)="back()">← {{t().organization.websiteUsers}}</button>
   <header class="page-head profile">
     <div><h1 id="website-heading" tabindex="-1">{{name(d.user)}}</h1>
-      {{d.user.email || '—'}} · {{verified(d.user)}}</div>
+      @if (!d.user.closedUtc) { {{d.user.email || '—'}} · {{verified(d.user)}} }</div>
     <div><span class="badge">{{status(d.user)}}</span>
       <small>{{tr('Oprettet','Joined')}} {{d.user.createdUtc | date:'mediumDate':undefined:i.locale()}}</small></div>
   </header>
+  <app-account-management [id]="d.user.id" [name]="name(d.user)" (changed)="changed(d.user.id)" />
   <section class="panel">
-    <h2>{{tr('Hold','Teams')}}</h2>
+    <h2 id="team-heading" tabindex="-1">{{tr('Hold','Teams')}}</h2>
     @for (team of d.teams; track $index) {
       <div class="work-row"><strong>{{team.name}}</strong><span>{{team.club}}</span>
         <span>{{team.ageGroup || (team.teamType === 'Senior' ? 'Senior' : '')}} {{team.playingFormat}}</span></div>
@@ -81,7 +82,7 @@
         @if (list.rows.length) {
           <div class="grid columns" [class.basic]="!list.owner" aria-hidden="true">
             <span>{{tr('Bruger','User')}}</span><span>{{t().users.email}}</span><span>{{tr('Hold','Teams')}}</span>
-            @if(list.owner){<span>{{tr('Tilmeldinger','Registrations')}}</span>}<span>Status</span>
+            @if(list.owner){<span>{{tr('Tilmeldinger','Registrations')}}</span>}<span>Status</span><span></span>
           </div>
         }
         @for (u of list.rows; track u.id) {
@@ -91,7 +92,13 @@
             <span>{{u.email || '—'}}</span>
             <span><span class="caption">{{tr('Hold','Teams')}} · </span>{{u.teams}}</span>
             @if(list.owner){<span><span class="caption">{{tr('Tilmeldinger','Registrations')}} · </span>{{u.registrations}}</span>}
-            <div><strong>{{status(u)}}</strong><small>{{verified(u)}}</small></div>
+            <div><strong>{{status(u)}}</strong>@if (!u.closedUtc) {<small>{{verified(u)}}</small>}</div>
+            <app-action-menu [label]="tr('Handlinger for ','Actions for ')+name(u)">
+              <span menuTrigger aria-hidden="true">…</span>
+              <button [disabled]="busy()" (click)="open(u.id)">{{tr('Vis profil','View profile')}}</button>
+              <button [disabled]="busy()" (click)="open(u.id,1,'manage-heading')">{{tr('Kontostyring og historik','Manage access and history')}}</button>
+              <button [disabled]="busy()" (click)="open(u.id,1,'team-heading')">{{tr('Vis hold','View teams')}}</button>
+            </app-action-menu>
           </div>
         } @empty {
           <p>{{tr('Ingen brugere fundet. Prøv et andet navn eller filter.','No users found. Try another name or filter.')}}</p>

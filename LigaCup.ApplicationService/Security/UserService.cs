@@ -74,6 +74,8 @@ public class UserService(LigaCupContext dbContext)
         var user = await dbContext.Users.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"User {id} was not found.");
 
+        if (user.ClosedUtc != null || user.BannedUtc != null || user.SuspendedUntilUtc > dbContext.CapacityClock.GetUtcNow().UtcDateTime)
+            throw new InvalidOperationException("Use account management for restricted accounts.");
         var losingAdmin = user.Role == UserRole.Admin && (request.Role != UserRole.Admin || !request.IsActive);
         if (losingAdmin && await IsLastActiveAdminAsync(user.Id, cancellationToken))
         {
@@ -86,8 +88,8 @@ public class UserService(LigaCupContext dbContext)
         }
 
         var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-        if (user.Role != request.Role || user.IsActive != request.IsActive || user.Email != email)
-            await RevokeSessionsAsync(user.Id, cancellationToken);
+        var changed = user.Role != request.Role || user.IsActive != request.IsActive || user.Email != email;
+        if (changed) await RevokeSessionsAsync(user.Id, cancellationToken);
         if (!request.IsActive) await ProtectOrganizationOwners(user.Id, cancellationToken);
         if (user.Email != email)
         {
@@ -98,6 +100,8 @@ public class UserService(LigaCupContext dbContext)
             user.VerifiedUtc = null;
             user.EmailKey = key;
         }
+        if (changed)
+            Record(user, currentUserId, user.IsActive == request.IsActive ? "update" : request.IsActive ? "reactivate" : "deactivate");
         user.Email = email;
         user.Role = request.Role;
         user.IsActive = request.IsActive;
@@ -107,7 +111,7 @@ public class UserService(LigaCupContext dbContext)
         return ToDto(user);
     }
 
-    public async Task ResetPasswordAsync(int id, string password, CancellationToken cancellationToken = default)
+    public async Task ResetPasswordAsync(int id, int actorId, string password, CancellationToken cancellationToken = default)
     {
         NewPasswordPolicy.Require(password);
 
@@ -115,6 +119,9 @@ public class UserService(LigaCupContext dbContext)
         var user = await dbContext.Users.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"User {id} was not found.");
 
+        if (!user.CanSignIn(dbContext.CapacityClock.GetUtcNow().UtcDateTime))
+            throw new InvalidOperationException("This account cannot sign in.");
+        Record(user, actorId, "setPassword");
         user.PasswordHash = PasswordHasher.Hash(password);
         await RevokeSessionsAsync(user.Id, cancellationToken, passwordReset: true);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -135,6 +142,14 @@ public class UserService(LigaCupContext dbContext)
             return false;
         }
 
+        if (user.ClosedUtc != null || user.BannedUtc != null || user.SuspendedUntilUtc != null ||
+            await dbContext.OrganizationMemberships.AnyAsync(m => m.UserId == id, cancellationToken) ||
+            await dbContext.AccountActions.AnyAsync(a => a.ActorId == id, cancellationToken) ||
+            await dbContext.Duties.AnyAsync(d => d.UserId == id, cancellationToken) ||
+            await dbContext.SportingEntries.AnyAsync(e => e.ActorId == id, cancellationToken) ||
+            await dbContext.Set<Notification>().AnyAsync(n => n.UserId == id, cancellationToken) ||
+            await dbContext.AccountTokens.AnyAsync(t => t.UserId == id, cancellationToken))
+            throw new InvalidOperationException("Use account management to close this account.");
         if (user.Role == UserRole.Admin && await IsLastActiveAdminAsync(user.Id, cancellationToken))
         {
             throw new InvalidOperationException("The last administrator cannot be deleted.");
@@ -145,25 +160,42 @@ public class UserService(LigaCupContext dbContext)
             || await dbContext.ProfileRevisions.AnyAsync(r => r.ActorId == id, cancellationToken)
             || await dbContext.RegisteredTeams.AnyAsync(e => e.SubmittedById == id, cancellationToken))
             throw new InvalidOperationException("Review participant history before deleting this account.");
+        Record(user, currentUserId, "delete");
         dbContext.Users.Remove(user);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitOwnedAsync(cancellationToken);
         return true;
     }
 
+    public void Record(User user, int actor, string action, string? reason = null, DateTime? until = null)
+    {
+        user.ManagementVersion++;
+        dbContext.AccountActions.Add(new AccountAction { UserId = user.Id, ActorId = actor,
+            Action = action, Reason = reason, UntilUtc = until, AtUtc = dbContext.CapacityClock.GetUtcNow().UtcDateTime });
+    }
+
+    public async Task<bool> IsRequiredOwnerAsync(User user, CancellationToken ct)
+    {
+        if (user.Role == UserRole.Admin && await IsLastActiveAdminAsync(user.Id, ct)) return true;
+        var owners = dbContext.OrganizationMemberships.Where(m => m.Role == OrganizationRole.Owner && m.IsActive);
+        return await owners.AnyAsync(m => m.UserId == user.Id &&
+            !owners.Any(other => other.OrganizationId == m.OrganizationId && other.UserId != user.Id &&
+                dbContext.AvailableUsers.Any(u => u.Id == other.UserId)), ct);
+    }
+
     private async Task ProtectOrganizationOwners(int userId, CancellationToken ct)
     {
-        var teams = dbContext.TeamMemberships.Where(m => m.Role == TeamRole.Owner && m.User.IsActive && m.Team.ArchivedUtc == null);
+        var teams = dbContext.TeamMemberships.Where(m => m.Role == TeamRole.Owner && dbContext.AvailableUsers.Any(u => u.Id == m.UserId) && m.Team.ArchivedUtc == null);
         if (await teams.AnyAsync(m => m.UserId == userId &&
             !teams.Any(other => other.ManagedTeamId == m.ManagedTeamId && other.UserId != userId), ct))
             throw new InvalidOperationException("Assign another active team owner first.");
-        var owners = dbContext.OrganizationMemberships.Where(m => m.Role == OrganizationRole.Owner && m.IsActive && m.User.IsActive);
+        var owners = dbContext.OrganizationMemberships.Where(m => m.Role == OrganizationRole.Owner && m.IsActive && dbContext.AvailableUsers.Any(u => u.Id == m.UserId));
         if (await owners.AnyAsync(m => m.UserId == userId &&
             !owners.Any(other => other.OrganizationId == m.OrganizationId && other.UserId != userId), ct))
             throw new InvalidOperationException("Assign another active organization owner first.");
     }
 
-    private async Task RevokeSessionsAsync(int userId, CancellationToken cancellationToken, bool passwordReset = false)
+    public async Task RevokeSessionsAsync(int userId, CancellationToken cancellationToken, bool passwordReset = false)
     {
         await dbContext.AccountTokens.Where(t => t.UserId == userId &&
             (passwordReset || t.Purpose != AccountPurpose.FirstSignIn)).ExecuteDeleteAsync(cancellationToken);
@@ -173,16 +205,17 @@ public class UserService(LigaCupContext dbContext)
     }
 
     private async Task<bool> IsLastActiveAdminAsync(int excludingUserId, CancellationToken cancellationToken) =>
-        !await dbContext.Users.AnyAsync(
-            user => user.Id != excludingUserId && user.Role == UserRole.Admin && user.IsActive,
+        !await dbContext.AvailableUsers.AnyAsync(
+            user => user.Id != excludingUserId && user.Role == UserRole.Admin,
             cancellationToken);
 
-    private static UserDto ToDto(User user) => new(
+    private UserDto ToDto(User user) => new(
         user.Id,
         user.Username,
         user.Email,
         user.Role,
         user.IsActive,
         user.CreatedUtc,
-        user.LastLoginUtc) { Revision = user.Revision };
+        user.LastLoginUtc) { Revision = user.Revision, Restricted = user.BannedUtc != null || user.ClosedUtc != null ||
+            user.SuspendedUntilUtc > dbContext.CapacityClock.GetUtcNow().UtcDateTime };
 }

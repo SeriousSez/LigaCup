@@ -29,7 +29,7 @@ internal sealed class MailRenderer(LigaCupContext db, AccountLaunch accounts, Pa
         {
             var purpose = Enum.Parse<AccountPurpose>(n.Kind.ToString());
             var grant = await db.AccountTokens.Include(t => t.User).SingleOrDefaultAsync(t => t.UserId == n.UserId &&
-                t.Digest == n.ProofDigest && t.Purpose == purpose && t.ExpiresUtc > now && t.User.IsActive, ct);
+                t.Digest == n.ProofDigest && t.Purpose == purpose && t.ExpiresUtc > now && db.AvailableUsers.Any(u => u.Id == t.UserId), ct);
             if (!accounts.Enabled || grant == null || grant.Address != n.Recipient ||
                 purpose != AccountPurpose.ChangeEmail && grant.User.Email?.ToLowerInvariant() != n.Recipient ||
                 purpose == AccountPurpose.Reset && grant.User.VerifiedUtc == null ||

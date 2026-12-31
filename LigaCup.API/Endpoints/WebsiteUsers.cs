@@ -19,12 +19,14 @@ internal static class WebsiteUsers
             .WithMetadata(new OrganizationPolicy(Permission.WebsiteUsers, ReadOnly: true));
         users.MapPost("/search", List).WithMetadata(new RequestSizeLimitAttribute(2048));
         users.MapGet("/{id:int}", Detail);
+        AccountManagement.Map(app, "/api/admin/website-users", Permission.WebsiteUsers);
+        AccountManagement.Map(app, "/api/admin/users", Permission.Platform);
     }
 
     // Public signup atomically creates the first team with a random N-format GUID.
     // Later team commands use a 64-character operation digest. Require the original
     // creator as well, so adding a manager or accepting a duty never implies signup.
-    private static IQueryable<User> Signups(LigaCupContext db) =>
+    internal static IQueryable<User> Signups(LigaCupContext db) =>
         db.Users.AsNoTracking().Where(u => u.Username.StartsWith("lc-") && u.Username.Length == 35 &&
             db.ManagedTeams.Any(t => t.CreationKey.Length == 32 &&
                 t.History.Any(r => r.Version == 1 && r.ActorId == u.Id)));
@@ -36,13 +38,14 @@ internal static class WebsiteUsers
     private static async Task<IResult> List(Search input, HttpContext h, LigaCupContext db, CancellationToken ct)
     {
         if (input.Page is < 1 or > 1000000 || input.Query?.Length > 200 ||
-            input.Filter is not ("all" or "verified" or "unverified" or "active" or "inactive"))
+            input.Filter is not ("all" or "verified" or "unverified" or "active" or "inactive" or "suspended" or "banned" or "closed"))
             return Results.BadRequest();
 
+        var now = db.Now();
         var users = Signups(db);
         var summary = await users.GroupBy(u => 1).Select(g => new
         {
-            total = g.Count(), verified = g.Count(u => u.VerifiedUtc != null), active = g.Count(u => u.IsActive)
+            total = g.Count(), verified = g.Count(u => u.VerifiedUtc != null), active = g.Count(u => u.IsActive && (u.SuspendedUntilUtc == null || u.SuspendedUntilUtc <= now))
         }).SingleOrDefaultAsync(ct) ?? new { total = 0, verified = 0, active = 0 };
 
         if (!string.IsNullOrWhiteSpace(input.Query))
@@ -55,8 +58,11 @@ internal static class WebsiteUsers
         {
             "verified" => users.Where(u => u.VerifiedUtc != null),
             "unverified" => users.Where(u => u.VerifiedUtc == null),
-            "active" => users.Where(u => u.IsActive),
-            "inactive" => users.Where(u => !u.IsActive),
+            "active" => users.Where(u => u.IsActive && (u.SuspendedUntilUtc == null || u.SuspendedUntilUtc <= now)),
+            "inactive" => users.Where(u => !u.IsActive || u.SuspendedUntilUtc > now),
+            "suspended" => users.Where(u => u.SuspendedUntilUtc > now),
+            "banned" => users.Where(u => u.BannedUtc != null),
+            "closed" => users.Where(u => u.ClosedUtc != null),
             _ => users
         };
         var count = await users.CountAsync(ct);
@@ -66,7 +72,7 @@ internal static class WebsiteUsers
             .Skip((input.Page - 1) * PageSize).Take(PageSize)
             .Select(u => new
             {
-                u.Id, u.FirstName, u.LastName, u.Email, u.CreatedUtc, u.IsActive, verified = u.VerifiedUtc != null,
+                u.Id, u.FirstName, u.LastName, u.Email, u.CreatedUtc, u.IsActive, u.BannedUtc, u.ClosedUtc, suspended = u.SuspendedUntilUtc > now, verified = u.VerifiedUtc != null,
                 teams = db.TeamMemberships.Count(m => m.UserId == u.Id && m.Team.ArchivedUtc == null),
                 registrations = owner ? (int?)entries.Count(e => e.SubmittedById == u.Id) : null
             }).ToArrayAsync(ct);
@@ -78,9 +84,10 @@ internal static class WebsiteUsers
     {
         if (page is < 1 or > 1000000) return Results.BadRequest();
         var offset = ((page ?? 1) - 1) * PageSize;
+        var now = db.Now();
         var user = await Signups(db).Where(u => u.Id == id).Select(u => new
         {
-            u.Id, u.FirstName, u.LastName, u.Email, u.CreatedUtc, u.IsActive, verified = u.VerifiedUtc != null
+            u.Id, u.FirstName, u.LastName, u.Email, u.CreatedUtc, u.IsActive, u.BannedUtc, u.ClosedUtc, suspended = u.SuspendedUntilUtc > now, verified = u.VerifiedUtc != null
         }).SingleOrDefaultAsync(ct);
         if (user == null) return Results.NotFound();
 
@@ -93,7 +100,6 @@ internal static class WebsiteUsers
         if (h.Items[typeof(OrganizationRole)] is not OrganizationRole.Owner)
             return Results.Ok(new { user, teams = profiles, more = teams.Length > PageSize });
 
-        var now = db.Now();
         var duties = await db.Duties.Where(d => d.UserId == id && d.Tournament.OrganizationId == db.OrganizationScope &&
                 d.AcceptedUtc != null && d.RevokedUtc == null)
             .OrderByDescending(d => d.Id).Skip(offset).Take(PageSize + 1)

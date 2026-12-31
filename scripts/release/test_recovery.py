@@ -173,11 +173,11 @@ class ParticipationUpgradeTests(unittest.TestCase):
             with self.subTest(group=i), self.assertRaises(ValueError):
                 check_financial_schema(Mock(side_effect=broken))
 
-    def test_only_club_enquiries_and_pending_duty_migration_are_accepted(self):
+    def test_only_match_duties_and_pending_account_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
-        self.assertEqual(len(PREFIX), 17)
-        self.assertEqual(PREFIX[-1], "20261228124200_ClubEnquiries")
-        self.assertEqual(MIGRATIONS, ["20261229093616_MatchDuties"])
+        self.assertEqual(len(PREFIX), 18)
+        self.assertEqual(PREFIX[-1], "20261229093616_MatchDuties")
+        self.assertEqual(MIGRATIONS, ["20261231184403_AccountManagement"])
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
         validate_plan(plan)
         for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS + MIGRATIONS),
@@ -252,7 +252,7 @@ class ParticipationUpgradeTests(unittest.TestCase):
                 return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", "language", "club", "reference", "index", "fk", *NEW_TABLES):
+        for name in ("history", "language", "club", "reference", "index", "fk", "Users", *NEW_TABLES):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 

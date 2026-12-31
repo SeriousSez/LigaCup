@@ -81,10 +81,16 @@ internal sealed class StagingMailPolicy
     {
         if (!AccountAddress.External(destination)) return false;
         var path = http.Request.Path.Value;
+        // Only the two authorized management endpoints can request a proof for the stored address.
+        var management = http.GetEndpoint()?.Metadata.GetMetadata<OrganizationPolicy>()?.Permission is
+                Permission.WebsiteUsers or Permission.Platform &&
+            path?.TrimEnd('/').EndsWith("/management", StringComparison.Ordinal) == true &&
+            http.User.Identity?.IsAuthenticated == true && http.User.FindFirst("session") != null &&
+            http.Request.RouteValues["id"]?.ToString() == userId.ToString();
         var validAction = purpose switch
         {
-            AccountPurpose.Verify => path is "/api/account/signup" or "/api/account/resend",
-            AccountPurpose.Reset => path == "/api/account/forgot",
+            AccountPurpose.Verify => management || path is "/api/account/signup" or "/api/account/resend",
+            AccountPurpose.Reset => management || path == "/api/account/forgot",
             AccountPurpose.ChangeEmail => path == "/api/account/email" && http.User.Identity?.IsAuthenticated == true,
             _ => false
         };

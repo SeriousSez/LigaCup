@@ -8,8 +8,9 @@ using Microsoft.EntityFrameworkCore;
 namespace LigaCup.API.Endpoints;
 
 public sealed class PendingNotifications(SignalRLiveUpdateBroadcaster broadcaster, ILogger<PendingNotifications> logger,
-    IHubContext<LiveHub> hub, IServiceScopeFactory scopes) : ILiveUpdateBroadcaster
+    IHubContext<LiveHub> hub, IServiceScopeFactory scopes, AccountConnections connections) : ILiveUpdateBroadcaster
 {
+    internal HashSet<int> Disconnect { get; } = [];
     internal HashSet<int> Users { get; } = [];
     internal int? ChangedTournament { get; set; }
     private readonly List<LiveUpdateDto> pending = [];
@@ -18,6 +19,7 @@ public sealed class PendingNotifications(SignalRLiveUpdateBroadcaster broadcaste
 
     public async Task FlushAsync(int? publicId)
     {
+        foreach (var user in Disconnect) connections.Disconnect(user);
         if (publicId is int id && (pending.Count == 0 || pending.Count > 1))
         {
             try { await hub.Clients.Group(LiveHub.PublicGroup(id)).SendAsync("tournamentChanged", id); }
@@ -44,7 +46,7 @@ public sealed class PendingNotifications(SignalRLiveUpdateBroadcaster broadcaste
                             TournamentId = d.TournamentId, Id = u.Match.Id, PitchLabel = u.Match.PitchLabel, PitchNumber = u.Match.PitchNumber }))))
                         Users.Add(d.UserId!.Value);
                 var organizers = await (from m in db.OrganizationMemberships join t in db.Tournaments
-                    on m.OrganizationId equals t.OrganizationId where ids.Contains(t.Id) && m.IsActive && m.User.IsActive && m.Organization.IsActive
+                    on m.OrganizationId equals t.OrganizationId where ids.Contains(t.Id) && m.IsActive && db.AvailableUsers.Any(u => u.Id == m.UserId) && m.Organization.IsActive
                     select m.UserId).Distinct().ToListAsync();
                 Users.UnionWith(organizers);
             }

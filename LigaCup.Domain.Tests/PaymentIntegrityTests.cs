@@ -246,7 +246,7 @@ public partial class RegistrationTests
             var prior = db is MySqlLigaCupContext ? "20261217052333_TeamDiscovery" : "20261217052330_TeamDiscovery";
             await db.GetService<IMigrator>().MigrateAsync(prior);
             var before = await db.RegisteredTeams.AsNoTracking().OrderBy(e => e.Id).Select(e => e.UnitPriceMinor).ToArrayAsync();
-            var hash = (await db.Users.AsNoTracking().SingleAsync()).PasswordHash;
+            var hash = await db.Users.AsNoTracking().Select(u => u.PasswordHash).SingleAsync();
             await db.Database.MigrateAsync();
             Assert.Equal(before, await db.RegisteredTeams.OrderBy(e => e.Id).Select(e => e.UnitPriceMinor).ToArrayAsync());
             Assert.Equal(hash, (await db.Users.SingleAsync()).PasswordHash);

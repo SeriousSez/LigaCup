@@ -1,3 +1,4 @@
+import { AccountManagement } from './account-management';
 import { validNewPassword } from '../../core/password-policy';
 import { requestError } from '../../core/request-error';
 import { Confirmation } from '../../shared/confirmation';
@@ -18,7 +19,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 @Component({
   selector: 'app-admin-users',
-  imports: [ FormsModule, StatusToast, DatePipe, PasswordControl, PasswordInput, CardListSkeleton, SelectField, ConfirmDialog],
+  imports: [ AccountManagement, FormsModule, StatusToast, DatePipe, PasswordControl, PasswordInput, CardListSkeleton, SelectField, ConfirmDialog],
   template: `
     <fieldset [disabled]="busy()" style="border:0;padding:0;margin:0;min-width:0">
     <div class="users-page">
@@ -87,9 +88,11 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
               }
             </div>
 
-            <div class="spread"><span>{{ t().userRole[user.role] }} · {{ user.isActive ? t().organization.active : t().organization.inactive }}</span>
+            <div class="spread"><span>{{ t().userRole[user.role] }} · {{ user.isActive && !user.restricted ? t().organization.active : t().organization.inactive }}</span>
               <button class="outlined" type="button" [attr.aria-expanded]="editing() === user.id" (click)="editing.set(editing() === user.id ? null : user.id)">{{ t().common.edit }}</button></div>
             @if (editing() === user.id) {
+            <app-account-management [id]="user.id" [name]="user.username" [platform]="true" (changed)="refresh()" />
+            @if (!user.restricted) {
             <div class="form-grid">
               <label>
                 {{ t().users.email }}
@@ -132,6 +135,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
                   </button>
                 </div>
               </div>
+            }
             }
             }
           </section>
@@ -341,6 +345,8 @@ export class AdminUsers {
   }
 
   async save(user: User): Promise<void> {
+    if (!user.isActive && !await this.confirmation.ask(this.i18n.language()==='da' ?
+      'Gem kontoen som deaktiveret og luk sessionerne?' : 'Save as deactivated and end all sessions?')) return;
     if (this.rowDrafts.conflicts().some(c => c.id === user.id)) { this.error.set(this.t().editing.accountConflict); return; }
     this.busy.set(true);
     this.message.set(null);
@@ -384,6 +390,7 @@ export class AdminUsers {
       this.resettingId.set(null);
       this.newPassword = '';
       this.message.set(this.t().users.passwordReset);
+      await this.refresh();
     } catch (failure) {
       this.error.set(this.describe(failure));
     } finally {

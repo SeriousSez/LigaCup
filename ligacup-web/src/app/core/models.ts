@@ -49,6 +49,7 @@ export interface AuthResponse {
 export type UserRole = 'Viewer' | 'Editor' | 'Admin';
 
 export interface User {
+    restricted?: boolean;
     revision?: string;
     id: number;
     username: string;

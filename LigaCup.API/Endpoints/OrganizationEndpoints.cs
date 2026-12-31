@@ -62,7 +62,7 @@ public static class OrganizationEndpoints
                     FirstName = row.profile ? row.member.User.FirstName : null,
                     LastName = row.profile ? row.member.User.LastName : null,
                     Email = row.profile ? row.member.User.Email : null,
-                    accountActive = row.member.User.IsActive
+                    accountActive = db.AvailableUsers.Any(u => u.Id == row.member.UserId)
                 }).ToListAsync(ct);
             return members.Select(m => new { m.Username, m.FirstName, m.LastName, m.Email, m.accountActive,
                 m.member.Role, m.member.IsActive, revision = EditRevision.For(m.member) });
@@ -87,7 +87,7 @@ public static class OrganizationEndpoints
         {
             var actor = (OrganizationRole)http.Items[typeof(OrganizationRole)]!;
             if (!actor.CanManage(change.Role) || !Enum.IsDefined(change.Role)) return Results.Forbid();
-            var user = await db.Users.SingleOrDefaultAsync(u => u.Username == change.Username && u.IsActive, ct);
+            var user = await db.AvailableUsers.SingleOrDefaultAsync(u => u.Username == change.Username, ct);
             if (user == null) return Results.NotFound();
             var member = await db.OrganizationMemberships.SingleOrDefaultAsync(m =>
                 m.OrganizationId == db.OrganizationScope && m.UserId == user.Id, ct);
@@ -104,7 +104,7 @@ public static class OrganizationEndpoints
                 if (member.Role == OrganizationRole.Owner && member.IsActive &&
                     (change.Role != OrganizationRole.Owner || !change.IsActive) &&
                     !await db.OrganizationMemberships.AnyAsync(m => m.OrganizationId == member.OrganizationId && m.UserId != user.Id
-                        && m.Role == OrganizationRole.Owner && m.IsActive && m.User.IsActive, ct))
+                        && m.Role == OrganizationRole.Owner && m.IsActive && db.AvailableUsers.Any(u => u.Id == m.UserId), ct))
                     return Results.Conflict(new { message = "Assign another active owner first." });
             }
             member.Role = change.Role;
@@ -120,7 +120,7 @@ public static class OrganizationEndpoints
         platform.MapPost("/", async (CreateOrganization request, LigaCupContext db, CancellationToken ct) =>
         {
             if (!ValidName(request.Name) || !ValidName(request.Slug) || TournamentService.Slugify(request.Slug) != request.Slug
-                || !await db.Users.AnyAsync(u => u.Id == request.OwnerUserId && u.IsActive, ct)) return Results.BadRequest();
+                || !await db.AvailableUsers.AnyAsync(u => u.Id == request.OwnerUserId, ct)) return Results.BadRequest();
             if (await db.Organizations.AnyAsync(o => o.Slug == request.Slug, ct)) return Results.Conflict();
             var organization = new Organization { Name = request.Name.Trim(), Slug = request.Slug };
             db.OrganizationMemberships.Add(new OrganizationMembership { Organization = organization,

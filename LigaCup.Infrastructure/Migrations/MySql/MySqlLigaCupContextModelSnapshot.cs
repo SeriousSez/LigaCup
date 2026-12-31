@@ -19,6 +19,42 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                 .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("LigaCup.Domain.Entities.AccountAction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<int>("ActorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<DateTime?>("UntilUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Id");
+
+                    b.ToTable("AccountActions");
+                });
+
             modelBuilder.Entity("LigaCup.Domain.Entities.AccountToken", b =>
                 {
                     b.Property<string>("Digest")
@@ -2409,6 +2445,12 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("BannedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ClosedUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime(6)");
 
@@ -2438,6 +2480,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .HasColumnType("varchar(60)")
                         .UseCollation("utf8mb4_0900_bin");
 
+                    b.Property<int>("ManagementVersion")
+                        .HasColumnType("int");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(400)
@@ -2451,6 +2496,9 @@ namespace LigaCup.Infrastructure.Migrations.MySql
 
                     b.Property<int>("Role")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("SuspendedUntilUtc")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Username")
                         .IsRequired()

@@ -97,7 +97,7 @@ internal static class ManagedTeams
         t.Club, t.Name, t.Country, t.BirthYear, t.TeamType, t.AgeGroup, t.PlayingFormat, t.Level, t.SquadSize, t.Version, t.ArchivedUtc
     });
 
-    private static void Record(ManagedTeam team, int actor, DateTime now, string? change = null)
+    internal static void Record(ManagedTeam team, int actor, DateTime now, string? change = null)
     {
         team.ModifiedUtc = now;
         team.Version++;
