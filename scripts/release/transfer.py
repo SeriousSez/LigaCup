@@ -6,7 +6,7 @@ from functools import lru_cache
 from bundle import digest, require
 from deploy import allowed, files, keep_compilation_settings
 from installed import RECORD, sha
-from transport import Directory, Remote
+from transport import Directory, StagingRemote as Remote
 
 
 def read_batch(env, target, part, folder, batch):

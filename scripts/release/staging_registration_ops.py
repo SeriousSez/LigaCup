@@ -15,7 +15,7 @@ from bundle import RELEASE, digest, require
 from deploy import db_command, get
 from installed import RECEIPT, LOCK, decode
 from registration_rehearsal import BASELINE, DATABASE, HISTORY, MIGRATIONS, PREFIX, rehearse, validate_plan
-from transport import Directory, Remote, Target
+from transport import Directory, StagingRemote as Remote, Target
 
 
 CONFIG = "appsettings.Staging.json"

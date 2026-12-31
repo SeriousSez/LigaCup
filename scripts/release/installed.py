@@ -13,7 +13,7 @@ import planner
 from bundle import RELEASE, require
 from planner import PARTS, canonical, sha
 from registration_rehearsal import KNOWN_BEFORE_MAIL
-from transport import Directory, Remote, Target
+from transport import Directory, StagingRemote as Remote, Target
 
 RECEIPT = "ligacup-deployment.config"
 LOCK = "ligacup-operation.config"

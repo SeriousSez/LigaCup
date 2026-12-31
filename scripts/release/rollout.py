@@ -25,7 +25,7 @@ import transfer
 from bundle import ReleaseError, digest, require, verify
 from installed import LOCK, RECEIPT, RECORD, PARTS, canonical, sha
 from registration_fixture_cleanup import mysql_session
-from transport import Directory, Remote, Target
+from transport import Directory, StagingRemote as Remote, Target
 
 MAIL_FILE = "ligacup-mail.config"
 STRIPE_FILE = "ligacup-stripe.config"

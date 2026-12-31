@@ -5,6 +5,7 @@ import io
 import posixpath
 import re
 import ssl
+import time
 import uuid
 
 from bundle import ReleaseError, artifact_name, require, safe_name
@@ -95,6 +96,41 @@ class Remote:
 
     def close(self):
         self.ftp.close()
+
+
+class StagingRemote(Remote):
+    """Retry transient FTPS reads on a fresh protected connection. Never replay a mutation."""
+
+    def __init__(self, settings):
+        self._connection = {key: settings[key] for key in
+                            ("FTP_SERVER", "CONFIRMED_FTP_HOST", "FTP_USERNAME", "FTP_PASSWORD")}
+        super().__init__(self._connection)
+
+    def _retry_read(self, operation, path):
+        for attempt in range(3):
+            try:
+                return operation(path)
+            except (ReleaseError, *ftplib.all_errors) as exc:
+                # entries() sanitizes the server reply. Only retry transport errors,
+                # never a rejected path, unexpected metadata, permission or certificate.
+                cause = exc.__context__ if isinstance(exc, ReleaseError) else exc
+                if (attempt == 2 or isinstance(cause, ssl.SSLCertVerificationError)
+                        or not isinstance(cause, (OSError, EOFError, ftplib.error_temp))):
+                    raise
+                self.close()
+                time.sleep(2 + attempt)
+                super().__init__(self._connection)
+
+    def entries(self, path):
+        return self._retry_read(super().entries, path)
+
+    def read(self, path, output):
+        # The consumer can be a streaming hash. Never append a partial read to its retry.
+        def fetch(name):
+            buf = io.BytesIO()
+            Remote.read(self, name, buf)
+            return buf.getvalue()
+        output.write(self._retry_read(fetch, path))
 
 
 def listing_entries(lines):
