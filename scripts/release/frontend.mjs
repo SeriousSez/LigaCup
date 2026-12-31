@@ -15,7 +15,7 @@ function reviewed(file, digest) {
 assert.equal(process.version, 'v24.24.0');
 const manifest = reviewed('package.json', 'dc72dbfa331b9752a1961c42d77972ee27d8724f783cffa8e78cd51ff61903c3');
 assert.equal(manifest.packageManager, 'npm@11.21.3');
-const { packages } = reviewed('package-lock.json', '5cf98ab79bb15fae0d5da93c868bb382c1a74fc5f8f6e138091392427f00104c');
+const { packages } = reviewed('package-lock.json', '49fa4ed6494bdbdb78cb668cf742e6e6701d5ab18d3a09a5bdba8605b444fd57');
 const installed = process.argv[2] === 'installed';
 assert.ok(installed || process.argv[2] === 'inputs');
 let count = 0;
