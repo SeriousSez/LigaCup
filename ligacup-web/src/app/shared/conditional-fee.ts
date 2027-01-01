@@ -11,7 +11,7 @@ import { I18nService } from '../core/i18n/i18n.service';
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host{display:block;min-width:0;line-height:1.45;overflow-wrap:anywhere}
-    small{display:block;color:#44594f;font-size:.9rem}`,
+    small{display:block;color:var(--text-muted);font-size:.9rem}`,
 })
 export class ConditionalFee {
   private readonly i = inject(I18nService);

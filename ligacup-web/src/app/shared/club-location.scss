@@ -5,8 +5,8 @@ input{display:block;width:100%;margin:0;padding-right:2.9rem}
 ul{list-style:none;padding:.25rem;margin:0;border:1px solid var(--accent);border-radius:var(--control-radius);
   background:var(--surface);max-height:min(32dvh,16rem);overflow:auto;overscroll-behavior:contain}
 li{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px;padding:.45rem .6rem;border-radius:.3rem;cursor:pointer}
-li[aria-selected=true]{background:var(--surface-raised);color:var(--forest);box-shadow:inset 3px 0 var(--accent)}
-.source{white-space:nowrap;font:400 .78rem sans-serif;color:#1f1f1f;letter-spacing:normal}
+li[aria-selected=true]{background:var(--surface-raised);color:var(--text);box-shadow:inset 3px 0 var(--accent)}
+.source{white-space:nowrap;font:400 .78rem sans-serif;color:var(--text);letter-spacing:normal}
 small{color:var(--text-muted)}
 .sources{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .65rem;font-size:.81rem}
 .sources small{font-size:.77rem}

@@ -61,15 +61,15 @@ import { localDateTime, utcDateTime } from '../core/date-time';
     .weekdays { margin-bottom: 0.25rem; color: var(--text-muted); font-size: 0.7rem; text-align: center; }
     .days button { min-height: 2rem; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text); }
     .days button:hover, .days button.today { border: 1px solid var(--accent); }
-    .days button.other-month { color: var(--text-muted); opacity: 0.55; }
-    .days button.selected { background: var(--accent-strong); color: var(--forest); font-weight: 700; }
+    .days button.other-month { color: var(--text-muted); font-style: italic; }
+    .days button.selected { background: var(--accent-strong); color: var(--on-solid); font-weight: 700; }
     .time-field { display: flex; align-items: center; justify-content: space-between; margin-top: 0.8rem; color: var(--text-muted); font-size: 0.8rem; }
     .time-field input { width: 7rem; min-height: 2.2rem; padding: 0.35rem 0.5rem; }
     .calendar-footer { grid-template-columns: 1fr 1fr; margin-top: 0.7rem; }
     .clear, .today-button { min-height: 2.2rem; padding: 0.35rem; }
     .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
     .choice-grid button { min-height: 2.5rem; padding: 0.35rem; }
-    .choice-grid button.selected { background: var(--accent-strong); color: var(--forest); font-weight: 700; }
+    .choice-grid button.selected { background: var(--accent-strong); color: var(--on-solid); font-weight: 700; }
   `,
 })
 export class DateTimePicker implements ControlValueAccessor {

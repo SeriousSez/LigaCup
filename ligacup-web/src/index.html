@@ -15,7 +15,26 @@
   <meta property="og:description" content="Find fodboldstævner, deltagerrækker, kampprogrammer og resultater hos LIGA CUP.">
   <meta property="og:locale" content="da_DK">
   <meta name="theme-color" content="#102b20">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Run before styles, the startup check and the first paint. Never use guest
+    // preferences for a signed-in session, even one from before THEME2.
+    (() => {
+      function read(key) {
+        try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+      }
+      const session = read('ligacup.auth');
+      const value = session?.refreshToken ? session.appearance : read('ligacup.appearance');
+      const root = document.documentElement;
+      root.dataset.mode = ['light', 'dark'].includes(value?.mode) ? value.mode : 'system';
+      root.dataset.theme = ['midnight', 'graphite', 'stadium', 'crimson'].includes(value?.theme) ? value.theme : 'classic';
+    })();
+  </script>
+  <style>
+    :root { color-scheme: light dark; background: var(--paper, Canvas) }
+    :root[data-mode=light] { color-scheme: light }
+    :root[data-mode=dark] { color-scheme: dark }
+  </style>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">

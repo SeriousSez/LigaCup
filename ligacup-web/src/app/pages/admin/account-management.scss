@@ -8,10 +8,10 @@ article {border-top:1px solid var(--surface-line);padding-top:.75rem}
 label {font-weight:650;gap:.3rem;min-width:0}
 small {font-weight:500;color:var(--text-muted)}
 button,input {min-height:44px;white-space:normal;min-width:0}
-app-action-menu button {text-align:left;justify-content:flex-start;background:white;border:0;color:var(--forest)}
+app-action-menu button {text-align:left;justify-content:flex-start;background:var(--surface);border:0;color:var(--text)}
 app-action-menu button[data-action=close] {color:var(--danger);border-top:1px solid var(--surface-line)}
-dialog {width:min(30rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);background:white;color:var(--forest);border:0;border-radius:1rem;box-shadow:var(--shadow);padding:clamp(1rem,4vw,1.6rem)}
-dialog::backdrop {background:#0e241ca6}
+dialog {width:min(30rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);background:var(--surface);color:var(--text);border:0;border-radius:1rem;box-shadow:var(--shadow);padding:clamp(1rem,4vw,1.6rem)}
+dialog::backdrop {background:var(--scrim)}
 form {grid-template-columns:minmax(0,1fr)}
 .buttons {justify-content:flex-end;margin-top:.5rem}
 [role=alert] {color:var(--danger)}

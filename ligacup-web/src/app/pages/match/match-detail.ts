@@ -63,9 +63,9 @@ import { UpdateStatus } from '../../shared/update-status';
               @if (store.pending()) {
                 <span>{{ i18n.language() === 'da' ? 'Sidst vist' : 'Last seen' }}</span>
               } @else if (isLive()) {
-                <span class="badge live">{{ t().matchStatus[currentMatch.status] }} {{ data.tournament.trackMatchClock ? minuteLabel() : '' }}</span>
+                <span class="badge" [class.live]="currentMatch.status==='Live'" [class.interval]="currentMatch.status==='Paused'">{{ t().matchStatus[currentMatch.status] }} {{ data.tournament.trackMatchClock ? minuteLabel() : '' }}</span>
               } @else if (currentMatch.status === 'HalfTime') {
-                <span class="badge">{{ breakLabel() }}</span>
+                <span class="badge interval">{{ breakLabel() }}</span>
               } @else {
                 <span class="badge">{{ t().matchStatus[currentMatch.status] }}</span>
               }
@@ -178,7 +178,6 @@ import { UpdateStatus } from '../../shared/update-status';
 
     .match-header {
       padding: 1.5rem clamp(.5rem,2vw,2rem) 2rem;
-      --text-muted: var(--muted-on-forest);
       border-bottom: 1px solid var(--surface-line);
       margin-bottom: 1.5rem;
     }
@@ -188,7 +187,7 @@ import { UpdateStatus } from '../../shared/update-status';
       display: flex;
       justify-content: center;
       gap: 0.5rem;
-      color: var(--text-muted);
+      color: var(--muted-on-forest);
       font-size: 0.85rem;
       margin-bottom: 1.5rem;
     }
@@ -233,21 +232,20 @@ import { UpdateStatus } from '../../shared/update-status';
       text-align: center;
     }
 
-    .result .badge:not(.live) { color: var(--forest); }
     .result > strong {
-      color: var(--lime);
+      color: var(--highlight);
       font-size: clamp(2rem, 8vw, 4rem);
       line-height: 1;
       font-variant-numeric: tabular-nums;
     }
 
     .result small {
-      color: var(--text-muted);
+      color: var(--muted-on-forest);
     }
 
     .content-grid {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
       gap: 1rem;
       align-items: start;
     }

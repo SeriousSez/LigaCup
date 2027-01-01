@@ -78,7 +78,7 @@ import { GroupTable } from '../core/models';
       .card:not(.expanded) tr>:is(:nth-child(n+5):nth-child(-n+9),:last-child){display:none}
       .card:not(.expanded) tr>*{position:static;width:auto;min-width:0;padding:.6rem .25rem;box-shadow:none}
       .card:not(.expanded) tr>:nth-child(2){overflow-wrap:anywhere}
-      .card:not(.expanded) tr>:nth-child(3){text-align:right;color:var(--forest)}
+      .card:not(.expanded) tr>:nth-child(3){text-align:right;color:var(--text)}
       .card:not(.expanded) th:first-child{width:1.6rem}
       table {min-width:40rem;border-collapse:separate;border-spacing:0;table-layout:fixed}
       th:first-child {width:2.6rem}
@@ -94,7 +94,7 @@ import { GroupTable } from '../core/models';
     .points { font-weight: 800; }
     .form { display: inline-flex; gap: .2rem; }
     .pip { min-width: 1.1rem; text-align: center; border-radius: 3px; background: var(--surface-raised); }
-    .pip.w { background: #e0efd3; } .pip.l { color: var(--danger); background: #fae7e6; }
+    .pip.w { color:var(--success); background: var(--success-fill); } .pip.l { color: var(--danger); background: var(--danger-fill); }
     .card .follow td{background:var(--selected)}
   `,
 })

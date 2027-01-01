@@ -40,9 +40,9 @@ interface Offer extends Fee { tournament:string; tournamentDateUtc:string|null; 
         <button class="primary" [disabled]="credential.length !== 64">{{ s().inspect }}</button></form>
     }</div></section>`,
   changeDetection: ChangeDetectionStrategy.Eager,
-  styles:`.offer-card{max-width:38rem;margin:clamp(1rem,5vw,4rem) auto;background:white;border:1px solid var(--surface-line);border-radius:.7rem;overflow:hidden}
-  header,.body{padding:clamp(1rem,4vw,2rem)}header{background:var(--forest);color:white;border-bottom:4px solid var(--lime,#c2f542)}header h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:0 0 .75rem}header h2,header p{margin:.25rem 0}
-  .deadline{background:#fff1ce;color:#653d0e;border-radius:var(--control-radius);padding:.5rem}dl{display:grid;grid-template-columns:1fr 1.4fr;gap:.65rem;border-block:1px solid var(--surface-line);padding:1rem 0}dd{margin:0;font-weight:650}p{line-height:1.55}form,label{display:grid;gap:.6rem}button{justify-self:start}.actions{display:flex;flex-wrap:wrap;gap:.7rem}`
+  styles:`.offer-card{max-width:38rem;margin:clamp(1rem,5vw,4rem) auto;background:var(--surface);border:1px solid var(--surface-line);border-radius:.7rem;overflow:hidden}
+  header,.body{padding:clamp(1rem,4vw,2rem)}header{background:var(--masthead);color:var(--on-forest);border-bottom:4px solid var(--highlight)}header h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:0 0 .75rem}header h2,header p{margin:.25rem 0}
+  .deadline{background:var(--warning-fill);color:var(--warning);border-radius:var(--control-radius);padding:.5rem}dl{display:grid;grid-template-columns:1fr 1.4fr;gap:.65rem;border-block:1px solid var(--surface-line);padding:1rem 0}dd{margin:0;font-weight:650}p{line-height:1.55}form,label{display:grid;gap:.6rem}button{justify-self:start}.actions{display:flex;flex-wrap:wrap;gap:.7rem}`
 })
 export class PlaceOffer {
   readonly i = inject(I18nService);

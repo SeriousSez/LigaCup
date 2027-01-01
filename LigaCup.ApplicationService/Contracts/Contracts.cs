@@ -4,12 +4,19 @@ namespace LigaCup.ApplicationService.Contracts;
 
 public record LoginRequest(string Username, string Password);
 
+public record Appearance(string Mode, string Theme)
+{
+    public static Appearance For(Domain.Entities.User user) =>
+        new(user.AppearanceMode ?? "system", user.ColourTheme ?? "classic");
+}
+
 public record AuthResponse(
     string Token,
     DateTime ExpiresUtc,
     string Username,
     string Role,
-    string RefreshToken);
+    string RefreshToken,
+    Appearance Appearance);
 
 public record RefreshRequest(string RefreshToken);
 

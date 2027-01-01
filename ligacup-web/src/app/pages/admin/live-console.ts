@@ -68,9 +68,9 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
               @if (match.status === 'Live') {
                 <span class="badge live"><span class="pulse"></span> {{ minuteLabel(match) }}</span>
               } @else if (match.status === 'Paused') {
-                <span class="badge">{{ minuteLabel(match) }} &middot; {{ t().matchStatus.Paused }}</span>
+                <span class="badge interval">{{ minuteLabel(match) }} &middot; {{ t().matchStatus.Paused }}</span>
               } @else if (match.status === 'HalfTime') {
-                <span class="badge">{{ breakLabel(match) }} &middot; {{ minuteLabel(match) }}</span>
+                <span class="badge interval">{{ breakLabel(match) }} &middot; {{ minuteLabel(match) }}</span>
               } @else {
                 <span class="badge">{{ t().matchStatus[match.status] }}</span>
               }
@@ -78,7 +78,7 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
             </div>
           } @else {
             <div class="clock">
-              <span class="badge">{{ t().matchStatus[match.status] }}</span>
+              <span class="badge" [class.live]="match.status==='Live'" [class.interval]="match.status==='Paused' || match.status==='HalfTime'">{{ t().matchStatus[match.status] }}</span>
             </div>
           }
 
@@ -323,7 +323,8 @@ import { Match, MatchEventType, MatchStatus, TournamentSummary } from '../../cor
 
     /* Each team gets its own full-width row so the buttons stay thumb-sized. */
     .scorer {
-      color: white; background: var(--forest); padding: clamp(.85rem,2.5vw,1.8rem); border-radius: var(--radius);
+      --focus-ring: var(--on-forest);
+      color: var(--on-forest); background: var(--masthead); padding: clamp(.85rem,2.5vw,1.8rem); border-radius: var(--radius);
       display: grid;
       gap: 0.9rem;
     }

@@ -246,6 +246,7 @@ if (hosted != null)
     });
 }
 app.MapAuthEndpoints();
+app.MapAppearance();
 if (app.Environment.IsStaging()) app.MapStagingClientCheck();
 app.MapAccounts();
 app.MapDuties();

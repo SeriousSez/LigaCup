@@ -197,6 +197,7 @@ public class AuthService(LigaCupContext dbContext, IOptions<JwtOptions> jwtOptio
             expiresUtc,
             user.Username,
             user.Role.ToString(),
-            refreshToken);
+            refreshToken,
+            Appearance.For(user));
     }
 }

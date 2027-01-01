@@ -1,12 +1,12 @@
 @mixin hover {
-    background-color: color-mix(in srgb, var(--action-fill, white) 93%, var(--action-ink, var(--forest)));
-    border-color: color-mix(in srgb, var(--action-line, var(--outlined-line)) 65%, var(--action-ink, var(--forest)));
+    background-color: color-mix(in srgb, var(--action-fill, var(--surface)) 93%, var(--action-ink, var(--text)));
+    border-color: color-mix(in srgb, var(--action-line, var(--outlined-line)) 65%, var(--action-ink, var(--text)));
     text-decoration: none;
 }
 
 @mixin pressed {
-    background-color: color-mix(in srgb, var(--action-fill, white) 84%, var(--action-ink, var(--forest)));
-    box-shadow: inset 0 0 0 1px var(--action-ink, var(--forest));
+    background-color: color-mix(in srgb, var(--action-fill, var(--surface)) 87%, var(--action-ink, var(--text)));
+    box-shadow: inset 0 0 0 1px var(--action-ink, var(--text));
 }
 
 @mixin focus {

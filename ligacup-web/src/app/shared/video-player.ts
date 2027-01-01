@@ -21,18 +21,18 @@ import { I18nService } from '../core/i18n/i18n.service';
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
-    :host { display: block; position: relative; aspect-ratio: 16/9; background: var(--forest); }
+    :host { display: block; position: relative; aspect-ratio: 16/9; background: var(--masthead); }
     :host(.montage) { position: absolute; inset: 0; aspect-ratio: auto; background: transparent; }
     video { display: block; width: 100%; height: 100%; object-fit: cover; }
     .toggle {
       position: absolute; inset: 0; margin: auto; width: 3rem; height: 3rem; padding: 0;
-      display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff;
-      background: rgb(12 22 17 / 72%); backdrop-filter: blur(4px);
+      display: grid; place-items: center; border: 0; border-radius: 50%; color: var(--on-forest);
+      background: var(--media-control); backdrop-filter: blur(4px);
       font-size: 1.15rem; line-height: 1; transition: opacity 140ms ease;
     }
     :host(.montage) .toggle { inset: auto 1rem 1rem auto; }
     .toggle:active:not(:disabled) { transform: none; }
-    .toggle:focus-visible { outline: 3px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px #14261d; }
+    .toggle:focus-visible { outline: 3px solid var(--on-forest); outline-offset: 2px; box-shadow: 0 0 0 6px var(--on-highlight); }
     @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
       .toggle { opacity: 0; }
       :host(:hover) .toggle, .toggle:focus-visible { opacity: 1; }

@@ -7,7 +7,7 @@ app-admin-setup {
       margin: 0;
     }
 
-    .save-panel { margin-bottom: 1rem; padding: .65rem 1rem; background: white; border-inline-start: 3px solid var(--control-line); }
+    .save-panel { margin-bottom: 1rem; padding: .65rem 1rem; background: var(--surface); border-inline-start: 3px solid var(--control-line); }
     .save-panel p { margin-block: .4rem; } .save-panel button { margin: .25rem .4rem .25rem 0; }
     section.card {
       margin-bottom: 1rem;
@@ -294,7 +294,7 @@ app-admin-setup {
   .cup-meta { margin-top:.5rem; color:var(--text-muted); }
   .cup-nav { gap:.15rem; margin-bottom:1rem; border-bottom:1px solid var(--surface-line); }
   .cup-nav a { display:inline-flex; align-items:center; min-height:44px; padding:.45rem .7rem; color:var(--text-muted); font-weight:600; }
-  .cup-nav .current { color:var(--forest); box-shadow:inset 0 -3px var(--accent); }
+  .cup-nav .current { color:var(--text); box-shadow:inset 0 -3px var(--accent); }
   .save-panel { display:flex; flex-wrap:wrap; gap:.3rem 1rem; align-items:center; }
   .save-panel pre { max-width:min(100%,60rem); }
   .section-picker { display:none; }

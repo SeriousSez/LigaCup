@@ -1,0 +1,47 @@
+@let current = appearance.value();
+@let modeLabel = da() ? 'Visning' : 'Mode';
+@let themeLabel = da() ? 'Farvetema' : 'Colour theme';
+@if (!quick()) {
+  <div class="caption">{{modeLabel}}</div>
+}
+<div class="modes" role="group" [attr.aria-label]="modeLabel">
+  @for (mode of modes; track mode) {
+    <button type="button" [attr.data-choice]="mode" [attr.aria-pressed]="current.mode === mode"
+      (click)="appearance.choose({mode})">
+      <fa-icon [icon]="icons[$index]" aria-hidden="true"/>
+      {{ (da() ? ['System', 'Lys', 'Mørk'] : ['System', 'Light', 'Dark'])[$index] }}
+    </button>
+  }
+</div>
+@if (!quick()) {
+  <div class="caption">{{themeLabel}}</div>
+  <div class="themes" role="group" [attr.aria-label]="themeLabel">
+    @for (theme of themes; track theme) {
+      <button type="button" [attr.data-choice]="theme" [attr.aria-pressed]="current.theme === theme"
+        (click)="appearance.choose({theme})">
+        <span class="preview" [attr.data-theme]="theme" aria-hidden="true">
+          <span class="mini-bar"></span>
+          <span class="mini-content"><i></i><i></i><i></i></span>
+        </span>
+        <span class="name">{{names[theme]}}</span>
+        @if (current.theme === theme) {
+          <span class="check" aria-hidden="true"><fa-icon [icon]="check"/></span>
+        }
+      </button>
+    }
+  </div>
+}
+<div class="storage" role="status" aria-atomic="true">
+  @if (appearance.state() === 'failed') {
+    <span class="error">{{da() ? 'Valget kunne ikke gemmes.' : 'Could not save your selection.'}}</span>
+    <button type="button" class="outlined" (click)="appearance.save()">{{da() ? 'Prøv igen' : 'Retry'}}</button>
+  } @else if (appearance.state() === 'saving') {
+    {{da() ? 'Gemmer…' : 'Saving…'}}
+  } @else if (!quick()) {
+    @if (auth.isLoggedIn()) {
+      {{da() ? 'Dine valg gemmes automatisk på din konto.' : 'Your choices are saved automatically to your account.'}}
+    } @else {
+      {{da() ? 'Dine valg gemmes i denne browser.' : 'Your choices are saved in this browser.'}}
+    }
+  }
+</div>

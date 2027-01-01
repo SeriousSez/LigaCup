@@ -24,7 +24,7 @@ import { Component, ElementRef, HostListener, ViewChild, input, output, ChangeDe
       z-index: 100;
     }
 
-    .dialog::backdrop { background: rgb(23 34 29 / 54%); }
+    .dialog::backdrop { background: var(--scrim); }
 
     .dialog {
       width: min(calc(100% - 2rem), 28rem);

@@ -95,12 +95,12 @@ const labels:Record<string,[string,string]>={
  .panel{margin:1rem 0;overflow-wrap:anywhere}p,h2{margin:0}fieldset{border:0;min-width:0;padding:0}
  .scope,.bar,.contact,.check{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
  .bar{justify-content:space-between}.scope label{flex:1 1 11rem;min-width:0}
- select{width:100%;padding:.75rem;border-radius:.5rem;border:1px solid var(--surface-line);color:inherit;background:white}
- .check{gap:.5rem;font-weight:500;flex-wrap:nowrap;min-height:var(--tap)}.check input{width:1.15rem;height:1.15rem;accent-color:var(--forest)}
+ select{width:100%;padding:.75rem;border-radius:.5rem;border:1px solid var(--surface-line);color:inherit;background:var(--surface)}
+ .check{gap:.5rem;font-weight:500;flex-wrap:nowrap;min-height:var(--tap)}.check input{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
  .event,.contact{padding:1rem 0;border-top:1px solid var(--surface-line)}
  .event{display:grid;grid-template-columns:1.45fr 1fr;gap:1rem}.contact strong{width:100%}
- small{display:block;color:#506659;margin:.3rem 0}.event span{display:inline-block;background:#e4f4e3;color:#174733;font-size:.86rem;font-weight:700;border-radius:.4rem;padding:.3rem .6rem}
- .event .warn{background:#ffefc2;color:#733900}@media(max-width:600px){.event{grid-template-columns:1fr;gap:.3rem}}
+ small{display:block;color:var(--text-muted);margin:.3rem 0}.event span{display:inline-block;background:var(--success-fill);color:var(--success);font-size:.86rem;font-weight:700;border-radius:.4rem;padding:.3rem .6rem}
+ .event .warn{background:var(--warning-fill);color:var(--warning)}@media(max-width:600px){.event{grid-template-columns:1fr;gap:.3rem}}
  `
 })
 export class NotificationSettings{

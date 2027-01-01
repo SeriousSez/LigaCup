@@ -63,6 +63,9 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "styles": { "minify": true, "inlineCritical": false }
+              },
               "assets": [
                 {"glob":"**/*","input":"public","ignore":["maps.local.json","runtime-config.json"]},
                 {"glob":"**/*","input":"src/app/assets","output":"assets"}

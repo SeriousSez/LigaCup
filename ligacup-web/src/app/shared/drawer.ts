@@ -40,11 +40,11 @@ let nextDrawer = 0;
       transform:translateX(100%); transition:transform 190ms ease, display 190ms allow-discrete, overlay 190ms allow-discrete;
     }
     dialog[open]{transform:none}
-    dialog::backdrop{background:rgb(13 36 26 / 0%);transition:background 190ms,display 190ms allow-discrete,overlay 190ms allow-discrete}
-    dialog[open]::backdrop{background:rgb(13 36 26 / 32%)}
+    dialog::backdrop{background:transparent;transition:background 190ms,display 190ms allow-discrete,overlay 190ms allow-discrete}
+    dialog[open]::backdrop{background:var(--drawer-scrim)}
     @starting-style {
       dialog[open]{transform:translateX(100%)}
-      dialog[open]::backdrop{background:rgb(13 36 26 / 0%)}
+      dialog[open]::backdrop{background:transparent}
     }
     .sheet{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
       --edge:clamp(1rem,5vw,1.5rem);padding:env(safe-area-inset-top) env(safe-area-inset-right) var(--safe-bottom) env(safe-area-inset-left)}

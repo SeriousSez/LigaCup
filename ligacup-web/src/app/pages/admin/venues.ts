@@ -35,7 +35,7 @@ styles:`
   .venue-directory{max-width:65rem}.venue-filters,article{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .venue-filters{margin-bottom:1rem}.venue-filters>label:first-child{width:min(100%,26rem)}.checkbox{display:inline-flex;align-items:center;gap:.55rem}
   article{padding:1rem 0;border-top:1px solid var(--surface-line)}.venue-main{display:flex;align-items:flex-start;gap:.8rem}
-  .pin{display:grid;place-items:center;width:2.5rem;height:2.5rem;background:#e8f0e9;border-radius:.65rem;color:var(--forest)}
+  .pin{display:grid;place-items:center;width:2.5rem;height:2.5rem;background:var(--surface-raised);border-radius:.65rem;color:var(--text)}
   h2,h3,p{margin:0 0 .25rem}h2{font-size:1.15rem}h3{font-size:1rem}small{color:var(--text-muted)}
   .venue-details{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;background:var(--surface);padding:1rem;border-radius:.5rem}.venue-details a{display:block;padding:.25rem 0}`})
 export class Venues {

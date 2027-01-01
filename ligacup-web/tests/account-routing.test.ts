@@ -32,6 +32,20 @@ function setup(role='Viewer') {
   return {auth,admin,context,session,http,injector};
 }
 
+test('a late appearance response cannot overwrite a rotated session or revive a logout', () => {
+  const {auth, session} = setup();
+  const choice = {mode:'dark',theme:'crimson'} as const;
+  auth.cacheAppearance('another', choice);
+  assert.equal(auth.user()?.appearance, undefined);
+  const rotated = JSON.stringify({...session, refreshToken:'new'});
+  stored.set('ligacup.auth', rotated);
+  auth.cacheAppearance('test', choice);
+  assert.equal(stored.get('ligacup.auth'), rotated);
+  auth.forget();
+  auth.cacheAppearance('test', choice);
+  assert.equal(stored.has('ligacup.auth'), false);
+});
+
 test('ordinary login and direct admin navigation wait for active permissions, never for a team',async()=>{
   for(const role of ['participant','Viewer','TournamentManager','Administrator','Owner','platform']){
     const {auth,context,admin}=setup(role==='platform'?'Admin':'Viewer');

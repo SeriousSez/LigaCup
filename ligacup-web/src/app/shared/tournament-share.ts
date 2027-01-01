@@ -49,11 +49,11 @@ import { publicLink } from '../core/public-link';
     :host {display:inline-block;max-width:100%}
     dialog{border:0;border-radius:1rem;color:var(--text);padding:1rem;width:min(30rem,96vw);max-width:96vw;
       max-height:96dvh;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
-    dialog::backdrop{background:#10231dc2}
+    dialog::backdrop{background:var(--scrim)}
     .bar,.brand,.tools{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
     .bar{justify-content:space-between;border-bottom:1px solid var(--surface-line);padding-bottom:.5rem}
     .bar h2{font-size:1.05rem;margin:0}
-    .poster{text-align:center;padding:1rem 0;color:var(--forest)}
+    .poster{text-align:center;padding:1rem 0;color:var(--text)}
     .poster h2,.poster p{margin:.35rem 0}
     .poster strong{font-size:1.15rem}
     .poster a{display:inline-block;min-height:1.6rem;font-weight:650;user-select:all;text-decoration:underline}
@@ -72,7 +72,7 @@ import { publicLink } from '../core/public-link';
     @media print {
       dialog[open]{display:block;position:absolute;inset:0 auto auto 0;margin:0;width:100%;max-width:none;
         max-height:none;overflow:visible;padding:0}
-      dialog::backdrop{background:white}
+      dialog::backdrop{background:var(--surface)}
       .bar,.tools,.exit,[role=status]{display:none}
       .poster{padding:10mm 0;break-inside:avoid}
       .brand,.poster strong{font-size:21pt}

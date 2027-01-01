@@ -60,7 +60,7 @@ export function returnContext(handle: string, outcome: string): ReturnContext | 
     (confirmed)="confirm.finish(true)" (cancelled)="confirm.finish(false)"/>`,
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `section:not(:has(app-payment-panel)){max-width:38rem;margin:clamp(1rem,5vw,4rem) auto;padding:1rem}
-    h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15;color:var(--forest)} p{line-height:1.5}`,
+    h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15;color:var(--text)} p{line-height:1.5}`,
 })
 export class PaymentReturn {
   readonly accounts = inject(Accounts);

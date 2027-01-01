@@ -170,6 +170,7 @@ internal static class AccountManagement
         u.IsActive = false;
         u.Role = UserRole.Viewer;
         u.ClosedUtc = now;
+        u.AppearanceMode = u.ColourTheme = null;
         return true;
     }
 }

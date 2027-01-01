@@ -183,7 +183,7 @@ let nextId = 0;
     }
 
     li.active {
-      background: var(--surface-line);
+      background: var(--selected);
     }
 
     li.selected {
@@ -192,7 +192,8 @@ let nextId = 0;
     }
 
     li.disabled {
-      opacity: 0.45;
+      color: var(--disabled-ink);
+      background: var(--disabled-fill);
       cursor: not-allowed;
     }
 

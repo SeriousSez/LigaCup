@@ -11,7 +11,8 @@ import { Match, TournamentSummary } from '../core/models';
   imports: [DatePipe, RouterLink],
   template: `
     @let m = match();
-    <a class="match" [class.playing]="playing()" [class.selected]="selected()" [attr.data-match]="m.id"
+    <a class="match" [class.playing]="playing()" [class.interval]="playing() && (m.status !== 'Live' || stale())"
+       [class.selected]="selected()" [attr.data-match]="m.id"
        [routerLink]="[preview ? '/preview' : '/', tournament().slug, 'matches', m.id]"
        [queryParams]="returnId() ? {event: returnId(), view: returnView(), category: returnCategory()} : null">
       <div class="meta">
@@ -26,7 +27,7 @@ import { Match, TournamentSummary } from '../core/models';
         } @else if (featured()) {
           <strong>{{ i.language() === 'da' ? 'Bane afventer' : 'Pitch pending' }}</strong>
         }
-        <span class="status" [class.live]="playing() && !stale()">
+        <span class="status" [class.live]="m.status === 'Live' && !stale()">
           @if (playing() && stale()) { {{ i.language() === 'da' ? 'Afventer' : 'Pending' }} }
           @else if (m.status === 'HalfTime') { {{ clock.breakLabel(m,tournament()) }} }
           @else {
@@ -64,17 +65,19 @@ import { Match, TournamentSummary } from '../core/models';
   styles: `
     :host{display:block;min-width:0}
     .match{display:grid;align-content:start;gap:.45rem;height:100%;padding:.85rem 1rem;
-      background:white;border:1px solid var(--surface-line);border-radius:var(--radius);
+      background:var(--surface);border:1px solid var(--surface-line);border-radius:var(--radius);
       color:var(--text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     .match:hover,.selected{border-color:var(--accent);text-decoration:none}
     .match:focus-visible{outline:3px solid var(--focus-ring);outline-offset:-3px}
-    .playing{box-shadow:inset 4px 0 var(--accent)}
+    .playing{box-shadow:inset 4px 0 var(--live)}
+    .interval{box-shadow:inset 4px 0 var(--warning)}
+    .interval .status{color:var(--warning)}
     .selected{box-shadow:inset 4px 0 var(--accent)}
     .meta{display:flex;align-items:center;gap:.18rem;flex-wrap:wrap;font-size:.81rem;color:var(--text-muted)}
     time{font-weight:780;color:var(--text);font-size:.96rem}
-    .meta strong{margin-inline:.35rem;background:var(--surface-raised);color:var(--forest);border-radius:4px;padding:.1rem .38rem}
+    .meta strong{margin-inline:.35rem;background:var(--surface-raised);color:var(--text);border-radius:4px;padding:.1rem .38rem}
     .status{margin-left:auto;font-weight:650}
-    .status.live{color:#a32231}
+    .status.live{color:var(--live)}
     .status.live::before{content:'';display:inline-block;width:.5rem;height:.5rem;margin-right:.3rem;
       border-radius:50%;background:currentColor}
     .sides{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.18rem .6rem;

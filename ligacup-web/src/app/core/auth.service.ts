@@ -63,6 +63,17 @@ export class AuthService {
 
     forget(): void { this.clear(); }
 
+    cacheAppearance(username: string, appearance: NonNullable<AuthResponse['appearance']>): void {
+        const session = this.session();
+        if (!session || username !== session.username ||
+            (session.appearance?.mode === appearance.mode && session.appearance.theme === appearance.theme)) return;
+        const updated = { ...session, appearance };
+        this.session.set(updated);
+        // A preference response must never restore a logged-out or rotated credential.
+        if (restore()?.refreshToken === session.refreshToken)
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    }
+
     async verifyEmail(token: string): Promise<string | null> {
         // Renew before taking the snapshot so the bearer and refresh credentials agree.
         await this.validToken();

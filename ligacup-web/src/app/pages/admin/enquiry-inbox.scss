@@ -10,8 +10,8 @@ form { margin-bottom:1.6rem; }
 .entry { display:grid; grid-template-columns:1.1fr 1.4fr 1fr 8rem auto; gap:1rem; align-items:center; padding:1.15rem 0; border-top:1px solid var(--surface-line); }
 strong, small { display:block; }
 strong { font-size:1.08rem; }
-.badge { justify-self:start; background:var(--paper); color:var(--forest); padding:.3rem .6rem; border-radius:.4rem; font-size:.88rem; font-weight:700; }
-.fresh { background:#e1f7c3; }
+.badge { justify-self:start; background:var(--paper); color:var(--text); padding:.3rem .6rem; border-radius:.4rem; font-size:.88rem; font-weight:700; }
+.fresh { background:var(--selected); }
 dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
 dt { color:var(--text-muted); font-size:.9rem; }
 dd { margin:.25rem 0 0; font-weight:650; }

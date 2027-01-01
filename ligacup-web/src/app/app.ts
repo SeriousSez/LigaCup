@@ -4,6 +4,11 @@ import { PublicPage } from './core/public-page';
 import { environment } from '../environments/environment';
 import { Meta } from '@angular/platform-browser';
 import { AccountMenu } from './shared/account-menu';
+import { AppearanceControls } from './shared/appearance-controls';
+import { Appearance } from './core/appearance';
+import { Drawer } from './shared/drawer';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { faPalette } from '@fortawesome/free-solid-svg-icons';
 import { LanguageButton } from './shared/language-button';
 import { Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,7 +23,7 @@ import { AdminGuide } from './shared/admin-guide';
 
 @Component({
   selector: 'app-root',
-  imports: [AccountMenu, GuideButton, LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
+  imports: [AccountMenu, AppearanceControls, Drawer, FontAwesomeModule, GuideButton, LanguageButton, RouterOutlet, RouterLink, RouterLinkActive, AdminGuide],
   template: `
     <a class="skip" href="#content" (click)="skip($event)">{{ t().brand.skip }}</a>
     @if (!workspace()) {
@@ -38,6 +43,11 @@ import { AdminGuide } from './shared/admin-guide';
           <a [routerLink]="paths[i18n.language()].about" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.about }}</a>
           <a [routerLink]="paths[i18n.language()].contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="open.set(false)">{{ t().brand.contact }}</a>
           @if (!auth.isLoggedIn()) {
+            <button type="button" #preferences class="appearance" aria-haspopup="dialog"
+              [title]="appearanceTitle()" [attr.aria-label]="appearanceTitle()"
+              (click)="appearance.opener.set(open() ? toggle : preferences); open.set(false)">
+              <fa-icon [icon]="palette" aria-hidden="true" /><span>{{appearanceTitle()}}</span>
+            </button>
             <a class="action secondary login-link" routerLink="/login" [queryParams]="registrationReturn()" routerLinkActive="active">{{ t().nav.signIn }} <span aria-hidden="true">↗</span></a>
             @if(accounts.enabled()){<a class="action primary" routerLink="/signup" [queryParams]="registrationReturn()">{{accounts.da()?'Opret konto':'Create account'}}</a>}
           }
@@ -60,6 +70,13 @@ import { AdminGuide } from './shared/admin-guide';
     </div></footer>
     }
     @if (guides.trigger()) { @defer (on immediate) { <app-admin-guide /> } }
+    @if (appearance.opener()) {
+      <app-drawer #preferencesDrawer width="36rem" [title]="appearanceTitle()" [closeLabel]="accounts.da() ? 'Luk' : 'Close'"
+        [primaryLabel]="accounts.da() ? 'Færdig' : 'Done'" (primary)="preferencesDrawer.dismiss()"
+        (dismissed)="appearance.opener.set(null)">
+        <app-appearance-controls />
+      </app-drawer>
+    }
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.scss',
@@ -69,6 +86,10 @@ export class App {
   private readonly editorialPage = signal<EditorialPage | undefined>(undefined);
   protected readonly consent = inject(ExternalContentConsent);
   protected readonly accounts = inject(Accounts);
+  protected readonly palette = faPalette;
+  protected readonly appearance = inject(Appearance);
+  protected readonly appearanceTitle = computed(() => this.accounts.da() ? 'Udseende' : 'Appearance');
+  private readonly preferencesDrawer = viewChild<Drawer>('preferencesDrawer');
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
@@ -84,6 +105,10 @@ export class App {
   private readonly routeLabel = signal<((s: Strings) => string) | undefined>(undefined);
 
   constructor() {
+    effect(() => {
+      const opener = this.appearance.opener();
+      if (opener) this.preferencesDrawer()?.open(opener);
+    });
     if(this.auth.isLoggedIn() && !/^\/(admin|preview)(\/|$)/.test(location.pathname)) void this.auth.loadOrganizations();
     if(this.auth.isLoggedIn()) void this.auth.loadDuties();
     const metadata = inject(Meta);

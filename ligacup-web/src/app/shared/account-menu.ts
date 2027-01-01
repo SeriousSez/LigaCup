@@ -2,10 +2,12 @@ import { Component, ElementRef, computed, effect, inject, input, signal, viewChi
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faBookOpen, faChevronDown, faCircleUser, faFutbol, faGlobe, faRightFromBracket, faTableColumns } from '@fortawesome/free-solid-svg-icons';
+import { faBookOpen, faChevronDown, faCircleUser, faFutbol, faGlobe, faPalette, faRightFromBracket, faTableColumns } from '@fortawesome/free-solid-svg-icons';
 import { Account, Accounts, displayName } from '../core/accounts';
 import { AuthService } from '../core/auth.service';
 import { ActionMenu } from './action-menu';
+import { Appearance } from '../core/appearance';
+import { AppearanceControls } from './appearance-controls';
 import { GuideLauncher } from './guide-button';
 
 export function identity(profile: Account | null, username: string, fallback: string) {
@@ -20,7 +22,7 @@ export function identity(profile: Account | null, username: string, fallback: st
 
 @Component({
   selector: 'app-account-menu',
-  imports: [ActionMenu, FontAwesomeModule, RouterLink, RouterLinkActive],
+  imports: [ActionMenu, AppearanceControls, FontAwesomeModule, RouterLink, RouterLinkActive],
   templateUrl: './account-menu.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './account-menu.scss'
@@ -32,10 +34,12 @@ export class AccountMenu {
   protected readonly t = this.accounts.i.t;
   protected readonly da = this.accounts.da;
   protected readonly icons = {
+    appearance: faPalette,
     account: faCircleUser, matches: faFutbol, admin: faTableColumns, public: faGlobe,
     help: faBookOpen, logout: faRightFromBracket, expand: faChevronDown
   };
   private readonly menu = viewChild.required(ActionMenu);
+  private readonly appearance = inject(Appearance);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly guides = inject(GuideLauncher);
   private readonly router = inject(Router);
@@ -79,6 +83,11 @@ export class AccountMenu {
         this.menu().close();
       }
     });
+  }
+
+  protected openAppearance() {
+    this.menu().close(true);
+    this.appearance.opener.set(this.host.nativeElement.querySelector('summary'));
   }
 
   protected help() {

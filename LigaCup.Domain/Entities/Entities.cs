@@ -289,6 +289,8 @@ public class User
     public DateTime? BannedUtc { get; set; }
     public DateTime? ClosedUtc { get; set; }
     public int ManagementVersion { get; set; }
+    public string? AppearanceMode { get; set; }
+    public string? ColourTheme { get; set; }
     public bool CanSignIn(DateTime now) => IsActive && BannedUtc == null && ClosedUtc == null && !(SuspendedUntilUtc > now);
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginUtc { get; set; }

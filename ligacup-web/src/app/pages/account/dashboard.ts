@@ -1,4 +1,5 @@
 import { AccountMailNotice, type Purpose } from './staging-mail';
+import { AppearanceControls } from '../../shared/appearance-controls';
 import { Component, computed, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +21,7 @@ import { Confirmation } from '../../shared/confirmation';
 import { TeamFields, PersonFields, NewPassword } from './fields';
 
 @Component({
-  imports:[ConditionalFee,AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
+  imports:[AppearanceControls,ConditionalFee,AccountMailNotice,RegistrationStatus,FontAwesomeModule,RouterLink,FormsModule,DatePipe,NgTemplateOutlet,TeamFields,PersonFields,NewPassword,PasswordControl,PasswordInput,ConfirmDialog],
   templateUrl:'./dashboard.html',changeDetection: ChangeDetectionStrategy.Eager,
 styleUrls:['./forms.scss','./dashboard.scss']
 })

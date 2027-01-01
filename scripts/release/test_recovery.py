@@ -173,11 +173,11 @@ class ParticipationUpgradeTests(unittest.TestCase):
             with self.subTest(group=i), self.assertRaises(ValueError):
                 check_financial_schema(Mock(side_effect=broken))
 
-    def test_only_match_duties_and_pending_account_migration_are_accepted(self):
+    def test_only_account_management_and_pending_appearance_migration_are_accepted(self):
         from registration_rehearsal import DATABASE, PREFIX, MIGRATIONS, validate_plan
-        self.assertEqual(len(PREFIX), 18)
-        self.assertEqual(PREFIX[-1], "20261229093616_MatchDuties")
-        self.assertEqual(MIGRATIONS, ["20261231184403_AccountManagement"])
+        self.assertEqual(len(PREFIX), 19)
+        self.assertEqual(PREFIX[-1], "20261231184403_AccountManagement")
+        self.assertEqual(MIGRATIONS, ["20270101000011_PersonalAppearance"])
         plan = dict(database=DATABASE, applied=PREFIX, pending=MIGRATIONS)
         validate_plan(plan)
         for override in (dict(database="other"), dict(applied=PREFIX[1:]), dict(pending=MIGRATIONS + MIGRATIONS),
@@ -230,7 +230,7 @@ class ParticipationUpgradeTests(unittest.TestCase):
                 self.assertEqual(len(tables["JobLease"]), 3 if polling else 7)
 
     def test_history_and_every_business_check_must_pass(self):
-        from registration_rehearsal import check_upgrade, HISTORY, NEW_TABLES, ENQUIRY_COLUMNS, NULLABLE
+        from registration_rehearsal import check_upgrade, HISTORY, APPEARANCE_COLUMNS, ENQUIRY_COLUMNS, NULLABLE
         from registration_rehearsal import DUTY_INDEXES, DUTY_KEYS
         def verify(failure=None):
             def query(sql):
@@ -248,11 +248,14 @@ class ParticipationUpgradeTests(unittest.TestCase):
                 if "Notification" in sql:
                     return b"" if failure == "reference" else b"varchar(24)\tYES\tutf8mb4_0900_bin"
                 if "COLUMN_TYPE" in sql:
+                    for column, size in APPEARANCE_COLUMNS.items():
+                        if column in sql:
+                            return b"" if column == failure else f"varchar({size})\tYES\tutf8mb4_0900_bin".encode()
                     return b"varchar(2)\tYES\tutf8mb4_0900_bin" if failure != "language" else b"varchar(2)\tNO\tutf8mb4_0900_bin"
                 return b"1" if failure and f"FROM `{failure}`" in sql else b"0"
             check_upgrade(query)
         verify()
-        for name in ("history", "language", "club", "reference", "index", "fk", "Users", *NEW_TABLES):
+        for name in ("history", "language", "club", "reference", "index", "fk", "Users", *APPEARANCE_COLUMNS):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify(name)
 

@@ -355,7 +355,7 @@ public partial class RegistrationTests
             db.ChangeTracker.Clear();
             var mysql = db is MySqlLigaCupContext;
             await db.GetService<IMigrator>().MigrateAsync(mysql ? "20261228074949_TransactionalMail" : "20261228074959_TransactionalMail");
-            Assert.Equal(new[] { "ClubEnquiries", "MatchDuties", "AccountManagement" },
+            Assert.Equal(new[] { "ClubEnquiries", "MatchDuties", "AccountManagement", "PersonalAppearance" },
                 (await db.Database.GetPendingMigrationsAsync()).Select(m => m[15..]));
             await db.Database.MigrateAsync();
             Assert.Empty(await db.Enquiries.ToListAsync());

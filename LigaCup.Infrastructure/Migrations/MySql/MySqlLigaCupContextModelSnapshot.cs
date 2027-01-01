@@ -2445,11 +2445,21 @@ namespace LigaCup.Infrastructure.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("AppearanceMode")
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .UseCollation("utf8mb4_0900_bin");
+
                     b.Property<DateTime?>("BannedUtc")
                         .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("ClosedUtc")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ColourTheme")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .UseCollation("utf8mb4_0900_bin");
 
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime(6)");

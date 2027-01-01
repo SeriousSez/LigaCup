@@ -93,7 +93,7 @@ import { AdminSetup } from './admin-setup';
   @if(saved()){<app-status-toast [message]="w.t().common.saved" (dismissed)="saved.set(false)" />}
  `,
  changeDetection: ChangeDetectionStrategy.Eager,
- styles:`.section-choice{display:grid;gap:.3rem;max-width:23rem;margin-bottom:1rem}.checklist{padding:0;list-style:none;margin:0}.checklist li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--surface-line)}.checklist button{border:0;text-decoration:underline;color:var(--forest)}.checklist .done{font-weight:650}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.9rem}.offer{padding:1rem;border:1px solid var(--surface-line)}summary{cursor:pointer;font-weight:700;min-height:44px}.offer .fields{margin-block:1rem}.thumb{max-height:6rem}fieldset{min-width:0}.row input[type=checkbox]{width:auto}`
+ styles:`.section-choice{display:grid;gap:.3rem;max-width:23rem;margin-bottom:1rem}.checklist{padding:0;list-style:none;margin:0}.checklist li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--surface-line)}.checklist button{border:0;text-decoration:underline;color:var(--text)}.checklist .done{font-weight:650}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.9rem}.offer{padding:1rem;border:1px solid var(--surface-line)}summary{cursor:pointer;font-weight:700;min-height:44px}.offer .fields{margin-block:1rem}.thumb{max-height:6rem}fieldset{min-width:0}.row input[type=checkbox]{width:auto}`
 })
 export class CommercialEditor {
  readonly w=inject(AdminSetup); readonly c=computed(()=>this.w.t().commercial);

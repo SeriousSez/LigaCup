@@ -18,9 +18,10 @@ KNOWN_BEFORE_MAIL = [
     "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery",
     "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout",
 ]
-PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail", "20261228124200_ClubEnquiries", "20261229093616_MatchDuties"]
+PREFIX = KNOWN_BEFORE_MAIL + ["20261228074949_TransactionalMail", "20261228124200_ClubEnquiries",
+                             "20261229093616_MatchDuties", "20261231184403_AccountManagement"]
 BASELINE = PREFIX[-1]
-MIGRATIONS = ["20261231184403_AccountManagement"]
+MIGRATIONS = ["20270101000011_PersonalAppearance"]
 MAIL_TABLES = {
     "Notification": set("Id EventKey Kind TemplateVersion OrganizationId TournamentId RegistrationId EntryId ContactId UserId Receipt Recipient Language ClientTag ProofDigest SealedProof CreatedUtc NextUtc ExpiresUtc State Attempts LastUtc AcceptedUtc Failure Lease LeaseUntilUtc Submitting Retried".split()),
     "DeliveryAttempt": set("Id NotificationId StartedUtc EndedUtc Outcome".split()),
@@ -40,8 +41,9 @@ ENQUIRY_COLUMNS = {
 NULLABLE = set("Club Phone Area PreferredDate Teams Ages Format Message UpdatedById UpdatedUtc".split())
 MAIL_TABLES["Notification"].add("EnquiryReference")
 ACCOUNT_COLUMNS = {"BannedUtc", "ClosedUtc", "SuspendedUntilUtc", "ManagementVersion"}
-NEW_TABLES = {"AccountActions": set("Id UserId ActorId Action Reason AtUtc UntilUtc".split())}
+APPEARANCE_COLUMNS = {"AppearanceMode": 8, "ColourTheme": 16}
 DUTY_TABLES = {
+    "AccountActions": set("Id UserId ActorId Action Reason AtUtc UntilUtc".split()),
     "Duties": set("Id TournamentId Email UserId Digest ExpiresUtc RevokedUtc AcceptedUtc Version Entire Language".split()),
     "DutyPitch": set("MatchDutyId Code".split()),
     "DutyFixture": set("MatchDutyId MatchId TournamentId".split()),
@@ -135,7 +137,7 @@ DutyPitch MatchDutyId Duties Id CASCADE
 
 
 def check_duty_schema(query):
-    names = ",".join(f"'{n}'" for n in sorted(DUTY_TABLES.keys() | NEW_TABLES.keys()))
+    names = ",".join(f"'{n}'" for n in sorted(DUTY_TABLES))
     indexes = query(f"""
         SELECT TABLE_NAME, IF(INDEX_NAME='PRIMARY','PK',IF(NON_UNIQUE,'IX','UQ')),
                GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
@@ -169,14 +171,14 @@ def check_upgrade(query):
     require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
                   "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Notification' AND COLUMN_NAME='EnquiryReference'").strip()
             == b"varchar(24)\tYES\tutf8mb4_0900_bin", "Wrong notification enquiry reference")
-    # Existing duties and all historical columns must survive unchanged. Only the audit starts empty.
-    require(query("SELECT COUNT(*) FROM `Users` WHERE BannedUtc IS NOT NULL OR ClosedUtc IS NOT NULL "
-                  "OR SuspendedUntilUtc IS NOT NULL OR ManagementVersion IS NULL OR ManagementVersion <> 0").strip() == b"0",
-            "Migration altered existing account access")
+    # Existing restrictions and audit rows are part of the frozen inventory.
+    for column, size in APPEARANCE_COLUMNS.items():
+        require(query("SELECT COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME FROM information_schema.COLUMNS "
+                      f"WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Users' AND COLUMN_NAME='{column}'").strip()
+                == f"varchar({size})\tYES\tutf8mb4_0900_bin".encode(), "Wrong appearance column definition")
+    require(query("SELECT COUNT(*) FROM `Users` WHERE AppearanceMode IS NOT NULL OR ColourTheme IS NOT NULL").strip() == b"0",
+            "Migration assigned an unexpected appearance")
     check_duty_schema(query)
-    for table in sorted(NEW_TABLES):
-        require(query(f"SELECT COUNT(*) FROM `{table}`").strip() == b"0",
-                f"Unexpected historical values in {table}")
 
 
 # Ordered column lists include composite keys that bind financial records to one enrollment.
@@ -343,15 +345,14 @@ def rehearse(name, base, env, database, folder, executable):
     check_upgrade(query)
     upgraded = catalog(query)
     expected = {name: set(columns) for name, columns in tables.items()}
-    require(not set(expected).intersection(NEW_TABLES) and not expected["Users"].intersection(ACCOUNT_COLUMNS),
+    require(ACCOUNT_COLUMNS <= expected["Users"] and not expected["Users"].intersection(APPEARANCE_COLUMNS),
             "Unexpected account management baseline")
     require(all(expected.get(k) == v for k, v in DUTY_TABLES.items()), "Unexpected baseline duty schema")
-    expected["Users"].update(ACCOUNT_COLUMNS)
+    expected["Users"].update(APPEARANCE_COLUMNS)
     require(all(expected.get(k) == v for k, v in FINANCE_TABLES.items()), "Unexpected baseline payment schema")
     require(all(expected.get(k) == v for k, v in MAIL_TABLES.items()), "Unexpected baseline mail schema")
     require("Language" in expected["Registrations"], "Missing registration language baseline")
     require(expected.get("Enquiries") == set(ENQUIRY_COLUMNS), "Unexpected baseline enquiry schema")
-    expected.update(NEW_TABLES)
     require({name: set(columns) for name, columns in upgraded.items()} == expected, "Unexpected column inventory")
     require(inventory(query, tables) == preserved, "A pre-existing row changed in the migration rehearsal")
     proof = {"network": "none", "from": BASELINE, "prefix": before, "applied": MIGRATIONS,

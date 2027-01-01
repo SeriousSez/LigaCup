@@ -24,12 +24,8 @@ const states = {
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host{display:block;max-width:100%}
-    strong{display:inline-flex;align-items:center;gap:.45rem;background:#edf0ef;color:#46524e;
+    strong{display:inline-flex;align-items:center;gap:.45rem;background:var(--surface-raised);color:var(--text-muted);
       font-size:.87rem;line-height:1.35;padding:.4rem .8rem;border-radius:1.2rem}
-    [data-state=Accepted]{background:#e2f5e5;color:#145732}
-    [data-state=Submitted],[data-state=Waiting]{background:#fff1ce;color:#784508}
-    [data-state=Offered]{background:var(--forest);color:var(--lime)}
-    [data-state=Declined]{background:#fbe9e7;color:#85352d}
   `,
 })
 export class RegistrationStatus {

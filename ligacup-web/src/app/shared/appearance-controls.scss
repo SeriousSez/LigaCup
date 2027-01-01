@@ -1,0 +1,42 @@
+:host { display:block; container-type:inline-size; color:var(--text); }
+.caption { font-size:.94rem; font-weight:700; margin:1.15rem 0 .55rem; }
+.modes,.themes { display:grid; gap:.65rem; }
+.modes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; padding:.25rem; background:var(--surface-raised); border-radius:.7rem; }
+.modes button,.themes button {
+  display:flex; align-items:center; justify-content:center; gap:.55rem; padding:.45rem;
+  background:transparent; color:var(--text); border:1px solid transparent;
+  font-size:.94rem; line-height:1.35; font-weight:650; border-radius:.55rem;
+}
+.modes button:hover,.themes button:hover { background:var(--hover); border-color:var(--accent); }
+.modes [aria-pressed=true] { background:var(--solid); color:var(--on-solid); text-decoration:underline; text-underline-offset:.18em; }
+.modes [aria-pressed=true]:hover { background:var(--solid); }
+.themes { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.themes button { flex-direction:column; justify-content:flex-start; position:relative; border-color:var(--control-line); padding:.38rem; }
+.themes button[aria-pressed=true] { border-color:var(--accent); background:var(--selected); box-shadow:inset 0 0 0 1px var(--accent); }
+.name { margin-block:auto; font-size:.87rem; padding:.1rem .1rem .3rem; }
+.check { position:absolute; top:.75rem; right:.75rem; display:grid; place-items:center; width:1.4rem; height:1.4rem;
+  border-radius:50%; background:var(--solid); color:var(--on-solid); box-shadow:0 0 0 2px var(--surface); font-size:.8rem; }
+.preview { display:block; width:100%; overflow:hidden; border-radius:.32rem; background:var(--paper); }
+.mini-bar { display:block; position:relative; overflow:hidden; height:2.55rem; background:var(--brand-gradient); }
+.mini-bar::before { content:''; position:absolute; inset:0; background:url('/assets/branding/football-pitch.svg') center 46% / 78% auto no-repeat; transform:rotate(-18deg); opacity:.52; }
+.mini-bar::after { content:''; position:absolute; bottom:.5rem; left:.6rem; width:24%; height:.36rem; border-radius:1rem; background:var(--highlight); }
+.mini-content { display:flex; align-items:center; gap:.3rem; padding:.55rem; }
+i { width:.65rem; height:.65rem; border-radius:50%; background:var(--accent); }
+i:nth-child(2) { width:32%; height:.28rem; border-radius:1rem; background:var(--text-muted); }
+i:last-child { margin-left:auto; width:23%; border-radius:.2rem; background:var(--solid); }
+.storage { font-size:.87rem; color:var(--text-muted); margin-top:1rem; }
+.storage button { margin-left:.5rem; }
+:host(.quick) { padding:.65rem .8rem; border-top:1px solid var(--surface-line); }
+:host(.quick) .storage:empty { display:none; }
+:host(.quick) .storage:not(:has(.error)) { position:absolute; clip-path:inset(50%); }
+@container (max-width:39rem) {
+  .themes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width:27rem) {
+  .themes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .modes button { flex-direction:column; gap:.25rem; font-size:.82rem; padding:.4rem .1rem; }
+}
+@container (max-width:19rem) {
+  .themes { gap:.45rem; }
+  .name { font-size:.8rem; }
+}

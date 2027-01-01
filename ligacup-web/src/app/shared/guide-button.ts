@@ -16,7 +16,7 @@ export class GuideLauncher {
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { width:44px; height:44px; padding:0; flex:none; border-radius:50%;
-      color:var(--forest); background:white; font-size:1.15rem; font-weight:750;
+      color:var(--text); background:var(--surface); font-size:1.15rem; font-weight:750;
       border:1px solid var(--surface-line); }
   `
 })

@@ -303,6 +303,8 @@ public class LigaCupContext : DbContext
             entity.Property(u => u.FirstName).HasMaxLength(60);
             entity.Property(u => u.LastName).HasMaxLength(60);
             entity.Property(u => u.Phone).HasMaxLength(40);
+            entity.Property(u => u.AppearanceMode).HasMaxLength(8);
+            entity.Property(u => u.ColourTheme).HasMaxLength(16);
             entity.Property(u => u.EmailKey).HasMaxLength(200);
             entity.HasIndex(u => u.EmailKey).IsUnique();
             entity.Property(user => user.Email).HasMaxLength(200);

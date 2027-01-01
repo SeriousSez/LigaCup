@@ -1,43 +1,10 @@
 @use 'action-states';
+@use 'appearance';
 
-/* Coming-soon brand colours. Keep working surfaces and status meanings independent. */
 :root {
-    color-scheme: light;
-    --forest: #102b20;
-    --pitch: #285d36;
-    --brand-gradient: radial-gradient(ellipse at 95% 45%, var(--pitch), transparent 58%) var(--forest);
-    --on-forest: #f5f7ef;
-    --muted-on-forest: #c3d0c6;
-    --line-on-forest: #ffffff30;
-    --hover-on-forest: #ffffff17;
-    --lime: #c6fa57;
-    --gold: #d4af37;
-    --paper: #e6efe5;
-    --workspace: #f0f5f0;
-    --selected: #d7ebd8;
-    --hover: #eaf3ea;
-    --surface: #fff;
-    --surface-raised: #eff5ee;
-    --surface-line: #c6d6c9;
-    --control-line: #70867a;
-    --text: #17221d;
-    --text-muted: #475c50;
-    --accent: #185638;
-    --accent-strong: var(--lime);
-    --info: #175981;
-    --success: #21643b;
-    --warning: #805100;
-    --warn: var(--warning);
-    --danger: #ac273b;
     --radius: 10px;
     --control-radius: 6px;
-    --shadow: 0 3px 12px rgb(16 43 32 / 7%);
     --tap: 44px;
-    --outlined-line: #45715a;
-    --disabled-ink: #56655b;
-    --disabled-fill: #e2e8e2;
-    --disabled-line: #a3b2a7;
-    --focus-ring: #135fa0;
     --gutter: clamp(1rem, 3.5vw, 3rem);
     --space-page: clamp(1.2rem, 3vw, 2.7rem);
     --container: 1280px;
@@ -56,6 +23,9 @@ body {
     padding: 0;
     min-height: 100%;
 }
+
+dialog { color:var(--text); background:var(--surface); }
+input::placeholder, textarea::placeholder { color:var(--text-muted); opacity:1; }
 
 html {
     -webkit-text-size-adjust: 100%;
@@ -200,8 +170,8 @@ button, .action {
     font: inherit;
     min-height: var(--tap);
     padding: .5rem 1rem;
-    color: var(--action-ink, var(--forest));
-    background: var(--action-fill, white);
+    color: var(--action-ink, var(--text));
+    background: var(--action-fill, var(--surface));
     border: 1px solid var(--action-line, var(--outlined-line));
     border-radius: var(--control-radius);
     cursor: pointer;
@@ -222,8 +192,8 @@ button, .action {
     text-decoration: none;
 }
 
-.primary { --action-fill: var(--lime); --action-line: var(--outlined-line); --action-ink: var(--forest); }
-.secondary { --action-fill: var(--forest); --action-line: var(--forest); --action-ink: white; }
+.primary { --action-fill: var(--highlight); --action-line: var(--day-link); --action-ink: var(--on-highlight); }
+.secondary { --action-fill: var(--solid); --action-line: var(--solid); --action-ink: var(--on-solid); }
 .neutral { --action-ink: var(--text); --action-line: var(--control-line); }
 .danger { --action-ink: var(--danger); --action-line: var(--danger); }
 
@@ -269,7 +239,7 @@ button[aria-busy=true]:disabled::after {
     width: 1em;
     height: 1em;
     border: 2px solid var(--disabled-ink);
-    border-top-color: var(--forest);
+    border-top-color: var(--disabled-line);
     border-radius: 50%;
     animation: action-spin .75s linear infinite;
 }
@@ -357,9 +327,15 @@ th.numeric {
 }
 
 .badge.live {
-    background: #ffe8ec;
-    border-color: var(--danger);
-    color: var(--danger);
+    background: var(--live-fill);
+    border-color: var(--live);
+    color: var(--live);
+}
+
+.badge.interval {
+    background: var(--warning-fill);
+    border-color: var(--warning);
+    color: var(--warning);
 }
 
 .badge.qualifying {
@@ -369,9 +345,27 @@ th.numeric {
 }
 
 .badge.connected {
-    background: var(--selected);
-    border-color: var(--accent);
-    color: var(--accent);
+    background: var(--success-fill);
+    border-color: var(--success);
+    color: var(--success);
+}
+
+/* The same registration and payment values occur in three different workspaces. */
+:is(.state, app-registration-status strong, app-payment-panel h3) {
+    &:is([data-state=Accepted], [data-state=Paid]) {
+        background: var(--success-fill);
+        color: var(--success);
+    }
+    &:is([data-state=Submitted], [data-state=Waiting], [data-state=Offered], [data-state=CheckoutReserved],
+         [data-state=Outstanding], [data-state=Pending], [data-state=PartiallyPaid], [data-state=RefundPending]) {
+        background: var(--warning-fill);
+        color: var(--warning);
+    }
+    &:is([data-state=ReconciliationRequired], [data-state=Declined], [data-state=Expired],
+         [data-state=Cancelled], [data-state=Failed]) {
+        background: var(--danger-fill);
+        color: var(--danger);
+    }
 }
 
 .pulse {
@@ -481,13 +475,13 @@ app-action-menu .items > :is(a,button) {
     border: 0; border-radius: .3rem; background: transparent; color: var(--text); font: inherit;
     text-decoration: none; overflow-wrap: break-word;
 }
-app-action-menu .items > :is(a,button):is(:hover,:focus-visible) { background: var(--surface-line); }
+app-action-menu .items > :is(a,button):is(:hover,:focus-visible) { background: var(--hover); }
 app-action-menu .items > .danger { border-block-start: 1px solid var(--action-line); color: var(--action-ink); }
-.availability { display:inline-flex; align-items:center; gap:.4rem; width:fit-content; padding:.25rem .55rem; border-radius:1rem; font-size:.8rem; font-weight:700; background:#ecefeb; color:#37443c; }
+.availability { display:inline-flex; align-items:center; gap:.4rem; width:fit-content; padding:.25rem .55rem; border-radius:1rem; font-size:.8rem; font-weight:700; background:var(--surface-raised); color:var(--text); }
 .availability::before { content:""; width:.45rem; height:.45rem; border-radius:50%; background:currentColor; }
-.availability[data-state=Open] {background:#e2efd5;color:#264e30}
-.availability[data-state=NotYetOpen] {background:#fcf1d8;color:#705012}
-.availability[data-state=Unavailable],.availability[data-state=Full] {background:#f5e8e4;color:#783c30}
+.availability[data-state=Open] {background:var(--success-fill);color:var(--success)}
+.availability[data-state=NotYetOpen] {background:var(--warning-fill);color:var(--warning)}
+.availability[data-state=Unavailable],.availability[data-state=Full] {background:var(--danger-fill);color:var(--danger)}
 [id] { scroll-margin-top: calc(var(--header-h) + 1rem); }
 input, select, textarea, app-select .trigger, app-date-time-picker .picker-input { border-color: var(--control-line); }
 /* The shared field triggers also inherit disabled state from native fieldsets. */
@@ -502,7 +496,7 @@ fieldset { min-inline-size: 0; }
 pre { max-width: 100%; overflow: auto; }
 .brand-bar {
     color: var(--on-forest);
-    background: var(--forest);
+    background: var(--masthead);
     border-bottom: 1px solid var(--line-on-forest);
 
     button[appLanguage] {
@@ -514,37 +508,37 @@ pre { max-width: 100%; overflow: auto; }
             background: transparent;
             color: var(--muted-on-forest);
             border-color: var(--line-on-forest);
-            .current { color: var(--lime); }
+            .current { color: var(--highlight); }
             &:hover { background: var(--hover-on-forest); }
         }
     }
 
-    :is(a, button, summary):focus-visible { outline-color: white; }
+    :is(a, button, summary):focus-visible { outline-color: var(--on-forest); }
     .items :focus-visible { outline-color: var(--focus-ring); }
-    .guide-help:focus-visible { outline-color: var(--forest); box-shadow: 0 0 0 7px white; }
+    .guide-help:focus-visible { outline-color: var(--focus-ring); box-shadow: 0 0 0 7px var(--surface); }
 }
 
-/* Limit the inverse palette to the banner. Light cards and badges own their inks. */
+/* Only the banner uses inverse text. Nested cards and badges own their ink. */
 .event-banner {
     color: var(--on-forest);
     background: var(--brand-gradient);
     border-radius: var(--radius);
-    a { color: var(--lime); text-decoration: underline; text-underline-offset: .2em; }
-    a:focus-visible { outline-color: white; }
+    a { color: var(--highlight); text-decoration: underline; text-underline-offset: .2em; }
+    a:focus-visible { outline-color: var(--on-forest); }
     app-update-status {
         --text-muted: var(--muted-on-forest);
-        --success: #bcf6cb;
-        --warning: #ffda84;
+        --success: var(--success-inverse);
+        --warning: var(--warning-inverse);
     }
 }
 
 .page-heading { padding-block: .6rem 1.6rem; }
 .page-heading p, .empty { color: var(--text-muted); }
-.empty { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; border: 1px dashed var(--control-line); padding: 1.3rem; border-radius: var(--radius); background: white; }
+.empty { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; border: 1px dashed var(--control-line); padding: 1.3rem; border-radius: var(--radius); background: var(--surface); }
 .empty, .page-heading p { margin: 0; }
 .pitch-art { position: absolute; inset: var(--pitch-inset, 0); background: url('/assets/branding/football-pitch.svg') center / contain no-repeat; transform: rotate(var(--pitch-rotation, 0deg)) scale(var(--pitch-scale, 1)); opacity: var(--pitch-opacity, 1); mask-image: var(--pitch-mask, none); pointer-events: none; }
 [role=alert], .error { color: var(--danger); }
-.notice { padding: .65rem 1rem; background: #fff4d6; color: #69420b; border-inline-start: 3px solid var(--warning); }
+.notice { padding: .65rem 1rem; background: var(--warning-fill); color: var(--warning); border-inline-start: 3px solid var(--warning); }
 .feedback { display: inline-block; padding: .45rem .7rem; border: 1px solid var(--surface-line); border-radius: var(--control-radius); background: var(--surface-raised); color: var(--info); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

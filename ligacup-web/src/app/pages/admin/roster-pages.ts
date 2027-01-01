@@ -11,7 +11,7 @@ import { AdminSetup } from './admin-setup';
   styles: `
     .roster-layout { display:grid; grid-template-columns:minmax(12rem,1fr) minmax(0,2fr); align-items:start; }
     .capacity { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; color:var(--text-muted); }
-    .capacity strong { color:var(--forest); }
+    .capacity strong { color:var(--text); }
     .create-team { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; border-top:1px solid var(--surface-line); padding-top:1rem; }
     .create-team label { flex:1 1 11rem; min-width:0; }
     .create-team label:first-child { flex-grow:2; }
@@ -21,8 +21,8 @@ import { AdminSetup } from './admin-setup';
     .team-properties label { align-content:start; }
     .team-properties app-colour-picker { grid-column:1/-1;order:1; }
     .team-properties .tiny-input { width:100%;max-width:none; }
-    .team-choice { text-align:start; border:0; border-top:1px solid var(--surface-line); border-radius:0; background:white; }
-    .team-choice small { display:block; color:var(--text-muted); } .team-choice[aria-pressed=true] { box-shadow:inset 3px 0 var(--forest); background:var(--surface); }
+    .team-choice { text-align:start; border:0; border-top:1px solid var(--surface-line); border-radius:0; background:var(--surface); }
+    .team-choice small { display:block; color:var(--text-muted); } .team-choice[aria-pressed=true] { box-shadow:inset 3px 0 var(--accent); background:var(--surface); }
     .team-rows { max-height:55vh; overflow-y:auto; } .back-teams { display:none; }
     .roster-layout .team-row,.roster-layout .team-main { display:grid; grid-template-columns:minmax(0,1fr); }
     .roster-layout .controls,.player-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }

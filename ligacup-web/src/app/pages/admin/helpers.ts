@@ -31,8 +31,8 @@ const blank=():Duty=>({id:0,version:0,email:'',name:null,entire:true,pitches:[],
     :host {display:block;min-width:0;overflow-wrap:anywhere}
     .bar,.person,.fixture,.actions {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;justify-content:space-between}
     .actions {justify-content:flex-start}
-    section,.editor {background:white;border:1px solid var(--surface-line);border-radius:10px;padding:clamp(.65rem,2vw,1.3rem);margin-block:1rem}
-    .editor {max-width:48rem;border-top:4px solid var(--forest)}
+    section,.editor {background:var(--surface);border:1px solid var(--surface-line);border-radius:10px;padding:clamp(.65rem,2vw,1.3rem);margin-block:1rem}
+    .editor {max-width:48rem;border-top:4px solid var(--accent)}
     h2,h3,p {margin:.4rem 0}
     .person,.fixture,.entry {border-top:1px solid var(--surface-line);padding:.8rem 0}
     .person>div,.fixture>a {min-width:0;flex:1 1 16rem}
@@ -42,7 +42,7 @@ const blank=():Duty=>({id:0,version:0,email:'',name:null,entire:true,pitches:[],
     label {display:grid;gap:.3rem;min-width:0}
     input,select {min-width:0;max-width:100%;min-height:44px}
     .check {display:flex;align-items:center;gap:.65rem;min-height:44px;cursor:pointer}
-    .check input {flex:none;width:1.3rem;min-height:1.3rem;height:1.3rem;accent-color:var(--forest)}
+    .check input {flex:none;width:1.3rem;min-height:1.3rem;height:1.3rem;accent-color:var(--accent)}
     .choices {display:flex;flex-wrap:wrap;gap:0 1.2rem}
     .pool {max-height:17rem;overflow:auto;border-block:1px solid var(--surface-line)}
     .fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;margin:1rem 0}
@@ -51,7 +51,7 @@ const blank=():Duty=>({id:0,version:0,email:'',name:null,entire:true,pitches:[],
     button,.action {min-height:44px;white-space:normal}
     .warning {color:var(--danger)}
     .pill {display:inline-block;background:var(--surface-raised);padding:.25rem .55rem;border-radius:6px}
-    .Accepted {background:#e2efd9;color:#164429}
+    .Accepted {background:var(--success-fill);color:var(--success)}
     summary {cursor:pointer;font-size:1.12rem;font-weight:700;min-height:44px;padding:.55rem 0}
     :focus-visible {outline:3px solid var(--focus-ring);outline-offset:2px}
   `

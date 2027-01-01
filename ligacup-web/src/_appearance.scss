@@ -1,0 +1,112 @@
+// The crest and the CUP wordmark always use the official artwork and lime.
+// Preview tiles use these same palettes, scoped to their miniature layouts.
+@mixin palette($bar, $glow, $highlight, $link, $night-link) {
+    --masthead: #{$bar};
+    --pitch: #{$glow};
+    --highlight: #{$highlight};
+    --day-link: #{$link};
+    --night-link: #{$night-link};
+}
+
+:root, [data-theme=classic] { @include palette(#102b20, #285d36, #c6fa57, #155337, #8de3ae); }
+[data-theme=midnight] { @include palette(#101936, #323f83, #a9c5ff, #2b4199, #aec4ff); }
+[data-theme=graphite] { @include palette(#20232a, #464e5c, #e1e7f0, #354052, #d2dae8); }
+[data-theme=stadium] { @include palette(#083338, #07545b, #ffdb66, #00545e, #60e4df); }
+[data-theme=crimson] { @include palette(#390f21, #802440, #ffadc1, #8a1437, #ffadc1); }
+
+:root {
+    --lime: #c6fa57;
+    --wordmark-on-paper: #185638;
+    --media-control: rgb(5 11 22 / 76%);
+    --pitch-stripe: rgb(255 255 255 / 3%);
+    --gold: #d4af37;
+    --on-forest: #fff;
+    --muted-on-forest: #dce3e9;
+    --line-on-forest: #ffffff65;
+    --hover-on-forest: #ffffff19;
+    --on-highlight: #101923;
+    --paper: #f4f5f7;
+    --workspace: var(--paper);
+    --surface: #fff;
+    --surface-raised: #eef0f4;
+    --surface-line: #d5dae1;
+    --control-line: #687485;
+    --text: #19212c;
+    --text-muted: #485566;
+    --info: #134e79;
+    --success: #155734;
+    --success-fill: #e2f5e9;
+    --warning: #704300;
+    --warning-fill: #fff2d6;
+    --danger: #992039;
+    --danger-fill: #ffeaee;
+    --live: #9c1933;
+    --live-fill: #ffe8ed;
+    --finished: #374557;
+    --disabled-ink: #505b69;
+    --disabled-fill: #e3e7ed;
+    --disabled-line: #a4afbd;
+    --focus-ring: #1557bd;
+    --shadow: 0 3px 12px rgb(18 27 44 / 6%);
+    --popup-shadow: 0 12px 40px rgb(18 27 44 / 18%);
+    --scrim: rgb(5 11 22 / 58%);
+    --drawer-scrim: rgb(5 11 22 / 36%);
+    --success-inverse: #bcf6cb;
+    --warning-inverse: #ffda84;
+    --warn: var(--warning);
+    --outlined-line: var(--control-line);
+    --accent-strong: var(--solid);
+}
+
+:root, [data-theme] {
+    --brand-gradient: radial-gradient(ellipse at 95% 45%, var(--pitch), transparent 58%) var(--masthead);
+    --accent: var(--day-link);
+    --solid: var(--day-link);
+    --on-solid: var(--on-forest);
+    --selected: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    --hover: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+@mixin night {
+    --wordmark-on-paper: var(--lime);
+    --paper: #101318;
+    --surface: #1b2028;
+    --surface-raised: #262d38;
+    --surface-line: #3c4656;
+    --control-line: #96a4b7;
+    --text: #f2f5fa;
+    --text-muted: #bec9d8;
+    --info: #9cd6ff;
+    --success: #8ae5af;
+    --success-fill: #15372b;
+    --warning: #ffda88;
+    --warning-fill: #403118;
+    --danger: #ffadba;
+    --danger-fill: #461e2b;
+    --live: #ff9eae;
+    --live-fill: #461d2c;
+    --disabled-ink: #bdc7d5;
+    --disabled-fill: #323b48;
+    --disabled-line: #566578;
+    --focus-ring: #94cdff;
+    --shadow: 0 3px 14px rgb(0 0 0 / 18%);
+    --popup-shadow: 0 14px 44px rgb(0 0 0 / 46%);
+    --scrim: rgb(2 5 12 / 72%);
+    --drawer-scrim: var(--scrim);
+    &, [data-theme] {
+        --accent: var(--night-link);
+        --solid: var(--night-link);
+        --on-solid: var(--on-highlight);
+    }
+}
+
+// A live media query also responds during startup and while a dialog is open.
+@media screen and (prefers-color-scheme: dark) {
+    :root:not([data-mode=light]) { @include night; }
+}
+@media screen {
+    :root[data-mode=dark] { @include night; }
+}
+@media print {
+    :root[data-mode] { color-scheme:light; }
+}

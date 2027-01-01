@@ -39,6 +39,7 @@ export type TiebreakerRule =
     | 'Lottery';
 
 export interface AuthResponse {
+    appearance?: import('./appearance').Preferences;
     token: string;
     expiresUtc: string;
     username: string;

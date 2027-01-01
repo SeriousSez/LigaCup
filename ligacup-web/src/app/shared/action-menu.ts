@@ -22,8 +22,8 @@ import { Component, ElementRef, HostListener, inject, input, viewChild, ChangeDe
       background:var(--hover-on-forest); border-color:var(--line-on-forest);
     }
     :host(.work-account) .items {
-      display:block; left:auto; right:0; width:min(19.5rem,calc(100vw - 2rem)); min-width:0; background:white;
-      border-radius:.9rem; padding:0; box-shadow:0 12px 36px #12332620,0 2px 6px #1233260a;
+      display:block; left:auto; right:0; width:min(19.5rem,calc(100vw - 2rem)); min-width:0; color:var(--text); background:var(--surface);
+      border-radius:.9rem; padding:0; box-shadow:var(--popup-shadow);
       overscroll-behavior:contain; translate:0 4px;
     }
     @media(max-width:440px) {

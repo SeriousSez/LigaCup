@@ -1,6 +1,7 @@
 import { HttpInterceptorFn, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { environment } from '../environments/environment';
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { Appearance } from './core/appearance';
 import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, RouteReuseStrategy, provideRouter, withInMemoryScrolling, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { authInterceptor } from './core/auth.service';
 import { commandRetryInterceptor } from './core/command-retry';
@@ -24,6 +25,7 @@ const contractInterceptor: HttpInterceptorFn = (request, next) => {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideAppInitializer(() => inject(Appearance).synchronise()),
     { provide: RouteReuseStrategy, useClass: WorkspaceReuseStrategy },
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' }), withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
     provideHttpClient(withXhr(), withInterceptors([contractInterceptor, authInterceptor, commandRetryInterceptor])),

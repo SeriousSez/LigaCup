@@ -27,10 +27,14 @@
     @if (admin()) {
       <a routerLink="/"><fa-icon [icon]="icons.public" aria-hidden="true" />{{ t().workspace.publicSite }}</a>
     }
+    <button type="button" class="appearance" aria-haspopup="dialog" (click)="openAppearance()">
+      <fa-icon [icon]="icons.appearance" aria-hidden="true" />{{ da() ? 'Udseende' : 'Appearance' }}
+    </button>
     <button type="button" aria-haspopup="dialog" (click)="help()">
       <fa-icon [icon]="icons.help" aria-hidden="true" />{{ t().adminGuide.libraryTitle }}
     </button>
   </nav>
+  <app-appearance-controls [quick]="true" (click)="$event.stopPropagation()" />
   <div class="session">
     <button class="logout" type="button" (click)="logout()">
       <fa-icon [icon]="icons.logout" aria-hidden="true" />{{ t().nav.signOut }}

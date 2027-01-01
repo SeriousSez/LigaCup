@@ -10,8 +10,8 @@ import { VenueEditor } from './venue-editor';
       <button class="neutral icon-button" type="button" [attr.aria-label]="i.t().workspace.close" (click)="dismiss()">×</button></header>
     <app-venue-editor [venue]="venue()" (saved)="finish($event)" (cancel)="dismiss()" />
   </dialog>`,changeDetection: ChangeDetectionStrategy.Eager,
-styles:`dialog{width:min(43rem,calc(100vw - 1rem));max-height:90dvh;padding:0;border:1px solid var(--surface-line);border-radius:.85rem;color:var(--text);background:white;overscroll-behavior:contain}
-  dialog::backdrop{background:rgb(13 37 29 /.52)}header{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1.15rem;border-bottom:1px solid var(--surface-line)}
+styles:`dialog{width:min(43rem,calc(100vw - 1rem));max-height:90dvh;padding:0;border:1px solid var(--surface-line);border-radius:.85rem;color:var(--text);background:var(--surface);overscroll-behavior:contain}
+  dialog::backdrop{background:var(--scrim)}header{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1.15rem;border-bottom:1px solid var(--surface-line)}
   h2{margin:0}app-venue-editor{display:block;padding:1rem}`})
 export class VenueDialog implements AfterViewInit,OnDestroy {
   readonly venue=input.required<Venue>();readonly saved=output<Venue>();readonly cancel=output<void>();

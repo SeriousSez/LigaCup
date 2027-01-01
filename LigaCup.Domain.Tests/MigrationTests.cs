@@ -225,7 +225,7 @@ public class MigrationTests
         await LogicalDump(restored, dump, restore:true);
         await using var recovered = Context(restored);
         Assert.Equal(await old.Database.GetAppliedMigrationsAsync(), await recovered.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(new[] { "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions", "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery", "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout", "20261228074949_TransactionalMail", "20261228124200_ClubEnquiries", "20261229093616_MatchDuties", "20261231184403_AccountManagement" },
+        Assert.Equal(new[] { "20261215121836_FlexibleParticipation", "20261215133607_PlayingConditions", "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery", "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout", "20261228074949_TransactionalMail", "20261228124200_ClubEnquiries", "20261229093616_MatchDuties", "20261231184403_AccountManagement", "20270101000011_PersonalAppearance" },
             await recovered.Database.GetPendingMigrationsAsync());
         await recovered.Database.MigrateAsync();
         Assert.Equal(recovered.Database.GetMigrations(), await recovered.Database.GetAppliedMigrationsAsync());
@@ -268,7 +268,7 @@ public class MigrationTests
         await LogicalDump(restored, dump, restore:true);
         await using var recovered = Context(restored);
         Assert.Equal(baseline, (await recovered.Database.GetAppliedMigrationsAsync()).Last());
-        Assert.Equal(new[] { "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery", "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout", "20261228074949_TransactionalMail", "20261228124200_ClubEnquiries", "20261229093616_MatchDuties", "20261231184403_AccountManagement" }, await recovered.Database.GetPendingMigrationsAsync());
+        Assert.Equal(new[] { "20261217010747_ParticipantAccounts", "20261217052333_TeamDiscovery", "20261223152020_SharedPayments", "20261227153946_UnifiedCheckout", "20261228074949_TransactionalMail", "20261228124200_ClubEnquiries", "20261229093616_MatchDuties", "20261231184403_AccountManagement", "20270101000011_PersonalAppearance" }, await recovered.Database.GetPendingMigrationsAsync());
         await recovered.Database.MigrateAsync();
         Assert.Empty(await recovered.Database.GetPendingMigrationsAsync());
         var owner = await recovered.OrganizationMemberships.Include(m => m.User).SingleAsync();

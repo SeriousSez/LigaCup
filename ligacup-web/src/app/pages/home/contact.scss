@@ -1,5 +1,5 @@
-:host { display:block; color:var(--forest); }
-.contact-sheet { margin:auto; max-width:72rem; background:white; padding:clamp(1rem,4vw,3.5rem); border-top:.35rem solid var(--forest); }
+:host { display:block; color:var(--text); }
+.contact-sheet { margin:auto; max-width:72rem; background:var(--surface); padding:clamp(1rem,4vw,3.5rem); border-top:.35rem solid var(--accent); }
 header { margin-bottom:2rem; }
 .eyebrow { font-weight:750; font-size:.85rem; text-transform:uppercase; letter-spacing:.12em; margin:0 0 .75rem; }
 h1 { max-width:23ch; font-size:clamp(2rem,4.2vw,3.65rem); text-wrap:balance; margin:0; }
@@ -10,18 +10,18 @@ h2 { font-size:1.32rem; margin:0; }
 .full { grid-column:1/-1; }
 fieldset { border:none; margin:0; padding:0; }
 fieldset h2 { margin:1.65rem 0 .25rem; padding-top:1.45rem; border-top:1px solid var(--surface-line); }
-label, .field { font-size:.94rem; display:grid; gap:.4rem; color:var(--forest); font-weight:650; }
+label, .field { font-size:.94rem; display:grid; gap:.4rem; color:var(--text); font-weight:650; }
 input, textarea { font-weight:400; min-width:0; }
 textarea { resize:vertical; }
 .help, .privacy { color:var(--text-muted); font-weight:400; font-size:.92rem; margin:0 0 1rem; }
 .message { margin-top:1.2rem; }
-.error { color:#9e2522; font-weight:650; }
-[aria-invalid=true] { border-color:#9e2522; }
+.error { color:var(--danger); font-weight:650; }
+[aria-invalid=true] { border-color:var(--danger); }
 input, textarea, .confirmation, [role=alert] { scroll-margin-block:7rem; }
 .trap, .sr-only { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 aside { color:var(--text-muted); display:grid; gap:2rem; }
-aside h2 { color:var(--forest); }
-.mail, .confirmation { background:var(--paper); border-left:.35rem solid var(--lime); padding:clamp(1rem,2vw,1.5rem); overflow-wrap:anywhere; }
+aside h2 { color:var(--text); }
+.mail, .confirmation { background:var(--paper); border-left:.35rem solid var(--highlight); padding:clamp(1rem,2vw,1.5rem); overflow-wrap:anywhere; }
 .confirmation p { font-size:1.15rem; margin-top:0; }
 code { display:block; margin:.4rem 0 1rem; user-select:all; font-size:1.15rem; }
 .confirmation button { margin-right:.75rem; min-height:44px; }

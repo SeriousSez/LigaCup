@@ -28,7 +28,7 @@ const routes = { Verify: 'verify', Reset: 'reset', ChangeEmail: 'confirm-email' 
       }
     </section>`,
   changeDetection: ChangeDetectionStrategy.Eager,
-  styles: ['section { overflow-wrap:anywhere; background:#edf5eb; color:var(--forest); padding:1rem; border-radius:var(--control-radius); }']
+  styles: ['section { overflow-wrap:anywhere; background:var(--surface-raised); color:var(--text); padding:1rem; border-radius:var(--control-radius); }']
 })
 export class StagingMail {
   readonly address = input.required<string>();
@@ -70,7 +70,7 @@ export class StagingMail {
 @Component({
   selector:'app-account-mail',
   imports:[StagingMail],
-  styles:[':host{display:block}.note{background:#edf5eb;color:var(--forest);padding:1rem;border-radius:var(--control-radius)}p{margin:0}'],
+  styles:[':host{display:block}.note{background:var(--surface-raised);color:var(--text);padding:1rem;border-radius:var(--control-radius)}p{margin:0}'],
   changeDetection: ChangeDetectionStrategy.Eager,
   template:`
     @if(privateTestmail(accounts.staging(),address())){
